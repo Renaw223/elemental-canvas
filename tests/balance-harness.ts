@@ -8,6 +8,7 @@ import { Battle } from "../src/game/battle";
 import { paintStroke } from "../src/game/brush";
 import { PARTY } from "../src/game/characters";
 import { Ink } from "../src/game/ink";
+import { DEFAULT_LEVEL, type LevelDef } from "../src/game/levels";
 
 /** A headless game used to check balance: the same rules as the browser, driven by a simple bot. */
 export interface Result {
@@ -34,10 +35,15 @@ function indexOfCharacter(id: string): number {
  * - good: the same, but alternates Hydro then Pyro for reactions, rebuilds walls, and mixes
  *   in Electro.
  */
-export function play(skill: Skill, seed: number, maxSeconds = 600): Result {
+export function play(
+  skill: Skill,
+  seed: number,
+  level: LevelDef = DEFAULT_LEVEL,
+  maxSeconds = 600,
+): Result {
   const grid = new Grid(CONFIG.grid.width, CONFIG.grid.height);
   const sim = new Simulation(grid, seed);
-  const battle = new Battle(grid, seed + 1);
+  const battle = new Battle(grid, seed + 1, level);
   const abilities = new Abilities(grid, battle, seed + 2);
   const ink = new Ink();
   const rng = new Rng(seed + 3);
@@ -129,8 +135,9 @@ export function play(skill: Skill, seed: number, maxSeconds = 600): Result {
 export function summarize(
   skill: Skill,
   seeds: number[],
+  level: LevelDef = DEFAULT_LEVEL,
 ): { winRate: number; avgWave: number; avgShrine: number; avgSeconds: number } {
-  const results = seeds.map((s) => play(skill, s));
+  const results = seeds.map((s) => play(skill, s, level));
   const avg = (f: (r: Result) => number) => results.reduce((a, r) => a + f(r), 0) / results.length;
   return {
     winRate: avg((r) => (r.won ? 1 : 0)),

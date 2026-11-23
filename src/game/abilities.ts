@@ -8,7 +8,8 @@ import { PARTY, type Character } from "./characters";
 
 /** Something the effects and sound should react to. */
 export interface AbilityEvent {
-  kind: "skill" | "burst" | "switch";
+  /** "strike" is one bolt of a burst that hits several times. */
+  kind: "skill" | "burst" | "switch" | "strike";
   character: Character;
   /** Where the main effect happens, in grid cells. */
   x: number;
@@ -180,6 +181,7 @@ export class Abilities {
   }
 
   private runBurst(id: Character["id"]): { x: number; y: number } {
+    const caster = this.active;
     const r = this.enemy;
     const { shrine, groundY } = this.battle;
     switch (id) {
@@ -223,6 +225,7 @@ export class Abilities {
             const x = Math.round(r.x + r.w / 2 + this.rng.int(13) - 6);
             this.lightning(x, r.y + 4);
             this.battle.strikeEnemy("electro", 14);
+            this.events.push({ kind: "strike", character: caster, x, y: r.y });
           },
         });
         return this.enemyCenter();

@@ -133,6 +133,18 @@
       "seconds": 4.0,
       "variants": 1,
       "prompt": "A soft sad falling phrase with a quiet pad and a fading chime, unresolved"
+    },
+    {
+      "name": "thunder",
+      "seconds": 1.5,
+      "variants": 2,
+      "prompt": "A sharp magical lightning strike, bright electric crack followed by a short rolling thunder"
+    },
+    {
+      "name": "levelClear",
+      "seconds": 3.0,
+      "variants": 1,
+      "prompt": "A bright celebratory level complete jingle with harp, bells and a warm string swell, resolving happily"
     }
   ]
 }

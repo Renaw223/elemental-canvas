@@ -58,6 +58,28 @@ export function bake(
   return canvas;
 }
 
+// Hit flash --------------------------------------------------------------------------------------
+
+const whiteCache = new Map<string, HTMLCanvasElement>();
+
+/** The same sprite with every filled pixel turned white, shown for a few frames after a hit. */
+function whiteVersion(key: string, source: () => HTMLCanvasElement): HTMLCanvasElement {
+  const cached = whiteCache.get(key);
+  if (cached) return cached;
+  const src = source();
+  const canvas = document.createElement("canvas");
+  canvas.width = src.width;
+  canvas.height = src.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return src;
+  ctx.drawImage(src, 0, 0);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  whiteCache.set(key, canvas);
+  return canvas;
+}
+
 // Enemy ------------------------------------------------------------------------------------------
 
 /** Accent color of each wave's enemy (lining, crystals, eyes): violet, teal, rose, jade, gold. */
@@ -69,7 +91,13 @@ const enemyCache = new Map<string, HTMLCanvasElement>();
  * A tall hooded herald in a flowing cloak, 16x24 plus outline. Floating crystals circle it.
  * `glow` tints the outline and the eyes when the enemy carries an aura.
  */
-export function enemySprite(wave: number, glow: number | null, bob: 0 | 1): HTMLCanvasElement {
+export function enemySprite(
+  wave: number,
+  glow: number | null,
+  bob: 0 | 1,
+  flash = false,
+): HTMLCanvasElement {
+  if (flash) return whiteVersion(`enemy:${wave}:${bob}`, () => enemySprite(wave, glow, bob));
   const key = `${wave}:${glow ?? "none"}:${bob}`;
   const cached = enemyCache.get(key);
   if (cached) return cached;
@@ -131,7 +159,8 @@ export function enemySprite(wave: number, glow: number | null, bob: 0 | 1): HTML
 const shrineCache = new Map<number, HTMLCanvasElement>();
 
 /** A small marble shrine with a teal roof, 12x18 plus outline. damage is 0, 1, or 2. */
-export function shrineSprite(damage: 0 | 1 | 2): HTMLCanvasElement {
+export function shrineSprite(damage: 0 | 1 | 2, flash = false): HTMLCanvasElement {
+  if (flash) return whiteVersion(`shrine:${damage}`, () => shrineSprite(damage));
   const cached = shrineCache.get(damage);
   if (cached) return cached;
   const marble = ["#f1ece1", "#d9d2c2", "#bdb5a4"][damage]!;

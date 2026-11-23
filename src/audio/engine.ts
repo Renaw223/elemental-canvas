@@ -23,7 +23,9 @@ export type Sfx =
   | "burst"
   | "switch"
   | "energyFull"
-  | "hint";
+  | "hint"
+  | "thunder"
+  | "levelClear";
 
 type Wave = OscillatorType;
 
@@ -325,4 +327,28 @@ const SOUNDS: Record<Sfx, (e: AudioEngine) => void> = {
     e.tone({ freq: 1319, duration: 0.18, type: "sine", volume: 0.12, delay: 0.09 });
   },
   hint: (e) => e.tone({ freq: 1047, endFreq: 1319, duration: 0.12, type: "sine", volume: 0.09 }),
+  thunder: (e) => {
+    e.noise({ duration: 0.12, filter: "highpass", freq: 2500, volume: 0.25 });
+    e.noise({
+      duration: 0.9,
+      filter: "lowpass",
+      freq: 700,
+      endFreq: 120,
+      volume: 0.35,
+      delay: 0.03,
+    });
+    e.tone({ freq: 70, endFreq: 38, duration: 0.6, type: "sine", volume: 0.3, delay: 0.02 });
+  },
+  levelClear: (e) => {
+    [587, 740, 880, 1175, 1480].forEach((f, i) =>
+      e.tone({
+        freq: f,
+        duration: i === 4 ? 0.9 : 0.18,
+        type: "triangle",
+        volume: 0.15,
+        delay: i * 0.12,
+      }),
+    );
+    e.noise({ duration: 0.8, filter: "highpass", freq: 6000, volume: 0.06, delay: 0.5 });
+  },
 };

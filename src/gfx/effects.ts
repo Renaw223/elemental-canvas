@@ -97,6 +97,9 @@ export class Effects {
   private banner: { title: string; sub: string; age: number } | null = null;
   private castSteps = 0;
 
+  /** Width of the field in cells, used for effects that cover the whole screen. */
+  private readonly width = CONFIG.grid.width;
+
   constructor() {
     this.reduced =
       CONFIG.effects.reducedMotion ||
@@ -151,15 +154,24 @@ export class Effects {
     switch (e.kind) {
       case "skill":
         this.castSteps = 24;
-        this.burst(e.x, e.y, 22, [main, hi, COLOR.white], 1.1, 28, 0);
+        this.burst(e.x, e.y, 14, [main, hi, COLOR.white], 1.1, 28, 0);
+        this.skillLook(e.character.id, e.x, e.y, battle);
         this.addText(e.character.skillName, e.x, Math.max(6, e.y - 18), hi, 60);
         this.addShake(1);
+        break;
+      case "strike":
+        // One bolt of a multi-hit burst: a bright column and a short flash.
+        this.column(e.x, 0, e.y + 6, [COLOR.electroHi, COLOR.white, COLOR.electro]);
+        this.burst(e.x, e.y + 4, 10, [COLOR.electroHi, COLOR.white], 1, 18, 0);
+        this.addFlash(COLOR.electroHi, 0.22);
+        this.addShake(1.5);
         break;
       case "burst":
         this.castSteps = 36;
         if (!this.reduced) this.cutIn = { character: e.character, age: 0 };
         this.ring(e.x, e.y, 30, main);
-        this.burst(e.x, e.y, 50, [main, hi, COLOR.white], 1.8, 40, 0);
+        this.burst(e.x, e.y, 36, [main, hi, COLOR.white], 1.8, 40, 0);
+        this.burstLook(e.character.id, e.x, e.y, battle);
         // The cut-in shows the name. With reduced motion there is no cut-in, so show it as text.
         if (this.reduced) this.addText(e.character.burstName, e.x, Math.max(6, e.y - 22), hi, 70);
         this.addShake(CONFIG.effects.maxShake);
@@ -262,6 +274,170 @@ export class Effects {
         this.rng.chance(0.25) ? 2 : 1,
       );
     }
+  }
+
+  /** Each character's skill has its own shape, following docs/skills-ui.md. */
+  private skillLook(id: CharacterId, x: number, y: number, battle: Battle): void {
+    switch (id) {
+      case "pyro": // a sweeping flame arc: sparks shoot sideways with a little lift
+        for (let i = 0; i < 22; i++) {
+          const dir = this.rng.chance(0.5) ? 1 : -1;
+          this.spawn(
+            x + (this.rng.next() - 0.5) * 10,
+            y + (this.rng.next() - 0.5) * 8,
+            dir * (0.8 + this.rng.next() * 1.2),
+            -0.3 - this.rng.next() * 0.4,
+            26,
+            this.rng.chance(0.5) ? COLOR.fireHi : COLOR.fire,
+            0.03,
+            this.rng.chance(0.3) ? 2 : 1,
+          );
+        }
+        break;
+      case "hydro": // drops falling on the enemy, then a splash ring
+        for (let i = 0; i < 24; i++) {
+          this.spawn(
+            x + (this.rng.next() - 0.5) * 26,
+            -this.rng.next() * 20,
+            0,
+            1.2 + this.rng.next() * 0.6,
+            70,
+            this.rng.chance(0.5) ? COLOR.waterHi : COLOR.water,
+            0.02,
+            1,
+          );
+        }
+        this.ring(x, y, 14, COLOR.waterHi);
+        break;
+      case "geo": // dust at the base and crystal glints rising along the pillar
+        this.burst(
+          x,
+          battle.groundY - 1,
+          16,
+          [COLOR.stone, "#a08060", COLOR.stoneHi],
+          0.7,
+          26,
+          0.04,
+        );
+        for (let i = 0; i < 10; i++) {
+          this.spawn(
+            x + (this.rng.next() - 0.5) * 6,
+            y + 18 - i * 3,
+            0,
+            -0.25,
+            40,
+            COLOR.stoneHi,
+            0,
+            1,
+          );
+        }
+        break;
+      case "electro": // a bright bolt column from the sky
+        this.column(x, 0, y, [COLOR.electroHi, COLOR.white, COLOR.electro]);
+        this.addFlash(COLOR.electroHi, 0.18);
+        break;
+    }
+  }
+
+  /** Each burst also leaves its own lasting look on top of the cut-in. */
+  private burstLook(id: CharacterId, x: number, y: number, battle: Battle): void {
+    const w = this.width;
+    switch (id) {
+      case "pyro": // embers rising all around the enemy
+        for (let i = 0; i < 40; i++) {
+          this.spawn(
+            x + (this.rng.next() - 0.5) * 40,
+            y + 10 + this.rng.next() * 10,
+            (this.rng.next() - 0.5) * 0.3,
+            -0.4 - this.rng.next() * 0.8,
+            70,
+            this.rng.chance(0.5) ? COLOR.fireHi : COLOR.fire,
+            -0.005,
+            this.rng.chance(0.25) ? 2 : 1,
+          );
+        }
+        this.ring(x, y, 40, COLOR.fireHi);
+        break;
+      case "hydro": // rain streaks across the whole field for a while
+        for (let i = 0; i < 90; i++) {
+          this.spawn(
+            this.rng.next() * w,
+            -this.rng.next() * 140,
+            -0.15,
+            1.6 + this.rng.next() * 0.6,
+            120,
+            this.rng.chance(0.4) ? COLOR.waterHi : COLOR.water,
+            0,
+            1,
+          );
+        }
+        break;
+      case "geo": // a golden ring around the shrine and floating shards
+        this.ring(battle.shrine.x + battle.shrine.w / 2, battle.groundY - 8, 24, COLOR.stoneHi);
+        this.burst(
+          battle.shrine.x + 6,
+          battle.groundY - 14,
+          30,
+          [COLOR.stone, COLOR.stoneHi, COLOR.white],
+          1,
+          50,
+          -0.01,
+        );
+        break;
+      case "electro": // sparks crackling over the enemy while the storm builds
+        this.burst(x, y - 10, 30, [COLOR.electro, COLOR.electroHi, COLOR.white], 1.4, 30, 0);
+        break;
+    }
+  }
+
+  /** A vertical line of sparks, used for lightning. */
+  private column(x: number, top: number, bottom: number, colors: readonly string[]): void {
+    for (let y = top; y < bottom; y += 2) {
+      this.spawn(
+        x + this.rng.int(3) - 1,
+        y,
+        (this.rng.next() - 0.5) * 0.2,
+        0,
+        10 + this.rng.int(8),
+        colors[this.rng.int(colors.length)]!,
+        0,
+        1,
+      );
+    }
+  }
+
+  /** Tiny sparkles where the brush just painted. */
+  paintSparkle(x: number, y: number, element: "pyro" | "hydro" | "geo" | "electro"): void {
+    if (!this.rng.chance(0.5)) return;
+    const [main, hi] = TONE_COLORS[element];
+    this.spawn(
+      x + this.rng.int(5) - 2,
+      y + this.rng.int(5) - 2,
+      (this.rng.next() - 0.5) * 0.4,
+      -0.2 - this.rng.next() * 0.3,
+      16,
+      this.rng.chance(0.5) ? hi : main,
+      0.01,
+      1,
+    );
+  }
+
+  /** Gold and cream confetti over the whole field, for a cleared level. */
+  celebrate(): void {
+    const w = this.width;
+    for (let i = 0; i < 80; i++) {
+      this.spawn(
+        this.rng.next() * w,
+        -this.rng.next() * 60,
+        (this.rng.next() - 0.5) * 0.4,
+        0.5 + this.rng.next() * 0.6,
+        150,
+        [COLOR.gold, COLOR.white, COLOR.fireHi, COLOR.waterHi][this.rng.int(4)]!,
+        0.004,
+        this.rng.chance(0.3) ? 2 : 1,
+      );
+    }
+    this.addFlash(COLOR.gold, 0.25);
   }
 
   /** A slow floating spark, used for ambience. */

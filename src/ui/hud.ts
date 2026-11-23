@@ -36,6 +36,21 @@ export interface ActionView {
 
 export type Highlight = "geo" | "skill" | "burst" | null;
 
+export interface LevelCard {
+  id: number;
+  name: string;
+  subtitle: string;
+  stage: string;
+  locked: boolean;
+  /** 0 when not cleared yet. */
+  stars: number;
+}
+
+/** Three stars, filled up to `n`. */
+export function starText(n: number): string {
+  return "★".repeat(n) + "☆".repeat(Math.max(0, 3 - n));
+}
+
 /** Simple emblem for each element, drawn in the element's color. */
 const ICONS: Partial<Record<ElementId, string>> = {
   [Element.Fire]:
@@ -121,6 +136,9 @@ export class Hud {
   private readonly panelBody: HTMLElement;
   private readonly panelButton: HTMLButtonElement;
   private onPanelClick: () => void = () => {};
+  private onSecondaryClick: () => void = () => {};
+  private readonly panelExtra: HTMLElement;
+  private readonly panelSecondary: HTMLButtonElement;
   private lastAction = "";
 
   constructor(root: HTMLElement, handlers: HudHandlers) {
@@ -226,11 +244,18 @@ export class Hud {
     this.panelButton = el("button", "panel-button");
     this.panelButton.type = "button";
     this.panelButton.addEventListener("click", () => this.onPanelClick());
+    this.panelExtra = el("div", "panel-extra");
+    this.panelSecondary = el("button", "panel-secondary");
+    this.panelSecondary.type = "button";
+    this.panelSecondary.addEventListener("click", () => this.onSecondaryClick());
+    const buttons = el("div", "panel-buttons");
+    buttons.append(this.panelButton, this.panelSecondary);
     this.panel.append(
       this.panelTitle,
       el("div", "ornament"),
       this.panelBody,
-      this.panelButton,
+      this.panelExtra,
+      buttons,
       el("p", "panel-credit", T.credit),
     );
     this.panel.hidden = true;
@@ -332,12 +357,50 @@ export class Hud {
     this.burstButton.classList.toggle("pulse", highlight === "burst");
   }
 
-  showPanel(title: string, body: string, button: string, onClick: () => void): void {
+  /** A panel with a main button and, optionally, a quieter second button. */
+  showPanel(
+    title: string,
+    body: string,
+    button: string,
+    onClick: () => void,
+    secondary?: { label: string; onClick: () => void },
+  ): void {
     this.panelTitle.textContent = title;
     this.panelBody.textContent = body;
+    this.panelBody.hidden = body === "";
     this.panelButton.textContent = button;
+    this.panelButton.hidden = false;
     this.onPanelClick = onClick;
+    this.panelSecondary.hidden = !secondary;
+    if (secondary) {
+      this.panelSecondary.textContent = secondary.label;
+      this.onSecondaryClick = secondary.onClick;
+    }
+    this.panelExtra.replaceChildren();
+    this.panel.classList.remove("wide");
     this.panel.hidden = false;
+  }
+
+  /** The level select screen: one card per level, locked ones greyed out. */
+  showLevels(levels: LevelCard[], onPick: (id: number) => void, onBack: () => void): void {
+    this.showPanel(T.levelsTitle, T.levelsBody, T.back, onBack);
+    this.panel.classList.add("wide");
+    const grid = el("div", "level-grid");
+    for (const level of levels) {
+      const card = el("button", "level-card");
+      card.type = "button";
+      card.disabled = level.locked;
+      card.dataset.stage = level.stage;
+      card.append(
+        el("span", "level-number", String(level.id)),
+        el("span", "level-name", level.name),
+        el("span", "level-sub", level.locked ? T.locked : level.subtitle),
+        el("span", "level-stars", starText(level.stars)),
+      );
+      if (!level.locked) card.addEventListener("click", () => onPick(level.id));
+      grid.append(card);
+    }
+    this.panelExtra.append(grid);
   }
 
   hidePanel(): void {

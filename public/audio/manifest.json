@@ -317,6 +317,24 @@
       "generated": "2026-11-23",
       "gains": [0.511, 0.55],
       "balance": "take peaks set to -7 dBFS"
+    },
+    "thunder": {
+      "files": ["thunder_1.mp3", "thunder_2.mp3"],
+      "gain": 0.8,
+      "prompt": "A sharp magical lightning strike, bright electric crack followed by a short rolling thunder",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.381, 1.661],
+      "balance": "take peaks set to -8 dBFS"
+    },
+    "levelClear": {
+      "files": ["levelClear_1.mp3"],
+      "gain": 0.9,
+      "prompt": "A bright celebratory level complete jingle with harp, bells and a warm string swell, resolving happily",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.501],
+      "balance": "take peaks set to -8 dBFS"
     }
   }
 }

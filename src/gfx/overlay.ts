@@ -55,7 +55,8 @@ function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number)
   const { x, y } = battle.shrine;
   const hp = battle.baseHp / CONFIG.base.hp;
   const damage = hp > 0.66 ? 0 : hp > 0.33 ? 1 : 2;
-  ctx.drawImage(shrineSprite(damage), x - 1, y - 1);
+  const flash = battle.shrineFlash > 0 && (battle.shrineFlash & 2) !== 0;
+  ctx.drawImage(shrineSprite(damage, flash), x - 1, y - 1);
 
   // The finial glows softly while the shrine still stands.
   if (battle.baseHp > 0) {
@@ -69,7 +70,8 @@ function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number):
   const { enemy } = battle;
   const glow = enemy.aura ? auraColor(enemy.aura) : null;
   const bob = (tick >> 5) & 1 ? 1 : 0;
-  ctx.drawImage(enemySprite(battle.wave, glow, bob), enemy.rect.x - 1, enemy.rect.y - 1);
+  const flash = battle.enemyFlash > 0 && battle.enemyFlash % 3 !== 0;
+  ctx.drawImage(enemySprite(battle.wave, glow, bob, flash), enemy.rect.x - 1, enemy.rect.y - 1);
 }
 
 function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {

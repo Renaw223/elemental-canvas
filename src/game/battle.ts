@@ -3,6 +3,7 @@ import { Element, type ElementId } from "../core/elements";
 import type { Grid } from "../core/grid";
 import { Rng } from "../core/rng";
 import type { ReactionEvent, ReactionKind } from "../core/simulation";
+import { DEFAULT_LEVEL, type LevelDef } from "./levels";
 
 export type Phase = "ready" | "fighting" | "intermission" | "won" | "lost";
 
@@ -93,6 +94,9 @@ export class Battle {
   readonly groundY: number;
   enemy!: Enemy;
   readonly projectiles: Projectile[] = [];
+  /** Steps left of the white flash on the enemy and on the shrine after a hit (for drawing). */
+  enemyFlash = 0;
+  shrineFlash = 0;
   private events: BattleEvent[] = [];
   private intermissionSteps = 0;
   private readonly rng: Rng;
@@ -100,6 +104,7 @@ export class Battle {
   constructor(
     readonly grid: Grid,
     seed: number = CONFIG.sim.seed + 2,
+    private levelDef: LevelDef = DEFAULT_LEVEL,
   ) {
     this.rng = new Rng(seed);
     this.groundY = grid.height - CONFIG.battle.groundHeight;
@@ -108,8 +113,25 @@ export class Battle {
     this.reset();
   }
 
+  get level(): LevelDef {
+    return this.levelDef;
+  }
+
+  /** Number of waves in the current level. */
+  get waves(): number {
+    return this.levelDef.waves;
+  }
+
+  /** Switches to another level and resets the fight. */
+  setLevel(level: LevelDef): void {
+    this.levelDef = level;
+    this.reset();
+  }
+
   /** Back to the start screen: empty field, full shrine, wave 1. */
   reset(): void {
+    this.enemyFlash = 0;
+    this.shrineFlash = 0;
     this.clearField();
     this.phase = "ready";
     this.wave = 1;
@@ -143,6 +165,8 @@ export class Battle {
   }
 
   update(reactions: readonly ReactionEvent[]): void {
+    if (this.enemyFlash > 0) this.enemyFlash--;
+    if (this.shrineFlash > 0) this.shrineFlash--;
     if (this.phase === "intermission") {
       if (--this.intermissionSteps <= 0) this.nextWave();
       return;
@@ -176,9 +200,11 @@ export class Battle {
   private spawnEnemy(): void {
     const e = CONFIG.battle.enemy;
     const w = this.wave - 1;
-    const maxHp = Math.round(CONFIG.enemy.baseHp * CONFIG.enemy.hpGrowthPerWave ** w);
+    const lv = this.levelDef;
+    const maxHp = Math.round(CONFIG.enemy.baseHp * lv.hpScale * CONFIG.enemy.hpGrowthPerWave ** w);
     const interval = Math.round(
       CONFIG.enemy.attackIntervalSec *
+        lv.attackScale *
         CONFIG.enemy.attackIntervalFactorPerWave ** w *
         STEPS_PER_SECOND,
     );
@@ -209,7 +235,7 @@ export class Battle {
   private enemyDefeated(): void {
     this.events.push({ kind: "enemyDefeated", wave: this.wave });
     this.projectiles.length = 0;
-    if (this.wave >= CONFIG.battle.waves) {
+    if (this.wave >= this.levelDef.waves) {
       this.phase = "won";
       this.events.push({ kind: "won" });
     } else {
@@ -263,6 +289,7 @@ export class Battle {
 
   private damageEnemy(amount: number, aura: Aura | null, reaction?: string): void {
     this.enemy.hp = Math.max(0, this.enemy.hp - amount);
+    this.enemyFlash = reaction ? 6 : 3;
     const { rect } = this.enemy;
     this.events.push({
       kind: "damage",
@@ -306,7 +333,7 @@ export class Battle {
   /** Shots per volley: later waves fire more at once, spread across the shrine. */
   get volleySize(): number {
     const p = CONFIG.battle.projectile;
-    return Math.min(p.maxVolley, 1 + Math.floor((this.wave - 1) / p.wavesPerExtraShot));
+    return Math.min(this.levelDef.maxVolley, 1 + Math.floor((this.wave - 1) / p.wavesPerExtraShot));
   }
 
   private fire(): void {
@@ -356,6 +383,7 @@ export class Battle {
   private hitShrine(): void {
     const amount = CONFIG.battle.projectile.damage;
     this.baseHp -= amount;
+    this.shrineFlash = 8;
     this.events.push({ kind: "shrineHit", amount });
   }
 

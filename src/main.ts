@@ -12,15 +12,17 @@ import { Battle, type BattleEvent, type Phase } from "./game/battle";
 import { inkCost, paintStroke } from "./game/brush";
 import { PARTY } from "./game/characters";
 import { Ink } from "./game/ink";
+import { LEVELS, levelById, nextLevel } from "./game/levels";
+import { loadProgress, recordWin, saveProgress, starsFor } from "./game/progress";
 import { RunStats } from "./game/stats";
 import { FixedStepper } from "./game/stepper";
 import { Tutorial } from "./game/tutorial";
 import { Effects } from "./gfx/effects";
 import { THEME, cssColor } from "./gfx/palette";
 import { Renderer } from "./gfx/renderer";
-import { buildScenery, stageForWave, type Scenery, type Stage } from "./gfx/scenery";
+import { buildScenery, type Scenery, type Stage } from "./gfx/scenery";
 import { attachStrokeInput } from "./input/pointer";
-import { Hud } from "./ui/hud";
+import { Hud, starText } from "./ui/hud";
 import { T } from "./ui/strings";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
@@ -30,7 +32,7 @@ if (!canvas || !hudRoot) throw new Error("Missing #game or #hud in index.html");
 const { width, height } = CONFIG.grid;
 const grid = new Grid(width, height);
 const sim = new Simulation(grid);
-const battle = new Battle(grid);
+const battle = new Battle(grid, undefined, LEVELS[0]);
 const abilities = new Abilities(grid, battle);
 const renderer = new Renderer(canvas, width, height, battle.groundY);
 const stepper = new FixedStepper(CONFIG.loop.simHz, CONFIG.loop.maxCatchUpSteps);
@@ -70,7 +72,7 @@ const tutorial = new Tutorial(
 // Add ?stage=day, ?stage=dusk, or ?stage=night to the address to preview a backdrop.
 const forced = new URLSearchParams(location.search).get("stage");
 const forcedStage = forced === "day" || forced === "dusk" || forced === "night" ? forced : null;
-const currentStage = (): Stage => forcedStage ?? stageForWave(battle.wave, CONFIG.battle.waves);
+const currentStage = (): Stage => forcedStage ?? battle.level.stage;
 
 let scenery: Scenery = buildScenery(currentStage(), width, height, battle.groundY);
 renderer.setScenery(scenery);
@@ -162,6 +164,7 @@ attachStrokeInput(canvas, width, height, {
     const perk = abilities.active.perk;
     const placed = paintStroke(grid, brushRng, element, x0, y0, x1, y1, ink, perk);
     const sound = PAINT_SOUND[element];
+    if (placed > 0) effects.paintSparkle(x1, y1, abilities.active.id);
     if (placed > 0 && sound) audio.play(sound);
     else if (placed === 0 && ink.value < inkCost(element) * perk.inkScale) {
       audio.play("outOfInk");
@@ -212,23 +215,77 @@ function syncPhase(): void {
   music.setScene(scene);
   switch (battle.phase) {
     case "ready":
-      hud.showPanel(T.title, T.intro, T.start, startBattle);
+      hud.showPanel(T.title, T.intro, T.play, openLevels);
       break;
     case "won":
-      hud.showPanel(
-        T.wonTitle,
-        T.wonBody(CONFIG.battle.waves, stats.summary()),
-        T.playAgain,
-        restart,
-      );
+      showLevelClear();
       break;
     case "lost":
-      hud.showPanel(T.lostTitle, T.lostBody(battle.wave, stats.summary()), T.tryAgain, restart);
+      hud.showPanel(T.lostTitle, T.lostBody(battle.wave, stats.summary()), T.tryAgain, restart, {
+        label: T.levels,
+        onClick: openLevels,
+      });
       break;
     default:
       hud.hidePanel();
   }
 }
+
+// Levels ---------------------------------------------------------------------------------------
+
+let progress = loadProgress();
+
+function openLevels(): void {
+  audio.play("tap");
+  hud.showLevels(
+    LEVELS.map((l) => ({
+      id: l.id,
+      name: l.name,
+      subtitle: l.subtitle,
+      stage: l.stage,
+      locked: l.id > progress.unlocked,
+      stars: progress.stars[l.id] ?? 0,
+    })),
+    playLevel,
+    () => hud.showPanel(T.title, T.intro, T.play, openLevels),
+  );
+}
+
+function playLevel(id: number): void {
+  battle.setLevel(levelById(id));
+  abilities.reset();
+  shownPhase = battle.phase;
+  startBattle();
+}
+
+/** Saves the result, celebrates, and offers the next level. */
+function showLevelClear(): void {
+  const level = battle.level;
+  const stars = starsFor(battle.baseHp, CONFIG.base.hp);
+  progress = recordWin(progress, level.id, stars);
+  saveProgress(progress);
+  effects.celebrate();
+  effects.showBanner(T.levelClearTitle.replace("!", ""), level.name);
+  const next = nextLevel(level.id);
+  if (next) {
+    hud.showPanel(
+      T.levelClearTitle,
+      T.levelClearBody(level.name, starText(stars), stats.summary()),
+      T.nextLevel,
+      () => playLevel(next.id),
+      { label: T.levels, onClick: openLevels },
+    );
+  } else {
+    hud.showPanel(
+      T.wonTitle,
+      T.journeyDone(starText(stars), stats.summary()),
+      T.playAgain,
+      restart,
+      { label: T.levels, onClick: openLevels },
+    );
+  }
+}
+
 function startBattle(): void {
   ink.value = ink.max;
   stats.reset();
@@ -247,7 +304,7 @@ const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
   shrineHit: "shrineHit",
   enemyDefeated: "enemyDefeated",
   waveStarted: "waveStart",
-  won: "victory",
+  won: "levelClear",
   lost: "defeat",
 };
 
@@ -285,16 +342,24 @@ function simulateStep(): void {
     } else if (e.kind === "shrineHit") {
       hud.flash("shrine");
     } else if (e.kind === "waveStarted") {
-      const last = e.wave >= CONFIG.battle.waves;
-      effects.showBanner(T.wave(e.wave, CONFIG.battle.waves), last ? T.finalWave : "");
+      const last = e.wave >= battle.waves;
+      if (e.wave === 1) {
+        effects.showBanner(T.levelBanner(battle.level.id), battle.level.name);
+      } else {
+        effects.showBanner(T.wave(e.wave, battle.waves), last ? T.finalWave : "");
+      }
     }
   }
   if (reacted && tutorial.onReaction()) audio.play("hint");
 
   for (const a of abilities.drainEvents()) {
     effects.handleAbility(a, battle);
-    audio.play(a.kind);
-    audio.playVoice(`voice_${a.character.id}_${a.kind}`);
+    if (a.kind === "strike") {
+      audio.play("thunder");
+    } else {
+      audio.play(a.kind);
+      audio.playVoice(`voice_${a.character.id}_${a.kind}`);
+    }
     if (a.kind === "skill") stats.skills++;
     if (a.kind === "burst") stats.bursts++;
   }
@@ -326,6 +391,7 @@ let lastTime = performance.now();
 
 function hintFor(): { text: string; highlight: "geo" | "skill" | "burst" | null } | null {
   if (battle.phase !== "fighting" && battle.phase !== "intermission") return null;
+  if (battle.level.id !== 1) return null; // the tutorial belongs to the first level
   const h = tutorial.hint;
   if (!h) return null;
   const text = { wall: T.hintWall, react: T.hintReact, skill: T.hintSkill, burst: T.hintBurst }[
@@ -370,7 +436,7 @@ function frame(now: number): void {
   renderer.setShake(s ? (Math.random() * 2 - 1) * s : 0, s ? (Math.random() * 2 - 1) * s : 0);
   renderer.draw(grid, battle, effects, { id: abilities.active.id, casting: effects.casting });
 
-  music.setFinalWave(battle.wave >= CONFIG.battle.waves);
+  music.setFinalWave(battle.wave >= battle.waves);
   if (battle.phase === "fighting") {
     music.setIntensity(
       musicIntensity({
@@ -386,7 +452,7 @@ function frame(now: number): void {
     waveText:
       battle.phase === "intermission"
         ? T.waveIncoming(battle.wave + 1)
-        : T.wave(battle.wave, CONFIG.battle.waves),
+        : T.wave(battle.wave, battle.waves),
     enemy: battle.enemy.hp / battle.enemy.maxHp,
     shrine: battle.baseHp / CONFIG.base.hp,
     aura: battle.enemy.aura,

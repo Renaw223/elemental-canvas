@@ -15,7 +15,9 @@ plan, which requires this credit (also shown in the game) and has no commercial 
 
 Debug options in the address: `?debug` shows the frame rate and exposes `ec` in the console,
 `?stage=day|dusk|night` previews a backdrop, `?notutorial` skips the tutorial.
-Keys: 1-4 party, E skill, Q burst, C clears the field, M mutes.
+Keys: 1-4 party, E skill, Q burst, C clears the field, M mutes, P or Esc pauses.
+
+Six levels are played in order (Meadow Shrine to Night of the Herald); each win unlocks the next, and stars (1 to 3) depend on how healthy the shrine stays. Progress is saved in the browser.
 
 ## Balance
 
