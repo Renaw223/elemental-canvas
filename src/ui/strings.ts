@@ -15,6 +15,7 @@ export const T = {
   waveIncoming: (wave: number) => `Wave ${wave} incoming`,
   shrine: "Shrine",
   clear: "Clear",
+  credit: "Sound effects and voices generated with elevenlabs.io",
   skipTutorial: "Skip",
   hintWall: "Choose Terra (3) and paint a wall to block the enemy's shots.",
   hintReact: "Paint Hydro, then Pyro, on the enemy to trigger a reaction.",

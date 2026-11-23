@@ -197,6 +197,126 @@
       "model": "eleven_text_to_sound_v2",
       "gains": [2.719],
       "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "voice_pyro_skill": {
+      "files": ["voice_pyro_skill_1.mp3", "voice_pyro_skill_2.mp3"],
+      "gain": 1,
+      "text": "[shouting] Flame arc!",
+      "voice": "Jessica, playful and bright",
+      "model": "eleven_v3",
+      "generated": "2026-11-23",
+      "gains": [0.571, 0.566],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_pyro_switch": {
+      "files": ["voice_pyro_switch_1.mp3", "voice_pyro_switch_2.mp3"],
+      "gain": 1,
+      "text": "[cheerful] Let's light it up!",
+      "voice": "Jessica, playful and bright",
+      "model": "eleven_v3",
+      "generated": "2026-11-23",
+      "gains": [0.554, 0.623],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_pyro_burst": {
+      "files": ["voice_pyro_burst_1.mp3", "voice_pyro_burst_2.mp3"],
+      "gain": 1,
+      "text": "[shouting] Burn, burn, burn! Inferno!",
+      "voice": "Jessica, playful and bright",
+      "model": "eleven_v3",
+      "generated": "2026-11-23",
+      "gains": [0.563, 0.536],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_hydro_switch": {
+      "files": ["voice_hydro_switch_1.mp3", "voice_hydro_switch_2.mp3"],
+      "gain": 1,
+      "text": "[calm] I am here.",
+      "voice": "Sarah, calm and confident",
+      "model": "eleven_v3",
+      "generated": "2026-11-23",
+      "gains": [0.511, 0.575],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_hydro_skill": {
+      "files": ["voice_hydro_skill_1.mp3", "voice_hydro_skill_2.mp3"],
+      "gain": 1,
+      "text": "[shouting] Downpour!",
+      "voice": "Sarah, calm and confident",
+      "model": "eleven_v3",
+      "generated": "2026-11-23",
+      "gains": [0.459, 0.468],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_hydro_burst": {
+      "files": ["voice_hydro_burst_1.mp3", "voice_hydro_burst_2.mp3"],
+      "gain": 1,
+      "text": "[shouting] Let the tide rise! Deluge!",
+      "voice": "Sarah, calm and confident",
+      "model": "eleven_v3",
+      "generated": "2026-11-23",
+      "gains": [0.468, 0.465],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_geo_switch": {
+      "files": ["voice_geo_switch_1.mp3", "voice_geo_switch_2.mp3"],
+      "gain": 1,
+      "text": "[calm] Stand firm.",
+      "voice": "Lily, warm and velvety",
+      "model": "eleven_v3",
+      "generated": "2026-11-23",
+      "gains": [0.466, 0.515],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_geo_skill": {
+      "files": ["voice_geo_skill_1.mp3", "voice_geo_skill_2.mp3"],
+      "gain": 1,
+      "text": "[shouting] Rise!",
+      "voice": "Lily, warm and velvety",
+      "model": "eleven_v3",
+      "generated": "2026-11-23",
+      "gains": [0.521, 0.519],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_geo_burst": {
+      "files": ["voice_geo_burst_1.mp3", "voice_geo_burst_2.mp3"],
+      "gain": 1,
+      "text": "[shouting] Hold the line! Crystal ring!",
+      "voice": "Lily, warm and velvety",
+      "model": "eleven_v3",
+      "generated": "2026-11-23",
+      "gains": [0.487, 0.484],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_electro_switch": {
+      "files": ["voice_electro_switch_1.mp3", "voice_electro_switch_2.mp3"],
+      "gain": 1,
+      "text": "[excited] Charged and ready!",
+      "voice": "Harry, fierce and young",
+      "model": "eleven_v3",
+      "generated": "2026-11-23",
+      "gains": [0.505, 0.52],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_electro_skill": {
+      "files": ["voice_electro_skill_1.mp3", "voice_electro_skill_2.mp3"],
+      "gain": 1,
+      "text": "[shouting] Thunderfall!",
+      "voice": "Harry, fierce and young",
+      "model": "eleven_v3",
+      "generated": "2026-11-23",
+      "gains": [0.505, 0.542],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_electro_burst": {
+      "files": ["voice_electro_burst_1.mp3", "voice_electro_burst_2.mp3"],
+      "gain": 1,
+      "text": "[shouting] Feel the storm! Storm surge!",
+      "voice": "Harry, fierce and young",
+      "model": "eleven_v3",
+      "generated": "2026-11-23",
+      "gains": [0.511, 0.55],
+      "balance": "take peaks set to -7 dBFS"
     }
   }
 }

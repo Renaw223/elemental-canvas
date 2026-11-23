@@ -132,13 +132,24 @@ export class AudioEngine {
 
   // Building blocks, used by the sound table below ---------------------------------------------
 
+  /**
+   * Plays a character voice line, for example `voice_pyro_burst`. Voices have no synthesized
+   * fallback: with no file, nothing plays. They keep their natural pitch.
+   */
+  playVoice(name: string): void {
+    const ctx = this.ctx;
+    if (!ctx || this._muted || ctx.state !== "running") return;
+    const sample = this.samples.pick(name);
+    if (sample) this.playSample(sample.buffer, sample.gain, false);
+  }
+
   /** Plays a decoded file on the effects bus with a little random detune for variety. */
-  private playSample(buffer: AudioBuffer, gain: number): void {
+  private playSample(buffer: AudioBuffer, gain: number, detune = true): void {
     const ctx = this.ctx;
     if (!ctx || !this.sfxBus) return;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
-    src.playbackRate.value = 0.96 + Math.random() * 0.08;
+    src.playbackRate.value = detune ? 0.96 + Math.random() * 0.08 : 1;
     const g = ctx.createGain();
     g.gain.value = gain;
     src.connect(g).connect(this.sfxBus);

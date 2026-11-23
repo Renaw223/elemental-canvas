@@ -88,6 +88,30 @@ Sound design breakdowns, to watch and then describe what you like in your own wo
 
 These are for listening only. Never copy, rip, or feed another game's audio into a tool.
 
+## Character voice lines
+
+Each party member has a short line for switching in, using the skill, and using the burst
+([`tools/voice-lines.json`](../tools/voice-lines.json), 12 lines, 2 takes each). They are made with
+the Text to Speech API and the `eleven_v3` model, which understands tags such as `[shouting]` and
+`[calm]`, using premade voices (Jessica, Sarah, Lily, Harry). Voices keep their natural pitch and
+have no synthesized fallback: with no file, the line is simply not played.
+
+```powershell
+$env:ELEVENLABS_API_KEY = "<your key>"
+node tools/generate-voice.mjs --dry-run
+node tools/generate-voice.mjs voice_pyro_burst --force   # redo one line
+```
+
+Edit the text or the `[tag]` in the JSON to change the delivery, then regenerate that line.
+
+## Account status (checked 2026-11-23)
+
+- Sound effects and voice lines work on the account's **free plan**.
+- The Music API answered `402 paid_plan_required`: music generation is not available to free
+  accounts, even with the permission enabled on the key.
+- Free-plan output needs attribution to elevenlabs.io and has no commercial license. The start panel
+  shows the credit. Before any commercial release, regenerate on a paid plan.
+
 ## Music
 
 The built-in music is synthesized from note data (`src/audio/musicData.ts`) and always works. Recorded

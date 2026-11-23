@@ -1,0 +1,65 @@
+{
+  "model": "eleven_v3",
+  "fallbackModel": "eleven_multilingual_v2",
+  "settings": {
+    "stability": 0.35,
+    "similarity_boost": 0.8,
+    "style": 0.55,
+    "use_speaker_boost": true
+  },
+  "voices": {
+    "pyro": { "voiceId": "cgSgspJ2msm6clMCkdW9", "name": "Jessica, playful and bright" },
+    "hydro": { "voiceId": "EXAVITQu4vr4xnSDxMaL", "name": "Sarah, calm and confident" },
+    "geo": { "voiceId": "pFZP5JQG7iQjIQuC4Bku", "name": "Lily, warm and velvety" },
+    "electro": { "voiceId": "SOYHLrjzK2X1ezoPC6cr", "name": "Harry, fierce and young" }
+  },
+  "lines": [
+    {
+      "id": "voice_pyro_switch",
+      "voice": "pyro",
+      "takes": 2,
+      "text": "[cheerful] Let's light it up!"
+    },
+    { "id": "voice_pyro_skill", "voice": "pyro", "takes": 2, "text": "[shouting] Flame arc!" },
+    {
+      "id": "voice_pyro_burst",
+      "voice": "pyro",
+      "takes": 2,
+      "text": "[shouting] Burn, burn, burn! Inferno!"
+    },
+    { "id": "voice_hydro_switch", "voice": "hydro", "takes": 2, "text": "[calm] I am here." },
+    { "id": "voice_hydro_skill", "voice": "hydro", "takes": 2, "text": "[shouting] Downpour!" },
+    {
+      "id": "voice_hydro_burst",
+      "voice": "hydro",
+      "takes": 2,
+      "text": "[shouting] Let the tide rise! Deluge!"
+    },
+    { "id": "voice_geo_switch", "voice": "geo", "takes": 2, "text": "[calm] Stand firm." },
+    { "id": "voice_geo_skill", "voice": "geo", "takes": 2, "text": "[shouting] Rise!" },
+    {
+      "id": "voice_geo_burst",
+      "voice": "geo",
+      "takes": 2,
+      "text": "[shouting] Hold the line! Crystal ring!"
+    },
+    {
+      "id": "voice_electro_switch",
+      "voice": "electro",
+      "takes": 2,
+      "text": "[excited] Charged and ready!"
+    },
+    {
+      "id": "voice_electro_skill",
+      "voice": "electro",
+      "takes": 2,
+      "text": "[shouting] Thunderfall!"
+    },
+    {
+      "id": "voice_electro_burst",
+      "voice": "electro",
+      "takes": 2,
+      "text": "[shouting] Feel the storm! Storm surge!"
+    }
+  ]
+}

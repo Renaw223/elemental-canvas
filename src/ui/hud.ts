@@ -222,7 +222,13 @@ export class Hud {
     this.panelButton = el("button", "panel-button");
     this.panelButton.type = "button";
     this.panelButton.addEventListener("click", () => this.onPanelClick());
-    this.panel.append(this.panelTitle, el("div", "ornament"), this.panelBody, this.panelButton);
+    this.panel.append(
+      this.panelTitle,
+      el("div", "ornament"),
+      this.panelBody,
+      this.panelButton,
+      el("p", "panel-credit", T.credit),
+    );
     this.panel.hidden = true;
 
     this.fpsLabel = el("div", "fps");

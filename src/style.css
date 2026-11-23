@@ -376,6 +376,13 @@ body {
   cursor: pointer;
 }
 
+.panel-credit {
+  margin: 4px 0 0;
+  font: 400 10px/1.3 var(--serif);
+  letter-spacing: 0.06em;
+  color: rgba(246, 240, 226, 0.5);
+}
+
 .panel-button:hover {
   filter: brightness(1.06);
 }

@@ -234,6 +234,7 @@ function simulateStep(): void {
   for (const a of abilities.drainEvents()) {
     effects.handleAbility(a, battle);
     audio.play(a.kind);
+    audio.playVoice(`voice_${a.character.id}_${a.kind}`);
   }
 
   // Ambience and shot trails
