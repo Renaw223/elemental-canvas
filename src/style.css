@@ -380,6 +380,262 @@ body {
   filter: brightness(1.06);
 }
 
+/* Party portraits ---------------------------------------------------------------------------- */
+
+.swatch.member {
+  width: 52px;
+  height: 52px;
+  overflow: visible;
+}
+
+.portrait {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.badge {
+  position: absolute;
+  left: -3px;
+  bottom: -3px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--navy);
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+
+.badge .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.swatch.member .swatch-name {
+  left: 60px;
+}
+
+/* Skill and burst buttons -------------------------------------------------------------------- */
+
+.actions {
+  --accent: var(--gold);
+  position: absolute;
+  right: calc(var(--safe-right) + 18px);
+  bottom: calc(var(--safe-bottom) + 18px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.actions[data-element="pyro"] {
+  --accent: var(--pyro);
+}
+.actions[data-element="hydro"] {
+  --accent: var(--hydro);
+}
+.actions[data-element="geo"] {
+  --accent: var(--geo);
+}
+.actions[data-element="electro"] {
+  --accent: var(--electro);
+}
+
+.ability {
+  position: relative;
+  pointer-events: auto;
+  touch-action: manipulation;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: var(--accent);
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.ability:active {
+  transform: scale(0.94);
+}
+
+.ability .icon {
+  position: relative;
+  z-index: 1;
+  display: block;
+}
+
+.ability svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent));
+}
+
+.ability .facet {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1;
+}
+
+.skill-btn {
+  width: 58px;
+  height: 58px;
+  background: var(--glass-solid);
+  box-shadow:
+    0 0 0 2px var(--hairline),
+    0 4px 14px rgba(0, 0, 0, 0.4);
+  opacity: 0.8;
+}
+
+.skill-btn .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.skill-btn.ready {
+  opacity: 1;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 14px color-mix(in srgb, var(--accent) 50%, transparent),
+    0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.cooldown {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(rgba(6, 9, 18, 0.78) calc(var(--cd, 0) * 360deg), transparent 0);
+}
+
+.ability-secs {
+  position: absolute;
+  z-index: 2;
+  font: 700 17px/1 var(--serif);
+  color: var(--cream);
+  text-shadow: 0 1px 3px #000;
+}
+
+.ability-key {
+  position: absolute;
+  z-index: 2;
+  left: -2px;
+  bottom: -2px;
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--navy);
+  box-shadow: 0 0 0 1px var(--hairline);
+  font: 600 10px/1 var(--serif);
+  color: var(--gold);
+}
+
+.burst-btn {
+  --en: 0;
+  width: 70px;
+  height: 70px;
+  background: conic-gradient(var(--accent) calc(var(--en) * 360deg), rgba(8, 12, 24, 0.7) 0);
+  box-shadow:
+    0 0 0 2px var(--hairline),
+    0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.burst-btn::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--glass-solid);
+}
+
+.burst-btn .icon {
+  width: 30px;
+  height: 30px;
+  opacity: 0.55;
+}
+
+.burst-btn.ready .icon {
+  opacity: 1;
+}
+
+.burst-btn.ready {
+  animation: ready-glow 1.2s ease-in-out infinite;
+}
+
+@keyframes ready-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 10px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 24px color-mix(in srgb, var(--accent) 85%, transparent);
+  }
+}
+
+/* Tutorial ----------------------------------------------------------------------------------- */
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 16px);
+  transform: translateX(-50%);
+  width: min(62vw, 440px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--glass-solid);
+  box-shadow:
+    0 0 0 1px var(--hairline),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+
+.hint-text {
+  flex: 1;
+  font: 400 13px/1.4 var(--serif);
+  color: var(--cream);
+}
+
+.hint-skip {
+  touch-action: manipulation;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  font: 600 10px/1 var(--serif);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 6px 4px;
+}
+
+.pulse {
+  animation: pulse-ring 1s ease-in-out infinite;
+}
+
+@keyframes pulse-ring {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--gold),
+      0 0 0 rgba(232, 201, 135, 0);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px var(--gold),
+      0 0 20px rgba(232, 201, 135, 0.85);
+  }
+}
+
 /* Sound and debug ---------------------------------------------------------------------------- */
 
 .sound-btn {
@@ -437,5 +693,19 @@ body {
     width: 40px;
     height: 40px;
     align-self: center;
+  }
+
+  .swatch.member {
+    width: 54px;
+    height: 54px;
+  }
+
+  .actions {
+    bottom: calc(var(--safe-bottom) + 96px);
+  }
+
+  .hint {
+    width: min(92vw, 440px);
+    bottom: calc(var(--safe-bottom) + 160px);
   }
 }

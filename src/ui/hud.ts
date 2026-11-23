@@ -1,12 +1,17 @@
-import { ELEMENTS, Element, PAINTABLE, type ElementId } from "../core/elements";
+import { Element, type ElementId } from "../core/elements";
 import type { Aura } from "../game/battle";
+import { PARTY } from "../game/characters";
+import { drawPortrait } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
 import { T } from "./strings";
 
 export interface HudHandlers {
-  onSelect(id: ElementId): void;
+  onSelect(index: number): void;
+  onSkill(): void;
+  onBurst(): void;
   onClear(): void;
   onToggleSound(): void;
+  onSkipTutorial(): void;
 }
 
 export interface BattleView {
@@ -18,6 +23,18 @@ export interface BattleView {
   aura: Aura | null;
 }
 
+export interface ActionView {
+  /** Cooldown left, 0 (ready) to 1 (just used). */
+  skillCooldown: number;
+  skillSeconds: number;
+  skillReady: boolean;
+  /** Energy 0..1. */
+  energy: number;
+  burstReady: boolean;
+}
+
+export type Highlight = "geo" | "skill" | "burst" | null;
+
 /** Simple emblem for each element, drawn in the element's color. */
 const ICONS: Partial<Record<ElementId, string>> = {
   [Element.Fire]:
@@ -27,6 +44,8 @@ const ICONS: Partial<Record<ElementId, string>> = {
   [Element.Stone]:
     '<path d="M12 2.2 19.6 7v10L12 21.8 4.4 17V7z"/><path d="M12 2.2v19.6M4.4 7l15.2 10M19.6 7 4.4 17" class="facet"/>',
 };
+
+const STAR = '<path d="M12 1.5l2.6 7.9L22.5 12l-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z"/>';
 
 const AURA_VAR: Record<Aura, string> = {
   fire: "var(--pyro)",
@@ -76,14 +95,21 @@ function applyTheme(): void {
   style.setProperty("--rose", cssColor(THEME.rose));
 }
 
-/** The palette, the bars, and the start/end panel. Plain DOM, so it is easy to restyle in CSS. */
+/** The party, the ability buttons, the bars, the hint, and the start/end panel. Plain DOM. */
 export class Hud {
   private readonly inkFill: HTMLElement;
   private readonly shrineFill: HTMLElement;
   private readonly enemyFill: HTMLElement;
   private readonly auraDot: HTMLElement;
   private readonly waveLabel: HTMLElement;
-  private readonly buttons = new Map<ElementId, HTMLButtonElement>();
+  private readonly members: HTMLButtonElement[] = [];
+  private readonly clearButton: HTMLButtonElement;
+  private readonly skillButton: HTMLButtonElement;
+  private readonly burstButton: HTMLButtonElement;
+  private readonly skillSecs: HTMLElement;
+  private readonly actions: HTMLElement;
+  private readonly hintBox: HTMLElement;
+  private readonly hintText: HTMLElement;
   private readonly fpsLabel: HTMLElement;
   private readonly soundButton: HTMLButtonElement;
   private readonly panel: HTMLElement;
@@ -91,6 +117,7 @@ export class Hud {
   private readonly panelBody: HTMLElement;
   private readonly panelButton: HTMLButtonElement;
   private onPanelClick: () => void = () => {};
+  private lastAction = "";
 
   constructor(root: HTMLElement, handlers: HudHandlers) {
     applyTheme();
@@ -103,33 +130,51 @@ export class Hud {
     this.shrineFill = shrine.fill;
     shrine.root.append(el("span", "bar-label", T.shrine));
 
+    // Party column: one round portrait per character
     const palette = el("div", "palette");
-    PAINTABLE.forEach((id, index) => {
-      const def = ELEMENTS[id];
-      const button = el("button", "swatch");
+    PARTY.forEach((c, index) => {
+      const button = el("button", "swatch member");
       button.type = "button";
-      button.title = `${def.name} (${index + 1})`;
-      button.setAttribute("aria-label", def.name);
-      button.dataset.element = def.name.toLowerCase();
+      button.setAttribute("aria-label", c.name);
+      button.dataset.element = c.id;
+
+      const canvas = el("canvas", "portrait");
+      canvas.width = 48;
+      canvas.height = 48;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = cssColor(THEME.ui.navy);
+        ctx.fillRect(0, 0, 48, 48);
+        ctx.fillStyle = cssColor(c.tone.deep);
+        ctx.globalAlpha = 0.55;
+        ctx.fillRect(0, 24, 48, 24);
+        ctx.globalAlpha = 1;
+        drawPortrait(ctx, c.id, 0, 2, 48);
+      }
+
+      const badge = el("span", "badge");
+      badge.append(icon(ICONS[c.element] ?? ""));
       button.append(
-        icon(ICONS[id] ?? ""),
+        canvas,
+        badge,
         el("span", "swatch-key", String(index + 1)),
-        el("span", "swatch-name", def.name),
+        el("span", "swatch-name", c.name),
       );
-      button.addEventListener("click", () => handlers.onSelect(id));
-      this.buttons.set(id, button);
+      button.title = `${c.name} (${index + 1}): ${c.perk.text}`;
+      button.addEventListener("click", () => handlers.onSelect(index));
+      this.members.push(button);
       palette.append(button);
     });
-    const clear = el("button", "swatch clear");
-    clear.type = "button";
-    clear.title = "Clear the field (C)";
-    clear.setAttribute("aria-label", T.clear);
-    clear.append(
+    this.clearButton = el("button", "swatch clear");
+    this.clearButton.type = "button";
+    this.clearButton.title = "Clear the field (C)";
+    this.clearButton.setAttribute("aria-label", T.clear);
+    this.clearButton.append(
       icon('<path d="M6 6l12 12M18 6 6 18" class="stroke"/>'),
       el("span", "swatch-name", T.clear),
     );
-    clear.addEventListener("click", () => handlers.onClear());
-    palette.append(clear);
+    this.clearButton.addEventListener("click", () => handlers.onClear());
+    palette.append(this.clearButton);
 
     const top = el("div", "top");
     this.waveLabel = el("div", "wave");
@@ -138,6 +183,38 @@ export class Hud {
     this.auraDot = el("span", "aura-dot");
     this.auraDot.hidden = true;
     top.append(this.waveLabel, enemy.root, this.auraDot);
+
+    // Ability buttons (right thumb): burst above, skill below
+    this.actions = el("div", "actions");
+    this.burstButton = el("button", "ability burst-btn");
+    this.burstButton.type = "button";
+    this.burstButton.title = "Burst (Q)";
+    this.burstButton.setAttribute("aria-label", "Burst");
+    this.burstButton.append(icon(STAR), el("span", "ability-key", "Q"));
+    this.burstButton.addEventListener("click", () => handlers.onBurst());
+
+    this.skillButton = el("button", "ability skill-btn");
+    this.skillButton.type = "button";
+    this.skillButton.title = "Skill (E)";
+    this.skillButton.setAttribute("aria-label", "Skill");
+    this.skillSecs = el("span", "ability-secs");
+    this.skillButton.append(
+      el("span", "cooldown"),
+      icon(ICONS[Element.Fire] ?? ""),
+      this.skillSecs,
+      el("span", "ability-key", "E"),
+    );
+    this.skillButton.addEventListener("click", () => handlers.onSkill());
+    this.actions.append(this.burstButton, this.skillButton);
+
+    // Tutorial hint
+    this.hintBox = el("div", "hint");
+    this.hintText = el("span", "hint-text");
+    const skip = el("button", "hint-skip", T.skipTutorial);
+    skip.type = "button";
+    skip.addEventListener("click", () => handlers.onSkipTutorial());
+    this.hintBox.append(this.hintText, skip);
+    this.hintBox.hidden = true;
 
     this.panel = el("div", "panel");
     this.panelTitle = el("h1", "panel-title");
@@ -156,7 +233,17 @@ export class Hud {
     this.soundButton.title = "Sound (M)";
     this.soundButton.addEventListener("click", () => handlers.onToggleSound());
 
-    root.append(ink.root, shrine.root, palette, top, this.panel, this.fpsLabel, this.soundButton);
+    root.append(
+      ink.root,
+      shrine.root,
+      palette,
+      top,
+      this.actions,
+      this.hintBox,
+      this.panel,
+      this.fpsLabel,
+      this.soundButton,
+    );
   }
 
   setSound(on: boolean): void {
@@ -164,11 +251,17 @@ export class Hud {
     this.soundButton.setAttribute("aria-pressed", String(on));
   }
 
-  setSelected(id: ElementId): void {
-    for (const [buttonId, button] of this.buttons) {
-      button.classList.toggle("selected", buttonId === id);
-      button.setAttribute("aria-pressed", String(buttonId === id));
-    }
+  /** Marks the active party member and colors the ability buttons to match. */
+  setParty(activeIndex: number): void {
+    this.members.forEach((button, i) => {
+      button.classList.toggle("selected", i === activeIndex);
+      button.setAttribute("aria-pressed", String(i === activeIndex));
+    });
+    const c = PARTY[activeIndex]!;
+    this.actions.dataset.element = c.id;
+    // Swap the skill icon to the active element's emblem.
+    const skillIcon = this.skillButton.querySelector(".icon");
+    if (skillIcon) skillIcon.replaceWith(icon(ICONS[c.element] ?? ""));
   }
 
   /** fraction is 0..1. */
@@ -182,6 +275,27 @@ export class Hud {
     if (this.waveLabel.textContent !== view.waveText) this.waveLabel.textContent = view.waveText;
     this.auraDot.hidden = view.aura === null;
     if (view.aura) this.auraDot.style.background = AURA_VAR[view.aura];
+  }
+
+  setActions(view: ActionView): void {
+    const key = `${view.skillCooldown.toFixed(3)}|${view.skillSeconds.toFixed(1)}|${view.skillReady}|${view.energy.toFixed(3)}|${view.burstReady}`;
+    if (key === this.lastAction) return;
+    this.lastAction = key;
+    this.skillButton.style.setProperty("--cd", view.skillCooldown.toFixed(3));
+    this.skillSecs.textContent = view.skillCooldown > 0 ? String(Math.ceil(view.skillSeconds)) : "";
+    this.skillButton.classList.toggle("ready", view.skillReady);
+    this.burstButton.style.setProperty("--en", view.energy.toFixed(3));
+    this.burstButton.classList.toggle("ready", view.burstReady);
+  }
+
+  /** Shows a tutorial hint, or hides it when text is null. */
+  setHint(text: string | null, highlight: Highlight): void {
+    this.hintBox.hidden = text === null;
+    if (text !== null && this.hintText.textContent !== text) this.hintText.textContent = text;
+    const geoIndex = PARTY.findIndex((c) => c.id === "geo");
+    this.members[geoIndex]?.classList.toggle("pulse", highlight === "geo");
+    this.skillButton.classList.toggle("pulse", highlight === "skill");
+    this.burstButton.classList.toggle("pulse", highlight === "burst");
   }
 
   showPanel(title: string, body: string, button: string, onClick: () => void): void {

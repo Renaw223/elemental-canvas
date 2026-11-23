@@ -45,11 +45,11 @@ const ROWS: Record<string, string[]> = {
 export const GLYPH_HEIGHT = 5;
 
 /** Width in pixels of the text (3 per letter plus 1 gap). Unknown characters count as spaces. */
-export function textWidth(text: string): number {
-  return Math.max(0, text.length * 4 - 1);
+export function textWidth(text: string, scale = 1): number {
+  return Math.max(0, text.length * 4 - 1) * scale;
 }
 
-/** Draws text with a one pixel shadow. (x, y) is the top-left corner. */
+/** Draws text with a shadow. (x, y) is the top-left corner. scale makes every pixel bigger. */
 export function drawText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -57,16 +57,19 @@ export function drawText(
   y: number,
   color: string,
   shadow = "#0b0f1a",
+  scale = 1,
 ): void {
   const upper = text.toUpperCase();
-  // Shadow first (shifted by one pixel), then the text on top.
-  for (const offset of [1, 0]) {
-    ctx.fillStyle = offset === 1 ? shadow : color;
+  // Shadow first (shifted by one text pixel), then the text on top.
+  for (const offset of [scale, 0]) {
+    ctx.fillStyle = offset === 0 ? color : shadow;
     for (let i = 0; i < upper.length; i++) {
       const rows = ROWS[upper[i]!] ?? ROWS[" "]!;
       for (let r = 0; r < GLYPH_HEIGHT; r++) {
         for (let c = 0; c < 3; c++) {
-          if (rows[r]![c] === "1") ctx.fillRect(x + i * 4 + c + offset, y + r + offset, 1, 1);
+          if (rows[r]![c] === "1") {
+            ctx.fillRect(x + (i * 4 + c) * scale + offset, y + r * scale + offset, scale, scale);
+          }
         }
       }
     }

@@ -17,7 +17,12 @@ export type Sfx =
   | "projectileBlocked"
   | "waveStart"
   | "victory"
-  | "defeat";
+  | "defeat"
+  | "skill"
+  | "burst"
+  | "switch"
+  | "energyFull"
+  | "hint";
 
 type Wave = OscillatorType;
 
@@ -263,4 +268,23 @@ const SOUNDS: Record<Sfx, (e: AudioEngine) => void> = {
       e.tone({ freq: f, duration: 0.3, type: "triangle", volume: 0.15, delay: i * 0.25 }),
     );
   },
+
+  skill: (e) => {
+    e.tone({ freq: 440, endFreq: 1320, duration: 0.22, type: "triangle", volume: 0.16 });
+    e.noise({ duration: 0.25, filter: "bandpass", freq: 1800, endFreq: 5000, volume: 0.1 });
+    e.tone({ freq: 1760, duration: 0.2, type: "sine", volume: 0.06, delay: 0.1 });
+  },
+  burst: (e) => {
+    e.tone({ freq: 90, endFreq: 45, duration: 0.6, type: "sine", volume: 0.45 });
+    [392, 523, 659, 784, 1047].forEach((f, i) =>
+      e.tone({ freq: f, duration: 0.35, type: "triangle", volume: 0.12, delay: i * 0.06 }),
+    );
+    e.noise({ duration: 0.6, filter: "highpass", freq: 2000, endFreq: 7000, volume: 0.12 });
+  },
+  switch: (e) => e.tone({ freq: 600, endFreq: 900, duration: 0.08, type: "triangle", volume: 0.1 }),
+  energyFull: (e) => {
+    e.tone({ freq: 988, duration: 0.1, type: "sine", volume: 0.12 });
+    e.tone({ freq: 1319, duration: 0.18, type: "sine", volume: 0.12, delay: 0.09 });
+  },
+  hint: (e) => e.tone({ freq: 1047, endFreq: 1319, duration: 0.12, type: "sine", volume: 0.09 }),
 };

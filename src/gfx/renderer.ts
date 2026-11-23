@@ -3,7 +3,7 @@ import type { Grid } from "../core/grid";
 import type { Battle } from "../game/battle";
 import { mix, pack } from "./color";
 import type { Effects } from "./effects";
-import { drawBattle } from "./overlay";
+import { drawBattle, type HeroView } from "./overlay";
 import { THEME } from "./palette";
 import type { Scenery } from "./scenery";
 
@@ -67,7 +67,7 @@ export class Renderer {
         : `translate(${(x * scale).toFixed(1)}px, ${(y * scale).toFixed(1)}px)`;
   }
 
-  draw(grid: Grid, battle?: Battle, effects?: Effects): void {
+  draw(grid: Grid, battle?: Battle, effects?: Effects, hero?: HeroView): void {
     const { cells, life } = grid;
     const { pixels, c, width, height } = this;
     const bg = this.scenery?.background;
@@ -130,7 +130,7 @@ export class Renderer {
       }
     }
     this.ctx.putImageData(this.image, 0, 0);
-    if (battle) drawBattle(this.ctx, battle, this.frame);
+    if (battle) drawBattle(this.ctx, battle, this.frame, hero);
     effects?.draw(this.ctx);
   }
 }

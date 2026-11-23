@@ -1,8 +1,11 @@
 import { CONFIG } from "../config";
 import { Rng } from "../core/rng";
 import type { ReactionEvent } from "../core/simulation";
+import type { AbilityEvent } from "../game/abilities";
 import type { Battle, BattleEvent, Aura } from "../game/battle";
+import type { Character, CharacterId } from "../game/characters";
 import { drawText, textWidth } from "./font";
+import { drawPortrait } from "./heroes";
 import { THEME, cssColor } from "./palette";
 
 /** Colors come from the shared palette (see docs/effects.md). */
@@ -20,6 +23,16 @@ const COLOR = {
   white: cssColor(THEME.white),
   gold: cssColor(THEME.ui.gold),
 } as const;
+
+/** Main and highlight color of each character's element. */
+const TONE_COLORS: Record<CharacterId, readonly [string, string]> = {
+  pyro: [COLOR.fire, COLOR.fireHi],
+  hydro: [COLOR.water, COLOR.waterHi],
+  geo: [COLOR.stone, COLOR.stoneHi],
+  electro: [COLOR.electro, COLOR.electroHi],
+};
+
+const CUT_IN_STEPS = 54;
 
 const PALETTE: string[] = Object.values(COLOR);
 const idx = (c: string): number => PALETTE.indexOf(c);
@@ -79,6 +92,8 @@ export class Effects {
   private pendingColor: string = COLOR.white;
   private damageCooldown = 0;
   private readonly reduced: boolean;
+  private cutIn: { character: Character; age: number } | null = null;
+  private castSteps = 0;
 
   constructor() {
     this.reduced =
@@ -110,6 +125,42 @@ export class Effects {
         this.addShake(CONFIG.effects.maxShake);
         this.addFlash(COLOR.white, 0.4);
         this.addHitStop(CONFIG.effects.hitStopSteps.overblast);
+        break;
+    }
+  }
+
+  /** True for a moment after a skill or burst, so the hero shows the casting pose. */
+  get casting(): boolean {
+    return this.castSteps > 0;
+  }
+
+  /** True while the burst cut-in is on screen. */
+  get cutInActive(): boolean {
+    return this.cutIn !== null;
+  }
+
+  handleAbility(e: AbilityEvent, battle: Battle): void {
+    const [main, hi] = TONE_COLORS[e.character.id];
+    switch (e.kind) {
+      case "skill":
+        this.castSteps = 24;
+        this.burst(e.x, e.y, 22, [main, hi, COLOR.white], 1.1, 28, 0);
+        this.addText(e.character.skillName, e.x, Math.max(6, e.y - 18), hi, 60);
+        this.addShake(1);
+        break;
+      case "burst":
+        this.castSteps = 36;
+        if (!this.reduced) this.cutIn = { character: e.character, age: 0 };
+        this.ring(e.x, e.y, 30, main);
+        this.burst(e.x, e.y, 50, [main, hi, COLOR.white], 1.8, 40, 0);
+        // The cut-in shows the name. With reduced motion there is no cut-in, so show it as text.
+        if (this.reduced) this.addText(e.character.burstName, e.x, Math.max(6, e.y - 22), hi, 70);
+        this.addShake(CONFIG.effects.maxShake);
+        this.addFlash(hi, 0.3);
+        this.addHitStop(6);
+        break;
+      case "switch":
+        this.burst(battle.shrine.x + 18, battle.groundY - 14, 10, [main, hi], 0.5, 18, -0.01);
         break;
     }
   }
@@ -305,6 +356,8 @@ export class Effects {
     this.shake *= 0.9;
     if (this.shake < 0.05) this.shake = 0;
     this.flash *= 0.85;
+    if (this.castSteps > 0) this.castSteps--;
+    if (this.cutIn && ++this.cutIn.age >= CUT_IN_STEPS) this.cutIn = null;
 
     this.flushDamage(battle);
   }
@@ -363,5 +416,49 @@ export class Effects {
       ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       ctx.globalAlpha = 1;
     }
+
+    if (this.cutIn) this.drawCutIn(ctx, this.cutIn.character, this.cutIn.age);
+  }
+
+  /**
+   * The burst cut-in: the screen dims, a band of the element's color sweeps across, and the
+   * character's portrait slides in with the name of the burst.
+   */
+  private drawCutIn(ctx: CanvasRenderingContext2D, character: Character, age: number): void {
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+    const [main, hi] = TONE_COLORS[character.id];
+    const inT = Math.min(1, age / 10);
+    const outT = Math.max(0, (age - (CUT_IN_STEPS - 12)) / 12);
+    const strength = Math.min(inT, 1 - outT);
+    const ease = 1 - (1 - inT) ** 3;
+
+    ctx.globalAlpha = 0.55 * strength;
+    ctx.fillStyle = "#070a14";
+    ctx.fillRect(0, 0, w, h);
+
+    // Band, wiping in from the left
+    const bandTop = 34;
+    const bandH = 40;
+    ctx.globalAlpha = 0.85 * strength;
+    ctx.fillStyle = main;
+    ctx.fillRect(0, bandTop, Math.round(w * ease), bandH);
+    ctx.globalAlpha = strength;
+    ctx.fillStyle = hi;
+    ctx.fillRect(0, bandTop, Math.round(w * ease), 1);
+    ctx.fillRect(0, bandTop + bandH - 1, Math.round(w * ease), 1);
+
+    // Portrait slides in from the left, then drifts out to the right
+    const size = 56;
+    const px = Math.round(-size + (28 + size) * ease + outT * 40);
+    ctx.globalAlpha = strength;
+    drawPortrait(ctx, character.id, px, bandTop + bandH - size + 6, size);
+
+    // Name of the burst
+    const name = character.burstName.toUpperCase();
+    const tx = Math.round(98 + (1 - ease) * 30 + outT * 30);
+    drawText(ctx, name, tx, bandTop + 12, "#ffffff", "#14121f", 2);
+    drawText(ctx, character.name.toUpperCase(), tx, bandTop + 26, hi, "#14121f");
+    ctx.globalAlpha = 1;
   }
 }

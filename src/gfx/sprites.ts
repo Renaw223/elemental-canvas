@@ -6,11 +6,18 @@ import { THEME } from "./palette";
  * stays easy to tweak in code. Each sprite is baked once into a small canvas and reused.
  */
 
-type Draw = (rect: (color: string, x: number, y: number, w: number, h: number) => void) => void;
+export type Draw = (
+  rect: (color: string, x: number, y: number, w: number, h: number) => void,
+) => void;
 
 const PAD = 1; // room for the outline
 
-function bake(width: number, height: number, outline: string, draw: Draw): HTMLCanvasElement {
+export function bake(
+  width: number,
+  height: number,
+  outline: string,
+  draw: Draw,
+): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = width + PAD * 2;
   canvas.height = height + PAD * 2;

@@ -274,6 +274,33 @@ export class Battle {
     });
   }
 
+  /**
+   * A direct hit from a skill or burst. It reacts with the enemy's aura exactly like painted cells
+   * do: a different element in a pair multiplies the damage and uses up the aura.
+   */
+  strikeEnemy(aura: Aura, amount: number): void {
+    if (this.phase !== "fighting") return;
+    let damage = amount;
+    let reaction: string | undefined;
+    const current = this.enemy.aura;
+    const key = current && current !== aura ? pairKey(current, aura) : null;
+    if (key) {
+      damage *= CONFIG.battle.reactionMultiplier[key];
+      reaction = REACTION_NAMES[key];
+      this.enemy.aura = null;
+    } else {
+      this.enemy.aura = aura;
+      this.enemy.auraSteps = Math.round(CONFIG.battle.auraSec * STEPS_PER_SECOND);
+    }
+    this.damageEnemy(damage, aura, reaction);
+  }
+
+  /** Mends the shrine, never above full health. */
+  healShrine(amount: number): void {
+    if (this.phase === "lost") return;
+    this.baseHp = Math.min(CONFIG.base.hp, this.baseHp + amount);
+  }
+
   // Projectiles --------------------------------------------------------------------------------
 
   private fire(): void {

@@ -82,6 +82,19 @@ export const CONFIG = {
     attackIntervalFactorPerWave: 0.93,
   },
 
+  party: {
+    energyMax: 100,
+    /** Energy needed for a burst. */
+    burstCost: 60,
+    energyPerReaction: 6,
+    /** Energy gained for each point of damage dealt to the enemy. */
+    energyPerDamage: 0.12,
+    energyPerSkill: 10,
+    /** Seconds before another burst can start after one. */
+    burstLockoutSec: 3,
+    skillCooldownSec: { pyro: 6, hydro: 7, geo: 10, electro: 7 },
+  },
+
   effects: {
     maxParticles: 300,
     /** Max screen shake in cells. */

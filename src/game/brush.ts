@@ -1,5 +1,5 @@
 import { CONFIG } from "../config";
-import { Element, type ElementId } from "../core/elements";
+import { ELEMENTS, Element, type ElementId } from "../core/elements";
 import type { Grid } from "../core/grid";
 import type { Rng } from "../core/rng";
 import type { Ink } from "./ink";
@@ -21,6 +21,15 @@ export function inkCost(id: ElementId): number {
   }
 }
 
+/** What a character changes about the brush. */
+export interface BrushPerk {
+  radius: number;
+  inkScale: number;
+  lifeScale: number;
+}
+
+const NO_PERK: BrushPerk = { radius: 0, inkScale: 1, lifeScale: 1 };
+
 /**
  * Paints a round, slightly sprayed stroke along the line from (x0, y0) to (x1, y1).
  * Only empty cells are painted, so a stroke never erases or overwrites anything.
@@ -35,9 +44,13 @@ export function paintStroke(
   x1: number,
   y1: number,
   ink: Ink,
+  perk: BrushPerk = NO_PERK,
 ): number {
-  const r = CONFIG.brush.radius;
-  const cost = inkCost(element);
+  const r = CONFIG.brush.radius + perk.radius;
+  const cost = inkCost(element) * perk.inkScale;
+  // Aging cells (fire, electro) last longer with a perk. Permanent ones keep a life of 0.
+  const baseLife = ELEMENTS[element].lifetime;
+  const life = Math.min(255, Math.round(baseLife * perk.lifeScale));
   let placed = 0;
   let outOfInk = false;
 
@@ -54,7 +67,7 @@ export function paintStroke(
           outOfInk = true;
           return;
         }
-        grid.set(x, y, element);
+        grid.set(x, y, element, life);
         placed++;
       }
     }

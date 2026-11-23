@@ -1,6 +1,8 @@
 import { CONFIG } from "../config";
 import { ELEMENTS, Element } from "../core/elements";
 import type { Aura, Battle } from "../game/battle";
+import type { CharacterId } from "../game/characters";
+import { heroSprite } from "./heroes";
 import { cssColor, THEME } from "./palette";
 import { enemySprite, shrineSprite } from "./sprites";
 
@@ -19,10 +21,34 @@ const ROSE_DEEP = cssColor(THEME.roseDeep);
 const GOLD = cssColor(THEME.ui.gold);
 
 /** Draws the shrine, the enemy, and the shots on top of the grid. `tick` drives small idle motion. */
-export function drawBattle(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
+export function drawBattle(
+  ctx: CanvasRenderingContext2D,
+  battle: Battle,
+  tick: number,
+  hero?: HeroView,
+): void {
   drawShrine(ctx, battle, tick);
+  if (hero) drawHero(ctx, battle, tick, hero);
   drawEnemy(ctx, battle, tick);
   drawProjectiles(ctx, battle, tick);
+}
+
+/** The active party member standing beside the shrine. */
+export interface HeroView {
+  id: CharacterId;
+  /** Show the casting pose. */
+  casting: boolean;
+}
+
+function drawHero(
+  ctx: CanvasRenderingContext2D,
+  battle: Battle,
+  tick: number,
+  hero: HeroView,
+): void {
+  const sprite = heroSprite(hero.id, hero.casting, (tick >> 5) & 1 ? 1 : 0);
+  const x = battle.shrine.x + battle.shrine.w + 4;
+  ctx.drawImage(sprite, x - 1, battle.groundY - 22 - 1);
 }
 
 function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {

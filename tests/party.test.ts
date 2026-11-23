@@ -1,0 +1,249 @@
+import { describe, expect, it } from "vitest";
+import { CONFIG } from "../src/config";
+import { Element } from "../src/core/elements";
+import { Grid } from "../src/core/grid";
+import { Rng } from "../src/core/rng";
+import { Abilities } from "../src/game/abilities";
+import { Battle } from "../src/game/battle";
+import { paintStroke } from "../src/game/brush";
+import { PARTY } from "../src/game/characters";
+import { Ink } from "../src/game/ink";
+import { Tutorial } from "../src/game/tutorial";
+
+function setup(start = true) {
+  const grid = new Grid(CONFIG.grid.width, CONFIG.grid.height);
+  const battle = new Battle(grid, 3);
+  if (start) battle.start();
+  const abilities = new Abilities(grid, battle, 4);
+  return { grid, battle, abilities };
+}
+
+function selectById(abilities: Abilities, id: string): void {
+  abilities.select(PARTY.findIndex((c) => c.id === id));
+}
+
+function run(abilities: Abilities, steps: number): void {
+  for (let i = 0; i < steps; i++) abilities.update();
+}
+
+describe("Party", () => {
+  it("has one character per paintable element, in the palette order", () => {
+    expect(PARTY.map((c) => c.id)).toEqual(["pyro", "hydro", "geo", "electro"]);
+    expect(PARTY.map((c) => c.element)).toEqual([
+      Element.Fire,
+      Element.Water,
+      Element.Stone,
+      Element.Electro,
+    ]);
+  });
+
+  it("switches the active character and ignores bad indexes", () => {
+    const { abilities } = setup();
+    abilities.select(2);
+    expect(abilities.active.id).toBe("geo");
+    abilities.select(9);
+    expect(abilities.active.id).toBe("geo");
+    expect(abilities.drainEvents().map((e) => e.kind)).toEqual(["switch"]);
+  });
+});
+
+describe("Skills", () => {
+  it("Pyro scorches the enemy, puts an aura on it, and goes on cooldown", () => {
+    const { battle, abilities } = setup();
+    expect(abilities.useSkill()).toBe(true);
+    expect(battle.enemy.hp).toBeLessThan(battle.enemy.maxHp);
+    expect(battle.enemy.aura).toBe("fire");
+    expect(abilities.skillReady).toBe(false);
+    expect(abilities.useSkill()).toBe(false);
+    run(abilities, CONFIG.party.skillCooldownSec.pyro * CONFIG.loop.simHz);
+    expect(abilities.skillReady).toBe(true);
+  });
+
+  it("each character has its own cooldown", () => {
+    const { abilities } = setup();
+    abilities.useSkill();
+    selectById(abilities, "hydro");
+    expect(abilities.skillReady).toBe(true);
+  });
+
+  it("Geo raises a stone pillar between the shrine and the enemy", () => {
+    const { grid, battle, abilities } = setup();
+    selectById(abilities, "geo");
+    const floor = grid.count(Element.Stone);
+    abilities.useSkill();
+    expect(grid.count(Element.Stone)).toBeGreaterThan(floor + 50);
+    const x = battle.shrine.x + battle.shrine.w + 21;
+    expect(grid.get(x, battle.groundY - 5)).toBe(Element.Stone);
+  });
+
+  it("Hydro soaks the enemy, then Pyro reacts with it for extra damage", () => {
+    const { battle, abilities } = setup();
+    selectById(abilities, "hydro");
+    abilities.useSkill();
+    expect(battle.enemy.aura).toBe("water");
+    const before = battle.enemy.hp;
+    selectById(abilities, "pyro");
+    abilities.useSkill();
+    // Plain Pyro strike is 24; Steam Surge multiplies it.
+    expect(before - battle.enemy.hp).toBeGreaterThan(24 * 1.4);
+    expect(battle.enemy.aura).toBeNull();
+  });
+
+  it("Electro calls a bolt that strikes the enemy", () => {
+    const { grid, battle, abilities } = setup();
+    selectById(abilities, "electro");
+    abilities.useSkill();
+    expect(grid.count(Element.Electro)).toBeGreaterThan(10);
+    expect(battle.enemy.aura).toBe("electro");
+  });
+
+  it("cannot be used before the fight starts", () => {
+    const { abilities } = setup(false);
+    expect(abilities.useSkill()).toBe(false);
+  });
+});
+
+describe("Energy and bursts", () => {
+  it("is charged by reactions, damage, and skills, never above the maximum", () => {
+    const { abilities } = setup();
+    abilities.observe([{ kind: "overblast", x: 0, y: 0, size: 4 }], []);
+    expect(abilities.energy).toBe(CONFIG.party.energyPerReaction);
+    abilities.observe([], [{ kind: "damage", amount: 50, x: 0, y: 0, aura: null }]);
+    expect(abilities.energy).toBeCloseTo(
+      CONFIG.party.energyPerReaction + 50 * CONFIG.party.energyPerDamage,
+    );
+    abilities.addEnergy(1000);
+    expect(abilities.energy).toBe(CONFIG.party.energyMax);
+  });
+
+  it("needs enough energy, spends it, and has a short lockout", () => {
+    const { abilities } = setup();
+    expect(abilities.useBurst()).toBe(false);
+    abilities.addEnergy(CONFIG.party.energyMax);
+    expect(abilities.burstReady).toBe(true);
+    expect(abilities.useBurst()).toBe(true);
+    expect(abilities.energy).toBe(CONFIG.party.energyMax - CONFIG.party.burstCost);
+    abilities.addEnergy(CONFIG.party.energyMax);
+    expect(abilities.useBurst()).toBe(false);
+    run(abilities, CONFIG.party.burstLockoutSec * CONFIG.loop.simHz);
+    expect(abilities.useBurst()).toBe(true);
+  });
+
+  it("Pyro burst hits hard", () => {
+    const { battle, abilities } = setup();
+    abilities.addEnergy(100);
+    abilities.useBurst();
+    expect(battle.enemy.maxHp - battle.enemy.hp).toBeGreaterThanOrEqual(60);
+  });
+
+  it("Geo burst builds a dome and mends the shrine without going above full health", () => {
+    const { grid, battle, abilities } = setup();
+    selectById(abilities, "geo");
+    battle.baseHp = 50;
+    const stone = grid.count(Element.Stone);
+    abilities.addEnergy(100);
+    abilities.useBurst();
+    expect(battle.baseHp).toBe(70);
+    expect(grid.count(Element.Stone)).toBeGreaterThan(stone + 30);
+    battle.baseHp = 95;
+    battle.healShrine(20);
+    expect(battle.baseHp).toBe(CONFIG.base.hp);
+  });
+
+  it("Hydro burst rains over time and keeps soaking the enemy", () => {
+    const { grid, abilities, battle } = setup();
+    selectById(abilities, "hydro");
+    abilities.addEnergy(100);
+    abilities.useBurst();
+    run(abilities, 60);
+    expect(grid.count(Element.Water)).toBeGreaterThan(50);
+    expect(battle.enemy.aura).toBe("water");
+  });
+
+  it("Electro burst strikes several times, then stops", () => {
+    const { battle, abilities } = setup();
+    selectById(abilities, "electro");
+    abilities.addEnergy(100);
+    abilities.useBurst();
+    run(abilities, 200);
+    const total = battle.enemy.maxHp - battle.enemy.hp;
+    expect(total).toBeGreaterThanOrEqual(14 * 5);
+    const after = battle.enemy.hp;
+    run(abilities, 200);
+    expect(battle.enemy.hp).toBe(after);
+  });
+
+  it("starts over on reset", () => {
+    const { abilities } = setup();
+    abilities.useSkill();
+    abilities.addEnergy(100);
+    abilities.reset();
+    expect(abilities.energy).toBe(0);
+    expect(abilities.skillReady).toBe(true);
+  });
+});
+
+describe("Brush perks", () => {
+  it("Hydro's wider brush paints more per stroke", () => {
+    const paint = (radius: number) => {
+      const grid = new Grid(80, 40);
+      return paintStroke(grid, new Rng(1), Element.Water, 5, 20, 60, 20, new Ink(1000, 0), {
+        radius,
+        inkScale: 1,
+        lifeScale: 1,
+      });
+    };
+    expect(paint(1)).toBeGreaterThan(paint(0));
+  });
+
+  it("Geo walls cost less ink", () => {
+    const spend = (inkScale: number) => {
+      const ink = new Ink(1000, 0);
+      paintStroke(new Grid(80, 40), new Rng(1), Element.Stone, 5, 20, 60, 20, ink, {
+        radius: 0,
+        inkScale,
+        lifeScale: 1,
+      });
+      return 1000 - ink.value;
+    };
+    expect(spend(0.7)).toBeLessThan(spend(1));
+  });
+
+  it("longer life keeps flames burning longer", () => {
+    const grid = new Grid(40, 40);
+    paintStroke(grid, new Rng(1), Element.Fire, 20, 20, 20, 20, new Ink(), {
+      radius: 0,
+      inkScale: 1,
+      lifeScale: 1.3,
+    });
+    expect(grid.life[grid.index(20, 20)]).toBe(Math.round(CONFIG.sim.lifetime.fire * 1.3));
+  });
+});
+
+describe("Tutorial", () => {
+  it("walks through wall, reaction, skill, burst in order", () => {
+    const t = new Tutorial();
+    expect(t.hint).toMatchObject({ step: "wall", highlight: "geo" });
+    t.onSkill(); // out of order: ignored
+    expect(t.step).toBe("wall");
+    expect(t.onPaint(Element.Fire, 100)).toBe(false);
+    expect(t.onPaint(Element.Stone, 20)).toBe(false);
+    expect(t.onPaint(Element.Stone, 25)).toBe(true);
+    expect(t.step).toBe("react");
+    expect(t.onReaction()).toBe(true);
+    expect(t.hint?.highlight).toBe("skill");
+    expect(t.onSkill()).toBe(true);
+    expect(t.hint?.highlight).toBe("burst");
+    expect(t.onBurst()).toBe(true);
+    expect(t.active).toBe(false);
+    expect(t.hint).toBeNull();
+  });
+
+  it("can start finished or be skipped", () => {
+    expect(new Tutorial(true).active).toBe(false);
+    const t = new Tutorial();
+    t.skip();
+    expect(t.active).toBe(false);
+    expect(t.onReaction()).toBe(false);
+  });
+});

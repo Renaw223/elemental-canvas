@@ -2,8 +2,8 @@
 export const T = {
   title: "Elemental Canvas",
   intro:
-    "Paint Pyro, Hydro, Electro, and Geo. Mix them to trigger reactions and hurt the enemy, " +
-    "and build walls to stop its shots. Protect the shrine!",
+    "Paint with Ember, Marin, Terra, and Volt. Mix their elements to trigger reactions, use " +
+    "skills and bursts, and build walls to stop the enemy's shots. Protect the shrine!",
   start: "Start",
   wonTitle: "Victory!",
   wonBody: (waves: number) => `The shrine still stands. All ${waves} waves cleared.`,
@@ -15,6 +15,11 @@ export const T = {
   waveIncoming: (wave: number) => `Wave ${wave} incoming`,
   shrine: "Shrine",
   clear: "Clear",
+  skipTutorial: "Skip",
+  hintWall: "Choose Terra (3) and paint a wall to block the enemy's shots.",
+  hintReact: "Paint Hydro, then Pyro, on the enemy to trigger a reaction.",
+  hintSkill: "Tap the Skill button (E) for a special move.",
+  hintBurst: "Reactions charge the ring. When it is full, tap Burst (Q).",
   soundOn: "Sound on",
   soundOff: "Sound off",
 } as const;
