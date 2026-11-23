@@ -1,0 +1,93 @@
+# Elemental Canvas
+
+A pixel-simulation fantasy battle for desktop and mobile browsers. You paint elements onto the
+battlefield, the pixels react to each other (elemental reactions in an anime-fantasy style), and
+you defend your shrine by drawing walls.
+
+Status: project setup and design docs only. The game code comes next; `src/main.ts` is a boot screen.
+
+## Design docs
+
+| Doc                                        | Contents                                                |
+| ------------------------------------------ | ------------------------------------------------------- |
+| [docs/effects.md](docs/effects.md)         | Reactions, particles, damage numbers, screen feel       |
+| [docs/audio-brief.md](docs/audio-brief.md) | Music direction, prompts, technical spec, sound effects |
+| [ASSETS.md](ASSETS.md)                     | Log of every asset, its license, and generative use     |
+
+## Quick start
+
+Requirements: [Node.js](https://nodejs.org) 20 or newer (`.nvmrc` pins 24) and
+[VS Code](https://code.visualstudio.com).
+
+```bash
+npm install        # once, downloads the dev tools
+npm run dev        # http://localhost:5173 (also reachable from a phone on the same Wi-Fi)
+```
+
+Open the folder in VS Code and accept the "install recommended extensions" prompt
+(Prettier, Vitest Explorer, EditorConfig, GitHub Actions). Format-on-save is already on.
+
+## Scripts
+
+| Command             | What it does                                            |
+| ------------------- | ------------------------------------------------------- |
+| `npm run dev`       | Dev server with hot reload                              |
+| `npm test`          | Runs the unit tests once (`npm run test:watch` to loop) |
+| `npm run typecheck` | TypeScript strict check                                 |
+| `npm run format`    | Formats every file with Prettier                        |
+| `npm run check`     | Typecheck + format check + tests (what CI runs)         |
+| `npm run build`     | Production build into `dist/`                           |
+| `npm run package`   | Build + `elemental-canvas-itch.zip` for itch.io         |
+| `npm run preview`   | Serves the production build locally                     |
+
+## Configuration
+
+Every game tunable lives in [`src/config.ts`](src/config.ts): language, grid size, brush, ink costs,
+enemy HP and attack speed, debug flags. It contains data only, so balancing never touches game code.
+
+## Project layout
+
+```
+src/
+  config.ts     all tunable numbers
+  main.ts       entry point
+  style.css     page and canvas layout
+docs/           design docs (effects, audio brief)
+tests/          Vitest unit tests
+scripts/        zip-dist.mjs (itch.io packaging, no dependencies)
+.vscode/        editor settings, tasks (Ctrl+Shift+B), browser debugging (F5)
+.github/        CI and optional GitHub Pages deploy
+```
+
+## Publishing
+
+### 1. Push to GitHub
+
+```bash
+git add .
+git commit -m "Initial project setup"
+gh repo create elemental-canvas --public --source=. --push
+```
+
+(or create an empty repo on github.com and follow its "push an existing repository" steps).
+Every push to `main` runs CI: typecheck, format check, tests, build, and a downloadable
+`elemental-canvas-itch` artifact.
+
+### 2. Play link via GitHub Pages (optional)
+
+Repository Settings > Pages > Source: **GitHub Actions**. After the next push the game is live at
+`https://<your-user>.github.io/elemental-canvas/`. Handy when an assignment asks for a link.
+
+### 3. itch.io
+
+1. `npm run package` (or download the CI artifact).
+2. On itch.io create a project, **Kind of project: HTML**, upload `elemental-canvas-itch.zip`,
+   tick **This file will be played in the browser**.
+3. Embed options: viewport 960 x 540, tick **Mobile friendly**, enable the fullscreen button.
+4. Test on a real phone before publishing (iOS has no fullscreen API; itch.io falls back to a
+   maximised window).
+
+## License
+
+Not chosen yet. Without a license file the code is "all rights reserved" by default.
+Add one (for example MIT) if you want others to reuse it.

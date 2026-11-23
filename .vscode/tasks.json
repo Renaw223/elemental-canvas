@@ -1,0 +1,38 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dev server",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "VITE",
+          "endsPattern": "Local:"
+        }
+      },
+      "group": "build"
+    },
+    {
+      "label": "test",
+      "type": "npm",
+      "script": "test",
+      "group": { "kind": "test", "isDefault": true }
+    },
+    {
+      "label": "check (types + format + tests)",
+      "type": "npm",
+      "script": "check"
+    },
+    {
+      "label": "package for itch.io",
+      "type": "npm",
+      "script": "package",
+      "group": "build"
+    }
+  ]
+}

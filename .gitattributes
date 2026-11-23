@@ -1,0 +1,11 @@
+# Keep line endings identical on Windows, macOS, and the GitHub CI runner.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gif binary
+*.webp binary
+*.ogg binary
+*.mp3 binary
+*.wav binary
+*.zip binary

@@ -1,0 +1,37 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b0f1a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+  /* Stop the browser from scrolling or zooming while a finger paints. */
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#app {
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+#game {
+  /* Largest 16:9 box that fits the window. The canvas keeps its tiny pixel size
+     and the browser scales it up without smoothing. */
+  width: min(100vw, calc(100vh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  touch-action: none;
+}
