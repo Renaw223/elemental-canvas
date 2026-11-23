@@ -1,0 +1,202 @@
+{
+  "sfx": {
+    "tap": {
+      "files": ["tap_1.mp3", "tap_2.mp3"],
+      "gain": 0.7,
+      "prompt": "A soft wooden UI click with a tiny bright chime",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [2.535, 0.397],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "switch": {
+      "files": ["switch_1.mp3", "switch_2.mp3"],
+      "gain": 0.7,
+      "prompt": "A quick airy swish with a rising glassy sparkle, character swap",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.491, 0.393],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "hint": {
+      "files": ["hint_1.mp3"],
+      "gain": 0.7,
+      "prompt": "Two gentle ascending chime notes, a friendly tutorial prompt",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.397],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "paintFire": {
+      "files": ["paintFire_1.mp3", "paintFire_2.mp3", "paintFire_3.mp3"],
+      "gain": 0.5,
+      "prompt": "A small soft fire crackle with a few glowing sparks, short",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.465, 0.607, 0.892],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "paintWater": {
+      "files": ["paintWater_1.mp3", "paintWater_2.mp3", "paintWater_3.mp3"],
+      "gain": 0.5,
+      "prompt": "A small bubbly water blip with a gentle splash, short and bright",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.51, 0.885, 2.387],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "paintElectro": {
+      "files": ["paintElectro_1.mp3", "paintElectro_2.mp3", "paintElectro_3.mp3"],
+      "gain": 0.45,
+      "prompt": "A thin crackling electric zap with a tiny sparkle, very short",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.449, 0.638, 0.576],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "paintStone": {
+      "files": ["paintStone_1.mp3"],
+      "gain": 0.6,
+      "prompt": "A dull stone tap with a faint crystal ring, short",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [2.93],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "outOfInk": {
+      "files": ["outOfInk_1.mp3"],
+      "gain": 1,
+      "prompt": "A muted two-note descending fizzle, a resource running empty",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.746],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "steamBurst": {
+      "files": ["steamBurst_1.mp3", "steamBurst_2.mp3"],
+      "gain": 1,
+      "prompt": "A hissing steam burst with a glassy chime on top, magical vapor release",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.384, 0.385],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "chainShock": {
+      "files": ["chainShock_1.mp3", "chainShock_2.mp3"],
+      "gain": 1,
+      "prompt": "Electric lightning arcing through water with a bright crackle and a shimmering tail",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.777, 1.635],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "overblast": {
+      "files": ["overblast_1.mp3", "overblast_2.mp3"],
+      "gain": 1,
+      "prompt": "A deep magical explosion with a rising crystal shimmer and a short echoing tail",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.593, 0.489],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "enemyHit": {
+      "files": ["enemyHit_1.mp3", "enemyHit_2.mp3"],
+      "gain": 0.6,
+      "prompt": "A short punchy magical impact hit with a bright accent",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [1.158, 0.422],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "enemyDefeated": {
+      "files": ["enemyDefeated_1.mp3"],
+      "gain": 1,
+      "prompt": "A shadow creature dissolving into sparkles, rising glittering arpeggio and a soft pop",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.608],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "shrineHit": {
+      "files": ["shrineHit_1.mp3", "shrineHit_2.mp3"],
+      "gain": 1,
+      "prompt": "A dull stone shrine cracking under a heavy hit, low rumble, short",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.396, 0.442],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "projectileFired": {
+      "files": ["projectileFired_1.mp3", "projectileFired_2.mp3"],
+      "gain": 0.6,
+      "prompt": "A dark energy shard launched, a short descending whoosh with a hollow tone",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.443, 0.409],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "projectileBlocked": {
+      "files": ["projectileBlocked_1.mp3", "projectileBlocked_2.mp3"],
+      "gain": 0.7,
+      "prompt": "A magic shard shattering against a stone wall, crunchy and bright",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.516, 0.874],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "waveStart": {
+      "files": ["waveStart_1.mp3"],
+      "gain": 1,
+      "prompt": "A rising warm horn-like swell with a soft bell, a new wave approaches",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.401],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "skill": {
+      "files": ["skill_1.mp3", "skill_2.mp3"],
+      "gain": 1,
+      "prompt": "A quick magical skill cast, rising whoosh with a bright sparkling burst",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.444, 0.392],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "burst": {
+      "files": ["burst_1.mp3", "burst_2.mp3"],
+      "gain": 1,
+      "prompt": "A powerful ultimate magic activation, deep boom, rising choir-like shimmer and a bright release",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.625, 0.8],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "energyFull": {
+      "files": ["energyFull_1.mp3"],
+      "gain": 1,
+      "prompt": "A bright two-note ready chime with a glowing sparkle, power is full",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [1.366],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "victory": {
+      "files": ["victory_1.mp3"],
+      "gain": 0.8,
+      "prompt": "A short triumphant fantasy fanfare with harp glissando and bells, resolving warmly",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [0.396],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    },
+    "defeat": {
+      "files": ["defeat_1.mp3"],
+      "gain": 0.8,
+      "prompt": "A soft sad falling phrase with a quiet pad and a fading chime, unresolved",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [2.719],
+      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+    }
+  }
+}

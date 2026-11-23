@@ -6,12 +6,20 @@
 
 export interface SampleEntry {
   files: string[];
-  /** Volume trim for this sound. 1 is unchanged. */
+  /** Volume trim for the whole sound. 1 is unchanged. */
   gain?: number;
+  /** Volume trim for each file (same order as files), used to even out takes. */
+  gains?: number[];
 }
 
 export interface SampleManifest {
   sfx: Record<string, SampleEntry>;
+}
+
+const SAFE_FILE = /^[\w.-]+\.(mp3|ogg|wav)$/i;
+
+function positive(n: unknown): number {
+  return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 1;
 }
 
 /** Reads a manifest defensively. Anything unexpected is dropped instead of throwing. */
@@ -22,14 +30,18 @@ export function parseManifest(json: unknown): SampleManifest {
   if (typeof sfx !== "object" || sfx === null) return out;
   for (const [name, raw] of Object.entries(sfx)) {
     if (typeof raw !== "object" || raw === null) continue;
-    const files = (raw as { files?: unknown }).files;
+    const { files, gain, gains } = raw as { files?: unknown; gain?: unknown; gains?: unknown };
     if (!Array.isArray(files)) continue;
-    const clean = files.filter(
-      (f): f is string => typeof f === "string" && /^[\w.-]+\.(mp3|ogg|wav)$/i.test(f),
-    );
-    if (clean.length === 0) continue;
-    const gain = (raw as { gain?: unknown }).gain;
-    out.sfx[name] = { files: clean, gain: typeof gain === "number" && gain > 0 ? gain : 1 };
+
+    const keptFiles: string[] = [];
+    const keptGains: number[] = [];
+    files.forEach((f, i) => {
+      if (typeof f !== "string" || !SAFE_FILE.test(f)) return;
+      keptFiles.push(f);
+      keptGains.push(Array.isArray(gains) ? positive(gains[i]) : 1);
+    });
+    if (keptFiles.length === 0) continue;
+    out.sfx[name] = { files: keptFiles, gain: positive(gain), gains: keptGains };
   }
   return out;
 }
@@ -42,17 +54,17 @@ export function pickFile(
 ): { file: string; gain: number } | null {
   const entry = manifest.sfx[name];
   if (!entry || entry.files.length === 0) return null;
-  const file = entry.files[Math.min(entry.files.length - 1, Math.floor(r * entry.files.length))]!;
-  return { file, gain: entry.gain ?? 1 };
+  const i = Math.min(entry.files.length - 1, Math.floor(r * entry.files.length));
+  return { file: entry.files[i]!, gain: (entry.gain ?? 1) * (entry.gains?.[i] ?? 1) };
 }
 
-interface Loaded {
-  buffers: AudioBuffer[];
+interface Take {
+  buffer: AudioBuffer;
   gain: number;
 }
 
 export class SampleBank {
-  private readonly loaded = new Map<string, Loaded>();
+  private readonly loaded = new Map<string, Take[]>();
 
   /** Fetches the manifest and decodes every listed file. Never throws. */
   async load(ctx: AudioContext): Promise<void> {
@@ -63,17 +75,18 @@ export class SampleBank {
       const manifest = parseManifest(await response.json());
       await Promise.all(
         Object.entries(manifest.sfx).map(async ([name, entry]) => {
-          const buffers: AudioBuffer[] = [];
-          for (const file of entry.files) {
+          const takes: Take[] = [];
+          for (const [i, file] of entry.files.entries()) {
             try {
               const res = await fetch(`${base}audio/sfx/${file}`);
               if (!res.ok) continue;
-              buffers.push(await ctx.decodeAudioData(await res.arrayBuffer()));
+              const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+              takes.push({ buffer, gain: (entry.gain ?? 1) * (entry.gains?.[i] ?? 1) });
             } catch {
               // A broken file is skipped; the others still play.
             }
           }
-          if (buffers.length > 0) this.loaded.set(name, { buffers, gain: entry.gain ?? 1 });
+          if (takes.length > 0) this.loaded.set(name, takes);
         }),
       );
     } catch {
@@ -85,10 +98,9 @@ export class SampleBank {
     return this.loaded.has(name);
   }
 
-  pick(name: string): { buffer: AudioBuffer; gain: number } | null {
-    const entry = this.loaded.get(name);
-    if (!entry) return null;
-    const buffer = entry.buffers[Math.floor(Math.random() * entry.buffers.length)]!;
-    return { buffer, gain: entry.gain };
+  pick(name: string): Take | null {
+    const takes = this.loaded.get(name);
+    if (!takes) return null;
+    return takes[Math.floor(Math.random() * takes.length)]!;
   }
 }

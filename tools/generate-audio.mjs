@@ -60,20 +60,41 @@ if (!key) {
   process.exit(1);
 }
 
+/** Runs a request up to 3 times on network errors. Returns null if every attempt failed. */
+async function requestWithRetry(send) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return await send();
+    } catch (error) {
+      const code = error?.cause?.code ?? error?.message ?? "unknown";
+      console.error(`  network error (${code}), attempt ${attempt} of 3`);
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
+    }
+  }
+  return null;
+}
+
 await mkdir(outDir, { recursive: true });
 let failed = 0;
 for (const { item, file } of jobs) {
   const text = `${item.prompt}. ${config.style}`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "xi-api-key": key, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      text,
-      duration_seconds: item.seconds,
-      prompt_influence: item.promptInfluence ?? 0.5,
-      model_id: config.model,
+  const response = await requestWithRetry(() =>
+    fetch(endpoint, {
+      method: "POST",
+      headers: { "xi-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text,
+        duration_seconds: item.seconds,
+        prompt_influence: item.promptInfluence ?? 0.5,
+        model_id: config.model,
+      }),
     }),
-  });
+  );
+  if (!response) {
+    failed++;
+    console.error(`  ${file}: network error, giving up on this run`);
+    break;
+  }
   if (!response.ok) {
     failed++;
     console.error(`  ${file}: HTTP ${response.status} ${(await response.text()).slice(0, 200)}`);

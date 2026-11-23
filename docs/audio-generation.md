@@ -37,6 +37,15 @@ The script uses `POST /v1/sound-generation` with `text`, `duration_seconds` (0.5
 the official reference), `prompt_influence`, and a model id. A 401 or 429 stops the run so one bad
 key does not burn through the list. Files are MP3, 44.1 kHz.
 
+## Volume balance
+
+Generated takes come out at very different levels (the quietest were 40 dB under the loudest). The
+manifest therefore has a per-take `gains` list that brings every take's peak to about -8 dBFS, plus a
+per-sound `gain` that turns frequent sounds (painting, hits) down. Takes whose peak was under -24 dBFS
+were left out of the manifest, though their files are still on disk. After regenerating a sound,
+measure again: in the browser console of `npm run dev`, decode each file with `AudioContext`, take
+the largest sample, and set `gains` to `10 ** ((-8 - peakDb) / 20)`. Then adjust `gain` by ear.
+
 ## Terms to check before release
 
 ElevenLabs' own pages disagree a little, so read the current terms yourself:

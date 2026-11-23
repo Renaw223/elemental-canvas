@@ -10,7 +10,23 @@ describe("Sample manifest", () => {
     expect(m.sfx.steamBurst).toEqual({
       files: ["steamBurst_1.mp3", "steamBurst_2.mp3"],
       gain: 0.8,
+      gains: [1, 1],
     });
+  });
+
+  it("combines the sound trim with each file's own trim", () => {
+    const m = parseManifest({
+      sfx: { hit: { files: ["hit_1.mp3", "hit_2.mp3"], gain: 0.5, gains: [2, 4] } },
+    });
+    expect(pickFile(m, "hit", 0)?.gain).toBeCloseTo(1);
+    expect(pickFile(m, "hit", 0.9)?.gain).toBeCloseTo(2);
+  });
+
+  it("keeps file trims lined up when a bad file name is dropped", () => {
+    const m = parseManifest({
+      sfx: { a: { files: ["../bad.mp3", "good.mp3"], gains: [9, 3] } },
+    });
+    expect(m.sfx.a).toEqual({ files: ["good.mp3"], gain: 1, gains: [3] });
   });
 
   it("drops anything unexpected instead of throwing", () => {
@@ -24,7 +40,7 @@ describe("Sample manifest", () => {
       },
     });
     expect(Object.keys(m.sfx)).toEqual(["ok"]);
-    expect(m.sfx.ok).toEqual({ files: ["ok_1.mp3"], gain: 1 });
+    expect(m.sfx.ok).toEqual({ files: ["ok_1.mp3"], gain: 1, gains: [1] });
   });
 
   it("picks a file by a number in [0, 1)", () => {
