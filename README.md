@@ -18,6 +18,7 @@ Keys: 1-4 pick an element, C clears the field, M mutes.
 | [docs/effects.md](docs/effects.md)             | Reactions, particles, damage numbers, screen feel       |
 | [docs/audio-brief.md](docs/audio-brief.md)     | Music direction, prompts, technical spec, sound effects |
 | [docs/art-direction.md](docs/art-direction.md) | Character and scenery direction from the references     |
+| [docs/skills-ui.md](docs/skills-ui.md)         | Party, skill, and burst controls plus effect looks      |
 | [ASSETS.md](ASSETS.md)                         | Log of every asset, its license, and generative use     |
 
 ## Quick start
