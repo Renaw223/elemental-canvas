@@ -15,4 +15,6 @@ export const T = {
   waveIncoming: (wave: number) => `Wave ${wave} incoming`,
   shrine: "Shrine",
   clear: "Clear",
+  soundOn: "Sound on",
+  soundOff: "Sound off",
 } as const;

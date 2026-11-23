@@ -1,0 +1,266 @@
+import { CONFIG } from "../config";
+
+export type Sfx =
+  | "tap"
+  | "paintFire"
+  | "paintWater"
+  | "paintElectro"
+  | "paintStone"
+  | "outOfInk"
+  | "steamBurst"
+  | "chainShock"
+  | "overblast"
+  | "enemyHit"
+  | "enemyDefeated"
+  | "shrineHit"
+  | "projectileFired"
+  | "projectileBlocked"
+  | "waveStart"
+  | "victory"
+  | "defeat";
+
+type Wave = OscillatorType;
+
+interface ToneOptions {
+  freq: number;
+  endFreq?: number;
+  duration: number;
+  type?: Wave;
+  volume?: number;
+  delay?: number;
+}
+
+interface NoiseOptions {
+  duration: number;
+  filter: BiquadFilterType;
+  freq: number;
+  endFreq?: number;
+  volume?: number;
+  delay?: number;
+}
+
+/**
+ * Owns the AudioContext and the volume buses. Browsers only allow sound after a tap or key press,
+ * so the context is created in unlock(), which main.ts calls on the first user input.
+ * Every sound effect is synthesized here: no audio files, no download, no license to track.
+ */
+export class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private sfxBus: GainNode | null = null;
+  private musicBus: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private lastPlayed = new Map<Sfx, number>();
+  private _muted = false;
+
+  constructor() {
+    try {
+      this._muted = localStorage.getItem("ec-muted") === "1";
+    } catch {
+      // Storage can be blocked (private window). Sound just starts on.
+    }
+  }
+
+  get muted(): boolean {
+    return this._muted;
+  }
+
+  /** The context, or null until the first user input. */
+  get context(): AudioContext | null {
+    return this.ctx;
+  }
+
+  /** Where music should connect. */
+  get musicOutput(): AudioNode | null {
+    return this.musicBus;
+  }
+
+  /** Call from a pointer or key event. Safe to call many times. */
+  unlock(): void {
+    if (!this.ctx) {
+      const Ctor =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctor) return;
+      this.ctx = new Ctor();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this._muted ? 0 : CONFIG.audio.master;
+      this.master.connect(this.ctx.destination);
+      this.sfxBus = this.ctx.createGain();
+      this.sfxBus.gain.value = CONFIG.audio.sfx;
+      this.sfxBus.connect(this.master);
+      this.musicBus = this.ctx.createGain();
+      this.musicBus.gain.value = CONFIG.audio.music;
+      this.musicBus.connect(this.master);
+      this.noiseBuffer = this.makeNoise(this.ctx);
+    }
+    if (this.ctx.state === "suspended") void this.ctx.resume();
+  }
+
+  setMuted(muted: boolean): void {
+    this._muted = muted;
+    try {
+      localStorage.setItem("ec-muted", muted ? "1" : "0");
+    } catch {
+      // Not saving is fine.
+    }
+    if (this.ctx && this.master) {
+      this.master.gain.setTargetAtTime(muted ? 0 : CONFIG.audio.master, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  /** Plays a sound effect. Quiet no-op before unlock or while the same sound is spamming. */
+  play(name: Sfx): void {
+    const ctx = this.ctx;
+    if (!ctx || this._muted || ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    const minGap = MIN_GAP[name] ?? 0;
+    if (now - (this.lastPlayed.get(name) ?? -1) < minGap) return;
+    this.lastPlayed.set(name, now);
+    SOUNDS[name](this);
+  }
+
+  // Building blocks, used by the sound table below ---------------------------------------------
+
+  tone(o: ToneOptions): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxBus) return;
+    const t = ctx.currentTime + (o.delay ?? 0);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = o.type ?? "square";
+    osc.frequency.setValueAtTime(o.freq, t);
+    if (o.endFreq) osc.frequency.exponentialRampToValueAtTime(o.endFreq, t + o.duration);
+    const v = o.volume ?? 0.2;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(v, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + o.duration);
+    osc.connect(gain).connect(this.sfxBus);
+    osc.start(t);
+    osc.stop(t + o.duration + 0.02);
+  }
+
+  noise(o: NoiseOptions): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxBus || !this.noiseBuffer) return;
+    const t = ctx.currentTime + (o.delay ?? 0);
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = o.filter;
+    filter.frequency.setValueAtTime(o.freq, t);
+    if (o.endFreq) filter.frequency.exponentialRampToValueAtTime(o.endFreq, t + o.duration);
+    const gain = ctx.createGain();
+    const v = o.volume ?? 0.2;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(v, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + o.duration);
+    src.connect(filter).connect(gain).connect(this.sfxBus);
+    src.start(t, Math.random());
+    src.stop(t + o.duration + 0.02);
+  }
+
+  private makeNoise(ctx: AudioContext): AudioBuffer {
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    return buffer;
+  }
+}
+
+/** Minimum seconds between two plays of the same sound, so painting does not buzz. */
+const MIN_GAP: Partial<Record<Sfx, number>> = {
+  paintFire: 0.07,
+  paintWater: 0.06,
+  paintElectro: 0.05,
+  paintStone: 0.07,
+  outOfInk: 0.35,
+  enemyHit: 0.09,
+  projectileBlocked: 0.05,
+};
+
+const r = (a: number, b: number): number => a + Math.random() * (b - a);
+
+/** Sound descriptions. They follow the table in docs/audio-brief.md. */
+const SOUNDS: Record<Sfx, (e: AudioEngine) => void> = {
+  tap: (e) => e.tone({ freq: 880, endFreq: 660, duration: 0.05, type: "square", volume: 0.08 }),
+
+  paintFire: (e) => {
+    e.noise({ duration: 0.09, filter: "bandpass", freq: 1400, endFreq: 600, volume: 0.1 });
+    if (Math.random() < 0.3)
+      e.tone({ freq: r(900, 1600), duration: 0.02, type: "square", volume: 0.05 });
+  },
+  paintWater: (e) =>
+    e.tone({ freq: r(380, 620), endFreq: r(700, 900), duration: 0.07, type: "sine", volume: 0.1 }),
+  paintElectro: (e) =>
+    e.tone({ freq: r(1200, 2000), endFreq: 300, duration: 0.05, type: "square", volume: 0.05 }),
+  paintStone: (e) => {
+    e.noise({ duration: 0.05, filter: "lowpass", freq: 500, volume: 0.14 });
+    e.tone({ freq: 130, endFreq: 90, duration: 0.05, type: "triangle", volume: 0.1 });
+  },
+  outOfInk: (e) => {
+    e.tone({ freq: 300, endFreq: 220, duration: 0.08, type: "triangle", volume: 0.12 });
+    e.tone({ freq: 220, endFreq: 150, duration: 0.09, type: "triangle", volume: 0.1, delay: 0.09 });
+  },
+
+  steamBurst: (e) => {
+    e.noise({ duration: 0.4, filter: "highpass", freq: 3000, endFreq: 800, volume: 0.22 });
+    e.tone({ freq: 1568, duration: 0.3, type: "sine", volume: 0.07, delay: 0.02 });
+    e.tone({ freq: 2093, duration: 0.25, type: "sine", volume: 0.05, delay: 0.06 });
+  },
+  chainShock: (e) => {
+    e.tone({ freq: 1800, endFreq: 200, duration: 0.35, type: "sawtooth", volume: 0.12 });
+    e.noise({ duration: 0.2, filter: "bandpass", freq: 3000, volume: 0.1 });
+    e.tone({ freq: 2637, duration: 0.3, type: "sine", volume: 0.05, delay: 0.05 });
+  },
+  overblast: (e) => {
+    e.tone({ freq: 110, endFreq: 38, duration: 0.5, type: "sine", volume: 0.5 });
+    e.noise({ duration: 0.5, filter: "lowpass", freq: 900, endFreq: 100, volume: 0.3 });
+    e.tone({ freq: 800, endFreq: 2400, duration: 0.4, type: "sine", volume: 0.07, delay: 0.05 });
+  },
+
+  enemyHit: (e) =>
+    e.tone({ freq: 240, endFreq: 150, duration: 0.07, type: "square", volume: 0.09 }),
+  enemyDefeated: (e) => {
+    [523, 659, 784, 1047, 1319].forEach((f, i) =>
+      e.tone({ freq: f, duration: 0.14, type: "sine", volume: 0.14, delay: i * 0.07 }),
+    );
+    e.noise({ duration: 0.2, filter: "highpass", freq: 4000, volume: 0.08, delay: 0.35 });
+  },
+  shrineHit: (e) => {
+    e.tone({ freq: 95, endFreq: 50, duration: 0.3, type: "sawtooth", volume: 0.3 });
+    e.noise({ duration: 0.25, filter: "lowpass", freq: 300, volume: 0.25 });
+  },
+  projectileFired: (e) =>
+    e.tone({ freq: 520, endFreq: 240, duration: 0.15, type: "sawtooth", volume: 0.08 }),
+  projectileBlocked: (e) => {
+    e.noise({ duration: 0.12, filter: "bandpass", freq: 800, volume: 0.2 });
+    e.tone({ freq: 160, endFreq: 100, duration: 0.08, type: "square", volume: 0.08 });
+  },
+  waveStart: (e) =>
+    e.tone({ freq: 392, endFreq: 587, duration: 0.25, type: "triangle", volume: 0.14 }),
+
+  victory: (e) => {
+    [587, 740, 880, 1175].forEach((f, i) => {
+      e.tone({
+        freq: f,
+        duration: i === 3 ? 0.7 : 0.16,
+        type: "triangle",
+        volume: 0.16,
+        delay: i * 0.16,
+      });
+      e.tone({
+        freq: f,
+        duration: i === 3 ? 0.7 : 0.16,
+        type: "square",
+        volume: 0.04,
+        delay: i * 0.16,
+      });
+    });
+  },
+  defeat: (e) => {
+    [440, 392, 349, 294].forEach((f, i) =>
+      e.tone({ freq: f, duration: 0.3, type: "triangle", volume: 0.15, delay: i * 0.25 }),
+    );
+  },
+};

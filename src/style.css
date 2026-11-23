@@ -10,6 +10,7 @@
   --text: #eef1ff;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -244,10 +245,28 @@ body {
   opacity: 0.85;
 }
 
+.sound-btn {
+  position: absolute;
+  top: calc(var(--safe-top) + 10px);
+  right: calc(var(--safe-right) + 10px);
+  pointer-events: auto;
+  touch-action: manipulation;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 2px solid var(--panel-border);
+  background: var(--panel);
+  color: var(--text);
+  font:
+    600 12px/1 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
 .fps {
   position: absolute;
-  top: calc(var(--safe-top) + 8px);
-  right: 10px;
+  top: calc(var(--safe-top) + 50px);
+  right: 12px;
   font:
     12px/1 ui-monospace,
     monospace;

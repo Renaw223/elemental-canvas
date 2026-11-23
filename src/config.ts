@@ -82,6 +82,24 @@ export const CONFIG = {
     attackIntervalFactorPerWave: 0.93,
   },
 
+  effects: {
+    maxParticles: 300,
+    /** Max screen shake in cells. */
+    maxShake: 3,
+    /** Simulation steps the game freezes on a reaction. */
+    hitStopSteps: { chainShock: 2, overblast: 4 },
+    /** Skips shake, flashes, and freezes. Also turned on by the system "reduce motion" setting. */
+    reducedMotion: false,
+    /** Steps between floating damage numbers while damage keeps coming. */
+    damageNumberEvery: 12,
+  },
+
+  audio: {
+    master: 0.7,
+    music: 0.32,
+    sfx: 0.8,
+  },
+
   debug: {
     showFps: false,
     showBrushPath: false,

@@ -5,6 +5,7 @@ import { T } from "./strings";
 export interface HudHandlers {
   onSelect(id: ElementId): void;
   onClear(): void;
+  onToggleSound(): void;
 }
 
 export interface BattleView {
@@ -57,6 +58,7 @@ export class Hud {
   private readonly waveLabel: HTMLElement;
   private readonly buttons = new Map<ElementId, HTMLButtonElement>();
   private readonly fpsLabel: HTMLElement;
+  private readonly soundButton: HTMLButtonElement;
   private readonly panel: HTMLElement;
   private readonly panelTitle: HTMLElement;
   private readonly panelBody: HTMLElement;
@@ -113,7 +115,17 @@ export class Hud {
     this.fpsLabel = el("div", "fps");
     this.fpsLabel.hidden = true;
 
-    root.append(ink.root, shrine.root, palette, top, this.panel, this.fpsLabel);
+    this.soundButton = el("button", "sound-btn");
+    this.soundButton.type = "button";
+    this.soundButton.title = "Sound (M)";
+    this.soundButton.addEventListener("click", () => handlers.onToggleSound());
+
+    root.append(ink.root, shrine.root, palette, top, this.panel, this.fpsLabel, this.soundButton);
+  }
+
+  setSound(on: boolean): void {
+    this.soundButton.textContent = on ? T.soundOn : T.soundOff;
+    this.soundButton.setAttribute("aria-pressed", String(on));
   }
 
   setSelected(id: ElementId): void {

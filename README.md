@@ -4,8 +4,12 @@ A pixel-simulation fantasy battle for desktop and mobile browsers. You paint ele
 battlefield, the pixels react to each other (elemental reactions in an anime-fantasy style), and
 you defend your shrine by drawing walls.
 
-Status: M2 done. You can paint fire, water, electro, and stone with mouse or touch and watch them
-react (sandbox mode). Enemy, battle loop, effects, sound, and characters come next.
+Status: M4 done. A full playable fight: paint elements, trigger reactions, wall off the enemy's
+shots, survive 5 waves across day, dusk, and night. Effects, sound, adaptive music, and pixel art
+are in. Party of characters, skills, and the tutorial (M5) come next.
+
+Debug options in the address: `?debug` shows the frame rate, `?stage=day|dusk|night` previews a backdrop.
+Keys: 1-4 pick an element, C clears the field, M mutes.
 
 ## Design docs
 

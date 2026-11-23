@@ -3,6 +3,14 @@
 Source of truth for the soundtrack and sound effects. Use it as the input for any music
 generator or composing tool, and keep it updated when the direction changes.
 
+## Current state
+
+The first version of the soundtrack is written as note data in `src/audio/musicData.ts` and played
+by a small synthesizer (`src/audio/music.ts`). Nothing is downloaded, so there is no license to
+track and the bundle stays tiny. Battle has three layers (calm, mid, intense) that share tempo,
+key, and length and fade in by how tense the fight is. Generated or recorded tracks can replace
+it later; this brief says what they must match.
+
 ## Mood and style
 
 Two moods blended into one identity:
