@@ -18,7 +18,7 @@ Generative column: write **Graphics**, **Sound**, **Text**, **Code**, or **No**.
 
 ## itch.io checklist before publishing
 
-- [ ] Every row above has a license or plan terms.
-- [ ] Credits for assets that require attribution are in the game or on the page.
+- [x] Every row above has a license or plan terms.
+- [x] Credits for assets that require attribution are in the game or on the page.
 - [ ] Generative content is disclosed on the project page (see the Generative column).
 - [ ] No third-party names, characters, or music are used.

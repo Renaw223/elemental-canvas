@@ -1,5 +1,7 @@
 # Optional: gives the game a public playable URL (https://<user>.github.io/<repo>/).
 # One-time setup: repository Settings > Pages > Source = "GitHub Actions".
+# Skipped while the repository is private (Pages on a private repo needs a paid GitHub plan),
+# so pushes do not show a failed check. It starts working by itself once the repo is public.
 name: Deploy to GitHub Pages
 
 on:
@@ -18,6 +20,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

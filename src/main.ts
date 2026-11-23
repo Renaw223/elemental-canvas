@@ -207,6 +207,7 @@ const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
 
 /** Steps left in which a recent reaction keeps the music energetic. */
 let reactionHeat = 0;
+let shownMember = abilities.activeIndex;
 let wasBurstReady = false;
 
 function simulateStep(): void {
@@ -313,6 +314,11 @@ function frame(now: number): void {
     shrine: battle.baseHp / CONFIG.base.hp,
     aura: battle.enemy.aura,
   });
+  // Keep the party column in step with the active character, however it was changed.
+  if (abilities.activeIndex !== shownMember) {
+    shownMember = abilities.activeIndex;
+    hud.setParty(shownMember);
+  }
   hud.setActions({
     skillCooldown: abilities.skillCooldownFraction,
     skillSeconds: abilities.skillSecondsLeft,
