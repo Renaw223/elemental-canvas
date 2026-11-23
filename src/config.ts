@@ -40,7 +40,7 @@ export const CONFIG = {
 
   ink: {
     max: 100,
-    regenPerSecond: 14,
+    regenPerSecond: 18,
     /** Ink spent per painted cell. */
     cost: { fire: 0.6, water: 0.35, electro: 1.2, stone: 0.9 },
   },
@@ -55,13 +55,15 @@ export const CONFIG = {
     groundHeight: 8,
     /** Waves to clear to win. */
     waves: 5,
+    /** The enemy flashes and a warning sounds this long before each shot. */
+    warningSec: 0.7,
     intermissionSec: 2.5,
     /** Shrine position (cells from the left edge) and size. */
     shrine: { x: 10, w: 12, h: 18 },
     /** Enemy distance from the right edge and size. */
     enemy: { rightMargin: 24, w: 16, h: 24 },
     projectile: {
-      speedCellsPerSec: 30,
+      speedCellsPerSec: 40,
       damage: 9,
       /** Cells eaten around an impact. Bigger wears walls down faster. */
       blastRadius: 2,
@@ -82,10 +84,10 @@ export const CONFIG = {
   },
 
   enemy: {
-    baseHp: 800,
+    baseHp: 1000,
     /** HP multiplier applied each wave. */
     hpGrowthPerWave: 1.25,
-    attackIntervalSec: 4,
+    attackIntervalSec: 3.7,
     /** Attack interval multiplier applied each wave (smaller = faster). */
     attackIntervalFactorPerWave: 0.93,
   },
@@ -100,7 +102,7 @@ export const CONFIG = {
     energyPerSkill: 10,
     /** Seconds before another burst can start after one. */
     burstLockoutSec: 3,
-    skillCooldownSec: { pyro: 6, hydro: 7, geo: 10, electro: 7 },
+    skillCooldownSec: { pyro: 4.5, hydro: 5, geo: 8, electro: 5 },
   },
 
   effects: {
@@ -108,7 +110,7 @@ export const CONFIG = {
     /** Max screen shake in cells. */
     maxShake: 3,
     /** Simulation steps the game freezes on a reaction. */
-    hitStopSteps: { chainShock: 2, overblast: 4 },
+    hitStopSteps: { chainShock: 1, overblast: 3 },
     /** Skips shake, flashes, and freezes. Also turned on by the system "reduce motion" setting. */
     reducedMotion: false,
     /** Steps between floating damage numbers while damage keeps coming. */

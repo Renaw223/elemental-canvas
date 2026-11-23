@@ -53,8 +53,37 @@ describe("Music data", () => {
     }
   });
 
+  it("has a theme that comes back and only a few instruments at a time", () => {
+    const bar = (n: number) =>
+      Array.from({ length: 16 }, (_, i) => battleNotes("mid", n * 16 + i))
+        .flat()
+        .filter((x) => x.voice === "violin")
+        .map((x) => x.midi)
+        .join(",");
+    // The hook returns in bars 5-6 and 13-14.
+    expect(bar(4)).toBe(bar(0));
+    expect(bar(5)).toBe(bar(1));
+    expect(bar(12)).toBe(bar(0));
+    expect(bar(13)).toBe(bar(1));
+
+    for (let s = 0; s < BATTLE_LOOP_STEPS; s++) {
+      const voices = new Set(
+        (["calm", "mid", "intense"] as const).flatMap((l) => battleNotes(l, s).map((n) => n.voice)),
+      );
+      expect(voices.size, `step ${s}`).toBeLessThanOrEqual(6);
+    }
+    const all = new Set<string>();
+    for (const layer of ["calm", "mid", "intense"] as const) {
+      for (const n of collect(layer)) all.add(n.voice);
+    }
+    expect(all.size).toBeLessThanOrEqual(6);
+    const menu = new Set<string>();
+    for (let s = 0; s < MENU_LOOP_STEPS; s++) menuNotes(s).forEach((n) => menu.add(n.voice));
+    expect(menu.size).toBeLessThanOrEqual(3);
+  });
+
   it("keeps melodies in a singable range and bass low", () => {
-    for (const n of collect("intense")) {
+    for (const n of collect("mid")) {
       if (n.voice === "violin") {
         expect(n.midi).toBeGreaterThanOrEqual(66);
         expect(n.midi).toBeLessThanOrEqual(90);
@@ -73,7 +102,7 @@ describe("Music data", () => {
     for (let bar = 0; bar < 16; bar++) {
       const notes: { at: number; steps: number }[] = [];
       for (let i = 0; i < 16; i++) {
-        for (const n of battleNotes("intense", bar * 16 + i)) {
+        for (const n of battleNotes("mid", bar * 16 + i)) {
           if (n.voice === "violin") notes.push({ at: i, steps: n.steps });
         }
       }

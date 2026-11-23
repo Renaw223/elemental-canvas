@@ -299,6 +299,7 @@ function restart(): void {
 
 const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
   damage: "enemyHit",
+  warning: "warning",
   projectileFired: "projectileFired",
   projectileBlocked: "projectileBlocked",
   shrineHit: "shrineHit",

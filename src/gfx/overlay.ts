@@ -30,6 +30,7 @@ export function drawBattle(
   drawShrine(ctx, battle, tick);
   if (hero) drawHero(ctx, battle, tick, hero);
   drawEnemy(ctx, battle, tick);
+  drawWarning(ctx, battle, tick);
   drawProjectiles(ctx, battle, tick);
 }
 
@@ -72,6 +73,33 @@ function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number):
   const bob = (tick >> 5) & 1 ? 1 : 0;
   const flash = battle.enemyFlash > 0 && battle.enemyFlash % 3 !== 0;
   ctx.drawImage(enemySprite(battle.wave, glow, bob, flash), enemy.rect.x - 1, enemy.rect.y - 1);
+}
+
+/** While the enemy charges a shot, a red glow pulses at its muzzle and its eyes burn brighter. */
+function drawWarning(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
+  if (!battle.warning) return;
+  const m = battle.muzzle;
+  const on = (tick >> 2) & 1;
+  ctx.fillStyle = ROSE;
+  ctx.globalAlpha = on ? 0.9 : 0.5;
+  ctx.fillRect(m.x - 2, m.y - 2, 5, 5);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(m.x, m.y, 1, 1);
+  // A thin dotted lane towards the shrine, so the incoming line is visible.
+  ctx.globalAlpha = on ? 0.35 : 0.15;
+  ctx.fillStyle = ROSE;
+  const tx = battle.shrine.x + battle.shrine.w / 2;
+  const ty = battle.shrine.y + battle.shrine.h / 2;
+  const steps = 28;
+  for (let i = 1; i < steps; i += 2) {
+    ctx.fillRect(
+      Math.round(m.x + ((tx - m.x) * i) / steps),
+      Math.round(m.y + ((ty - m.y) * i) / steps),
+      1,
+      1,
+    );
+  }
+  ctx.globalAlpha = 1;
 }
 
 function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {

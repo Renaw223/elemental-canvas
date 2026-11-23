@@ -10,13 +10,15 @@ orchestra (`src/audio/voices.ts`, `src/audio/music.ts`). Nothing is downloaded, 
 license to track and the bundle stays tiny. Recorded tracks replace it when they exist (see
 `docs/audio-generation.md`); this brief says what they must match.
 
-- **Menu** (92 BPM, D major, 8 bars): harp arpeggios, a flute melody, a string pad, cello, and
-  celesta glints. Airy and wondrous.
-- **Battle** (124 BPM, D minor with a dorian color, 16 bars): section A (bars 1 to 8) is steady and
-  hopeful, section B (9 to 16) climbs and turns dramatic, and the last bar leans on A so the loop
-  lands back on D minor. Three layers share tempo, key, and length and fade in by tension:
-  calm (harp, cello, soft strings, celesta, shaker), mid (adds pizzicato strings, taiko, hand
-  drum, flute lead), intense (adds violin lead, brass stabs, wordless choir, timpani, celesta).
+- **Menu** (92 BPM, D major, 8 bars): a flute sings the melody over a harp arpeggio and a soft
+  string pad. Only three instruments. Bars 5 and 6 repeat bars 1 and 2.
+- **Battle** (124 BPM, D minor, 16 bars): one theme in four phrases, A A' B A''. The "hook" (bars
+  1 and 2) returns in bars 5-6 and 13-14 so the ear can learn it. Section B is higher and moves in
+  steady quarter notes for urgency. Three layers share tempo, key, and length and fade in by
+  tension: calm (harp arpeggio and cello), mid (adds the violin theme and a taiko pulse), intense
+  (adds driving plucked strings and timpani). Six instruments in total, one melody at a time.
+- **Why so few:** an earlier version used many instruments and a wandering melody, which felt
+  busy and generic. A test now fails if the instrument count grows or the hook stops returning.
 - **Sound:** every instrument goes through one shared room reverb. Levels were measured with an
   offline render (no clipping, no NaN); the layers are trimmed so tension is audible.
 - **Not yet checked by ear.** Tune `LAYER_LEVEL` in `music.ts` and each voice volume in `voices.ts`

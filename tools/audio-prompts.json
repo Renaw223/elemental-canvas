@@ -135,6 +135,12 @@
       "prompt": "A soft sad falling phrase with a quiet pad and a fading chime, unresolved"
     },
     {
+      "name": "warning",
+      "seconds": 0.8,
+      "variants": 1,
+      "prompt": "A short two-beat danger alert, a tense dark pulse with a metallic ping, an attack is coming"
+    },
+    {
       "name": "thunder",
       "seconds": 1.5,
       "variants": 2,

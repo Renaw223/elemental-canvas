@@ -32,7 +32,8 @@ const TONE_COLORS: Record<CharacterId, readonly [string, string]> = {
   electro: [COLOR.electro, COLOR.electroHi],
 };
 
-const CUT_IN_STEPS = 54;
+const CUT_IN_STEPS = 36;
+const SKILL_BANNER_STEPS = 34;
 const BANNER_STEPS = 110;
 
 const PALETTE: string[] = Object.values(COLOR);
@@ -95,6 +96,10 @@ export class Effects {
   private readonly reduced: boolean;
   private cutIn: { character: Character; age: number } | null = null;
   private banner: { title: string; sub: string; age: number } | null = null;
+  private skillBanner: { character: Character; age: number } | null = null;
+  /** 0 (calm) to 1 (the shrine is about to fall): drives the red edge pulse. */
+  private urgency = 0;
+  private pulse = 0;
   private castSteps = 0;
 
   /** Width of the field in cells, used for effects that cover the whole screen. */
@@ -156,7 +161,7 @@ export class Effects {
         this.castSteps = 24;
         this.burst(e.x, e.y, 14, [main, hi, COLOR.white], 1.1, 28, 0);
         this.skillLook(e.character.id, e.x, e.y, battle);
-        this.addText(e.character.skillName, e.x, Math.max(6, e.y - 18), hi, 60);
+        this.skillBanner = { character: e.character, age: 0 };
         this.addShake(1);
         break;
       case "strike":
@@ -176,7 +181,7 @@ export class Effects {
         if (this.reduced) this.addText(e.character.burstName, e.x, Math.max(6, e.y - 22), hi, 70);
         this.addShake(CONFIG.effects.maxShake);
         this.addFlash(hi, 0.3);
-        this.addHitStop(6);
+        this.addHitStop(3);
         break;
       case "switch":
         this.burst(battle.shrine.x + 18, battle.groundY - 14, 10, [main, hi], 0.5, 18, -0.01);
@@ -191,6 +196,11 @@ export class Effects {
         this.pendingDamage += e.amount;
         this.pendingColor = e.aura ? AURA_COLOR[e.aura] : COLOR.white;
         if (e.reaction) this.addText(e.reaction.toUpperCase(), e.x, e.y - 13, COLOR.gold, 55);
+        break;
+      case "warning":
+        // The enemy is charging a shot: a quick red pulse at the muzzle.
+        this.ring(e.x, e.y, 9, COLOR.red);
+        this.burst(e.x, e.y, 5, [COLOR.red, COLOR.white], 0.5, 12, 0);
         break;
       case "projectileFired":
         this.burst(e.x, e.y, 6, [COLOR.red, COLOR.white], 0.7, 14, 0);
@@ -551,6 +561,12 @@ export class Effects {
     if (this.castSteps > 0) this.castSteps--;
     if (this.cutIn && ++this.cutIn.age >= CUT_IN_STEPS) this.cutIn = null;
     if (this.banner && ++this.banner.age >= BANNER_STEPS) this.banner = null;
+    if (this.skillBanner && ++this.skillBanner.age >= SKILL_BANNER_STEPS) this.skillBanner = null;
+    this.pulse++;
+    // Urgency follows the shrine's health: nothing above 40%, full at 10%.
+    const target = Math.min(1, Math.max(0, (0.4 - battle.baseHp / CONFIG.base.hp) / 0.3));
+    this.urgency += (battle.phase === "fighting" ? target : 0) > this.urgency ? 0.05 : -0.05;
+    this.urgency = Math.min(1, Math.max(0, this.urgency));
 
     this.flushDamage(battle);
   }
@@ -612,6 +628,57 @@ export class Effects {
 
     if (this.cutIn) this.drawCutIn(ctx, this.cutIn.character, this.cutIn.age);
     else if (this.banner) this.drawBanner(ctx, this.banner.title, this.banner.sub, this.banner.age);
+    if (this.skillBanner && !this.cutIn) {
+      this.drawSkillBanner(ctx, this.skillBanner.character, this.skillBanner.age);
+    }
+    this.drawUrgency(ctx);
+  }
+
+  /**
+   * The skill banner: a colored strip that snaps in from the left with the portrait, the skill
+   * name, and the caster, holds for a moment, then slides out to the right. Quick and light, so it
+   * announces the move without slowing the fight.
+   */
+  private drawSkillBanner(ctx: CanvasRenderingContext2D, character: Character, age: number): void {
+    const [main, hi] = TONE_COLORS[character.id];
+    const inT = Math.min(1, age / 7);
+    const outT = Math.max(0, (age - (SKILL_BANNER_STEPS - 8)) / 8);
+    const ease = 1 - (1 - inT) ** 3;
+    const slide = Math.round((ease - 1) * 150 + outT * outT * 150);
+    const top = 66;
+    const h = 17;
+    const width = 134;
+    const x = 24 + slide;
+
+    ctx.globalAlpha = 0.92 * (1 - outT * 0.5);
+    // A slanted block: each row is shifted a little, like a speed-line label.
+    for (let row = 0; row < h; row++) {
+      const skew = Math.round((h - row) * 0.45);
+      ctx.fillStyle = row < 1 || row > h - 2 ? hi : main;
+      ctx.fillRect(x + skew, top + row, width, 1);
+    }
+    ctx.globalAlpha = 1;
+    drawPortrait(ctx, character.id, x + 6, top + 1, 15);
+    const name = character.skillName.toUpperCase();
+    drawText(ctx, name, x + 26, top + 3, "#ffffff", "#14121f");
+    drawText(ctx, character.name.toUpperCase(), x + 26, top + 10, hi, "#14121f");
+  }
+
+  /** A red pulse around the edges of the screen when the shrine is nearly broken. */
+  private drawUrgency(ctx: CanvasRenderingContext2D): void {
+    if (this.urgency < 0.02) return;
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+    const beat = 0.55 + 0.45 * Math.sin(this.pulse * 0.24);
+    ctx.fillStyle = COLOR.red;
+    for (let i = 0; i < 7; i++) {
+      ctx.globalAlpha = this.urgency * 0.2 * beat * (1 - i / 7);
+      ctx.fillRect(i, 0, 1, h);
+      ctx.fillRect(w - 1 - i, 0, 1, h);
+      ctx.fillRect(0, i, w, 1);
+      ctx.fillRect(0, h - 1 - i, w, 1);
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** A soft dark band with the title in large pixel letters; fades in and out. */

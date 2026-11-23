@@ -335,6 +335,15 @@
       "model": "eleven_text_to_sound_v2",
       "gains": [0.501],
       "balance": "take peaks set to -8 dBFS"
+    },
+    "warning": {
+      "files": ["warning_1.mp3"],
+      "gain": 0.7,
+      "prompt": "A short two-beat danger alert, a tense dark pulse with a metallic ping, an attack is coming",
+      "generated": "2026-11-23",
+      "model": "eleven_text_to_sound_v2",
+      "gains": [1.136],
+      "balance": "take peaks set to -8 dBFS"
     }
   }
 }

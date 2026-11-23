@@ -37,6 +37,7 @@ export interface Projectile {
 /** What happened in the battle. Effects, sound, and the HUD listen to these. */
 export type BattleEvent =
   | { kind: "damage"; amount: number; x: number; y: number; aura: Aura | null; reaction?: string }
+  | { kind: "warning"; x: number; y: number }
   | { kind: "projectileFired"; x: number; y: number }
   | { kind: "projectileBlocked"; x: number; y: number; on: "stone" | "water" }
   | { kind: "shrineHit"; amount: number }
@@ -113,6 +114,15 @@ export class Battle {
     this.reset();
   }
 
+  /** True in the last moments before the enemy fires, so the screen can warn the player. */
+  get warning(): boolean {
+    return (
+      this.phase === "fighting" &&
+      this.enemy.attackSteps > 0 &&
+      this.enemy.attackSteps <= CONFIG.battle.warningSec * STEPS_PER_SECOND
+    );
+  }
+
   get level(): LevelDef {
     return this.levelDef;
   }
@@ -184,6 +194,8 @@ export class Battle {
     if (--this.enemy.attackSteps <= 0) {
       this.fire();
       this.enemy.attackSteps = this.enemy.attackInterval;
+    } else if (this.enemy.attackSteps === Math.round(CONFIG.battle.warningSec * STEPS_PER_SECOND)) {
+      this.events.push({ kind: "warning", x: this.muzzle.x, y: this.muzzle.y });
     }
     this.moveProjectiles();
 

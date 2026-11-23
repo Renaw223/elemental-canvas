@@ -24,6 +24,7 @@ export type Sfx =
   | "switch"
   | "energyFull"
   | "hint"
+  | "warning"
   | "thunder"
   | "levelClear";
 
@@ -327,6 +328,10 @@ const SOUNDS: Record<Sfx, (e: AudioEngine) => void> = {
     e.tone({ freq: 1319, duration: 0.18, type: "sine", volume: 0.12, delay: 0.09 });
   },
   hint: (e) => e.tone({ freq: 1047, endFreq: 1319, duration: 0.12, type: "sine", volume: 0.09 }),
+  warning: (e) => {
+    e.tone({ freq: 880, duration: 0.09, type: "square", volume: 0.07 });
+    e.tone({ freq: 880, duration: 0.09, type: "square", volume: 0.07, delay: 0.14 });
+  },
   thunder: (e) => {
     e.noise({ duration: 0.12, filter: "highpass", freq: 2500, volume: 0.25 });
     e.noise({
