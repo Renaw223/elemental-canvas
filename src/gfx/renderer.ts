@@ -1,5 +1,7 @@
 import { ELEMENTS, Element, type ElementId } from "../core/elements";
 import type { Grid } from "../core/grid";
+import type { Battle } from "../game/battle";
+import { drawBattle } from "./overlay";
 
 /** 0xRRGGBB to the byte order of a Uint32Array over ImageData (little-endian RGBA). */
 function pack(rgb: number): number {
@@ -61,7 +63,7 @@ export class Renderer {
     this.fireShades[2] = pack(FIRE_HOT);
   }
 
-  draw(grid: Grid): void {
+  draw(grid: Grid, battle?: Battle): void {
     const { cells, life } = grid;
     const { pixels, baseColor, skyRows, fireShades } = this;
     const fireLife = ELEMENTS[Element.Fire].lifetime;
@@ -87,5 +89,6 @@ export class Renderer {
       }
     }
     this.ctx.putImageData(this.image, 0, 0);
+    if (battle) drawBattle(this.ctx, battle);
   }
 }

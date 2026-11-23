@@ -50,6 +50,29 @@ export const CONFIG = {
     hp: 100,
   },
 
+  battle: {
+    /** Rows of stone at the bottom that form the floor. */
+    groundHeight: 8,
+    /** Waves to clear to win. */
+    waves: 5,
+    intermissionSec: 2.5,
+    /** Shrine position (cells from the left edge) and size. */
+    shrine: { x: 10, w: 12, h: 18 },
+    /** Enemy distance from the right edge and size. */
+    enemy: { rightMargin: 24, w: 16, h: 24 },
+    projectile: { speedCellsPerSec: 30, damage: 12 },
+    /** How long an element stays on the enemy and can react with the next one. */
+    auraSec: 4,
+    /** Damage for each painted cell that touches the enemy. */
+    hitDamage: { fire: 0.6, water: 0.15, electro: 0.9 },
+    /** Damage multiplier when an element hits an enemy carrying a different aura. */
+    reactionMultiplier: { fireWater: 1.5, fireElectro: 2, waterElectro: 1.6 },
+    /** Damage of a grid reaction that happens close to the enemy. */
+    reactionBurst: { steamBurst: 10, chainShock: 8, overblast: 28 },
+    /** Max distance in cells from the enemy center for a grid reaction to hurt it. */
+    reactionRange: 24,
+  },
+
   enemy: {
     baseHp: 300,
     /** HP multiplier applied each wave. */
