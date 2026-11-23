@@ -6,6 +6,8 @@ import type { Battle, BattleEvent, Aura } from "../game/battle";
 import type { Character, CharacterId } from "../game/characters";
 import { drawText, textWidth } from "./font";
 import { drawPortrait } from "./heroes";
+import { ATTACKS } from "../game/attacks";
+import { SIGIL_OF, drawSigil, type Sigil, type SigilKind } from "./sigils";
 import { THEME, cssColor } from "./palette";
 
 /** Colors come from the shared palette (see docs/effects.md). */
@@ -30,6 +32,16 @@ const TONE_COLORS: Record<CharacterId, readonly [string, string]> = {
   hydro: [COLOR.water, COLOR.waterHi],
   geo: [COLOR.stone, COLOR.stoneHi],
   electro: [COLOR.electro, COLOR.electroHi],
+};
+
+/** Colors of each sigil kind: (main, highlight). */
+const SIGIL_TONES: Record<SigilKind, readonly [string, string]> = {
+  star: TONE_COLORS.pyro,
+  ripples: TONE_COLORS.hydro,
+  hexes: TONE_COLORS.geo,
+  orbit: TONE_COLORS.geo,
+  bolt: TONE_COLORS.electro,
+  crystal: TONE_COLORS.geo,
 };
 
 const CUT_IN_STEPS = 36;
@@ -96,6 +108,7 @@ export class Effects {
   private readonly reduced: boolean;
   private cutIn: { character: Character; age: number } | null = null;
   private banner: { title: string; sub: string; age: number } | null = null;
+  private sigils: Sigil[] = [];
   private skillBanner: { character: Character; age: number } | null = null;
   /** 0 (calm) to 1 (the shrine is about to fall): drives the red edge pulse. */
   private urgency = 0;
@@ -161,14 +174,21 @@ export class Effects {
         this.castSteps = 24;
         this.burst(e.x, e.y, 14, [main, hi, COLOR.white], 1.1, 28, 0);
         this.skillLook(e.character.id, e.x, e.y, battle);
+        this.skillSigils(e.character.id, e.x, e.y, battle);
         this.skillBanner = { character: e.character, age: 0 };
         this.addShake(1);
         break;
       case "strike":
-        // One bolt of a multi-hit burst: a bright column and a short flash.
-        this.column(e.x, 0, e.y + 6, [COLOR.electroHi, COLOR.white, COLOR.electro]);
-        this.burst(e.x, e.y + 4, 10, [COLOR.electroHi, COLOR.white], 1, 18, 0);
-        this.addFlash(COLOR.electroHi, 0.22);
+        // One hit of a multi-hit burst. Volt's is a fractal bolt, Terra's a falling crystal.
+        if (e.character.id === "geo") {
+          this.addSigil("crystal", e.x, e.y + 6, 14, 1, false);
+          this.burst(e.x, e.y + 4, 10, [COLOR.stone, COLOR.stoneHi, COLOR.white], 1, 18, 0.02);
+          this.addFlash(COLOR.stoneHi, 0.16);
+        } else {
+          this.addSigil("bolt", e.x, e.y + 6, 14, 1, false);
+          this.burst(e.x, e.y + 4, 10, [COLOR.electroHi, COLOR.white], 1, 18, 0);
+          this.addFlash(COLOR.electroHi, 0.22);
+        }
         this.addShake(1.5);
         break;
       case "burst":
@@ -177,6 +197,7 @@ export class Effects {
         this.ring(e.x, e.y, 30, main);
         this.burst(e.x, e.y, 36, [main, hi, COLOR.white], 1.8, 40, 0);
         this.burstLook(e.character.id, e.x, e.y, battle);
+        this.burstSigils(e.character.id, e.x, e.y, battle);
         // The cut-in shows the name. With reduced motion there is no cut-in, so show it as text.
         if (this.reduced) this.addText(e.character.burstName, e.x, Math.max(6, e.y - 22), hi, 70);
         this.addShake(CONFIG.effects.maxShake);
@@ -197,11 +218,17 @@ export class Effects {
         this.pendingColor = e.aura ? AURA_COLOR[e.aura] : COLOR.white;
         if (e.reaction) this.addText(e.reaction.toUpperCase(), e.x, e.y - 13, COLOR.gold, 55);
         break;
-      case "warning":
-        // The enemy is charging a shot: a quick red pulse at the muzzle.
+      case "warning": {
+        // The enemy is charging an attack: a red pulse, and the name of the attack with the
+        // graphics technique behind it.
         this.ring(e.x, e.y, 9, COLOR.red);
         this.burst(e.x, e.y, 5, [COLOR.red, COLOR.white], 0.5, 12, 0);
+        const info = ATTACKS[e.attack];
+        const tx = Math.max(30, Math.min(CONFIG.grid.width - 30, enemy.x + enemy.w / 2 - 6));
+        this.addText(info.name, tx, Math.max(4, enemy.y - 16), COLOR.white, 50);
+        this.addText(info.technique, tx, Math.max(11, enemy.y - 9), COLOR.gold, 50);
         break;
+      }
       case "projectileFired":
         this.burst(e.x, e.y, 6, [COLOR.red, COLOR.white], 0.7, 14, 0);
         break;
@@ -400,6 +427,62 @@ export class Effects {
     }
   }
 
+  addSigil(kind: SigilKind, x: number, y: number, life: number, scale: number, big: boolean): void {
+    if (this.sigils.length > 24) this.sigils.shift();
+    this.sigils.push({ kind, x, y, age: 0, life, scale, big, seed: this.rng.int(100000) });
+  }
+
+  /** The signature picture of a skill: one technique per character. */
+  private skillSigils(id: CharacterId, x: number, y: number, battle: Battle): void {
+    switch (id) {
+      case "geo": {
+        // A hexagon at the foot of each of the four spikes.
+        const from = battle.shrine.x + battle.shrine.w + 12;
+        const to = battle.enemy.rect.x - 8;
+        for (let k = 0; k < 4; k++) {
+          this.addSigil(
+            "hexes",
+            Math.round(from + ((to - from) * k) / 3),
+            battle.groundY - 8,
+            34,
+            1,
+            false,
+          );
+        }
+        break;
+      }
+      case "electro":
+        this.addSigil("bolt", x, y, 16, 1, false);
+        break;
+      default:
+        this.addSigil(SIGIL_OF[id], x, y, 34, 1, false);
+    }
+  }
+
+  /** The bigger version for a burst. */
+  private burstSigils(id: CharacterId, x: number, y: number, battle: Battle): void {
+    switch (id) {
+      case "geo":
+        this.addSigil(
+          "orbit",
+          battle.shrine.x + battle.shrine.w / 2,
+          battle.groundY - 14,
+          70,
+          1,
+          true,
+        );
+        break;
+      case "hydro":
+        this.addSigil("ripples", this.width / 2, 40, 60, 1.6, true);
+        break;
+      case "electro":
+        for (const dx of [-14, 0, 14]) this.addSigil("bolt", x + dx, y, 22, 1, true);
+        break;
+      default:
+        this.addSigil(SIGIL_OF[id], x, y, 56, 1.6, true);
+    }
+  }
+
   /** A vertical line of sparks, used for lightning. */
   private column(x: number, top: number, bottom: number, colors: readonly string[]): void {
     for (let y = top; y < bottom; y += 2) {
@@ -562,6 +645,8 @@ export class Effects {
     if (this.cutIn && ++this.cutIn.age >= CUT_IN_STEPS) this.cutIn = null;
     if (this.banner && ++this.banner.age >= BANNER_STEPS) this.banner = null;
     if (this.skillBanner && ++this.skillBanner.age >= SKILL_BANNER_STEPS) this.skillBanner = null;
+    for (const s of this.sigils) s.age++;
+    this.sigils = this.sigils.filter((s) => s.age < s.life);
     this.pulse++;
     // Urgency follows the shrine's health: nothing above 40%, full at 10%.
     const target = Math.min(1, Math.max(0, (0.4 - battle.baseHp / CONFIG.base.hp) / 0.3));
@@ -601,6 +686,12 @@ export class Effects {
           1,
         );
       }
+    }
+    ctx.globalAlpha = 1;
+
+    for (const s of this.sigils) {
+      const [main, hi] = SIGIL_TONES[s.kind];
+      drawSigil(ctx, s, { main, hi, white: COLOR.white });
     }
     ctx.globalAlpha = 1;
 
@@ -661,7 +752,14 @@ export class Effects {
     drawPortrait(ctx, character.id, x + 6, top + 1, 15);
     const name = character.skillName.toUpperCase();
     drawText(ctx, name, x + 26, top + 3, "#ffffff", "#14121f");
-    drawText(ctx, character.name.toUpperCase(), x + 26, top + 10, hi, "#14121f");
+    drawText(
+      ctx,
+      `${character.name} ${character.technique}`.toUpperCase(),
+      x + 26,
+      top + 10,
+      hi,
+      "#14121f",
+    );
   }
 
   /** A red pulse around the edges of the screen when the shrine is nearly broken. */
@@ -743,7 +841,14 @@ export class Effects {
     const name = character.burstName.toUpperCase();
     const tx = Math.round(98 + (1 - ease) * 30 + outT * 30);
     drawText(ctx, name, tx, bandTop + 12, "#ffffff", "#14121f", 2);
-    drawText(ctx, character.name.toUpperCase(), tx, bandTop + 26, hi, "#14121f");
+    drawText(
+      ctx,
+      `${character.name} ${character.technique}`.toUpperCase(),
+      tx,
+      bandTop + 26,
+      hi,
+      "#14121f",
+    );
     ctx.globalAlpha = 1;
   }
 }

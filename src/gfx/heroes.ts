@@ -64,8 +64,13 @@ const LOOKS: Record<CharacterId, Look> = {
 const cache = new Map<string, HTMLCanvasElement>();
 
 /** A party member. `cast` raises an arm with a spark; `bob` is the idle breathing frame. */
-export function heroSprite(id: CharacterId, cast: boolean, bob: 0 | 1): HTMLCanvasElement {
-  const key = `${id}:${cast}:${bob}`;
+export function heroSprite(
+  id: CharacterId,
+  cast: boolean,
+  bob: 0 | 1,
+  walk: 0 | 1 | 2 = 0,
+): HTMLCanvasElement {
+  const key = `${id}:${cast}:${bob}:${walk}`;
   const cached = cache.get(key);
   if (cached) return cached;
 
@@ -94,10 +99,13 @@ export function heroSprite(id: CharacterId, cast: boolean, bob: 0 | 1): HTMLCanv
     }
 
     // Legs and boots (do not bob)
-    r(l.outfitDark, 4, 19, 2, 3);
-    r(l.outfitDark, 8, 19, 2, 3);
-    r(l.trim, 4, 21, 2, 1);
-    r(l.trim, 8, 21, 2, 1);
+    // While walking, one leg lifts at a time.
+    const up1 = walk === 1 ? 1 : 0;
+    const up2 = walk === 2 ? 1 : 0;
+    r(l.outfitDark, 4, 19, 2, 3 - up1);
+    r(l.outfitDark, 8, 19, 2, 3 - up2);
+    r(l.trim, 4, 21 - up1, 2, 1);
+    r(l.trim, 8, 21 - up2, 2, 1);
 
     // Skirt
     r(l.outfit, 3, 16, 8, 3);

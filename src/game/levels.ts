@@ -1,5 +1,6 @@
-import { CONFIG } from "../config";
+﻿import { CONFIG } from "../config";
 import type { Stage } from "../gfx/scenery";
+import type { AttackKind } from "./attacks";
 
 /** One level of the journey. Numbers scale the base values in src/config.ts. */
 export interface LevelDef {
@@ -15,6 +16,8 @@ export interface LevelDef {
   attackScale: number;
   /** Most shots the enemy fires at once in this level. */
   maxVolley: number;
+  /** The attacks the enemy may use, picked at random. New shapes arrive as levels go on. */
+  attacks: readonly AttackKind[];
 }
 
 /** The default fight: exactly the numbers in config. Tests and the balance bots use it. */
@@ -27,6 +30,7 @@ export const DEFAULT_LEVEL: LevelDef = {
   hpScale: 1,
   attackScale: 1,
   maxVolley: CONFIG.battle.projectile.maxVolley,
+  attacks: ["bolt"],
 };
 
 /**
@@ -43,6 +47,7 @@ export const LEVELS: readonly LevelDef[] = [
     hpScale: 0.55,
     attackScale: 1.3,
     maxVolley: 1,
+    attacks: ["bolt"],
   },
   {
     id: 2,
@@ -53,6 +58,7 @@ export const LEVELS: readonly LevelDef[] = [
     hpScale: 0.75,
     attackScale: 1.15,
     maxVolley: 1,
+    attacks: ["bolt", "triangle"],
   },
   {
     id: 3,
@@ -63,6 +69,7 @@ export const LEVELS: readonly LevelDef[] = [
     hpScale: 0.9,
     attackScale: 1.05,
     maxVolley: 2,
+    attacks: ["bolt", "triangle", "square"],
   },
   {
     id: 4,
@@ -73,6 +80,7 @@ export const LEVELS: readonly LevelDef[] = [
     hpScale: 1,
     attackScale: 0.95,
     maxVolley: 2,
+    attacks: ["bolt", "triangle", "square", "wheel"],
   },
   {
     id: 5,
@@ -80,9 +88,10 @@ export const LEVELS: readonly LevelDef[] = [
     subtitle: "Walls crumble quickly in the dark",
     stage: "night",
     waves: 4,
-    hpScale: 1.1,
+    hpScale: 1.05,
     attackScale: 0.95,
     maxVolley: 2,
+    attacks: ["bolt", "square", "wheel", "cube"],
   },
   {
     id: 6,
@@ -93,6 +102,7 @@ export const LEVELS: readonly LevelDef[] = [
     hpScale: 1.05,
     attackScale: 0.95,
     maxVolley: 2,
+    attacks: ["bolt", "triangle", "square", "wheel", "cube", "pyramid"],
   },
 ];
 

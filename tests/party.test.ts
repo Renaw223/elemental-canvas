@@ -66,14 +66,38 @@ describe("Skills", () => {
     expect(abilities.skillReady).toBe(true);
   });
 
-  it("Geo raises a stone pillar between the shrine and the enemy", () => {
+  it("Geo bursts four stone spikes from the ground and hurts the enemy", () => {
     const { grid, battle, abilities } = setup();
     selectById(abilities, "geo");
     const floor = grid.count(Element.Stone);
     abilities.useSkill();
-    expect(grid.count(Element.Stone)).toBeGreaterThan(floor + 50);
-    const x = battle.shrine.x + battle.shrine.w + 21;
-    expect(grid.get(x, battle.groundY - 5)).toBe(Element.Stone);
+    expect(grid.count(Element.Stone)).toBeGreaterThan(floor + 60);
+    expect(battle.enemy.hp).toBeLessThan(battle.enemy.maxHp);
+    // Each spike is a triangle: wide at the base, a single cell at the top.
+    const x0 = battle.shrine.x + battle.shrine.w + 12;
+    expect(grid.get(x0, battle.groundY - 1)).toBe(Element.Stone);
+    expect(grid.get(x0 + 3, battle.groundY - 1)).toBe(Element.Stone);
+    expect(grid.get(x0 + 3, battle.groundY - 12)).toBe(Element.Empty);
+    expect(grid.get(x0, battle.groundY - 13)).toBe(Element.Stone);
+  });
+
+  it("Geo crystallizes an enemy that carries an aura: more damage, and the aura is gone", () => {
+    const plain = setup();
+    selectById(plain.abilities, "geo");
+    plain.abilities.useSkill();
+    const plainDamage = plain.battle.enemy.maxHp - plain.battle.enemy.hp;
+    expect(plain.battle.enemy.aura).toBeNull(); // Geo leaves no aura of its own
+
+    const wet = setup();
+    wet.battle.strikeEnemy("water", 0);
+    selectById(wet.abilities, "geo");
+    wet.abilities.useSkill();
+    const wetDamage = wet.battle.enemy.maxHp - wet.battle.enemy.hp;
+    expect(wetDamage).toBeCloseTo(plainDamage * CONFIG.battle.crystallizeMultiplier);
+    expect(wet.battle.enemy.aura).toBeNull();
+    expect(
+      wet.battle.drainEvents().some((e) => e.kind === "damage" && e.reaction === "Crystallize"),
+    ).toBe(true);
   });
 
   it("Hydro soaks the enemy, then Pyro reacts with it for extra damage", () => {
@@ -148,6 +172,17 @@ describe("Energy and bursts", () => {
     battle.baseHp = 95;
     battle.healShrine(20);
     expect(battle.baseHp).toBe(CONFIG.base.hp);
+  });
+
+  it("Geo burst also rains crystals on the enemy", () => {
+    const { battle, abilities } = setup();
+    selectById(abilities, "geo");
+    abilities.addEnergy(100);
+    abilities.useBurst();
+    run(abilities, 150);
+    expect(battle.enemy.maxHp - battle.enemy.hp).toBeGreaterThanOrEqual(14 * 4);
+    const strikes = abilities.drainEvents().filter((e) => e.kind === "strike");
+    expect(strikes.length).toBeGreaterThanOrEqual(4);
   });
 
   it("Hydro burst rains over time and keeps soaking the enemy", () => {

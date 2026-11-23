@@ -169,9 +169,15 @@ export class Abilities {
         this.battle.strikeEnemy("water", 6);
         return this.enemyCenter();
       case "geo": {
-        const x = shrine.x + shrine.w + 20;
-        this.scatter(x, groundY - 36, x + 3, groundY - 1, Element.Stone, 1);
-        return { x: x + 2, y: groundY - 18 };
+        // Four stone spikes burst from the ground between the shrine and the enemy. They are
+        // sharp triangles (wide at the base, a point at the top) and they also block shots.
+        const from = shrine.x + shrine.w + 12;
+        const to = r.x - 8;
+        for (let k = 0; k < 4; k++) {
+          this.spike(Math.round(from + ((to - from) * k) / 3), groundY - 1, 13, 4);
+        }
+        this.battle.strikeEnemy("geo", 26);
+        return this.enemyCenter();
       }
       case "electro":
         this.lightning(Math.round(r.x + r.w / 2), r.y + 4);
@@ -215,6 +221,16 @@ export class Abilities {
           }
         }
         this.battle.healShrine(20);
+        // Then crystals fall on the enemy one after another.
+        this.timed.push({
+          stepsLeft: 100,
+          every: 20,
+          act: () => {
+            const x = Math.round(r.x + r.w / 2 + this.rng.int(11) - 5);
+            this.battle.strikeEnemy("geo", 14);
+            this.events.push({ kind: "strike", character: caster, x, y: r.y });
+          },
+        });
         return { x: cx, y: cy - 10 };
       }
       case "electro":
@@ -252,6 +268,14 @@ export class Abilities {
       for (let x = x0; x <= x1; x++) {
         if (density >= 1 || this.rng.chance(density)) this.putIfEmpty(x, y, element);
       }
+    }
+  }
+
+  /** A triangle of stone standing on `baseY`: `height` rows, `halfWidth` cells wide at the base. */
+  private spike(x: number, baseY: number, height: number, halfWidth: number): void {
+    for (let row = 0; row < height; row++) {
+      const half = Math.round(halfWidth * (1 - row / height));
+      for (let dx = -half; dx <= half; dx++) this.putIfEmpty(x + dx, baseY - row, Element.Stone);
     }
   }
 

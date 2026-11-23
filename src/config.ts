@@ -55,6 +55,19 @@ export const CONFIG = {
     groundHeight: 8,
     /** Waves to clear to win. */
     waves: 5,
+    /** The hero never runs closer to the enemy than this many cells. */
+    heroReach: 44,
+    /** Damage multiplier when Geo hits an enemy that carries an aura (it uses the aura up). */
+    crystallizeMultiplier: 1.4,
+    /** Tuning for the shape attacks (see src/game/attacks.ts). */
+    attacks: {
+      /** How many cells a rolling wheel can chew through before it shatters. */
+      wheelPower: 150,
+      /** Blast radius in cells when each shape lands. */
+      squareBlast: 5,
+      cubeBlast: 4,
+      pyramidBlast: 3,
+    },
     /** The enemy flashes and a warning sounds this long before each shot. */
     warningSec: 0.7,
     intermissionSec: 2.5,

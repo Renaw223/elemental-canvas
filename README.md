@@ -27,6 +27,11 @@ Keys: 1-4 party, E skill, Q burst, C clears the field, M mutes, P or Esc pauses.
 
 Six levels are played in order (Meadow Shrine to Night of the Herald); each win unlocks the next, and stars (1 to 3) depend on how healthy the shrine stays. Progress is saved in the browser.
 
+The enemy attacks with shapes: lines, triangles, squares, a rolling wheel, a 3D cube and pyramids,
+announced a moment ahead so the player can react. Every party member (Geo included, which also
+attacks with spikes and crystals) has a skill with its own drawing technique, and the hero and the
+enemy move around the field. See [docs/graphics-concepts.md](docs/graphics-concepts.md).
+
 ## Balance
 
 Headless bots play whole games with the real rules (`tests/balance-harness.ts`): an idle player
@@ -40,14 +45,15 @@ $env:BALANCE_REPORT = "1"; npx vitest run tests/balance-report.test.ts --reporte
 
 ## Design docs
 
-| Doc                                                  | Contents                                                    |
-| ---------------------------------------------------- | ----------------------------------------------------------- |
-| [docs/effects.md](docs/effects.md)                   | Reactions, particles, damage numbers, screen feel           |
-| [docs/audio-brief.md](docs/audio-brief.md)           | Music direction, prompts, technical spec, sound effects     |
-| [docs/art-direction.md](docs/art-direction.md)       | Character and scenery direction from the references         |
-| [docs/skills-ui.md](docs/skills-ui.md)               | Party, skill, and burst controls plus effect looks          |
-| [docs/audio-generation.md](docs/audio-generation.md) | Generating sound effects with ElevenLabs, terms, references |
-| [ASSETS.md](ASSETS.md)                               | Log of every asset, its license, and generative use         |
+| Doc                                                    | Contents                                                      |
+| ------------------------------------------------------ | ------------------------------------------------------------- |
+| [docs/graphics-concepts.md](docs/graphics-concepts.md) | Graphics techniques, boss shape attacks, character signatures |
+| [docs/effects.md](docs/effects.md)                     | Reactions, particles, damage numbers, screen feel             |
+| [docs/audio-brief.md](docs/audio-brief.md)             | Music direction, prompts, technical spec, sound effects       |
+| [docs/art-direction.md](docs/art-direction.md)         | Character and scenery direction from the references           |
+| [docs/skills-ui.md](docs/skills-ui.md)                 | Party, skill, and burst controls plus effect looks            |
+| [docs/audio-generation.md](docs/audio-generation.md)   | Generating sound effects with ElevenLabs, terms, references   |
+| [ASSETS.md](ASSETS.md)                                 | Log of every asset, its license, and generative use           |
 
 ## Quick start
 

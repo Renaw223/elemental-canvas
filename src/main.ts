@@ -7,6 +7,7 @@ import { Element, type ElementId } from "./core/elements";
 import { Grid } from "./core/grid";
 import { Rng } from "./core/rng";
 import { Simulation } from "./core/simulation";
+import { HeroMotion } from "./game/motion";
 import { Abilities } from "./game/abilities";
 import { Battle, type BattleEvent, type Phase } from "./game/battle";
 import { inkCost, paintStroke } from "./game/brush";
@@ -125,6 +126,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 function selectMember(index: number): void {
+  if (index !== abilities.activeIndex) hero.hop();
   abilities.select(index);
   hud.setParty(abilities.activeIndex);
 }
@@ -164,7 +166,11 @@ attachStrokeInput(canvas, width, height, {
     const perk = abilities.active.perk;
     const placed = paintStroke(grid, brushRng, element, x0, y0, x1, y1, ink, perk);
     const sound = PAINT_SOUND[element];
-    if (placed > 0) effects.paintSparkle(x1, y1, abilities.active.id);
+    if (placed > 0) {
+      effects.paintSparkle(x1, y1, abilities.active.id);
+      lastPaintX = x1;
+      lastPaintStep = stepsTotal;
+    }
     if (placed > 0 && sound) audio.play(sound);
     else if (placed === 0 && ink.value < inkCost(element) * perk.inkScale) {
       audio.play("outOfInk");
@@ -311,10 +317,16 @@ const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
 
 /** Steps left in which a recent reaction keeps the music energetic. */
 let reactionHeat = 0;
+/** The party member on the field runs toward where the player last painted. */
+const hero = new HeroMotion(battle.shrine.x + battle.shrine.w + 4);
+let lastPaintX = 0;
+let lastPaintStep = -1e9;
+let stepsTotal = 0;
 let shownMember = abilities.activeIndex;
 let wasBurstReady = false;
 
 function simulateStep(): void {
+  stepsTotal++;
   sim.step();
   const reactions = sim.drainEvents();
   battle.update(reactions);
@@ -435,7 +447,22 @@ function frame(now: number): void {
 
   const s = effects.shake;
   renderer.setShake(s ? (Math.random() * 2 - 1) * s : 0, s ? (Math.random() * 2 - 1) * s : 0);
-  renderer.draw(grid, battle, effects, { id: abilities.active.id, casting: effects.casting });
+  // Keep the hero moving: toward the latest paint for about two seconds, then back home.
+  const painting = stepsTotal - lastPaintStep < 120;
+  const home = hero.home;
+  hero.update(
+    paused ? 0 : Math.min(elapsed, 100) / (1000 / CONFIG.loop.simHz),
+    painting ? HeroMotion.followTarget(lastPaintX, home, battle.enemy.rect.x) : home,
+    home,
+    battle.enemy.rect.x - CONFIG.battle.heroReach,
+  );
+  renderer.draw(grid, battle, effects, {
+    id: abilities.active.id,
+    casting: effects.casting,
+    x: hero.x,
+    lift: hero.lift,
+    walk: hero.walkFrame,
+  });
 
   music.setFinalWave(battle.wave >= battle.waves);
   if (battle.phase === "fighting") {

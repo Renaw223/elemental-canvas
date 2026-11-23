@@ -22,6 +22,8 @@ export interface Character {
   tone: Tone;
   skillName: string;
   burstName: string;
+  /** The graphics technique behind this character's effects, shown on the skill banner. */
+  technique: string;
   skillText: string;
   burstText: string;
   perk: Perk;
@@ -38,7 +40,8 @@ export const PARTY: readonly Character[] = [
     tone: THEME.pyro,
     skillName: "Flame Arc",
     burstName: "Inferno",
-    skillText: "Scorches the enemy with a wave of flame.",
+    technique: "2D Rotation",
+    skillText: "A spinning star of flame scorches the enemy.",
     burstText: "A pillar of fire engulfs the enemy.",
     perk: { ...NO_PERK, lifeScale: 1.3, text: "Painted flames burn longer." },
   },
@@ -49,7 +52,8 @@ export const PARTY: readonly Character[] = [
     tone: THEME.hydro,
     skillName: "Downpour",
     burstName: "Deluge",
-    skillText: "Drenches the enemy, ready for a reaction.",
+    technique: "Midpoint Circle",
+    skillText: "Rippling rings drench the enemy, ready for a reaction.",
     burstText: "Rain floods the whole field.",
     perk: { ...NO_PERK, radius: 1, text: "A wider brush." },
   },
@@ -58,10 +62,11 @@ export const PARTY: readonly Character[] = [
     name: "Terra",
     element: Element.Stone,
     tone: THEME.geo,
-    skillName: "Stone Pillar",
+    skillName: "Geo Spikes",
     burstName: "Crystal Ring",
-    skillText: "Raises a tall pillar to block shots.",
-    burstText: "A crystal dome shields the shrine and mends it.",
+    technique: "Polygon Fill",
+    skillText: "Spikes burst from the ground toward the enemy, and also block shots.",
+    burstText: "A crystal dome shields and mends the shrine, then crystals rain on the enemy.",
     perk: { ...NO_PERK, inkScale: 0.7, text: "Walls cost less ink." },
   },
   {
@@ -71,7 +76,8 @@ export const PARTY: readonly Character[] = [
     tone: THEME.electro,
     skillName: "Thunderfall",
     burstName: "Storm Surge",
-    skillText: "Calls a bolt of lightning on the enemy.",
+    technique: "Fractal Line",
+    skillText: "A forking bolt of lightning strikes the enemy.",
     burstText: "A storm of lightning strikes again and again.",
     perk: { ...NO_PERK, lifeScale: 1.5, text: "Sparks last longer." },
   },
