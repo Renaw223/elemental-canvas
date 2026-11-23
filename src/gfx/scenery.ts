@@ -42,20 +42,20 @@ interface Palette {
 // Colors follow docs/art-direction.md: bright painterly day, warm golden hour, navy and teal night.
 const PALETTES: Record<Stage, Palette> = {
   day: {
-    skyTop: 0x3a7bd5,
-    skyBottom: 0xbfe6f7,
+    skyTop: 0x6aa6e2,
+    skyBottom: 0xf7f2e6,
     cloud: 0xffffff,
-    cloudShade: 0xc9def0,
-    rock: 0x7f93ad,
-    rockLit: 0xa9bdd2,
-    hillFar: 0x6fb868,
-    hillNear: 0x4a9a55,
-    treeDark: 0x2f6f4a,
-    treeLight: 0x4f9a5a,
-    grass: 0x6cc35a,
-    grassDark: 0x4ea84a,
-    dirt: 0x9a6b45,
-    dirtDark: 0x7a5236,
+    cloudShade: 0xdbe3f0,
+    rock: 0x8c9db6,
+    rockLit: 0xbccbde,
+    hillFar: 0x93c38a,
+    hillNear: 0x6ca872,
+    treeDark: 0x3d7a62,
+    treeLight: 0x6fae7c,
+    grass: 0x8bc470,
+    grassDark: 0x6faa62,
+    dirt: 0xa08060,
+    dirtDark: 0x806548,
     moteColor: "#fff59d",
   },
   dusk: {
@@ -127,8 +127,8 @@ export function buildScenery(
       const bright = rng.chance(0.2);
       put(rng.int(width), rng.int(Math.floor(groundY * 0.65)), bright ? 0xffffff : 0x9fb3e8);
     }
-    disc(put, 28, 20, 7, 0xf3efd0);
-    disc(put, 31, 18, 6, mix(p.skyTop, p.skyBottom, 0.25)); // cut-out makes a crescent
+    disc(put, 78, 20, 7, 0xf3efd0);
+    disc(put, 81, 18, 6, mix(p.skyTop, p.skyBottom, 0.25)); // cut-out makes a crescent
   } else if (stage === "dusk") {
     disc(put, 112, groundY - 18, 9, 0xffe2a0);
     disc(put, 112, groundY - 18, 6, 0xfff1c9);

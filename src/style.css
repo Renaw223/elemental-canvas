@@ -1,13 +1,14 @@
+/* Colors --pyro, --hydro, --electro, --geo, --gold, --cream, --navy, --rose are set from
+   src/gfx/palette.ts when the HUD starts, so the palette lives in one place. */
+
 :root {
   color-scheme: dark;
   --bg: #0b0f1a;
-  --panel: rgba(11, 15, 26, 0.72);
-  --panel-border: rgba(255, 255, 255, 0.16);
-  --gold: #ffd166;
-  --fire: #ff7043;
-  --water: #4fc3f7;
-  --electro: #b388ff;
-  --text: #eef1ff;
+  --glass: rgba(14, 20, 36, 0.58);
+  --glass-solid: rgba(14, 20, 36, 0.92);
+  --hairline: rgba(232, 201, 135, 0.5);
+  --text: #f6f0e2;
+  --serif: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -24,12 +25,7 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
+  font-family: var(--serif);
   overflow: hidden;
   /* Stop the browser from scrolling or zooming while a finger paints. */
   touch-action: none;
@@ -37,6 +33,10 @@ body {
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 #app {
@@ -63,22 +63,23 @@ body {
   pointer-events: none;
 }
 
-[hidden] {
-  display: none !important;
-}
+/* Bars --------------------------------------------------------------------------------------- */
 
 .bar {
   position: relative;
-  height: 12px;
-  border-radius: 6px;
-  background: var(--panel);
-  border: 1px solid var(--panel-border);
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(8, 12, 24, 0.62);
+  box-shadow:
+    0 0 0 1px var(--hairline),
+    0 1px 6px rgba(0, 0, 0, 0.4);
   overflow: hidden;
 }
 
 .bar-fill {
   height: 100%;
   transform-origin: left center;
+  transition: transform 0.12s linear;
 }
 
 .bar-label {
@@ -86,36 +87,40 @@ body {
   inset: 0;
   display: grid;
   place-items: center;
-  font:
-    700 9px/1 system-ui,
-    sans-serif;
-  letter-spacing: 0.08em;
+  font: 600 8px/1 var(--serif);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
+  color: var(--cream);
   text-shadow: 0 1px 2px #000;
 }
 
 .bar.ink,
 .bar.shrine {
   position: absolute;
-  left: calc(var(--safe-left) + 10px);
-  width: min(30vw, 180px);
+  left: calc(var(--safe-left) + 12px);
+  width: min(26vw, 168px);
 }
 
 .bar.ink {
-  top: calc(var(--safe-top) + 10px);
+  top: calc(var(--safe-top) + 12px);
 }
 
 .bar.ink .bar-fill {
-  background: linear-gradient(90deg, var(--water), var(--electro));
+  background: linear-gradient(90deg, #8fd0ee, #f2f8ff);
 }
 
 .bar.shrine {
-  top: calc(var(--safe-top) + 28px);
-  height: 14px;
+  top: calc(var(--safe-top) + 26px);
+  height: 12px;
+}
+
+.bar.shrine .bar-label {
+  color: #3a2c10;
+  text-shadow: none;
 }
 
 .bar.shrine .bar-fill {
-  background: linear-gradient(90deg, #e57373, #81c784);
+  background: linear-gradient(90deg, #d8b46a, #f6e7b8);
 }
 
 /* Enemy health and wave, centered at the top. */
@@ -127,148 +132,281 @@ body {
   width: min(34vw, 260px);
   display: grid;
   justify-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .top .bar {
   width: 100%;
-  height: 14px;
+  height: 10px;
 }
 
 .bar.enemy .bar-fill {
-  background: linear-gradient(90deg, #7e57c2, #ef5350);
+  background: linear-gradient(90deg, #a8465f, #e88fa4);
 }
 
 .wave {
-  font:
-    700 13px/1 system-ui,
-    sans-serif;
-  text-shadow: 0 1px 3px #000;
+  font: 600 12px/1 var(--serif);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--cream);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 
 .aura-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  rotate: 45deg;
   box-shadow: 0 0 8px currentColor;
 }
 
-/* Start, victory, and defeat panel. */
-.panel {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: min(86vw, 420px);
-  height: fit-content;
-  padding: 24px;
-  display: grid;
-  gap: 12px;
-  justify-items: center;
-  text-align: center;
-  border-radius: 16px;
-  border: 2px solid var(--gold);
-  background: rgba(11, 15, 26, 0.9);
-  pointer-events: auto;
-  box-shadow: 0 0 40px rgba(255, 209, 102, 0.25);
-}
-
-.panel-title {
-  margin: 0;
-  font-size: 26px;
-  color: var(--gold);
-}
-
-.panel-body {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.45;
-}
-
-.panel-button {
-  touch-action: manipulation;
-  min-width: 160px;
-  height: 52px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--gold);
-  color: #1a1305;
-  font:
-    700 17px/1 system-ui,
-    sans-serif;
-  cursor: pointer;
-}
+/* Palette ------------------------------------------------------------------------------------ */
 
 .palette {
   position: absolute;
-  top: calc(var(--safe-top) + 54px);
-  left: calc(var(--safe-left) + 10px);
+  top: calc(var(--safe-top) + 52px);
+  left: calc(var(--safe-left) + 12px);
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
 .swatch {
+  --accent: var(--gold);
+  position: relative;
   pointer-events: auto;
   touch-action: manipulation;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 96px;
-  height: 48px;
-  padding: 0 12px;
-  border-radius: 12px;
-  border: 2px solid var(--panel-border);
-  background: var(--panel);
-  color: var(--text);
-  font:
-    600 14px/1 system-ui,
-    sans-serif;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: var(--glass);
+  box-shadow:
+    0 0 0 1px var(--hairline),
+    0 2px 8px rgba(0, 0, 0, 0.35);
+  color: var(--accent);
+  backdrop-filter: blur(3px);
   cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
 }
 
-.swatch-dot {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  background: var(--swatch);
-  box-shadow: 0 0 10px var(--swatch);
+.swatch[data-element="pyro"] {
+  --accent: var(--pyro);
+}
+.swatch[data-element="hydro"] {
+  --accent: var(--hydro);
+}
+.swatch[data-element="electro"] {
+  --accent: var(--electro);
+}
+.swatch[data-element="geo"] {
+  --accent: var(--geo);
+}
+
+.swatch .icon {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.swatch svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent));
+}
+
+.swatch .facet {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.swatch .stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.swatch-key {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--navy);
+  box-shadow: 0 0 0 1px var(--hairline);
+  font: 600 9px/1 var(--serif);
+  color: var(--gold);
+}
+
+.swatch-name {
+  position: absolute;
+  left: 54px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--glass-solid);
+  box-shadow: 0 0 0 1px var(--hairline);
+  font: 600 11px/1 var(--serif);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cream);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-4px);
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
 }
 
 .swatch.selected {
-  border-color: var(--gold);
-  box-shadow: 0 0 14px rgba(255, 209, 102, 0.45);
+  transform: scale(1.08);
+  box-shadow:
+    0 0 0 2px var(--gold),
+    0 0 14px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.swatch.selected .swatch-name,
+.swatch:hover .swatch-name {
+  opacity: 1;
+  transform: none;
 }
 
 .swatch.clear {
-  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-left: 5px;
+  color: var(--cream);
   opacity: 0.85;
 }
+
+.swatch.clear .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.swatch.clear .swatch-name {
+  left: 44px;
+}
+
+/* Start, victory, and defeat panel ------------------------------------------------------------ */
+
+.panel {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(86vw, 400px);
+  height: fit-content;
+  padding: 26px 28px 28px;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  text-align: center;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(20, 28, 50, 0.94), rgba(11, 16, 32, 0.96));
+  box-shadow:
+    0 0 0 1px var(--hairline),
+    0 0 0 6px rgba(14, 20, 36, 0.6),
+    0 0 0 7px var(--hairline),
+    0 18px 50px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+
+.panel-title {
+  margin: 0;
+  font: 600 26px/1.1 var(--serif);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cream);
+}
+
+.ornament {
+  width: 120px;
+  height: 9px;
+  background:
+    linear-gradient(90deg, transparent, var(--gold)) left center / 46px 1px no-repeat,
+    linear-gradient(270deg, transparent, var(--gold)) right center / 46px 1px no-repeat;
+  position: relative;
+}
+
+.ornament::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  translate: -50% -50%;
+  rotate: 45deg;
+  background: var(--gold);
+}
+
+.panel-body {
+  margin: 0;
+  font: 400 15px/1.55 var(--serif);
+  color: rgba(246, 240, 226, 0.88);
+}
+
+.panel-button {
+  touch-action: manipulation;
+  min-width: 170px;
+  height: 46px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f0d99c, #d8b46a);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.35) inset,
+    0 4px 14px rgba(216, 180, 106, 0.3);
+  color: #2a1f0b;
+  font: 600 14px/1 var(--serif);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.panel-button:hover {
+  filter: brightness(1.06);
+}
+
+/* Sound and debug ---------------------------------------------------------------------------- */
 
 .sound-btn {
   position: absolute;
   top: calc(var(--safe-top) + 10px);
-  right: calc(var(--safe-right) + 10px);
+  right: calc(var(--safe-right) + 12px);
   pointer-events: auto;
   touch-action: manipulation;
-  height: 32px;
+  height: 28px;
   padding: 0 12px;
-  border-radius: 10px;
-  border: 2px solid var(--panel-border);
-  background: var(--panel);
-  color: var(--text);
-  font:
-    600 12px/1 system-ui,
-    sans-serif;
+  border-radius: 999px;
+  border: 0;
+  background: var(--glass);
+  box-shadow: 0 0 0 1px var(--hairline);
+  color: var(--cream);
+  font: 600 10px/1 var(--serif);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
 .fps {
   position: absolute;
-  top: calc(var(--safe-top) + 50px);
-  right: 12px;
+  top: calc(var(--safe-top) + 46px);
+  right: calc(var(--safe-right) + 14px);
   font:
-    12px/1 ui-monospace,
+    11px/1 ui-monospace,
     monospace;
   color: var(--gold);
 }
@@ -279,17 +417,25 @@ body {
     top: auto;
     left: 0;
     right: 0;
-    bottom: calc(var(--safe-bottom) + 16px);
+    bottom: calc(var(--safe-bottom) + 18px);
     flex-direction: row;
     justify-content: center;
-    flex-wrap: wrap;
-    padding: 0 10px;
+    gap: 12px;
   }
 
   .swatch {
-    min-width: 0;
-    flex: 1 1 72px;
-    max-width: 120px;
-    height: 56px;
+    width: 54px;
+    height: 54px;
+  }
+
+  .swatch-name {
+    display: none;
+  }
+
+  .swatch.clear {
+    margin-left: 0;
+    width: 40px;
+    height: 40px;
+    align-self: center;
   }
 }

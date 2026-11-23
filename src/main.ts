@@ -14,6 +14,7 @@ import { FixedStepper } from "./game/stepper";
 import { Effects } from "./gfx/effects";
 import { Renderer } from "./gfx/renderer";
 import { buildScenery, stageForWave, type Scenery, type Stage } from "./gfx/scenery";
+import { THEME, cssColor } from "./gfx/palette";
 import { attachStrokeInput } from "./input/pointer";
 import { Hud } from "./ui/hud";
 import { T } from "./ui/strings";
@@ -32,6 +33,8 @@ const ink = new Ink();
 const effects = new Effects();
 const brushRng = new Rng(CONFIG.sim.seed + 1);
 const ambientRng = new Rng(CONFIG.sim.seed + 4);
+
+const SHOT_ROSE = cssColor(THEME.rose);
 
 const audio = new AudioEngine();
 const music = new MusicPlayer(audio);
@@ -186,7 +189,7 @@ function simulateStep(): void {
     );
   }
   for (const p of battle.projectiles)
-    effects.burst(p.x, p.y, 1, ["#ff7043", "#ffd54f"], 0.08, 10, 0);
+    effects.burst(p.x, p.y, 1, [SHOT_ROSE, "#ffffff"], 0.08, 10, 0);
 
   effects.step(battle);
   if (reactionHeat > 0) reactionHeat--;

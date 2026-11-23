@@ -2,7 +2,7 @@
 export const T = {
   title: "Elemental Canvas",
   intro:
-    "Paint fire, water, electro, and stone. Mix them to trigger reactions and hurt the enemy, " +
+    "Paint Pyro, Hydro, Electro, and Geo. Mix them to trigger reactions and hurt the enemy, " +
     "and build walls to stop its shots. Protect the shrine!",
   start: "Start",
   wonTitle: "Victory!",

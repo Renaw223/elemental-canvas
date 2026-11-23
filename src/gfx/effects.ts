@@ -3,20 +3,22 @@ import { Rng } from "../core/rng";
 import type { ReactionEvent } from "../core/simulation";
 import type { Battle, BattleEvent, Aura } from "../game/battle";
 import { drawText, textWidth } from "./font";
+import { THEME, cssColor } from "./palette";
 
-/** Colors from docs/effects.md. */
+/** Colors come from the shared palette (see docs/effects.md). */
 const COLOR = {
-  fire: "#ff7043",
-  fireHi: "#ffd54f",
-  water: "#4fc3f7",
-  waterHi: "#e1f5fe",
-  electro: "#b388ff",
-  electroHi: "#fff59d",
-  stone: "#ffb74d",
-  steam: "#eceff1",
-  red: "#ef5350",
-  white: "#ffffff",
-  gold: "#ffd166",
+  fire: cssColor(THEME.pyro.main),
+  fireHi: cssColor(THEME.pyro.hi),
+  water: cssColor(THEME.hydro.main),
+  waterHi: cssColor(THEME.hydro.hi),
+  electro: cssColor(THEME.electro.main),
+  electroHi: cssColor(THEME.electro.hi),
+  stone: cssColor(THEME.geo.main),
+  stoneHi: cssColor(THEME.geo.hi),
+  steam: cssColor(THEME.steam),
+  red: cssColor(THEME.rose),
+  white: cssColor(THEME.white),
+  gold: cssColor(THEME.ui.gold),
 } as const;
 
 const PALETTE: string[] = Object.values(COLOR);
@@ -121,14 +123,16 @@ export class Effects {
         if (e.reaction) this.addText(e.reaction.toUpperCase(), e.x, e.y - 13, COLOR.gold, 55);
         break;
       case "projectileFired":
-        this.burst(e.x, e.y, 6, [COLOR.fire, COLOR.fireHi], 0.7, 14, 0);
+        this.burst(e.x, e.y, 6, [COLOR.red, COLOR.white], 0.7, 14, 0);
         break;
       case "projectileBlocked":
         this.burst(
           e.x,
           e.y,
           10,
-          e.on === "water" ? [COLOR.steam, COLOR.water] : [COLOR.stone, COLOR.fireHi],
+          e.on === "water"
+            ? [COLOR.steam, COLOR.water, COLOR.waterHi]
+            : [COLOR.stone, COLOR.stoneHi, COLOR.red],
           0.9,
           20,
           0.04,
@@ -140,7 +144,7 @@ export class Effects {
           battle.shrine.x + 6,
           battle.shrine.y + 8,
           14,
-          [COLOR.red, COLOR.fireHi],
+          [COLOR.red, COLOR.white],
           1,
           24,
           0.03,

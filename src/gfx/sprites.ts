@@ -1,4 +1,5 @@
-import { css } from "./color";
+import { css, mix } from "./color";
+import { THEME } from "./palette";
 
 /**
  * Pixel sprites built from a few rectangles and then given a one pixel outline, so the art
@@ -52,41 +53,67 @@ function bake(width: number, height: number, outline: string, draw: Draw): HTMLC
 
 // Enemy ------------------------------------------------------------------------------------------
 
-/** Body colors per wave: [cloak, shadow, highlight, trim]. Each wave gets a new look. */
-const ENEMY_LOOKS: [number, number, number, number][] = [
-  [0x3b2a5a, 0x2b1f45, 0x52408a, 0x6b4c9a], // violet
-  [0x1f4f5a, 0x143741, 0x2f7080, 0x4fa3b0], // teal
-  [0x5a2a35, 0x41202a, 0x7e3b4a, 0xb0505f], // crimson
-  [0x2f5a3a, 0x20412a, 0x45804f, 0x6fb06f], // moss
-  [0x5a4a2a, 0x41351f, 0x80693a, 0xe0b84f], // gold
-];
+/** Accent color of each wave's enemy (lining, crystals, eyes): violet, teal, rose, jade, gold. */
+const ENEMY_ACCENTS = [0x9a78e0, 0x45b0be, 0xe0607e, 0x55b890, 0xe3b855];
 
 const enemyCache = new Map<string, HTMLCanvasElement>();
 
-/** The enemy for a wave, 16x24 plus outline. `glow` colors the outline when it carries an aura. */
+/**
+ * A tall hooded herald in a flowing cloak, 16x24 plus outline. Floating crystals circle it.
+ * `glow` tints the outline and the eyes when the enemy carries an aura.
+ */
 export function enemySprite(wave: number, glow: number | null, bob: 0 | 1): HTMLCanvasElement {
   const key = `${wave}:${glow ?? "none"}:${bob}`;
   const cached = enemyCache.get(key);
   if (cached) return cached;
 
-  const [cloak, shadow, light, trim] = ENEMY_LOOKS[(wave - 1) % ENEMY_LOOKS.length]!;
-  const eye = glow === null ? "#ff5252" : css(glow);
+  const accent = ENEMY_ACCENTS[(wave - 1) % ENEMY_ACCENTS.length]!;
+  const cloak = "#2a3150";
+  const cloakLight = "#3f4b78";
+  const trim = "#cfd8ec";
+  const mask = "#eef0f6";
+  const maskShade = "#c9cfde";
+  const eye = css(glow ?? mix(accent, 0xffffff, 0.35));
+  const lining = css(accent);
   const y = bob; // the upper body bobs by one pixel
-  const sprite = bake(16, 24, glow === null ? "#140d26" : css(glow), (r) => {
-    r(css(trim), 3, 0 + y, 2, 3); // horns
-    r(css(trim), 11, 0 + y, 2, 3);
-    r(css(trim), 3, 2 + y, 10, 8); // head
-    r(css(shadow), 4, 5 + y, 8, 4); // face shadow
-    r(eye, 5, 6 + y, 2, 2);
-    r(eye, 9, 6 + y, 2, 2);
-    r(css(shadow), 0, 11 + y, 2, 8); // arms
-    r(css(shadow), 14, 11 + y, 2, 8);
-    r(css(cloak), 1, 10 + y, 14, 11 - y); // cloak
-    r(css(light), 1, 10 + y, 2, 11 - y);
-    r(css(trim), 1, 19, 14, 2);
-    r(glow === null ? "#ff5252" : css(glow), 7, 12 + y, 2, 3); // chest gem
-    r(css(shadow), 3, 21, 4, 3); // feet
-    r(css(shadow), 9, 21, 4, 3);
+  const sy = 1 - bob; // the crystals bob the other way
+
+  const sprite = bake(16, 24, glow === null ? "#10152b" : css(glow), (r) => {
+    // Hood and mask
+    r(cloak, 5, 0 + y, 6, 2);
+    r(cloak, 4, 2 + y, 8, 7);
+    r(cloakLight, 4, 2 + y, 1, 7);
+    r(mask, 6, 3 + y, 4, 5);
+    r(maskShade, 6, 7 + y, 4, 1);
+    r(eye, 6, 5 + y, 1, 1);
+    r(eye, 9, 5 + y, 1, 1);
+    r(trim, 7, 1 + y, 2, 1); // crest
+
+    // Shoulders and mantle
+    r(trim, 2, 9 + y, 12, 1);
+    r(cloak, 2, 10 + y, 12, 3);
+    r(cloakLight, 2, 10 + y, 1, 3);
+
+    // Arms folded in the cloak
+    r(cloakLight, 1, 11 + y, 1, 6);
+    r(cloak, 14, 11 + y, 1, 6);
+
+    // Robe
+    r(cloak, 3, 13 + y, 10, 4);
+    r(cloak, 2, 17, 12, 3);
+    r(cloakLight, 2, 17, 1, 3);
+    r(lining, 7, 13 + y, 2, 7 - y); // sash
+    r(trim, 7, 14 + y, 2, 1);
+    r(css(glow ?? accent), 7, 11 + y, 2, 2); // chest gem
+
+    // Tattered hem
+    for (let x = 1; x < 15; x++) r(cloak, x, 20, 1, 2 + (x % 3));
+
+    // Floating crystals
+    r(lining, 0, 12 + sy, 2, 3);
+    r(trim, 0, 12 + sy, 1, 1);
+    r(lining, 14, 15 + sy, 2, 3);
+    r(trim, 14, 15 + sy, 1, 1);
   });
   enemyCache.set(key, sprite);
   return sprite;
@@ -96,23 +123,32 @@ export function enemySprite(wave: number, glow: number | null, bob: 0 | 1): HTML
 
 const shrineCache = new Map<number, HTMLCanvasElement>();
 
-/** The shrine, 12x18 plus outline. damage is 0 (fresh), 1 (hurt), or 2 (badly hurt). */
+/** A small marble shrine with a teal roof, 12x18 plus outline. damage is 0, 1, or 2. */
 export function shrineSprite(damage: 0 | 1 | 2): HTMLCanvasElement {
   const cached = shrineCache.get(damage);
   if (cached) return cached;
-  const wall = ["#e8e1d0", "#cfc5ac", "#b0a58d"][damage]!;
-  const sprite = bake(12, 18, "#2a1d1d", (r) => {
-    r("#b23a48", 4, 0, 4, 2); // roof
-    r("#b23a48", 2, 2, 8, 2);
-    r("#8e2c3a", 0, 4, 12, 2);
-    r(wall, 1, 6, 10, 12); // walls
-    r("#b8ad96", 1, 6, 1, 12);
-    r("#b8ad96", 10, 6, 1, 12);
-    r("#3b2f2f", 4, 11, 4, 7); // door
-    if (damage >= 1) r("#7a6f5a", 8, 8, 1, 3); // cracks
+  const marble = ["#f1ece1", "#d9d2c2", "#bdb5a4"][damage]!;
+  const shade = "#c4bcab";
+  const gold = css(THEME.ui.gold);
+  const sprite = bake(12, 18, "#1c2a30", (r) => {
+    // Roof in three tiers
+    r("#3f7c85", 4, 0, 4, 2);
+    r("#3f7c85", 2, 2, 8, 2);
+    r("#2e5f6a", 0, 4, 12, 2);
+    r(gold, 0, 6, 12, 1); // trim under the roof
+    // Walls with gold-capped pillars
+    r(marble, 1, 7, 10, 11);
+    r(shade, 1, 7, 1, 11);
+    r(shade, 10, 7, 1, 11);
+    r(gold, 1, 7, 1, 1);
+    r(gold, 10, 7, 1, 1);
+    // Door with a glowing seal
+    r("#24323a", 4, 11, 4, 7);
+    r(gold, 5, 12, 2, 2);
+    if (damage >= 1) r("#8a8270", 8, 9, 1, 3);
     if (damage >= 2) {
-      r("#7a6f5a", 3, 7, 1, 2);
-      r("#7a6f5a", 7, 13, 2, 1);
+      r("#8a8270", 3, 8, 1, 2);
+      r("#8a8270", 7, 14, 2, 1);
     }
   });
   shrineCache.set(damage, sprite);

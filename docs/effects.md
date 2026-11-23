@@ -13,21 +13,28 @@ pixel buffer as the simulation, so the look stays consistent.
 
 ## Element colors
 
-| Element          | Main color | Highlight | Used for                      |
-| ---------------- | ---------- | --------- | ----------------------------- |
-| Fire             | `#ff7043`  | `#ffd54f` | Particles, damage numbers, UI |
-| Water            | `#4fc3f7`  | `#e1f5fe` | Particles, damage numbers, UI |
-| Electro          | `#b388ff`  | `#fff59d` | Particles, damage numbers, UI |
-| Stone            | `#ffb74d`  | `#fff3e0` | Particles, damage numbers, UI |
-| Steam (reaction) | `#eceff1`  | `#ffffff` | Vapor cells and burst         |
+The player-facing names are Pyro, Hydro, Electro, and Geo (code names: Fire, Water, Electro, Stone).
+The single source of truth is `src/gfx/palette.ts`; this table mirrors it.
+Colors are soft and slightly desaturated, each with a pale highlight and a deeper shade. Cells are
+shaded by their surroundings (bright edge facing the air, deeper edge facing down).
+
+| Element          | Main color | Highlight | Shade     | Used for                      |
+| ---------------- | ---------- | --------- | --------- | ----------------------------- |
+| Pyro             | `#ee8a4c`  | `#ffe0a3` | `#b5503c` | Particles, damage numbers, UI |
+| Hydro            | `#62b9e4`  | `#e2f5ff` | `#3377b8` | Particles, damage numbers, UI |
+| Electro          | `#a97fe0`  | `#f2e8ff` | `#6b48ad` | Particles, damage numbers, UI |
+| Geo              | `#dfae4e`  | `#fff1c4` | `#9c7430` | Particles, damage numbers, UI |
+| Steam (reaction) | `#eef3f8`  | `#ffffff` |           | Vapor cells and burst         |
+| Enemy shots      | `#e0587a`  | `#ffffff` | `#8e2f55` | Projectiles, shrine hits      |
+| UI gold          | `#e8c987`  | `#f6f0e2` | `#0e1424` | Frames, text, panels          |
 
 ## Reactions
 
-| Reaction    | Trigger                         | Visual                                                          | Sound       | Feel                 |
-| ----------- | ------------------------------- | --------------------------------------------------------------- | ----------- | -------------------- |
-| Steam Burst | Fire meets water                | White-orange puff of rising vapor cells, expanding ring         | Steam Burst | Light shake          |
-| Chain Shock | Electro touches connected water | Violet arc running through the water body, cells flicker yellow | Chain Shock | Flash, tiny freeze   |
-| Overblast   | Fire meets electro              | Expanding shockwave ring, cells cleared, bright white flash     | Overblast   | Strong shake, freeze |
+| Reaction    | Trigger                         | Visual                                                        | Sound       | Feel                 |
+| ----------- | ------------------------------- | ------------------------------------------------------------- | ----------- | -------------------- |
+| Steam Burst | Pyro meets Hydro                | White-orange puff of rising vapor cells, expanding ring       | Steam Burst | Light shake          |
+| Chain Shock | Electro touches connected Hydro | Violet arc running through the water body, cells flicker pale | Chain Shock | Flash, tiny freeze   |
+| Overblast   | Pyro meets Electro              | Expanding shockwave ring, cells cleared, bright white flash   | Overblast   | Strong shake, freeze |
 
 An enemy also carries an **aura** from the last element that touched it. Hitting it with a
 different element triggers a reaction bonus on top of the normal damage (see `docs` for the table

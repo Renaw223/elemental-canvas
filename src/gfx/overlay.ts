@@ -1,6 +1,7 @@
 import { CONFIG } from "../config";
 import { ELEMENTS, Element } from "../core/elements";
 import type { Aura, Battle } from "../game/battle";
+import { cssColor, THEME } from "./palette";
 import { enemySprite, shrineSprite } from "./sprites";
 
 const AURA_ELEMENT = {
@@ -12,6 +13,10 @@ const AURA_ELEMENT = {
 function auraColor(aura: Aura): number {
   return ELEMENTS[AURA_ELEMENT[aura]].color;
 }
+
+const ROSE = cssColor(THEME.rose);
+const ROSE_DEEP = cssColor(THEME.roseDeep);
+const GOLD = cssColor(THEME.ui.gold);
 
 /** Draws the shrine, the enemy, and the shots on top of the grid. `tick` drives small idle motion. */
 export function drawBattle(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
@@ -26,9 +31,9 @@ function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number)
   const damage = hp > 0.66 ? 0 : hp > 0.33 ? 1 : 2;
   ctx.drawImage(shrineSprite(damage), x - 1, y - 1);
 
-  // The orb on the roof pulses while the shrine still stands.
+  // The finial glows softly while the shrine still stands.
   if (battle.baseHp > 0) {
-    ctx.fillStyle = (tick >> 4) & 1 ? "#fff1c9" : "#ffd166";
+    ctx.fillStyle = (tick >> 5) & 1 ? "#fff8e0" : GOLD;
     ctx.fillRect(x + 5, y - 2, 2, 2);
   }
 }
@@ -45,12 +50,13 @@ function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: nu
   for (const p of battle.projectiles) {
     const x = Math.round(p.x);
     const y = Math.round(p.y);
-    // A short tail behind the flame
-    ctx.fillStyle = "#c2412d";
-    ctx.fillRect(Math.round(p.x - p.vx * 5), Math.round(p.y - p.vy * 5), 1, 1);
-    ctx.fillStyle = "#ff7043";
+    // A fading tail behind the shard
+    ctx.fillStyle = ROSE_DEEP;
+    ctx.fillRect(Math.round(p.x - p.vx * 6), Math.round(p.y - p.vy * 6), 1, 1);
+    ctx.fillStyle = ROSE;
+    ctx.fillRect(Math.round(p.x - p.vx * 3), Math.round(p.y - p.vy * 3), 2, 2);
     ctx.fillRect(x - 1, y - 1, 3, 3);
-    ctx.fillStyle = (tick >> 1) & 1 ? "#ffd54f" : "#fff1c9";
+    ctx.fillStyle = (tick >> 1) & 1 ? "#ffffff" : "#ffe6ee";
     ctx.fillRect(x, y, 1, 1);
   }
 }
