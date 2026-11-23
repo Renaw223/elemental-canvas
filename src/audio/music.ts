@@ -1,5 +1,6 @@
 import type { AudioEngine } from "./engine";
 import { layerIsOn } from "./intensity";
+import { TrackMusic, chooseTrack, type TrackName } from "./tracks";
 import {
   BATTLE_BPM,
   MENU_BPM,
@@ -32,6 +33,8 @@ export class MusicPlayer {
   private layerGains = new Map<Layer, GainNode>();
   private menuGain: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private finalWave = false;
+  private readonly tracks = new TrackMusic();
 
   constructor(private readonly engine: AudioEngine) {}
 
@@ -48,6 +51,19 @@ export class MusicPlayer {
     if (intensity === this.intensity) return;
     this.intensity = intensity;
     this.applyGains(false);
+  }
+
+  /** The last wave uses the final track when it exists. */
+  setFinalWave(finalWave: boolean): void {
+    if (finalWave === this.finalWave) return;
+    this.finalWave = finalWave;
+    this.applyGains(false);
+  }
+
+  /** The recorded track in charge right now, or null when the synthesized music plays. */
+  private chosenTrack(): TrackName | null {
+    if (!this.scene) return null;
+    return chooseTrack(this.scene, this.intensity, this.finalWave, this.tracks.available);
   }
 
   /** Call after AudioEngine.unlock(). Starts the scheduler once. */
@@ -71,6 +87,9 @@ export class MusicPlayer {
 
     this.nextTime = ctx.currentTime + 0.08;
     this.timer = window.setInterval(() => this.tick(), TICK_MS);
+
+    // Recorded music files, if any. When they arrive they take over from the synthesized music.
+    void this.tracks.load(ctx, out).then(() => this.applyGains(true));
   }
 
   private applyGains(instant: boolean): void {
@@ -78,11 +97,17 @@ export class MusicPlayer {
     if (!ctx) return;
     const t = ctx.currentTime;
     const ramp = instant ? 0.02 : 0.5;
+
+    // A recorded track replaces the synthesized music for this scene.
+    const track = this.chosenTrack();
+    const recorded = track !== null;
+    if (this.scene) this.tracks.show(this.scene, track);
+
     for (const layer of LAYERS) {
-      const on = this.scene === "battle" && layerIsOn(layer, this.intensity);
+      const on = !recorded && this.scene === "battle" && layerIsOn(layer, this.intensity);
       this.layerGains.get(layer)?.gain.setTargetAtTime(on ? 1 : 0, t, ramp);
     }
-    this.menuGain?.gain.setTargetAtTime(this.scene === "menu" ? 1 : 0, t, ramp);
+    this.menuGain?.gain.setTargetAtTime(!recorded && this.scene === "menu" ? 1 : 0, t, ramp);
   }
 
   private tick(): void {

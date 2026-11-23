@@ -291,6 +291,7 @@ function frame(now: number): void {
   renderer.setShake(s ? (Math.random() * 2 - 1) * s : 0, s ? (Math.random() * 2 - 1) * s : 0);
   renderer.draw(grid, battle, effects, { id: abilities.active.id, casting: effects.casting });
 
+  music.setFinalWave(battle.wave >= CONFIG.battle.waves);
   if (battle.phase === "fighting") {
     music.setIntensity(
       musicIntensity({

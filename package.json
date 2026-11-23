@@ -19,6 +19,8 @@
     "check": "npm run typecheck && npm run format:check && npm test",
     "audio:plan": "node tools/generate-audio.mjs --dry-run",
     "audio:generate": "node tools/generate-audio.mjs",
+    "music:plan": "node tools/generate-music.mjs --dry-run",
+    "music:generate": "node tools/generate-music.mjs",
     "package": "npm run build && node scripts/zip-dist.mjs"
   },
   "devDependencies": {

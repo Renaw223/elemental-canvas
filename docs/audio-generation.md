@@ -90,8 +90,39 @@ These are for listening only. Never copy, rip, or feed another game's audio into
 
 ## Music
 
-The music is still synthesized from note data (`src/audio/musicData.ts`). ElevenLabs also offers
-music generation, but its layers would not line up the way the three battle layers do now. If you
-try it, generate one loopable track per scene (menu, battle calm, battle intense), keep the tempo
-and key from [`audio-brief.md`](audio-brief.md), and crossfade between them. That needs a small
-loader, which is not written yet.
+The built-in music is synthesized from note data (`src/audio/musicData.ts`) and always works. Recorded
+tracks can replace it, one scene at a time:
+
+| Track           | Used when                                  | Length |
+| --------------- | ------------------------------------------ | ------ |
+| `menu`          | Start screen                               | 60 s   |
+| `battleCalm`    | Fighting, low tension                      | 60 s   |
+| `battleIntense` | Fighting, reactions or low health          | 60 s   |
+| `battleFinal`   | The last wave (falls back to intense/calm) | 75 s   |
+
+The style target is a cinematic anime-fantasy orchestral score: harp and flute for the menu, a
+pizzicato string ostinato with hand drums for calm fighting, brass, timpani, and wordless choir for
+intense fighting, and a grand finale. The prompts in [`tools/music-prompts.json`](../tools/music-prompts.json)
+describe that mood without naming any game or composer.
+
+```powershell
+npm run music:plan                    # shows the tracks and total seconds, sends nothing
+$env:ELEVENLABS_API_KEY = "<your key>"
+npm run music:generate -- menu        # one track first
+npm run music:generate                # the rest
+```
+
+- The API key needs the **music generation** permission. A key made only for sound effects is
+  refused with `missing_permissions`. Create a restricted key with `sound_generation` and
+  `music_generation` only, and delete any key that was ever pasted into a chat.
+- Tracks are streamed (not decoded), so each costs little memory on a phone. All tracks of a scene
+  play together and the game crossfades between them, which keeps the crossfade at the same spot in
+  the music. Aim for the same tempo and key in the battle prompts so the blend sounds natural.
+- The MP3s go to `public/audio/music`. At 96 kbps a minute is about 720 KB, so four tracks are
+  about 3.3 MB. Keep the whole game under 5 MB.
+- Music has its own terms, stricter for games than sound effects. Read the
+  [Eleven Music terms](https://elevenlabs.io/music-terms) and the
+  [model-specific terms](https://elevenlabs.io/eleven-music-model-specific-terms) for your plan
+  before publishing; some plans do not allow games, or only certain kinds of games.
+- Phones: browsers start streamed audio only after a tap. The game starts it after your first tap,
+  but test on a real iPhone and an Android phone before publishing.

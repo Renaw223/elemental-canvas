@@ -12,8 +12,16 @@ export interface SampleEntry {
   gains?: number[];
 }
 
+/** A long music track that loops. Streamed, so it does not sit decoded in memory. */
+export interface MusicEntry {
+  file: string;
+  /** Volume trim. 1 is unchanged. */
+  gain: number;
+}
+
 export interface SampleManifest {
   sfx: Record<string, SampleEntry>;
+  music: Record<string, MusicEntry>;
 }
 
 const SAFE_FILE = /^[\w.-]+\.(mp3|ogg|wav)$/i;
@@ -24,8 +32,20 @@ function positive(n: unknown): number {
 
 /** Reads a manifest defensively. Anything unexpected is dropped instead of throwing. */
 export function parseManifest(json: unknown): SampleManifest {
-  const out: SampleManifest = { sfx: {} };
+  const out: SampleManifest = { sfx: {}, music: {} };
   if (typeof json !== "object" || json === null) return out;
+
+  const music = (json as { music?: unknown }).music;
+  if (typeof music === "object" && music !== null) {
+    for (const [name, raw] of Object.entries(music)) {
+      if (typeof raw !== "object" || raw === null) continue;
+      const { file, gain } = raw as { file?: unknown; gain?: unknown };
+      if (typeof file === "string" && SAFE_FILE.test(file)) {
+        out.music[name] = { file, gain: positive(gain) };
+      }
+    }
+  }
+
   const sfx = (json as { sfx?: unknown }).sfx;
   if (typeof sfx !== "object" || sfx === null) return out;
   for (const [name, raw] of Object.entries(sfx)) {
