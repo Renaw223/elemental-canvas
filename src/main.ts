@@ -12,6 +12,7 @@ import { Battle, type BattleEvent, type Phase } from "./game/battle";
 import { inkCost, paintStroke } from "./game/brush";
 import { PARTY } from "./game/characters";
 import { Ink } from "./game/ink";
+import { RunStats } from "./game/stats";
 import { FixedStepper } from "./game/stepper";
 import { Tutorial } from "./game/tutorial";
 import { Effects } from "./gfx/effects";
@@ -39,6 +40,7 @@ const brushRng = new Rng(CONFIG.sim.seed + 1);
 const ambientRng = new Rng(CONFIG.sim.seed + 4);
 
 const SHOT_ROSE = cssColor(THEME.rose);
+const stats = new RunStats();
 
 const audio = new AudioEngine();
 const music = new MusicPlayer(audio);
@@ -95,6 +97,29 @@ const hud = new Hud(hudRoot, {
     tutorial.skip();
     rememberTutorial();
   },
+  onTogglePause: () => setPaused(!paused),
+});
+
+// Pause ----------------------------------------------------------------------------------------
+
+let paused = false;
+const canPause = (): boolean => battle.phase === "fighting" || battle.phase === "intermission";
+
+function setPaused(value: boolean): void {
+  if (value === paused || (value && !canPause())) return;
+  paused = value;
+  if (paused) {
+    audio.suspend();
+    hud.showPanel(T.pausedTitle, T.pausedBody, T.resume, () => setPaused(false));
+  } else {
+    audio.resume();
+    hud.hidePanel();
+  }
+}
+
+// Leaving the tab or locking the phone pauses the fight.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) setPaused(true);
 });
 
 function selectMember(index: number): void {
@@ -102,11 +127,11 @@ function selectMember(index: number): void {
   hud.setParty(abilities.activeIndex);
 }
 function useSkill(): void {
-  if (!abilities.useSkill()) return;
+  if (paused || !abilities.useSkill()) return;
   if (tutorial.onSkill()) audio.play("hint");
 }
 function useBurst(): void {
-  if (!abilities.useBurst()) return;
+  if (paused || !abilities.useBurst()) return;
   if (tutorial.onBurst()) {
     audio.play("hint");
     rememberTutorial();
@@ -127,15 +152,25 @@ const PAINT_SOUND: Partial<Record<ElementId, Sfx>> = {
   [Element.Stone]: "paintStone",
 };
 
+/** Where the mouse points, for the brush preview ring. */
+let hover: { x: number; y: number } | null = null;
+
 attachStrokeInput(canvas, width, height, {
   onStroke: (x0, y0, x1, y1) => {
+    if (paused) return;
     const element = abilities.active.element;
     const perk = abilities.active.perk;
     const placed = paintStroke(grid, brushRng, element, x0, y0, x1, y1, ink, perk);
     const sound = PAINT_SOUND[element];
     if (placed > 0 && sound) audio.play(sound);
-    else if (placed === 0 && ink.value < inkCost(element) * perk.inkScale) audio.play("outOfInk");
+    else if (placed === 0 && ink.value < inkCost(element) * perk.inkScale) {
+      audio.play("outOfInk");
+      hud.flash("ink");
+    }
     if (placed > 0 && tutorial.onPaint(element, placed)) audio.play("hint");
+  },
+  onHover: (cell) => {
+    hover = cell;
   },
 });
 
@@ -147,8 +182,13 @@ function unlockAudio(): void {
 window.addEventListener("pointerdown", unlockAudio);
 window.addEventListener("keydown", unlockAudio);
 
-// Desktop shortcuts: 1-4 party, E skill, Q burst, C clear, M mute.
+// Desktop shortcuts: 1-4 party, E skill, Q burst, C clear, M mute, P or Esc pause.
 window.addEventListener("keydown", (e) => {
+  if (e.key === "p" || e.key === "P" || e.key === "Escape") {
+    setPaused(!paused);
+    return;
+  }
+  if (paused) return;
   const index = Number(e.key) - 1;
   if (index >= 0 && index < PARTY.length) selectMember(index);
   else if (e.key === "e" || e.key === "E") useSkill();
@@ -175,10 +215,15 @@ function syncPhase(): void {
       hud.showPanel(T.title, T.intro, T.start, startBattle);
       break;
     case "won":
-      hud.showPanel(T.wonTitle, T.wonBody(CONFIG.battle.waves), T.playAgain, restart);
+      hud.showPanel(
+        T.wonTitle,
+        T.wonBody(CONFIG.battle.waves, stats.summary()),
+        T.playAgain,
+        restart,
+      );
       break;
     case "lost":
-      hud.showPanel(T.lostTitle, T.lostBody(battle.wave), T.tryAgain, restart);
+      hud.showPanel(T.lostTitle, T.lostBody(battle.wave, stats.summary()), T.tryAgain, restart);
       break;
     default:
       hud.hidePanel();
@@ -186,6 +231,7 @@ function syncPhase(): void {
 }
 function startBattle(): void {
   ink.value = ink.max;
+  stats.reset();
   battle.start();
 }
 function restart(): void {
@@ -224,11 +270,24 @@ function simulateStep(): void {
     reactionHeat = 4 * CONFIG.loop.simHz;
   }
   let reacted = reactions.length > 0;
+  if (battle.phase === "fighting") stats.steps++;
+  stats.reactions += reactions.length;
   for (const e of battleEvents) {
     effects.handleBattle(e, battle);
     const sound = BATTLE_SOUND[e.kind];
     if (sound) audio.play(sound);
-    if (e.kind === "damage" && e.reaction) reacted = true;
+    if (e.kind === "damage") {
+      stats.damage += e.amount;
+      if (e.reaction) {
+        reacted = true;
+        stats.reactions++;
+      }
+    } else if (e.kind === "shrineHit") {
+      hud.flash("shrine");
+    } else if (e.kind === "waveStarted") {
+      const last = e.wave >= CONFIG.battle.waves;
+      effects.showBanner(T.wave(e.wave, CONFIG.battle.waves), last ? T.finalWave : "");
+    }
   }
   if (reacted && tutorial.onReaction()) audio.play("hint");
 
@@ -236,6 +295,8 @@ function simulateStep(): void {
     effects.handleAbility(a, battle);
     audio.play(a.kind);
     audio.playVoice(`voice_${a.character.id}_${a.kind}`);
+    if (a.kind === "skill") stats.skills++;
+    if (a.kind === "burst") stats.bursts++;
   }
 
   // Ambience and shot trails
@@ -278,6 +339,7 @@ function frame(now: number): void {
   lastTime = now;
 
   let steps = stepper.advance(elapsed);
+  if (paused) steps = 0;
   if (effects.hitStop > 0) {
     // Hit stop: freeze the simulation for a moment on big reactions.
     effects.hitStop = Math.max(0, effects.hitStop - steps);
@@ -285,9 +347,24 @@ function frame(now: number): void {
   }
   for (let i = 0; i < steps; i++) simulateStep();
 
-  ink.update(Math.min(elapsed, 250) / 1000);
+  if (!paused) ink.update(Math.min(elapsed, 250) / 1000);
   syncScenery();
   syncPhase();
+  if (paused && !canPause()) setPaused(false);
+  hud.setPauseAvailable(canPause());
+
+  // Brush preview ring for the mouse, in the active element's color.
+  const perk = abilities.active.perk;
+  renderer.setCursor(
+    hover && !paused
+      ? {
+          x: hover.x,
+          y: hover.y,
+          radius: CONFIG.brush.radius + perk.radius,
+          color: cssColor(abilities.active.tone.hi),
+        }
+      : null,
+  );
 
   const s = effects.shake;
   renderer.setShake(s ? (Math.random() * 2 - 1) * s : 0, s ? (Math.random() * 2 - 1) * s : 0);

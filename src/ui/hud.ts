@@ -12,6 +12,7 @@ export interface HudHandlers {
   onClear(): void;
   onToggleSound(): void;
   onSkipTutorial(): void;
+  onTogglePause(): void;
 }
 
 export interface BattleView {
@@ -112,6 +113,9 @@ export class Hud {
   private readonly hintText: HTMLElement;
   private readonly fpsLabel: HTMLElement;
   private readonly soundButton: HTMLButtonElement;
+  private readonly pauseButton: HTMLButtonElement;
+  private readonly inkBar: HTMLElement;
+  private readonly shrineBar: HTMLElement;
   private readonly panel: HTMLElement;
   private readonly panelTitle: HTMLElement;
   private readonly panelBody: HTMLElement;
@@ -239,6 +243,15 @@ export class Hud {
     this.soundButton.title = "Sound (M)";
     this.soundButton.addEventListener("click", () => handlers.onToggleSound());
 
+    this.pauseButton = el("button", "sound-btn pause-btn", T.pause);
+    this.pauseButton.type = "button";
+    this.pauseButton.title = "Pause (P or Esc)";
+    this.pauseButton.addEventListener("click", () => handlers.onTogglePause());
+    this.pauseButton.hidden = true;
+
+    this.inkBar = ink.root;
+    this.shrineBar = shrine.root;
+
     root.append(
       ink.root,
       shrine.root,
@@ -249,7 +262,22 @@ export class Hud {
       this.panel,
       this.fpsLabel,
       this.soundButton,
+      this.pauseButton,
     );
+  }
+
+  /** The pause button shows only while a fight is on. */
+  setPauseAvailable(available: boolean): void {
+    if (this.pauseButton.hidden === !available) return;
+    this.pauseButton.hidden = !available;
+  }
+
+  /** A short pulse on a bar: the shrine was hit, or the ink ran out. */
+  flash(which: "shrine" | "ink"): void {
+    const bar = which === "shrine" ? this.shrineBar : this.inkBar;
+    bar.classList.remove("flash");
+    void bar.offsetWidth; // restart the animation
+    bar.classList.add("flash");
   }
 
   setSound(on: boolean): void {

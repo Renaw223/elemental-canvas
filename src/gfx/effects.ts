@@ -33,6 +33,7 @@ const TONE_COLORS: Record<CharacterId, readonly [string, string]> = {
 };
 
 const CUT_IN_STEPS = 54;
+const BANNER_STEPS = 110;
 
 const PALETTE: string[] = Object.values(COLOR);
 const idx = (c: string): number => PALETTE.indexOf(c);
@@ -93,6 +94,7 @@ export class Effects {
   private damageCooldown = 0;
   private readonly reduced: boolean;
   private cutIn: { character: Character; age: number } | null = null;
+  private banner: { title: string; sub: string; age: number } | null = null;
   private castSteps = 0;
 
   constructor() {
@@ -132,6 +134,11 @@ export class Effects {
   /** True for a moment after a skill or burst, so the hero shows the casting pose. */
   get casting(): boolean {
     return this.castSteps > 0;
+  }
+
+  /** A title across the middle of the screen, for example at the start of a wave. */
+  showBanner(title: string, sub = ""): void {
+    this.banner = { title, sub, age: 0 };
   }
 
   /** True while the burst cut-in is on screen. */
@@ -358,6 +365,7 @@ export class Effects {
     this.flash *= 0.85;
     if (this.castSteps > 0) this.castSteps--;
     if (this.cutIn && ++this.cutIn.age >= CUT_IN_STEPS) this.cutIn = null;
+    if (this.banner && ++this.banner.age >= BANNER_STEPS) this.banner = null;
 
     this.flushDamage(battle);
   }
@@ -418,6 +426,31 @@ export class Effects {
     }
 
     if (this.cutIn) this.drawCutIn(ctx, this.cutIn.character, this.cutIn.age);
+    else if (this.banner) this.drawBanner(ctx, this.banner.title, this.banner.sub, this.banner.age);
+  }
+
+  /** A soft dark band with the title in large pixel letters; fades in and out. */
+  private drawBanner(ctx: CanvasRenderingContext2D, title: string, sub: string, age: number): void {
+    const w = ctx.canvas.width;
+    const fadeIn = Math.min(1, age / 10);
+    const fadeOut = Math.min(1, (BANNER_STEPS - age) / 16);
+    const a = Math.min(fadeIn, fadeOut);
+    const top = 30;
+    const h = sub ? 30 : 22;
+    ctx.globalAlpha = 0.6 * a;
+    ctx.fillStyle = "#0a0e1c";
+    ctx.fillRect(0, top, w, h);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = COLOR.gold;
+    ctx.fillRect(0, top, w, 1);
+    ctx.fillRect(0, top + h - 1, w, 1);
+    const slide = Math.round((1 - fadeIn) * 12);
+    const tw = textWidth(title, 2);
+    drawText(ctx, title, Math.round((w - tw) / 2) - slide, top + 6, "#ffffff", "#14121f", 2);
+    if (sub) {
+      drawText(ctx, sub, Math.round((w - textWidth(sub)) / 2) + slide, top + 20, COLOR.gold);
+    }
+    ctx.globalAlpha = 1;
   }
 
   /**

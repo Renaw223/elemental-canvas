@@ -1,6 +1,8 @@
 export interface StrokeHandlers {
   /** A line segment in grid coordinates. A single tap gives a segment with equal ends. */
   onStroke(x0: number, y0: number, x1: number, y1: number): void;
+  /** Where a mouse points (grid cells), or null when it leaves. Touch has no hover. */
+  onHover?(cell: { x: number; y: number } | null): void;
 }
 
 /**
@@ -35,6 +37,10 @@ export function attachStrokeInput(
   };
 
   const move = (e: PointerEvent) => {
+    if (e.pointerType === "mouse" && handlers.onHover) {
+      const [x, y] = toGrid(e.clientX, e.clientY);
+      handlers.onHover({ x, y });
+    }
     if (e.pointerId !== activeId) return;
     // Fast swipes arrive as several samples per event; using all of them keeps the line smooth.
     const samples = e.getCoalescedEvents?.() ?? [];
@@ -55,7 +61,9 @@ export function attachStrokeInput(
   };
 
   const noMenu = (e: Event) => e.preventDefault();
+  const leave = () => handlers.onHover?.(null);
 
+  canvas.addEventListener("pointerleave", leave);
   canvas.addEventListener("pointerdown", down);
   canvas.addEventListener("pointermove", move);
   canvas.addEventListener("pointerup", up);
@@ -63,6 +71,7 @@ export function attachStrokeInput(
   canvas.addEventListener("contextmenu", noMenu);
 
   return () => {
+    canvas.removeEventListener("pointerleave", leave);
     canvas.removeEventListener("pointerdown", down);
     canvas.removeEventListener("pointermove", move);
     canvas.removeEventListener("pointerup", up);

@@ -37,6 +37,7 @@ export class Renderer {
     steam: pack(THEME.steam),
   };
   private scenery: Scenery | null = null;
+  private cursor: { x: number; y: number; radius: number; color: string } | null = null;
   private frame = 0;
 
   constructor(
@@ -56,6 +57,26 @@ export class Renderer {
 
   setScenery(scenery: Scenery): void {
     this.scenery = scenery;
+  }
+
+  /** A ring showing where and how big the brush paints (mouse only), or null to hide it. */
+  setCursor(cursor: { x: number; y: number; radius: number; color: string } | null): void {
+    this.cursor = cursor;
+  }
+
+  private drawCursor(): void {
+    const c = this.cursor;
+    if (!c) return;
+    const ctx = this.ctx;
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = c.color;
+    const r = c.radius + 0.5;
+    const n = Math.max(12, Math.round(r * 8));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      ctx.fillRect(Math.round(c.x + Math.cos(a) * r), Math.round(c.y + Math.sin(a) * r), 1, 1);
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** Moves the whole picture by a few cells (screen shake). The HUD stays still. */
@@ -132,5 +153,6 @@ export class Renderer {
     this.ctx.putImageData(this.image, 0, 0);
     if (battle) drawBattle(this.ctx, battle, this.frame, hero);
     effects?.draw(this.ctx);
+    this.drawCursor();
   }
 }

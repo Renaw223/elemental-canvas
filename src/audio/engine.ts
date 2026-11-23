@@ -105,6 +105,15 @@ export class AudioEngine {
     if (this.ctx.state === "suspended") void this.ctx.resume();
   }
 
+  /** Silences everything (music and effects) while the game is paused. */
+  suspend(): void {
+    if (this.ctx?.state === "running") void this.ctx.suspend();
+  }
+
+  resume(): void {
+    if (this.ctx?.state === "suspended") void this.ctx.resume();
+  }
+
   setMuted(muted: boolean): void {
     this._muted = muted;
     try {
