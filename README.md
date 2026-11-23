@@ -15,13 +15,14 @@ Keys: 1-4 party, E skill, Q burst, C clears the field, M mutes.
 
 ## Design docs
 
-| Doc                                            | Contents                                                |
-| ---------------------------------------------- | ------------------------------------------------------- |
-| [docs/effects.md](docs/effects.md)             | Reactions, particles, damage numbers, screen feel       |
-| [docs/audio-brief.md](docs/audio-brief.md)     | Music direction, prompts, technical spec, sound effects |
-| [docs/art-direction.md](docs/art-direction.md) | Character and scenery direction from the references     |
-| [docs/skills-ui.md](docs/skills-ui.md)         | Party, skill, and burst controls plus effect looks      |
-| [ASSETS.md](ASSETS.md)                         | Log of every asset, its license, and generative use     |
+| Doc                                                  | Contents                                                    |
+| ---------------------------------------------------- | ----------------------------------------------------------- |
+| [docs/effects.md](docs/effects.md)                   | Reactions, particles, damage numbers, screen feel           |
+| [docs/audio-brief.md](docs/audio-brief.md)           | Music direction, prompts, technical spec, sound effects     |
+| [docs/art-direction.md](docs/art-direction.md)       | Character and scenery direction from the references         |
+| [docs/skills-ui.md](docs/skills-ui.md)               | Party, skill, and burst controls plus effect looks          |
+| [docs/audio-generation.md](docs/audio-generation.md) | Generating sound effects with ElevenLabs, terms, references |
+| [ASSETS.md](ASSETS.md)                               | Log of every asset, its license, and generative use         |
 
 ## Quick start
 

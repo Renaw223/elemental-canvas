@@ -17,9 +17,12 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run format:check && npm test",
+    "audio:plan": "node tools/generate-audio.mjs --dry-run",
+    "audio:generate": "node tools/generate-audio.mjs",
     "package": "npm run build && node scripts/zip-dist.mjs"
   },
   "devDependencies": {
+    "@types/node": "^24.19.2",
     "prettier": "^3.10.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",

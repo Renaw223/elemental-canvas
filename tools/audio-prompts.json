@@ -1,0 +1,138 @@
+{
+  "style": "Clean, elegant fantasy game sound. Soft, bright, magical, with a pixel-game charm. No music, no voice, no background noise, short and tight with a clean tail.",
+  "model": "eleven_text_to_sound_v2",
+  "sfx": [
+    {
+      "name": "tap",
+      "seconds": 0.5,
+      "variants": 2,
+      "prompt": "A soft wooden UI click with a tiny bright chime"
+    },
+    {
+      "name": "switch",
+      "seconds": 0.6,
+      "variants": 2,
+      "prompt": "A quick airy swish with a rising glassy sparkle, character swap"
+    },
+    {
+      "name": "hint",
+      "seconds": 0.8,
+      "variants": 1,
+      "prompt": "Two gentle ascending chime notes, a friendly tutorial prompt"
+    },
+    {
+      "name": "paintFire",
+      "seconds": 0.6,
+      "variants": 3,
+      "prompt": "A small soft fire crackle with a few glowing sparks, short"
+    },
+    {
+      "name": "paintWater",
+      "seconds": 0.6,
+      "variants": 3,
+      "prompt": "A small bubbly water blip with a gentle splash, short and bright"
+    },
+    {
+      "name": "paintElectro",
+      "seconds": 0.5,
+      "variants": 3,
+      "prompt": "A thin crackling electric zap with a tiny sparkle, very short"
+    },
+    {
+      "name": "paintStone",
+      "seconds": 0.5,
+      "variants": 3,
+      "prompt": "A dull stone tap with a faint crystal ring, short"
+    },
+    {
+      "name": "outOfInk",
+      "seconds": 0.8,
+      "variants": 1,
+      "prompt": "A muted two-note descending fizzle, a resource running empty"
+    },
+    {
+      "name": "steamBurst",
+      "seconds": 1.5,
+      "variants": 2,
+      "prompt": "A hissing steam burst with a glassy chime on top, magical vapor release"
+    },
+    {
+      "name": "chainShock",
+      "seconds": 1.5,
+      "variants": 2,
+      "prompt": "Electric lightning arcing through water with a bright crackle and a shimmering tail"
+    },
+    {
+      "name": "overblast",
+      "seconds": 2.0,
+      "variants": 2,
+      "prompt": "A deep magical explosion with a rising crystal shimmer and a short echoing tail"
+    },
+    {
+      "name": "enemyHit",
+      "seconds": 0.5,
+      "variants": 3,
+      "prompt": "A short punchy magical impact hit with a bright accent"
+    },
+    {
+      "name": "enemyDefeated",
+      "seconds": 2.0,
+      "variants": 1,
+      "prompt": "A shadow creature dissolving into sparkles, rising glittering arpeggio and a soft pop"
+    },
+    {
+      "name": "shrineHit",
+      "seconds": 1.2,
+      "variants": 2,
+      "prompt": "A dull stone shrine cracking under a heavy hit, low rumble, short"
+    },
+    {
+      "name": "projectileFired",
+      "seconds": 0.8,
+      "variants": 2,
+      "prompt": "A dark energy shard launched, a short descending whoosh with a hollow tone"
+    },
+    {
+      "name": "projectileBlocked",
+      "seconds": 0.7,
+      "variants": 2,
+      "prompt": "A magic shard shattering against a stone wall, crunchy and bright"
+    },
+    {
+      "name": "waveStart",
+      "seconds": 1.5,
+      "variants": 1,
+      "prompt": "A rising warm horn-like swell with a soft bell, a new wave approaches"
+    },
+    {
+      "name": "skill",
+      "seconds": 1.0,
+      "variants": 2,
+      "prompt": "A quick magical skill cast, rising whoosh with a bright sparkling burst"
+    },
+    {
+      "name": "burst",
+      "seconds": 2.5,
+      "variants": 2,
+      "prompt": "A powerful ultimate magic activation, deep boom, rising choir-like shimmer and a bright release"
+    },
+    {
+      "name": "energyFull",
+      "seconds": 1.0,
+      "variants": 1,
+      "prompt": "A bright two-note ready chime with a glowing sparkle, power is full"
+    },
+    {
+      "name": "victory",
+      "seconds": 4.0,
+      "variants": 1,
+      "prompt": "A short triumphant fantasy fanfare with harp glissando and bells, resolving warmly"
+    },
+    {
+      "name": "defeat",
+      "seconds": 4.0,
+      "variants": 1,
+      "prompt": "A soft sad falling phrase with a quiet pad and a fading chime, unresolved"
+    }
+  ]
+}

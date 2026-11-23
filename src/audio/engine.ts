@@ -1,4 +1,5 @@
 import { CONFIG } from "../config";
+import { SampleBank } from "./samples";
 
 export type Sfx =
   | "tap"
@@ -56,6 +57,7 @@ export class AudioEngine {
   private musicBus: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private lastPlayed = new Map<Sfx, number>();
+  private readonly samples = new SampleBank();
   private _muted = false;
 
   constructor() {
@@ -98,6 +100,7 @@ export class AudioEngine {
       this.musicBus.gain.value = CONFIG.audio.music;
       this.musicBus.connect(this.master);
       this.noiseBuffer = this.makeNoise(this.ctx);
+      void this.samples.load(this.ctx); // optional generated sounds replace the synth ones
     }
     if (this.ctx.state === "suspended") void this.ctx.resume();
   }
@@ -122,10 +125,25 @@ export class AudioEngine {
     const minGap = MIN_GAP[name] ?? 0;
     if (now - (this.lastPlayed.get(name) ?? -1) < minGap) return;
     this.lastPlayed.set(name, now);
-    SOUNDS[name](this);
+    const sample = this.samples.pick(name);
+    if (sample) this.playSample(sample.buffer, sample.gain);
+    else SOUNDS[name](this);
   }
 
   // Building blocks, used by the sound table below ---------------------------------------------
+
+  /** Plays a decoded file on the effects bus with a little random detune for variety. */
+  private playSample(buffer: AudioBuffer, gain: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxBus) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = 0.96 + Math.random() * 0.08;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(this.sfxBus);
+    src.start();
+  }
 
   tone(o: ToneOptions): void {
     const ctx = this.ctx;
