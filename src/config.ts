@@ -60,7 +60,15 @@ export const CONFIG = {
     shrine: { x: 10, w: 12, h: 18 },
     /** Enemy distance from the right edge and size. */
     enemy: { rightMargin: 24, w: 16, h: 24 },
-    projectile: { speedCellsPerSec: 30, damage: 12 },
+    projectile: {
+      speedCellsPerSec: 30,
+      damage: 9,
+      /** Cells eaten around an impact. Bigger wears walls down faster. */
+      blastRadius: 2,
+      /** Every this many waves the enemy fires one more shot per volley, up to maxVolley. */
+      wavesPerExtraShot: 2,
+      maxVolley: 2,
+    },
     /** How long an element stays on the enemy and can react with the next one. */
     auraSec: 4,
     /** Damage for each painted cell that touches the enemy. */
@@ -74,10 +82,10 @@ export const CONFIG = {
   },
 
   enemy: {
-    baseHp: 300,
+    baseHp: 800,
     /** HP multiplier applied each wave. */
     hpGrowthPerWave: 1.25,
-    attackIntervalSec: 5,
+    attackIntervalSec: 4,
     /** Attack interval multiplier applied each wave (smaller = faster). */
     attackIntervalFactorPerWave: 0.93,
   },

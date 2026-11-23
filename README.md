@@ -4,14 +4,29 @@ A pixel-simulation fantasy battle for desktop and mobile browsers. You paint ele
 battlefield, the pixels react to each other (elemental reactions in an anime-fantasy style), and
 you defend your shrine by drawing walls.
 
-Status: M5 done. A full playable fight with a party of four (Ember, Marin, Terra, Volt; placeholder
-names): paint elements, trigger reactions, use skills and bursts, wall off the enemy's shots, and
-survive 5 waves across day, dusk, and night. Effects, sound, adaptive music, pixel art, and a short
-tutorial are in. Balance and the release (M6) come next.
+Status: feature complete, in release preparation. A full playable fight with a party of four
+(Ember, Marin, Terra, Volt; placeholder names): paint elements, trigger reactions, use skills and
+bursts, wall off the enemy's shots, and survive 5 waves across day, dusk, and night. Effects,
+generated sound and voice lines, an orchestral synthesized score, pixel art, a short tutorial, and a
+balance pass are in. Still to do before release: test on real phones and publish.
+
+Sound effects and voice lines were generated with [elevenlabs.io](https://elevenlabs.io) on its free
+plan, which requires this credit (also shown in the game) and has no commercial license.
 
 Debug options in the address: `?debug` shows the frame rate and exposes `ec` in the console,
 `?stage=day|dusk|night` previews a backdrop, `?notutorial` skips the tutorial.
 Keys: 1-4 party, E skill, Q burst, C clears the field, M mutes.
+
+## Balance
+
+Headless bots play whole games with the real rules (`tests/balance-harness.ts`): an idle player
+loses in the first wave, a casual bot wins about a third of the time, and a skilled bot nearly
+always wins with the shrine damaged. `npm test` fails if a change breaks that. To see the table
+while tuning `src/config.ts`:
+
+```powershell
+$env:BALANCE_REPORT = "1"; npx vitest run tests/balance-report.test.ts --reporter=verbose
+```
 
 ## Design docs
 

@@ -303,15 +303,31 @@ export class Battle {
 
   // Projectiles --------------------------------------------------------------------------------
 
+  /** Shots per volley: later waves fire more at once, spread across the shrine. */
+  get volleySize(): number {
+    const p = CONFIG.battle.projectile;
+    return Math.min(p.maxVolley, 1 + Math.floor((this.wave - 1) / p.wavesPerExtraShot));
+  }
+
   private fire(): void {
     const m = this.muzzle;
     const targetX = this.shrine.x + this.shrine.w / 2;
-    const targetY = this.shrine.y + this.rng.next() * this.shrine.h;
-    const dx = targetX - m.x;
-    const dy = targetY - m.y;
-    const length = Math.hypot(dx, dy);
     const speed = CONFIG.battle.projectile.speedCellsPerSec / STEPS_PER_SECOND;
-    this.projectiles.push({ x: m.x, y: m.y, vx: (dx / length) * speed, vy: (dy / length) * speed });
+    const count = this.volleySize;
+    for (let k = 0; k < count; k++) {
+      // Spread the shots over the height of the shrine, in a random order.
+      const slot = count === 1 ? this.rng.next() : (k + this.rng.next()) / count;
+      const targetY = this.shrine.y + slot * this.shrine.h;
+      const dx = targetX - m.x;
+      const dy = targetY - m.y;
+      const length = Math.hypot(dx, dy);
+      this.projectiles.push({
+        x: m.x,
+        y: m.y,
+        vx: (dx / length) * speed,
+        vy: (dy / length) * speed,
+      });
+    }
     this.events.push({ kind: "projectileFired", x: m.x, y: m.y });
   }
 
@@ -346,8 +362,10 @@ export class Battle {
   /** Stone is chipped away, water boils into steam. Either way the projectile is gone. */
   private impact(x: number, y: number, cell: ElementId): void {
     const onWater = cell !== Element.Stone;
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
+    const r = CONFIG.battle.projectile.blastRadius;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > r * r + 1) continue;
         const nx = x + dx;
         const ny = y + dy;
         if (!this.grid.inBounds(nx, ny) || ny >= this.groundY) continue;
