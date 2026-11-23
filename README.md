@@ -4,16 +4,17 @@ A pixel-simulation fantasy battle for desktop and mobile browsers. You paint ele
 battlefield, the pixels react to each other (elemental reactions in an anime-fantasy style), and
 you defend your shrine by drawing walls.
 
-Status: M1 done. The simulation core (`src/core`) and its tests exist; there is no painting or
-rendering yet, so `src/main.ts` is still a boot screen.
+Status: M2 done. You can paint fire, water, electro, and stone with mouse or touch and watch them
+react (sandbox mode). Enemy, battle loop, effects, sound, and characters come next.
 
 ## Design docs
 
-| Doc                                        | Contents                                                |
-| ------------------------------------------ | ------------------------------------------------------- |
-| [docs/effects.md](docs/effects.md)         | Reactions, particles, damage numbers, screen feel       |
-| [docs/audio-brief.md](docs/audio-brief.md) | Music direction, prompts, technical spec, sound effects |
-| [ASSETS.md](ASSETS.md)                     | Log of every asset, its license, and generative use     |
+| Doc                                            | Contents                                                |
+| ---------------------------------------------- | ------------------------------------------------------- |
+| [docs/effects.md](docs/effects.md)             | Reactions, particles, damage numbers, screen feel       |
+| [docs/audio-brief.md](docs/audio-brief.md)     | Music direction, prompts, technical spec, sound effects |
+| [docs/art-direction.md](docs/art-direction.md) | Character and scenery direction from the references     |
+| [ASSETS.md](ASSETS.md)                         | Log of every asset, its license, and generative use     |
 
 ## Quick start
 
