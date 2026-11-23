@@ -232,6 +232,22 @@ export class Effects {
       case "projectileFired":
         this.burst(e.x, e.y, 6, [COLOR.red, COLOR.white], 0.7, 14, 0);
         break;
+      case "heroAttack": {
+        // A few sparks in the weapon's element where it was used.
+        const [main, hi] = TONE_COLORS[e.weapon.id];
+        this.burst(e.x + 2, e.y - 2, e.weapon.melee ? 5 : 3, [main, hi, COLOR.white], 0.6, 10, 0);
+        break;
+      }
+      case "heroHurt":
+        this.burst(e.x, e.y, 12, [COLOR.red, COLOR.white], 1.1, 18, 0.03);
+        this.ring(e.x, e.y, 9, COLOR.white);
+        this.addShake(1.2);
+        break;
+      case "enemyBlink":
+        // A purple puff where the phantom vanishes or appears.
+        this.ring(e.x, e.y, e.appear ? 12 : 8, COLOR.electroHi);
+        this.burst(e.x, e.y, 16, [COLOR.electro, COLOR.electroHi, COLOR.white], 1.1, 22, 0);
+        break;
       case "projectileBlocked":
         this.burst(
           e.x,

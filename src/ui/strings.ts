@@ -2,8 +2,9 @@
 export const T = {
   title: "Elemental Canvas",
   intro:
-    "Paint with Ember, Marin, Terra, and Volt. Mix their elements to trigger reactions, use " +
-    "skills and bursts, and build walls to stop the enemy's shots. Protect the shrine!",
+    "Walk with WASD or the joystick: your weapon attacks by itself. Paint elements to build " +
+    "walls and trigger reactions, swap between Ember, Marin, Terra, and Volt, and use skills " +
+    "and bursts. Protect the shrine!",
   start: "Start",
   wonTitle: "Victory!",
   wonBody: (waves: number, stats: string) =>
@@ -35,6 +36,7 @@ export const T = {
   pause: "Pause",
   finalWave: "Final wave",
   skipTutorial: "Skip",
+  hintMove: "Move with W A D or the joystick (up jumps). Your weapon attacks by itself.",
   hintWall: "Choose Terra (3) and paint a wall to block the enemy's shots.",
   hintReact: "Paint Hydro, then Pyro, on the enemy to trigger a reaction.",
   hintSkill: "Tap the Skill button (E) for a special move.",

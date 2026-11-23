@@ -256,8 +256,12 @@ describe("Brush perks", () => {
 });
 
 describe("Tutorial", () => {
-  it("walks through wall, reaction, skill, burst in order", () => {
+  it("walks through move, wall, reaction, skill, burst in order", () => {
     const t = new Tutorial();
+    expect(t.hint).toMatchObject({ step: "move", highlight: null });
+    t.onSkill(); // out of order: ignored
+    expect(t.step).toBe("move");
+    expect(t.onMove()).toBe(true);
     expect(t.hint).toMatchObject({ step: "wall", highlight: "geo" });
     t.onSkill(); // out of order: ignored
     expect(t.step).toBe("wall");

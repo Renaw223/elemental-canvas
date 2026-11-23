@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { Grid } from "../src/core/grid";
 import { Battle } from "../src/game/battle";
+import { ENEMIES } from "../src/game/enemies";
 import { LEVELS, levelById, nextLevel } from "../src/game/levels";
 import { NEW_PROGRESS, parseProgress, recordWin, starsFor } from "../src/game/progress";
 
@@ -9,7 +10,12 @@ import { NEW_PROGRESS, parseProgress, recordWin, starsFor } from "../src/game/pr
 function totalHp(level: (typeof LEVELS)[number]): number {
   let sum = 0;
   for (let w = 0; w < level.waves; w++) {
-    sum += CONFIG.enemy.baseHp * level.hpScale * CONFIG.enemy.hpGrowthPerWave ** w;
+    const kind = level.roster[w % level.roster.length]!;
+    sum +=
+      CONFIG.enemy.baseHp *
+      level.hpScale *
+      ENEMIES[kind].hpScale *
+      CONFIG.enemy.hpGrowthPerWave ** w;
   }
   return sum;
 }

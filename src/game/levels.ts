@@ -1,6 +1,7 @@
 ﻿import { CONFIG } from "../config";
 import type { Stage } from "../gfx/scenery";
 import type { AttackKind } from "./attacks";
+import type { EnemyKind } from "./enemies";
 
 /** One level of the journey. Numbers scale the base values in src/config.ts. */
 export interface LevelDef {
@@ -18,6 +19,8 @@ export interface LevelDef {
   maxVolley: number;
   /** The attacks the enemy may use, picked at random. New shapes arrive as levels go on. */
   attacks: readonly AttackKind[];
+  /** Which kind of enemy comes in each wave (it repeats if there are more waves than entries). */
+  roster: readonly EnemyKind[];
 }
 
 /** The default fight: exactly the numbers in config. Tests and the balance bots use it. */
@@ -31,6 +34,7 @@ export const DEFAULT_LEVEL: LevelDef = {
   attackScale: 1,
   maxVolley: CONFIG.battle.projectile.maxVolley,
   attacks: ["bolt"],
+  roster: ["herald"],
 };
 
 /**
@@ -48,6 +52,7 @@ export const LEVELS: readonly LevelDef[] = [
     attackScale: 1.3,
     maxVolley: 1,
     attacks: ["bolt"],
+    roster: ["herald", "wisp"],
   },
   {
     id: 2,
@@ -58,7 +63,8 @@ export const LEVELS: readonly LevelDef[] = [
     hpScale: 0.75,
     attackScale: 1.15,
     maxVolley: 1,
-    attacks: ["bolt", "triangle"],
+    attacks: ["bolt", "triangle", "star"],
+    roster: ["wisp", "herald", "wisp"],
   },
   {
     id: 3,
@@ -69,7 +75,8 @@ export const LEVELS: readonly LevelDef[] = [
     hpScale: 0.9,
     attackScale: 1.05,
     maxVolley: 2,
-    attacks: ["bolt", "triangle", "square"],
+    attacks: ["bolt", "triangle", "square", "star"],
+    roster: ["herald", "brute", "wisp"],
   },
   {
     id: 4,
@@ -78,9 +85,10 @@ export const LEVELS: readonly LevelDef[] = [
     stage: "dusk",
     waves: 4,
     hpScale: 1,
-    attackScale: 0.95,
+    attackScale: 1.05,
     maxVolley: 2,
-    attacks: ["bolt", "triangle", "square", "wheel"],
+    attacks: ["bolt", "triangle", "square", "wheel", "nova", "star"],
+    roster: ["brute", "wisp", "herald", "brute"],
   },
   {
     id: 5,
@@ -88,10 +96,11 @@ export const LEVELS: readonly LevelDef[] = [
     subtitle: "Walls crumble quickly in the dark",
     stage: "night",
     waves: 4,
-    hpScale: 1.05,
-    attackScale: 0.95,
+    hpScale: 1.1,
+    attackScale: 1,
     maxVolley: 2,
-    attacks: ["bolt", "square", "wheel", "cube"],
+    attacks: ["bolt", "square", "wheel", "cube", "beam", "star"],
+    roster: ["phantom", "brute", "herald", "phantom"],
   },
   {
     id: 6,
@@ -99,10 +108,11 @@ export const LEVELS: readonly LevelDef[] = [
     subtitle: "Five waves and a final stand",
     stage: "night",
     waves: 5,
-    hpScale: 1.05,
-    attackScale: 0.95,
+    hpScale: 0.92,
+    attackScale: 1,
     maxVolley: 2,
-    attacks: ["bolt", "triangle", "square", "wheel", "cube", "pyramid"],
+    attacks: ["bolt", "triangle", "square", "wheel", "cube", "pyramid", "nova", "star", "beam"],
+    roster: ["wisp", "brute", "phantom", "herald", "phantom"],
   },
 ];
 

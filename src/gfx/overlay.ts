@@ -1,7 +1,8 @@
 import { CONFIG } from "../config";
+import { ENEMIES } from "../game/enemies";
 import { enemyOffset } from "../game/motion";
 import { ELEMENTS, Element } from "../core/elements";
-import type { Aura, Battle } from "../game/battle";
+import { beamAngles, type Aura, type Battle } from "../game/battle";
 import type { CharacterId } from "../game/characters";
 import { heroSprite } from "./heroes";
 import { cssColor, THEME } from "./palette";
@@ -16,9 +17,11 @@ import {
   plotPolyline,
   projectShape,
   rotate2d,
+  starPolygon,
   translate2d,
 } from "./shapes";
 import { enemySprite, shrineSprite } from "./sprites";
+import { drawHeroShots, drawHeroWeapon } from "./weaponfx";
 
 const AURA_ELEMENT = {
   fire: Element.Fire,
@@ -42,34 +45,36 @@ export function drawBattle(
   hero?: HeroView,
 ): void {
   drawShrine(ctx, battle, tick);
-  if (hero) drawHero(ctx, battle, tick, hero);
   drawEnemy(ctx, battle, tick);
   drawWarning(ctx, battle, tick);
+  if (hero) {
+    drawHero(ctx, battle, tick, hero);
+    drawHeroWeapon(ctx, battle, tick);
+  }
+  drawHeroShots(ctx, battle, tick);
   drawProjectiles(ctx, battle, tick);
 }
 
-/** The active party member standing beside the shrine. */
+/** The active party member. Where it stands and how it moves come from `battle.hero`. */
 export interface HeroView {
   id: CharacterId;
   /** Show the casting pose. */
   casting: boolean;
-  /** Left edge in cells, and how high the character is hopping. */
-  x: number;
-  lift: number;
-  /** Walking animation frame: 0 standing, 1 and 2 alternate legs. */
-  walk: 0 | 1 | 2;
 }
 
 function drawHero(
   ctx: CanvasRenderingContext2D,
   battle: Battle,
   tick: number,
-  hero: HeroView,
+  view: HeroView,
 ): void {
-  const sprite = heroSprite(hero.id, hero.casting, (tick >> 5) & 1 ? 1 : 0, hero.walk);
-  // A soft shadow on the ground, shrinking as the hero hops.
+  const hero = battle.hero;
+  // A stunned hero blinks.
+  if (hero.stagger > 0 && (tick >> 1) & 1) return;
+  const sprite = heroSprite(view.id, view.casting, (tick >> 5) & 1 ? 1 : 0, hero.walkFrame);
+  // A soft shadow on the ground, shrinking as the hero jumps.
   ctx.fillStyle = "rgba(8, 12, 24, 0.35)";
-  const shrink = Math.min(4, Math.round(hero.lift));
+  const shrink = Math.min(4, Math.round(hero.lift / 2));
   ctx.fillRect(Math.round(hero.x) + 2 + shrink, battle.groundY - 1, 10 - shrink * 2, 1);
   ctx.drawImage(sprite, Math.round(hero.x) - 1, battle.groundY - 22 - 1 - Math.round(hero.lift));
 }
@@ -94,17 +99,34 @@ function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number):
   const glow = enemy.aura ? auraColor(enemy.aura) : null;
   const bob = (tick >> 5) & 1 ? 1 : 0;
   const flash = battle.enemyFlash > 0 && battle.enemyFlash % 3 !== 0;
-  const move = enemyOffset(tick, battle.warning, battle.enemyRecoil, battle.enemyFlash);
-  // The boss floats, so a shadow on the ground shows how high it is.
+  const def = ENEMIES[enemy.kind];
+  const move = enemyOffset(
+    tick,
+    battle.warning,
+    battle.enemyRecoil,
+    battle.enemyFlash,
+    def.move !== "march",
+  );
+  // Floating enemies get a shadow on the ground; its size shows how high they are.
+  const gone = enemy.vanish > 0;
+  const height = battle.groundY - (enemy.rect.y + enemy.rect.h) - move.dy;
   ctx.fillStyle = "rgba(8, 12, 24, 0.4)";
-  const lift = Math.max(0, -move.dy);
-  const shadowW = Math.max(8, 16 - lift);
-  ctx.fillRect(enemy.rect.x + 8 - Math.round(shadowW / 2), battle.groundY - 1, shadowW, 1);
+  const shadowW = Math.max(6, Math.round(def.w * (1 - Math.min(0.5, height / 80))));
+  if (!gone) {
+    ctx.fillRect(
+      Math.round(enemy.rect.x + def.w / 2 - shadowW / 2),
+      battle.groundY - 1,
+      shadowW,
+      1,
+    );
+  }
+  ctx.globalAlpha = gone ? 0.12 : 1;
   ctx.drawImage(
-    enemySprite(battle.wave, glow, bob, flash),
+    enemySprite(enemy.kind, battle.wave, glow, bob, flash),
     enemy.rect.x - 1 + move.dx,
     enemy.rect.y - 1 + move.dy,
   );
+  ctx.globalAlpha = 1;
 }
 
 /**
@@ -147,6 +169,33 @@ function drawWarning(ctx: CanvasRenderingContext2D, battle: Battle, tick: number
     case "wheel":
       lane(m.x, floor - 6, battle.shrine.x + battle.shrine.w, floor - 6);
       break;
+    case "star":
+      // It hops along the ground: a lane just above the floor.
+      lane(m.x, floor - 4, battle.shrine.x + battle.shrine.w, floor - 4);
+      break;
+    case "nova": {
+      const aim = Math.atan2(ty - m.y, tx - m.x);
+      for (const k of [-4, 0, 4]) {
+        const a = aim + k * 0.05;
+        lane(m.x, m.y, m.x + Math.cos(a) * 150, m.y + Math.sin(a) * 150);
+      }
+      break;
+    }
+    case "beam": {
+      // The two edges of the sweep, and an arc joining them where the shrine stands.
+      const { from, to } = beamAngles(m, battle.shrine, floor);
+      const reach = Math.hypot(tx - m.x, ty - m.y) + 6;
+      const arc: [number, number][] = [];
+      for (let k = 0; k <= 8; k++) {
+        const a = from + ((to - from) * k) / 8;
+        arc.push([m.x + Math.cos(a) * reach, m.y + Math.sin(a) * reach]);
+      }
+      lane(m.x, m.y, arc[0]![0], arc[0]![1]);
+      lane(m.x, m.y, arc[8]![0], arc[8]![1]);
+      ctx.globalAlpha = on ? 0.9 : 0.5;
+      plotPolyline(ctx, arc, ROSE);
+      break;
+    }
     case "cube": {
       const steps = 78;
       const g = 0.022;
@@ -272,6 +321,34 @@ function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: nu
         }
         ctx.fillStyle = ROSE_DEEP;
         ctx.fillRect(x - 1, y - 1, 3, 3);
+        break;
+      }
+      case "nova": {
+        // A small diamond.
+        ctx.fillStyle = ROSE;
+        ctx.fillRect(x - 1, y, 3, 1);
+        ctx.fillRect(x, y - 1, 1, 3);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x, y, 1, 1);
+        break;
+      }
+      case "star": {
+        // A five-point star turning as it bounces, filled by scanlines and outlined.
+        const pts = starPolygon(p.x, p.y, p.size + 1.4, p.size * 0.5, 5, p.angle);
+        fillPolygon(ctx, pts, ROSE);
+        plotPolyline(ctx, pts, "#ffffff", true);
+        break;
+      }
+      case "beam": {
+        // A thick line from the muzzle to wherever it stopped, with a hot core and a flare.
+        const flick = (tick >> 1) & 1;
+        ctx.globalAlpha = 0.55;
+        plotLine(ctx, p.x, p.y - 1, p.endX, p.endY - 1, ROSE_DEEP);
+        plotLine(ctx, p.x, p.y + 1, p.endX, p.endY + 1, ROSE_DEEP);
+        ctx.globalAlpha = 1;
+        plotLine(ctx, p.x, p.y, p.endX, p.endY, ROSE);
+        if (flick) plotLine(ctx, p.x, p.y, p.endX, p.endY, "#ffffff");
+        plotCircle(ctx, p.endX, p.endY, flick ? 3 : 2, "#ffffff");
         break;
       }
       case "pyramid": {

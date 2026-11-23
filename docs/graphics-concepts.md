@@ -36,28 +36,62 @@ burst (`src/gfx/sigils.ts`). The technique name is shown on the skill banner.
 Terra is an attacker as well as a wall builder: Geo Spikes rise from the ground under the enemy
 and strike it, and a Geo hit on an enemy that carries an aura crystallizes it for extra damage.
 
+## Controls and weapons
+
+The player walks the active hero with **W A S D** (A and D walk, W or Space jumps) or, on a phone,
+with the on-screen joystick (left and right walk, up jumps). Nobody taps for a basic attack: each
+weapon attacks by itself whenever the enemy is in range (`src/game/weapons.ts`). Painting
+elements is still how walls and grid reactions are made, and swapping the party changes the weapon.
+
+| Character | Weapon       | Style  | How it attacks                                        | Drawing technique          |
+| --------- | ------------ | ------ | ----------------------------------------------------- | -------------------------- |
+| Ember     | Cinder Blade | Melee  | Quick sword slash, the hero must walk up to the enemy | 2D rotation of the blade   |
+| Marin     | Tide Bow     | Ranged | Arrows fly straight to the enemy from a distance      | Bresenham line             |
+| Terra     | Stone Maul   | Melee  | Slow, heavy hit with a ground shock ring              | Scanline fill, 2D rotation |
+| Volt      | Spark Orb    | Ranged | A homing orb that curves toward a moving enemy        | Midpoint circle            |
+
+Every hit applies the weapon's element, so swapping weapons creates reactions (water then fire is a
+Steam Surge, Geo on an aura is a Crystallize). A hero hit by an enemy shape is knocked back and
+stunned for a moment; jumping clears low shapes such as the rolling wheel. The hero never shields the shrine.
+
+## Enemy kinds
+
+Each kind moves differently and has its own favorite shapes (`src/game/enemies.ts`). A level lists
+which kind comes in each wave, and unlocks the shapes it may use.
+
+| Enemy   | Movement                                           | Favorite shapes                       |
+| ------- | -------------------------------------------------- | ------------------------------------- |
+| Herald  | Hovers and lunges as it fires                      | Bolt, triangle, square, cube, pyramid |
+| Wisp    | Flies a wide loop, so shots come from many heights | Bolt, triangle, nova, star            |
+| Brute   | Marches toward the shrine and stomps nearby heroes | Square, wheel, cube, pyramid, bolt    |
+| Phantom | Vanishes (cannot be hurt) and reappears elsewhere  | Beam, star, nova, bolt, triangle      |
+
 ## Boss attacks
 
 The boss chooses randomly from the list of its level, never the same attack twice in a row. Each
 attack is announced about 0.7 seconds ahead with a flash and a label (name in white, technique in
 gold), so the player can build a wall in time.
 
-| Attack          | Shape        | Technique       | Behaviour                                         |
-| --------------- | ------------ | --------------- | ------------------------------------------------- |
-| Shadow Bolt     | Line segment | Bresenham Line  | Fast straight bolt                                |
-| Triangle Volley | Triangles    | Polygon Fill    | Fan of three triangles (a 2D rotation of the aim) |
-| Square Crush    | Square       | Translation     | Drops straight down onto a marked spot, big blast |
-| Rolling Wheel   | Circle       | Midpoint Circle | Rolls along the ground, chewing through walls     |
-| Cube Cannon     | Cube (3D)    | 3D Projection   | Lobbed in an arc, spinning wireframe in 3D        |
-| Pyramid Rain    | Pyramid (3D) | 3D Rotation     | Three spinning pyramids falling from the sky      |
+| Attack          | Shape        | Technique         | Behaviour                                              |
+| --------------- | ------------ | ----------------- | ------------------------------------------------------ |
+| Shadow Bolt     | Line segment | Bresenham Line    | Fast straight bolt                                     |
+| Triangle Volley | Triangles    | Polygon Fill      | Fan of three triangles (a 2D rotation of the aim)      |
+| Square Crush    | Square       | Translation       | Drops straight down onto a marked spot, big blast      |
+| Rolling Wheel   | Circle       | Midpoint Circle   | Rolls along the ground, chewing through walls          |
+| Cube Cannon     | Cube (3D)    | 3D Projection     | Lobbed in an arc, spinning wireframe in 3D             |
+| Pyramid Rain    | Pyramid (3D) | 3D Rotation       | Three spinning pyramids falling from the sky           |
+| Nova Fan        | Small bolts  | Polar Coordinates | Nine bolts in a fan, one angle step apart              |
+| Bouncing Star   | Star polygon | Reflection        | Spins and bounces along the ground, bursts on walls    |
+| Sweeping Beam   | Line         | Line Rotation     | A line turned a little each step, burns slits in walls |
 
-Levels introduce the attacks gradually: level 1 only has the bolt, level 2 adds triangles, level 3
-the square, level 4 the wheel, level 5 mixes bolt, square, wheel and cube, and level 6 uses all six.
+Levels introduce the attacks gradually: level 1 only has the bolt, level 2 adds triangles and the
+bouncing star, level 3 the square, level 4 the wheel and the nova fan, level 5 the cube and the
+beam, and level 6 uses all nine.
 
 ## Movement
 
-The scene is never still. The boss hovers, pulls back while it charges an attack, lunges forward
-when it fires, shudders when hit, and has a ground shadow (`src/game/motion.ts`). The active hero
-walks toward the place where the player paints (with alternating legs), hops when the party
-member is swapped, and returns to the shrine afterwards. Movement only changes how the scene looks;
-it does not change the simulation, so the balance tests are not affected.
+The scene is never still. Beyond what the enemy kinds do, the boss pulls back while it charges
+an attack, lunges forward when it fires, shudders when hit, and has a ground shadow whose size shows
+how high it floats (`src/game/motion.ts`). The hero walks and jumps under the player's control
+(`src/game/hero.ts`) with alternating legs, a shadow, a small hop when the party member is swapped,
+and a knock-back when it is hit.

@@ -23,11 +23,11 @@ plan, which requires this credit (also shown in the game) and has no commercial 
 
 Debug options in the address: `?debug` shows the frame rate and exposes `ec` in the console,
 `?stage=day|dusk|night` previews a backdrop, `?notutorial` skips the tutorial.
-Keys: 1-4 party, E skill, Q burst, C clears the field, M mutes, P or Esc pauses.
+Keys: A D walk, W or Space jump (on a phone: the joystick), 1-4 party, E skill, Q burst, C clears the field, M mutes, P or Esc pauses. Weapons attack by themselves.
 
 Six levels are played in order (Meadow Shrine to Night of the Herald); each win unlocks the next, and stars (1 to 3) depend on how healthy the shrine stays. Progress is saved in the browser.
 
-The enemy attacks with shapes: lines, triangles, squares, a rolling wheel, a 3D cube and pyramids,
+Four kinds of enemy (Herald, Wisp, Brute, Phantom) move differently and attack with shapes: lines, triangles, squares, a rolling wheel, a 3D cube and pyramids, a nova fan, a bouncing star and a sweeping beam,
 announced a moment ahead so the player can react. Every party member (Geo included, which also
 attacks with spikes and crystals) has a skill with its own drawing technique, and the hero and the
 enemy move around the field. See [docs/graphics-concepts.md](docs/graphics-concepts.md).

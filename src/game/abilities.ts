@@ -44,6 +44,7 @@ export class Abilities {
     seed: number = CONFIG.sim.seed + 5,
   ) {
     this.rng = new Rng(seed);
+    this.battle.setWeapon(this.active.weapon);
   }
 
   get active(): Character {
@@ -56,6 +57,7 @@ export class Abilities {
     this.burstLock = 0;
     this.timed = [];
     this.events = [];
+    this.battle.setWeapon(this.active.weapon);
   }
 
   drainEvents(): AbilityEvent[] {
@@ -65,6 +67,7 @@ export class Abilities {
   select(index: number): void {
     if (index < 0 || index >= PARTY.length || index === this.activeIndex) return;
     this.activeIndex = index;
+    this.battle.setWeapon(this.active.weapon);
     const r = this.battle.enemy.rect;
     this.events.push({ kind: "switch", character: this.active, x: r.x, y: r.y });
   }

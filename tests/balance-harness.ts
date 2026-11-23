@@ -31,9 +31,11 @@ function indexOfCharacter(id: string): number {
  * Plays one full game. Skill levels:
  * - idle: does nothing.
  * - casual: paints a wall once, then paints elements on the enemy, and uses skills and bursts
- *   when they are ready, but never plans reactions.
+ *   when they are ready, but never plans reactions. It walks a melee hero up to the enemy.
  * - good: the same, but alternates Hydro then Pyro for reactions, rebuilds walls, and mixes
- *   in Electro.
+ *   in Electro. It also walks Pyro and Terra up to the enemy and jumps when it is high up.
+ *
+ * Weapons attack by themselves, so even the idle bot's active hero fires if it can reach.
  */
 export function play(
   skill: Skill,
@@ -89,6 +91,21 @@ export function play(
   while (battle.phase === "fighting" || battle.phase === "intermission") {
     if (steps++ > maxSteps) break;
 
+    if (skill !== "idle") {
+      // Walk toward a good spot: right next to the enemy for a sword or hammer, as far forward
+      // as allowed for a bow or orb.
+      const hero = battle.hero;
+      const melee = abilities.active.weapon.melee;
+      const goal = melee ? battle.enemy.rect.x - 26 : battle.heroBounds.max;
+      hero.dir = Math.abs(hero.x - goal) < 1.5 ? 0 : hero.x < goal ? 1 : -1;
+      if (
+        skill === "good" &&
+        melee &&
+        battle.enemy.rect.y + battle.enemy.rect.h < battle.groundY - 28
+      ) {
+        hero.wantJump = true;
+      }
+    }
     if (skill !== "idle" && battle.phase === "fighting") {
       // Ten actions per second at most, like a busy but human player.
       if (steps % 6 === 0) {

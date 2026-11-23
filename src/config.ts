@@ -55,7 +55,7 @@ export const CONFIG = {
     groundHeight: 8,
     /** Waves to clear to win. */
     waves: 5,
-    /** The hero never runs closer to the enemy than this many cells. */
+    /** A ranged hero never walks closer to the enemy than this many cells (melee heroes may). */
     heroReach: 44,
     /** Damage multiplier when Geo hits an enemy that carries an aura (it uses the aura up). */
     crystallizeMultiplier: 1.4,
@@ -87,7 +87,7 @@ export const CONFIG = {
     /** How long an element stays on the enemy and can react with the next one. */
     auraSec: 4,
     /** Damage for each painted cell that touches the enemy. */
-    hitDamage: { fire: 0.6, water: 0.15, electro: 0.9 },
+    hitDamage: { fire: 0.25, water: 0.08, electro: 0.35 },
     /** Damage multiplier when an element hits an enemy carrying a different aura. */
     reactionMultiplier: { fireWater: 1.5, fireElectro: 2, waterElectro: 1.6 },
     /** Damage of a grid reaction that happens close to the enemy. */

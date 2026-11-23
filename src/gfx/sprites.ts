@@ -1,3 +1,4 @@
+import type { EnemyKind } from "../game/enemies";
 import { css, mix } from "./color";
 import { THEME } from "./palette";
 
@@ -92,12 +93,16 @@ const enemyCache = new Map<string, HTMLCanvasElement>();
  * `glow` tints the outline and the eyes when the enemy carries an aura.
  */
 export function enemySprite(
+  kind: EnemyKind,
   wave: number,
   glow: number | null,
   bob: 0 | 1,
   flash = false,
 ): HTMLCanvasElement {
-  if (flash) return whiteVersion(`enemy:${wave}:${bob}`, () => enemySprite(wave, glow, bob));
+  if (flash) {
+    return whiteVersion(`enemy:${kind}:${wave}:${bob}`, () => enemySprite(kind, wave, glow, bob));
+  }
+  if (kind !== "herald") return otherEnemySprite(kind, wave, glow, bob);
   const key = `${wave}:${glow ?? "none"}:${bob}`;
   const cached = enemyCache.get(key);
   if (cached) return cached;
@@ -150,6 +155,109 @@ export function enemySprite(
     r(lining, 14, 15 + sy, 2, 3);
     r(trim, 14, 15 + sy, 1, 1);
   });
+  enemyCache.set(key, sprite);
+  return sprite;
+}
+
+/** The wisp, the brute, and the phantom, drawn like the herald from a few rectangles. */
+function otherEnemySprite(
+  kind: Exclude<EnemyKind, "herald">,
+  wave: number,
+  glow: number | null,
+  bob: 0 | 1,
+): HTMLCanvasElement {
+  const key = `${kind}:${wave}:${glow ?? "none"}:${bob}`;
+  const cached = enemyCache.get(key);
+  if (cached) return cached;
+
+  const accent = ENEMY_ACCENTS[(wave - 1) % ENEMY_ACCENTS.length]!;
+  const lining = css(accent);
+  const eye = css(glow ?? mix(accent, 0xffffff, 0.35));
+  const outline = glow === null ? "#10152b" : css(glow);
+  const b = bob;
+  let sprite: HTMLCanvasElement;
+
+  if (kind === "wisp") {
+    const body = "#3a3f6b";
+    const light = "#6a73b8";
+    sprite = bake(12, 14, outline, (r) => {
+      r(lining, 5, 0 + b, 2, 1); // a spark on top
+      r(body, 4, 1 + b, 4, 1);
+      r(body, 2, 2 + b, 8, 2);
+      r(body, 1, 4 + b, 10, 5);
+      r(body, 2, 9 + b, 8, 2);
+      r(light, 3, 3 + b, 4, 2);
+      r(light, 1, 5 + b, 1, 3);
+      r("#ffffff", 3, 5 + b, 2, 3); // two big eyes
+      r("#ffffff", 7, 5 + b, 2, 3);
+      r(eye, 4, 6 + b, 1, 2);
+      r(eye, 8, 6 + b, 1, 2);
+      r(body, 3, 11, 6, 1); // a wavering tail
+      r(lining, 4 + b, 12, 2, 1);
+      r(lining, 6 - b, 13, 2, 1);
+    });
+  } else if (kind === "brute") {
+    const stone = "#5b6178";
+    const dark = "#3d4258";
+    const light = "#7d84a0";
+    sprite = bake(22, 28, outline, (r) => {
+      // Head
+      r(stone, 7, 0 + b, 8, 6);
+      r(light, 7, 0 + b, 8, 1);
+      r(dark, 7, 1 + b, 1, 5);
+      r(eye, 9, 2 + b, 2, 1);
+      r(eye, 13, 2 + b, 2, 1);
+      r(dark, 9, 4 + b, 4, 1);
+      // Shoulders and arms
+      r(stone, 2, 6 + b, 18, 5);
+      r(light, 2, 6 + b, 18, 1);
+      r(dark, 0, 8 + b, 3, 12);
+      r(stone, 19, 8 + b, 3, 12);
+      r(stone, 0, 19, 4, 4);
+      r(stone, 18, 19, 4, 4);
+      r(light, 0, 19, 4, 1);
+      r(light, 18, 19, 4, 1);
+      // Torso with a glowing core
+      r(stone, 5, 11 + b, 12, 10);
+      r(dark, 5, 11 + b, 1, 10);
+      r(lining, 9, 13 + b, 4, 4);
+      r("#ffffff", 10, 14 + b, 1, 1);
+      r(dark, 7, 18 + b, 8, 1);
+      // Legs and feet
+      r(dark, 5, 21, 5, 5);
+      r(dark, 12, 21, 5, 5);
+      r(stone, 4, 26, 7, 2);
+      r(stone, 11, 26, 7, 2);
+      // A crack
+      r(dark, 15, 12 + b, 1, 3);
+      r(dark, 16, 15 + b, 1, 2);
+    });
+  } else {
+    const cloak = "#241f3d";
+    const cloakLight = "#3a3162";
+    const mask = "#e6e2f2";
+    sprite = bake(14, 24, outline, (r) => {
+      // Hood and mask
+      r(cloak, 4, 0 + b, 6, 2);
+      r(cloak, 3, 2 + b, 8, 6);
+      r(cloakLight, 3, 2 + b, 1, 6);
+      r(mask, 5, 3 + b, 4, 4);
+      r(eye, 5, 4 + b, 1, 2);
+      r(eye, 8, 4 + b, 1, 2);
+      r(lining, 6, 7 + b, 2, 1);
+      // Body and drifting sleeves
+      r(cloak, 2, 8 + b, 10, 8);
+      r(cloakLight, 2, 8 + b, 1, 8);
+      r(lining, 6, 9 + b, 2, 9);
+      r(cloakLight, 0, 10 - b, 2, 5);
+      r(cloakLight, 12, 11 + b, 2, 5);
+      r(lining, 0, 14 - b, 2, 1);
+      r(lining, 12, 15 + b, 2, 1);
+      // A robe that frays into wisps instead of feet
+      r(cloak, 3, 16, 8, 3);
+      for (let x = 3; x < 11; x++) r(cloak, x, 19, 1, 2 + ((x + b) % 3));
+    });
+  }
   enemyCache.set(key, sprite);
   return sprite;
 }

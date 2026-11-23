@@ -4,7 +4,8 @@ import type { Rng } from "../core/rng";
  * The shapes the enemy attacks with. Each one is also a small lesson in computer graphics, and the
  * name of the technique is shown on screen when the attack is announced.
  */
-export type AttackKind = "bolt" | "triangle" | "square" | "wheel" | "cube" | "pyramid";
+export type AttackKind =
+  "bolt" | "triangle" | "square" | "wheel" | "cube" | "pyramid" | "nova" | "star" | "beam";
 
 export interface AttackInfo {
   /** Shown above the enemy while it charges the attack. */
@@ -22,9 +23,12 @@ export const ATTACKS: Record<AttackKind, AttackInfo> = {
   wheel: { name: "Rolling Wheel", technique: "Midpoint Circle", damage: 16 },
   cube: { name: "Cube Cannon", technique: "3D Projection", damage: 14 },
   pyramid: { name: "Pyramid Rain", technique: "3D Rotation", damage: 8 },
+  nova: { name: "Nova Fan", technique: "Polar Coordinates", damage: 5 },
+  star: { name: "Bouncing Star", technique: "Reflection", damage: 12 },
+  beam: { name: "Sweeping Beam", technique: "Line Rotation", damage: 4 },
 };
 
-/** Picks the next attack from the level's list, never the same one twice in a row if it can help it. */
+/** Picks the next attack from the list, never the same one twice in a row if it can help it. */
 export function chooseAttack(
   options: readonly AttackKind[],
   previous: AttackKind | null,

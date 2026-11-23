@@ -1,6 +1,6 @@
 import { Element, type ElementId } from "../core/elements";
 
-export type TutorialStep = "wall" | "react" | "skill" | "burst" | "done";
+export type TutorialStep = "move" | "wall" | "react" | "skill" | "burst" | "done";
 
 /** What the player should do next, and which control to highlight. */
 export interface Hint {
@@ -8,7 +8,7 @@ export interface Hint {
   highlight: "geo" | "skill" | "burst" | null;
 }
 
-const ORDER: TutorialStep[] = ["wall", "react", "skill", "burst", "done"];
+const ORDER: TutorialStep[] = ["move", "wall", "react", "skill", "burst", "done"];
 const WALL_CELLS = 40;
 
 /**
@@ -21,7 +21,7 @@ export class Tutorial {
 
   /** `finished` skips straight to done (the player has seen it before, or skipped it). */
   constructor(finished = false) {
-    this.step = finished ? "done" : "wall";
+    this.step = finished ? "done" : "move";
   }
 
   get active(): boolean {
@@ -30,6 +30,8 @@ export class Tutorial {
 
   get hint(): Hint | null {
     switch (this.step) {
+      case "move":
+        return { step: "move", highlight: null };
       case "wall":
         return { step: "wall", highlight: "geo" };
       case "react":
@@ -44,6 +46,10 @@ export class Tutorial {
   }
 
   /** Returns true when this call moved the tutorial to the next step. */
+  onMove(): boolean {
+    return this.advance("move");
+  }
+
   onPaint(element: ElementId, placed: number): boolean {
     if (this.step !== "wall" || element !== Element.Stone) return false;
     this.wallCells += placed;

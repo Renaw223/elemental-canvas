@@ -7,7 +7,7 @@ import { Element, type ElementId } from "./core/elements";
 import { Grid } from "./core/grid";
 import { Rng } from "./core/rng";
 import { Simulation } from "./core/simulation";
-import { HeroMotion } from "./game/motion";
+import { ENEMIES } from "./game/enemies";
 import { Abilities } from "./game/abilities";
 import { Battle, type BattleEvent, type Phase } from "./game/battle";
 import { inkCost, paintStroke } from "./game/brush";
@@ -126,7 +126,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 function selectMember(index: number): void {
-  if (index !== abilities.activeIndex) hero.hop();
+  if (index !== abilities.activeIndex) battle.hero.hop();
   abilities.select(index);
   hud.setParty(abilities.activeIndex);
 }
@@ -168,8 +168,6 @@ attachStrokeInput(canvas, width, height, {
     const sound = PAINT_SOUND[element];
     if (placed > 0) {
       effects.paintSparkle(x1, y1, abilities.active.id);
-      lastPaintX = x1;
-      lastPaintStep = stepsTotal;
     }
     if (placed > 0 && sound) audio.play(sound);
     else if (placed === 0 && ink.value < inkCost(element) * perk.inkScale) {
@@ -191,13 +189,38 @@ function unlockAudio(): void {
 window.addEventListener("pointerdown", unlockAudio);
 window.addEventListener("keydown", unlockAudio);
 
-// Desktop shortcuts: 1-4 party, E skill, Q burst, C clear, M mute, P or Esc pause.
+// Walking: A and D (or the arrow keys) move, W, Space, or Up jump. The joystick does the same.
+const held = new Set<string>();
+let keyJump = false;
+const LEFT_KEYS = ["a", "arrowleft"];
+const RIGHT_KEYS = ["d", "arrowright"];
+const JUMP_KEYS = ["w", "arrowup", " "];
+window.addEventListener("keyup", (e) => held.delete(e.key.toLowerCase()));
+window.addEventListener("blur", () => {
+  held.clear();
+  hud.joystick.reset();
+});
+function inputDir(): -1 | 0 | 1 {
+  const left = LEFT_KEYS.some((k) => held.has(k));
+  const right = RIGHT_KEYS.some((k) => held.has(k));
+  if (left !== right) return left ? -1 : 1;
+  return hud.joystick.dir;
+}
+
+// Desktop shortcuts: WASD move, 1-4 party, E skill, Q burst, C clear, M mute, P or Esc pause.
 window.addEventListener("keydown", (e) => {
-  if (e.key === "p" || e.key === "P" || e.key === "Escape") {
+  const key = e.key.toLowerCase();
+  if (key === "p" || key === "escape") {
     setPaused(!paused);
     return;
   }
   if (paused) return;
+  if ([...LEFT_KEYS, ...RIGHT_KEYS, ...JUMP_KEYS].includes(key)) {
+    held.add(key);
+    if (JUMP_KEYS.includes(key) && !e.repeat) keyJump = true;
+    e.preventDefault();
+    return;
+  }
   const index = Number(e.key) - 1;
   if (index >= 0 && index < PARTY.length) selectMember(index);
   else if (e.key === "e" || e.key === "E") useSkill();
@@ -308,6 +331,8 @@ const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
   warning: "warning",
   projectileFired: "projectileFired",
   projectileBlocked: "projectileBlocked",
+  heroHurt: "projectileBlocked",
+  enemyBlink: "switch",
   shrineHit: "shrineHit",
   enemyDefeated: "enemyDefeated",
   waveStarted: "waveStart",
@@ -317,16 +342,16 @@ const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
 
 /** Steps left in which a recent reaction keeps the music energetic. */
 let reactionHeat = 0;
-/** The party member on the field runs toward where the player last painted. */
-const hero = new HeroMotion(battle.shrine.x + battle.shrine.w + 4);
-let lastPaintX = 0;
-let lastPaintStep = -1e9;
-let stepsTotal = 0;
 let shownMember = abilities.activeIndex;
 let wasBurstReady = false;
 
 function simulateStep(): void {
-  stepsTotal++;
+  // The player walks the hero; its weapon attacks by itself (see Battle.heroAttack).
+  const hero = battle.hero;
+  hero.dir = inputDir();
+  if (keyJump || hud.joystick.takeJump()) hero.wantJump = true;
+  keyJump = false;
+  if (Math.abs(hero.x - hero.home) > 12 && tutorial.onMove()) audio.play("hint");
   sim.step();
   const reactions = sim.drainEvents();
   battle.update(reactions);
@@ -356,10 +381,11 @@ function simulateStep(): void {
       hud.flash("shrine");
     } else if (e.kind === "waveStarted") {
       const last = e.wave >= battle.waves;
+      const foe = ENEMIES[e.enemy];
       if (e.wave === 1) {
         effects.showBanner(T.levelBanner(battle.level.id), battle.level.name);
       } else {
-        effects.showBanner(T.wave(e.wave, battle.waves), last ? T.finalWave : "");
+        effects.showBanner(T.wave(e.wave, battle.waves), last ? T.finalWave : foe.name);
       }
     }
   }
@@ -398,7 +424,7 @@ function simulateStep(): void {
 const showFps = CONFIG.debug.showFps || new URLSearchParams(location.search).has("debug");
 // With ?debug the game objects are reachable from the browser console as `ec`, for example
 // `ec.abilities.addEnergy(100)` to test a burst.
-if (showFps) Object.assign(window, { ec: { abilities, battle, effects, grid } });
+if (showFps) Object.assign(window, { ec: { abilities, battle, effects, grid, hero: battle.hero } });
 let fps = 60;
 let lastTime = performance.now();
 
@@ -407,9 +433,13 @@ function hintFor(): { text: string; highlight: "geo" | "skill" | "burst" | null 
   if (battle.level.id !== 1) return null; // the tutorial belongs to the first level
   const h = tutorial.hint;
   if (!h) return null;
-  const text = { wall: T.hintWall, react: T.hintReact, skill: T.hintSkill, burst: T.hintBurst }[
-    h.step
-  ];
+  const text = {
+    move: T.hintMove,
+    wall: T.hintWall,
+    react: T.hintReact,
+    skill: T.hintSkill,
+    burst: T.hintBurst,
+  }[h.step];
   return { text, highlight: h.highlight };
 }
 
@@ -447,22 +477,7 @@ function frame(now: number): void {
 
   const s = effects.shake;
   renderer.setShake(s ? (Math.random() * 2 - 1) * s : 0, s ? (Math.random() * 2 - 1) * s : 0);
-  // Keep the hero moving: toward the latest paint for about two seconds, then back home.
-  const painting = stepsTotal - lastPaintStep < 120;
-  const home = hero.home;
-  hero.update(
-    paused ? 0 : Math.min(elapsed, 100) / (1000 / CONFIG.loop.simHz),
-    painting ? HeroMotion.followTarget(lastPaintX, home, battle.enemy.rect.x) : home,
-    home,
-    battle.enemy.rect.x - CONFIG.battle.heroReach,
-  );
-  renderer.draw(grid, battle, effects, {
-    id: abilities.active.id,
-    casting: effects.casting,
-    x: hero.x,
-    lift: hero.lift,
-    walk: hero.walkFrame,
-  });
+  renderer.draw(grid, battle, effects, { id: abilities.active.id, casting: effects.casting });
 
   music.setFinalWave(battle.wave >= battle.waves);
   if (battle.phase === "fighting") {

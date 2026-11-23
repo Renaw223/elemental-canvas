@@ -3,6 +3,7 @@ import type { Aura } from "../game/battle";
 import { PARTY } from "../game/characters";
 import { drawPortrait } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
+import { Joystick } from "./joystick";
 import { T } from "./strings";
 
 export interface HudHandlers {
@@ -140,6 +141,8 @@ export class Hud {
   private readonly panelExtra: HTMLElement;
   private readonly panelSecondary: HTMLButtonElement;
   private lastAction = "";
+  /** The thumb stick for walking and jumping on phones. */
+  readonly joystick = new Joystick();
 
   constructor(root: HTMLElement, handlers: HudHandlers) {
     applyTheme();
@@ -283,6 +286,7 @@ export class Hud {
       palette,
       top,
       this.actions,
+      this.joystick.element,
       this.hintBox,
       this.panel,
       this.fpsLabel,

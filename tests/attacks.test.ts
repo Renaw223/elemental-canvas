@@ -7,7 +7,17 @@ import { ATTACKS, chooseAttack, type AttackKind } from "../src/game/attacks";
 import { Battle, type Projectile } from "../src/game/battle";
 import { DEFAULT_LEVEL, LEVELS, type LevelDef } from "../src/game/levels";
 
-const ALL: AttackKind[] = ["bolt", "triangle", "square", "wheel", "cube", "pyramid"];
+const ALL: AttackKind[] = [
+  "bolt",
+  "triangle",
+  "square",
+  "wheel",
+  "cube",
+  "pyramid",
+  "nova",
+  "star",
+  "beam",
+];
 
 /** A battle where the enemy only ever uses one attack. */
 function battleWith(kind: AttackKind): Battle {
@@ -62,7 +72,7 @@ describe("Attack choice", () => {
   });
 
   it("starts every wave with the plain bolt so a new player sees it first", () => {
-    const level: LevelDef = { ...DEFAULT_LEVEL, attacks: ["wheel", "cube"] };
+    const level: LevelDef = { ...DEFAULT_LEVEL, attacks: ["wheel", "cube", "bolt"] };
     const battle = new Battle(new Grid(CONFIG.grid.width, CONFIG.grid.height), 2, level);
     expect(battle.enemy.nextAttack).toBe("bolt");
   });
