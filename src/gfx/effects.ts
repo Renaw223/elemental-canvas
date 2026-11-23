@@ -233,9 +233,47 @@ export class Effects {
         this.burst(e.x, e.y, 6, [COLOR.red, COLOR.white], 0.7, 14, 0);
         break;
       case "heroAttack": {
-        // A few sparks in the weapon's element where it was used.
+        // A few sparks in the weapon's element where it was used; more, and a name, for a finisher.
         const [main, hi] = TONE_COLORS[e.weapon.id];
-        this.burst(e.x + 2, e.y - 2, e.weapon.melee ? 5 : 3, [main, hi, COLOR.white], 0.6, 10, 0);
+        const count = e.finisher ? 12 : e.weapon.melee ? 5 : 3;
+        this.burst(e.x + 2, e.y - 2, count, [main, hi, COLOR.white], e.finisher ? 1 : 0.6, 12, 0);
+        if (e.finisher) {
+          // On the ground strip under the hero, clear of the enemy's attack labels.
+          const name = e.weapon.finisher;
+          const x = Math.max(2, Math.min(CONFIG.grid.width - textWidth(name) - 2, e.x - 16));
+          this.addText(name, x, battle.groundY + 2, hi, 40);
+          this.addShake(0.6);
+        }
+        break;
+      }
+      case "reaction": {
+        // Each reaction has its own colors and weight.
+        const look = {
+          Vaporize: {
+            colors: [COLOR.steam, COLOR.waterHi, COLOR.fireHi],
+            ring: COLOR.white,
+            shake: 0.8,
+          },
+          Overloaded: {
+            colors: [COLOR.fire, COLOR.fireHi, COLOR.electroHi],
+            ring: COLOR.fireHi,
+            shake: 2.2,
+          },
+          "Electro-Charged": {
+            colors: [COLOR.electro, COLOR.electroHi, COLOR.water],
+            ring: COLOR.electroHi,
+            shake: 1,
+          },
+          Crystallize: {
+            colors: [COLOR.stone, COLOR.stoneHi, COLOR.white],
+            ring: COLOR.gold,
+            shake: 0.6,
+          },
+        }[e.name];
+        this.ring(e.x, e.y, e.name === "Overloaded" ? 20 : 14, look.ring);
+        this.burst(e.x, e.y, e.name === "Overloaded" ? 26 : 16, look.colors, 1.3, 26, 0);
+        this.addShake(look.shake);
+        if (e.name === "Overloaded") this.addHitStop(2);
         break;
       }
       case "heroHurt":
@@ -592,10 +630,16 @@ export class Effects {
 
   addText(text: string, x: number, y: number, color: string, life = 42): void {
     // Stack on top of recent labels at the same spot instead of drawing over them.
+    // Labels are drawn from their left edge, so compare the spans they cover, not just the starts.
     let ty = y;
+    const w = textWidth(text);
     for (let tries = 0; tries < 4; tries++) {
       const clash = this.texts.some(
-        (t) => t.age < 30 && Math.abs(t.x - x) < 36 && Math.abs(t.y - ty) < 7,
+        (t) =>
+          t.age < 30 &&
+          t.x < x + w + 2 &&
+          x < t.x + textWidth(t.text) + 2 &&
+          Math.abs(t.y - ty) < 7,
       );
       if (!clash) break;
       ty -= 7;

@@ -89,7 +89,7 @@ describe("Damage", () => {
 
     expect(reactedDamage).toBeGreaterThan(plainDamage);
     const damage = reacted.drainEvents().find((e) => e.kind === "damage");
-    expect(damage).toMatchObject({ reaction: "Steam Surge" });
+    expect(damage).toMatchObject({ reaction: "Vaporize" });
   });
 
   it("hurts the enemy with a grid reaction nearby but not far away", () => {

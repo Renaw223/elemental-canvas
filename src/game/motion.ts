@@ -25,7 +25,8 @@ export function enemyOffset(
   let dx = hover ? Math.sin(tick * 0.025) * 2 : 0;
   const dy = hover ? -3 + Math.sin(tick * 0.06) * 1.6 : -(Math.sin(tick * 0.18) > 0.7 ? 1 : 0);
   if (warning) dx += 3 + (tick & 2 ? 0.6 : -0.6); // wind-up: pulls back and trembles
-  if (recoil > 0) dx -= recoil * 0.55; // the lunge as it fires, easing back
+  // The lunge as it fires (positive), or thrown back by an Overloaded blast (negative).
+  if (recoil !== 0) dx -= recoil * 0.55;
   if (hurt > 0) dx += hurt & 1 ? 1 : -1; // a shudder
   return { dx: Math.round(dx), dy: Math.round(dy) };
 }

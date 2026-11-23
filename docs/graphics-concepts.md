@@ -43,16 +43,33 @@ with the on-screen joystick (left and right walk, up jumps). Nobody taps for a b
 weapon attacks by itself whenever the enemy is in range (`src/game/weapons.ts`). Painting
 elements is still how walls and grid reactions are made, and swapping the party changes the weapon.
 
-| Character | Weapon       | Style  | How it attacks                                        | Drawing technique          |
-| --------- | ------------ | ------ | ----------------------------------------------------- | -------------------------- |
-| Ember     | Cinder Blade | Melee  | Quick sword slash, the hero must walk up to the enemy | 2D rotation of the blade   |
-| Marin     | Tide Bow     | Ranged | Arrows fly straight to the enemy from a distance      | Bresenham line             |
-| Terra     | Stone Maul   | Melee  | Slow, heavy hit with a ground shock ring              | Scanline fill, 2D rotation |
-| Volt      | Spark Orb    | Ranged | A homing orb that curves toward a moving enemy        | Midpoint circle            |
+| Character | Weapon       | Style  | Combo (two hits, then the finisher)                       | Drawing technique          |
+| --------- | ------------ | ------ | --------------------------------------------------------- | -------------------------- |
+| Ember     | Cinder Blade | Melee  | Slash down, slash up, Flame Crescent (a slash that flies) | 2D rotation, polar arc     |
+| Marin     | Tide Bow     | Ranged | Arrow, arrow, Triple Shot (three arrows in a fan)         | Bresenham line             |
+| Terra     | Stone Maul   | Melee  | Slam, slam, Quake Slam (ground wave and a rock wall)      | Scanline fill, 2D rotation |
+| Volt      | Spark Orb    | Ranged | Orb, orb, Orb Burst (three homing orbs)                   | Midpoint circle            |
 
-Every hit applies the weapon's element, so swapping weapons creates reactions (water then fire is a
-Steam Surge, Geo on an aura is a Crystallize). A hero hit by an enemy shape is knocked back and
-stunned for a moment; jumping clears low shapes such as the rolling wheel. The hero never shields the shrine.
+Pips over the hero's head count the hits of the combo, and the finisher's name appears under the
+hero when it lands. The combo starts over after a short pause, a swap, or a hit. A hero hit by an
+enemy shape is knocked back and stunned for a moment; jumping clears low shapes such as the
+rolling wheel. The hero never shields the shrine.
+
+## Elemental reactions
+
+Every weapon hit, skill, and painted cell that touches the enemy applies its element as an aura for
+a few seconds. The next different element reacts with it (`src/game/reactions.ts`). Painted cells
+that meet on the field cause the same reactions, with the same names. The pause screen lists them.
+
+| Reaction        | Elements        | Effect                                                                               |
+| --------------- | --------------- | ------------------------------------------------------------------------------------ |
+| Vaporize        | Pyro + Hydro    | Hydro on a Pyro aura doubles the damage, Pyro on Hydro is 1.5 times                  |
+| Overloaded      | Pyro + Electro  | 1.6 times damage, an explosion that throws the enemy back and delays its next attack |
+| Electro-Charged | Hydro + Electro | 1.3 times damage, then shocks every half second for 3 seconds                        |
+| Crystallize     | Geo + any aura  | 1.4 times damage, a crystal shard rises as a wall, the shrine mends                  |
+
+So swapping matters: let Marin's arrows soak the enemy, then swap to Volt to keep it shocked, or to
+Ember right before it fires to stagger it with Overloaded.
 
 ## Enemy kinds
 

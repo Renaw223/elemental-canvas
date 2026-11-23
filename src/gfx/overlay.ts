@@ -21,7 +21,7 @@ import {
   translate2d,
 } from "./shapes";
 import { enemySprite, shrineSprite } from "./sprites";
-import { drawHeroShots, drawHeroWeapon } from "./weaponfx";
+import { drawComboPips, drawHeroShots, drawHeroWeapon } from "./weaponfx";
 
 const AURA_ELEMENT = {
   fire: Element.Fire,
@@ -50,6 +50,7 @@ export function drawBattle(
   if (hero) {
     drawHero(ctx, battle, tick, hero);
     drawHeroWeapon(ctx, battle, tick);
+    drawComboPips(ctx, battle);
   }
   drawHeroShots(ctx, battle, tick);
   drawProjectiles(ctx, battle, tick);
@@ -127,6 +128,18 @@ function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number):
     enemy.rect.y - 1 + move.dy,
   );
   ctx.globalAlpha = 1;
+
+  // Electro-Charged: little sparks jump around the enemy while the shocks last.
+  if (enemy.charged > 0 && !gone) {
+    const r = enemy.rect;
+    const electro = cssColor(THEME.electro.hi);
+    for (let k = 0; k < 3; k++) {
+      const seed = (tick >> 2) * 7 + k * 13;
+      const sx = r.x + ((seed * 37) % r.w);
+      const sy = r.y + ((seed * 53) % r.h);
+      plotLine(ctx, sx, sy, sx + (seed & 1 ? 2 : -2), sy + 2, k === 0 ? "#ffffff" : electro);
+    }
+  }
 }
 
 /**

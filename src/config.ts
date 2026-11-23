@@ -88,8 +88,19 @@ export const CONFIG = {
     auraSec: 4,
     /** Damage for each painted cell that touches the enemy. */
     hitDamage: { fire: 0.25, water: 0.08, electro: 0.35 },
-    /** Damage multiplier when an element hits an enemy carrying a different aura. */
-    reactionMultiplier: { fireWater: 1.5, fireElectro: 2, waterElectro: 1.6 },
+    /**
+     * Damage multiplier when an element hits an enemy carrying a different aura (see
+     * src/game/reactions.ts). Vaporize is stronger when Hydro lands on a Pyro aura.
+     */
+    reactionMultiplier: { vaporize: 2, vaporizeReverse: 1.5, overloaded: 1.6, electroCharged: 1.3 },
+    /** Overloaded pushes the enemy's next attack back by this many seconds. */
+    overloadedStaggerSec: 0.6,
+    /** Electro-Charged: shock damage every tick for this long after the reaction. */
+    electroCharged: { tickDamage: 4, everySec: 0.5, forSec: 3 },
+    /** Crystallize: shrine health mended, and the size of the crystal shard that rises. */
+    crystallize: { heal: 2, shardHeight: 9, shardHalfWidth: 2 },
+    /** Reaction side effects (stagger, shocks, shards) wait this long before they can repeat. */
+    reactionCooldownSec: 0.5,
     /** Damage of a grid reaction that happens close to the enemy. */
     reactionBurst: { steamBurst: 10, chainShock: 8, overblast: 28 },
     /** Max distance in cells from the enemy center for a grid reaction to hurt it. */

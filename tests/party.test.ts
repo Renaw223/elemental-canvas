@@ -108,7 +108,7 @@ describe("Skills", () => {
     const before = battle.enemy.hp;
     selectById(abilities, "pyro");
     abilities.useSkill();
-    // Plain Pyro strike is 24; Steam Surge multiplies it.
+    // Plain Pyro strike is 24; Vaporize multiplies it.
     expect(before - battle.enemy.hp).toBeGreaterThan(24 * 1.4);
     expect(battle.enemy.aura).toBeNull();
   });

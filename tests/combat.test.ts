@@ -38,7 +38,7 @@ describe("Weapons", () => {
       expect(c.weapon.id).toBe(c.id);
       expect(WEAPONS[c.id]).toBe(c.weapon);
       expect(c.weapon.damage).toBeGreaterThan(0);
-      expect(c.weapon.intervalSec).toBeGreaterThan(0);
+      expect(c.weapon.combo.length).toBeGreaterThanOrEqual(3);
     }
     expect(WEAPONS.pyro.melee).toBe(true);
     expect(WEAPONS.geo.melee).toBe(true);
@@ -81,7 +81,7 @@ describe("Weapons", () => {
     expect(battle.enemy.hp).toBeLessThan(start);
   });
 
-  it("swapping weapons reacts: water then fire is a Steam Surge", () => {
+  it("swapping weapons reacts: water then fire is a Vaporize", () => {
     const battle = arena();
     battle.setWeapon(WEAPONS.hydro);
     run(battle, 120);
@@ -89,7 +89,7 @@ describe("Weapons", () => {
     battle.setWeapon(WEAPONS.pyro);
     walkUpToEnemy(battle);
     const events = run(battle, 150);
-    const reacted = events.some((e) => e.kind === "damage" && e.reaction === "Steam Surge");
+    const reacted = events.some((e) => e.kind === "damage" && e.reaction === "Vaporize");
     expect(reacted).toBe(true);
   });
 

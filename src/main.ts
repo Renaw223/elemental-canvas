@@ -8,6 +8,7 @@ import { Grid } from "./core/grid";
 import { Rng } from "./core/rng";
 import { Simulation } from "./core/simulation";
 import { ENEMIES } from "./game/enemies";
+import { REACTIONS, type ReactionName } from "./game/reactions";
 import { Abilities } from "./game/abilities";
 import { Battle, type BattleEvent, type Phase } from "./game/battle";
 import { inkCost, paintStroke } from "./game/brush";
@@ -113,11 +114,19 @@ function setPaused(value: boolean): void {
   paused = value;
   if (paused) {
     audio.suspend();
-    hud.showPanel(T.pausedTitle, T.pausedBody, T.resume, () => setPaused(false));
+    const body = `${T.pausedBody}\n\n${reactionGuide()}`;
+    hud.showPanel(T.pausedTitle, body, T.resume, () => setPaused(false));
   } else {
     audio.resume();
     hud.hidePanel();
   }
+}
+
+/** One line per reaction, shown on the pause screen. */
+function reactionGuide(): string {
+  return Object.values(REACTIONS)
+    .map((r) => `${r.elements}: ${r.name}, ${r.effect}`)
+    .join("\n");
 }
 
 // Leaving the tab or locking the phone pauses the fight.
@@ -340,6 +349,13 @@ const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
   lost: "defeat",
 };
 
+const REACTION_SOUND: Record<ReactionName, Sfx> = {
+  Vaporize: "steamBurst",
+  Overloaded: "overblast",
+  "Electro-Charged": "chainShock",
+  Crystallize: "crystal",
+};
+
 /** Steps left in which a recent reaction keeps the music energetic. */
 let reactionHeat = 0;
 let shownMember = abilities.activeIndex;
@@ -371,6 +387,13 @@ function simulateStep(): void {
     effects.handleBattle(e, battle);
     const sound = BATTLE_SOUND[e.kind];
     if (sound) audio.play(sound);
+    if (e.kind === "heroAttack") {
+      audio.play(e.finisher ? "finisher" : e.weapon.melee ? "swing" : "shoot");
+    } else if (e.kind === "reaction") {
+      audio.play(REACTION_SOUND[e.name]);
+      reactionHeat = 4 * CONFIG.loop.simHz;
+      if (tutorial.onReaction()) audio.play("hint");
+    }
     if (e.kind === "damage") {
       stats.damage += e.amount;
       if (e.reaction) {
@@ -443,7 +466,8 @@ function hintFor(): { text: string; highlight: "geo" | "skill" | "burst" | null 
   return { text, highlight: h.highlight };
 }
 
-function frame(now: number): void {
+/** One frame: run the simulation steps that are due, then draw. */
+function tick(now: number): void {
   const elapsed = now - lastTime;
   lastTime = now;
 
@@ -522,6 +546,21 @@ function frame(now: number): void {
     fps += (1000 / elapsed - fps) * 0.1;
     hud.setFps(fps);
   }
+}
+
+function frame(now: number): void {
+  tick(now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// With ?debug, `ec.advance(steps)` runs the game forward by hand and draws the result. Handy when
+// the page is in a background tab, where the browser stops calling requestAnimationFrame.
+if (showFps) {
+  Object.assign((window as unknown as { ec: object }).ec, {
+    advance: (steps: number): void => {
+      for (let i = 0; i < steps; i++) simulateStep();
+      tick(performance.now());
+    },
+  });
+}

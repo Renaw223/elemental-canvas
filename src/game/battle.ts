@@ -7,12 +7,13 @@ import { ATTACKS, chooseAttack, type AttackKind } from "./attacks";
 import { ENEMIES, attackPool, type EnemyKind } from "./enemies";
 import { HERO_HEIGHT, HERO_WIDTH, Hero } from "./hero";
 import { DEFAULT_LEVEL, type LevelDef } from "./levels";
-import { WEAPONS, type Weapon } from "./weapons";
+import { resolveReaction, type Aura, type ReactionName, type Resolved } from "./reactions";
+import { COMBO_RESET_STEPS, WEAPONS, type Weapon } from "./weapons";
 
 export type Phase = "ready" | "fighting" | "intermission" | "won" | "lost";
 
 /** Elements that can sit on the enemy as an aura. */
-export type Aura = "fire" | "water" | "electro";
+export type { Aura };
 
 export interface Rect {
   x: number;
@@ -37,6 +38,10 @@ export interface Enemy {
   blinkIn: number;
   /** Brute: steps until its next stomp can hurt the hero. */
   stompCool: number;
+  /** Electro-Charged: steps of shocks left. */
+  charged: number;
+  /** Steps until a reaction's side effect can happen again. */
+  reactCool: number;
   hp: number;
   maxHp: number;
   aura: Aura | null;
@@ -78,9 +83,10 @@ export interface Projectile {
   hitHero: boolean;
 }
 
-/** An arrow or orb shot by the hero's ranged weapon. */
+/** Something the hero's weapon sends flying: an arrow, an orb, a flame crescent, or a quake. */
 export interface HeroShot {
-  style: "arrow" | "orb";
+  /** Arrow and orb from bows and orbs; crescent and quake from melee finishers. */
+  style: "arrow" | "orb" | "crescent" | "quake";
   x: number;
   y: number;
   vx: number;
@@ -99,7 +105,16 @@ export type BattleEvent =
   | { kind: "shrineHit"; amount: number }
   | { kind: "enemyDefeated"; wave: number }
   | { kind: "waveStarted"; wave: number; enemy: EnemyKind }
-  | { kind: "heroAttack"; weapon: Weapon; x: number; y: number }
+  | {
+      kind: "heroAttack";
+      weapon: Weapon;
+      x: number;
+      y: number;
+      /** Which hit of the combo (0 first), and whether it is the finisher. */
+      combo: number;
+      finisher: boolean;
+    }
+  | { kind: "reaction"; name: ReactionName; x: number; y: number }
   | { kind: "heroHurt"; x: number; y: number }
   | { kind: "enemyBlink"; x: number; y: number; appear: boolean }
   | { kind: "won" }
@@ -127,16 +142,11 @@ export function beamAngles(
   return { from, to: from + turn };
 }
 
-const REACTION_NAMES: Record<string, string> = {
-  fireWater: "Steam Surge",
-  fireElectro: "Overload",
-  waterElectro: "Shock Wave",
-};
-
-const GRID_REACTION_NAMES: Record<ReactionKind, string> = {
-  steamBurst: "Steam Burst",
-  chainShock: "Chain Shock",
-  overblast: "Overblast",
+/** Reactions between painted cells on the field are the same four reactions as on the enemy. */
+const GRID_REACTION_NAMES: Record<ReactionKind, ReactionName> = {
+  steamBurst: "Vaporize",
+  chainShock: "Electro-Charged",
+  overblast: "Overloaded",
 };
 
 /** Maps a grid cell to the element it applies to the enemy, or null if it does nothing. */
@@ -152,14 +162,6 @@ function auraOf(id: number): Aura | null {
     default:
       return null;
   }
-}
-
-function pairKey(a: Aura, b: Aura): keyof typeof CONFIG.battle.reactionMultiplier | null {
-  const set = [a, b].sort().join("+");
-  if (set === "fire+water") return "fireWater";
-  if (set === "electro+fire") return "fireElectro";
-  if (set === "electro+water") return "waterElectro";
-  return null;
 }
 
 /**
@@ -182,8 +184,15 @@ export class Battle {
   /** Steps left of a melee swing and its length, for drawing. */
   swingLeft = 0;
   swingLen = 1;
+  /** Which combo hit the swing is (0 first), its power, and whether it is the finisher. */
+  swingIndex = 0;
+  swingFinisher = false;
+  private swingPower = 1;
   private swingHitAt = -1;
   private heroCooldown = 0;
+  /** The next hit of the combo, and steps since the last attack. */
+  private comboStep = 0;
+  private comboIdle = 0;
   /** Steps left of the white flash on the enemy and on the shrine after a hit (for drawing). */
   enemyFlash = 0;
   shrineFlash = 0;
@@ -242,6 +251,7 @@ export class Battle {
     this.shots.length = 0;
     this.swingLeft = 0;
     this.swingHitAt = -1;
+    this.comboStep = 0;
     this.heroCooldown = 0;
     this.hero.reset();
     this.events = [];
@@ -260,6 +270,7 @@ export class Battle {
     this.heroCooldown = Math.max(this.heroCooldown, 12);
     this.swingLeft = 0;
     this.swingHitAt = -1;
+    this.comboStep = 0;
   }
 
   /** How far left and right the hero may walk: melee heroes may walk right up to the enemy. */
@@ -294,7 +305,7 @@ export class Battle {
 
   update(reactions: readonly ReactionEvent[]): void {
     if (this.enemyFlash > 0) this.enemyFlash--;
-    if (this.enemyRecoil > 0) this.enemyRecoil--;
+    if (this.enemyRecoil !== 0) this.enemyRecoil -= Math.sign(this.enemyRecoil);
     if (this.shrineFlash > 0) this.shrineFlash--;
     if (this.phase === "fighting" || this.phase === "intermission") {
       const b = this.heroBounds;
@@ -316,6 +327,7 @@ export class Battle {
     }
 
     if (this.enemy.aura && --this.enemy.auraSteps <= 0) this.enemy.aura = null;
+    this.tickCharged();
     this.heroAttack();
     this.moveShots();
     if (this.enemy.vanish > 0) {
@@ -374,6 +386,8 @@ export class Battle {
       vanish: 0,
       blinkIn: 240,
       stompCool: 0,
+      charged: 0,
+      reactCool: 0,
       hp: maxHp,
       maxHp,
       aura: null,
@@ -497,7 +511,7 @@ export class Battle {
     if (!this.targetable) return;
     const { rect } = this.enemy;
     let total = 0;
-    let reaction: string | undefined;
+    let reaction: ReactionName | null = null;
     let lastAura: Aura | null = null;
 
     for (let y = rect.y - 1; y <= rect.y + rect.h; y++) {
@@ -506,26 +520,18 @@ export class Battle {
         const aura = auraOf(this.grid.get(x, y));
         if (!aura) continue;
         this.grid.set(x, y, Element.Empty);
-
-        let damage = CONFIG.battle.hitDamage[aura];
-        const current = this.enemy.aura;
-        const key = current && current !== aura ? pairKey(current, aura) : null;
-        if (key) {
-          damage *= CONFIG.battle.reactionMultiplier[key];
-          reaction = REACTION_NAMES[key];
-          this.enemy.aura = null; // The reaction uses up the aura.
-        } else {
-          this.enemy.aura = aura;
-          this.enemy.auraSteps = Math.round(CONFIG.battle.auraSec * STEPS_PER_SECOND);
-        }
-        total += damage;
+        const r = this.applyAura(aura);
+        total += CONFIG.battle.hitDamage[aura] * r.multiplier;
+        if (r.reaction) reaction = r.reaction;
         lastAura = aura;
       }
     }
 
-    if (total > 0) this.damageEnemy(total, lastAura, reaction);
+    if (total > 0) this.damageEnemy(total, lastAura, reaction ?? undefined);
+    if (reaction) this.afterReaction(reaction);
   }
 
+  /** A reaction on the field close to the enemy hurts it, and has the same side effect. */
   private applyGridReaction(r: ReactionEvent): void {
     if (!this.targetable) return;
     const { rect } = this.enemy;
@@ -534,7 +540,83 @@ export class Battle {
     if (Math.hypot(dx, dy) > CONFIG.battle.reactionRange) return;
     let damage: number = CONFIG.battle.reactionBurst[r.kind];
     if (r.kind === "chainShock") damage += r.size * 0.1;
-    this.damageEnemy(damage, this.enemy.aura, GRID_REACTION_NAMES[r.kind]);
+    const name = GRID_REACTION_NAMES[r.kind];
+    this.damageEnemy(damage, this.enemy.aura, name);
+    this.afterReaction(name);
+  }
+
+  /** Applies one element to the enemy: it reacts with the aura, or becomes the new aura. */
+  private applyAura(element: Aura | "geo"): Resolved {
+    const r = resolveReaction(this.enemy.aura, element);
+    this.enemy.aura = r.aura;
+    if (r.aura && !r.reaction) {
+      this.enemy.auraSteps = Math.round(CONFIG.battle.auraSec * STEPS_PER_SECOND);
+    }
+    return r;
+  }
+
+  /**
+   * What each reaction does besides damage. Painted cells can react every step, so the side
+   * effects wait a moment before they can happen again.
+   */
+  private afterReaction(name: ReactionName): void {
+    const e = this.enemy;
+    if (e.reactCool > 0) return;
+    e.reactCool = Math.round(CONFIG.battle.reactionCooldownSec * STEPS_PER_SECOND);
+    const r = e.rect;
+    switch (name) {
+      case "Overloaded": {
+        // The blast staggers it: its next attack comes later, and it is knocked back.
+        const delay = Math.round(CONFIG.battle.overloadedStaggerSec * STEPS_PER_SECOND);
+        e.attackSteps = Math.min(e.attackInterval, e.attackSteps + delay);
+        this.enemyRecoil = -10; // negative: thrown backward instead of lunging
+        break;
+      }
+      case "Electro-Charged": {
+        const c = CONFIG.battle.electroCharged;
+        e.charged = Math.round(c.forSec * STEPS_PER_SECOND);
+        break;
+      }
+      case "Crystallize": {
+        const c = CONFIG.battle.crystallize;
+        this.healShrine(c.heal);
+        // A crystal shard rises between the shrine and the enemy, a small wall that blocks shots.
+        const lo = this.shrine.x + this.shrine.w + 10;
+        const hi = Math.max(lo, Math.min(r.x - 16, lo + 36));
+        const x = Math.round(lo + this.rng.next() * (hi - lo));
+        this.raiseSpike(x, c.shardHeight, c.shardHalfWidth);
+        break;
+      }
+      default:
+        break;
+    }
+    this.events.push({ kind: "reaction", name, x: r.x + r.w / 2, y: r.y + r.h / 2 });
+  }
+
+  /** A stone triangle standing on the ground, made only of empty cells (never over the hero). */
+  private raiseSpike(x: number, height: number, halfWidth: number): void {
+    const h = this.hero;
+    for (let row = 0; row < height; row++) {
+      const half = Math.round(halfWidth * (1 - row / height));
+      for (let dx = -half; dx <= half; dx++) {
+        const cx = x + dx;
+        const cy = this.groundY - 1 - row;
+        if (cx >= h.x - 1 && cx <= h.x + HERO_WIDTH + 1) continue;
+        if (this.grid.inBounds(cx, cy) && this.grid.get(cx, cy) === Element.Empty) {
+          this.grid.set(cx, cy, Element.Stone);
+        }
+      }
+    }
+  }
+
+  /** Electro-Charged keeps shocking the enemy for a while. */
+  private tickCharged(): void {
+    const e = this.enemy;
+    if (e.reactCool > 0) e.reactCool--;
+    if (e.charged <= 0) return;
+    e.charged--;
+    const every = Math.round(CONFIG.battle.electroCharged.everySec * STEPS_PER_SECOND);
+    if (e.charged % every === 0) this.damageEnemy(CONFIG.battle.electroCharged.tickDamage, null);
   }
 
   private damageEnemy(amount: number, aura: Aura | null, reaction?: string): void {
@@ -558,33 +640,13 @@ export class Battle {
    */
   strikeEnemy(element: Aura | "geo", amount: number): void {
     if (this.phase !== "fighting" || !this.targetable) return;
-    let damage = amount;
-    let reaction: string | undefined;
-    const current = this.enemy.aura;
-
-    if (element === "geo") {
-      // Geo leaves no aura. Against an enemy that carries one, it crystallizes: more damage and
-      // the aura is used up.
-      if (current) {
-        damage *= CONFIG.battle.crystallizeMultiplier;
-        reaction = "Crystallize";
-        this.enemy.aura = null;
-      }
-      this.damageEnemy(damage, null, reaction);
-      return;
-    }
-
-    const aura = element;
-    const key = current && current !== aura ? pairKey(current, aura) : null;
-    if (key) {
-      damage *= CONFIG.battle.reactionMultiplier[key];
-      reaction = REACTION_NAMES[key];
-      this.enemy.aura = null;
-    } else {
-      this.enemy.aura = aura;
-      this.enemy.auraSteps = Math.round(CONFIG.battle.auraSec * STEPS_PER_SECOND);
-    }
-    this.damageEnemy(damage, aura, reaction);
+    const r = this.applyAura(element);
+    this.damageEnemy(
+      amount * r.multiplier,
+      element === "geo" ? null : element,
+      r.reaction ?? undefined,
+    );
+    if (r.reaction) this.afterReaction(r.reaction);
   }
 
   /** Mends the shrine, never above full health. */
@@ -956,7 +1018,10 @@ export class Battle {
 
   // The hero -----------------------------------------------------------------------------------
 
-  /** The hero's weapon attacks by itself: a swing when the enemy is in reach, or a shot. */
+  /**
+   * The hero's weapon attacks by itself: a swing when the enemy is in reach, or a shot. Hits come
+   * as a combo (see weapons.ts); the last hit is a finisher with its own move.
+   */
   private heroAttack(): void {
     const h = this.hero;
     const w = this.weapon;
@@ -964,35 +1029,76 @@ export class Battle {
       this.swingLeft--;
       if (this.swingLeft === this.swingHitAt) this.meleeHit();
     }
+    if (++this.comboIdle > COMBO_RESET_STEPS) this.comboStep = 0;
     if (this.heroCooldown > 0) {
       this.heroCooldown--;
       return;
     }
     if (h.stagger > 0 || !this.targetable) return;
+    const index = Math.min(this.comboStep, w.combo.length - 1);
+    const step = w.combo[index]!;
+    const finisher = index === w.combo.length - 1;
     const hand = this.heroHand;
     if (w.melee) {
       if (!this.inMeleeReach() || this.swingLeft > 0) return;
-      this.swingLen = w.style === "hammer" ? 14 : 9;
+      const base = w.style === "hammer" ? 14 : 9;
+      this.swingLen = finisher ? base + 5 : base;
       this.swingLeft = this.swingLen;
       this.swingHitAt = Math.floor(this.swingLen * (w.style === "hammer" ? 0.4 : 0.55));
+      this.swingIndex = index;
+      this.swingPower = step.power;
+      this.swingFinisher = finisher;
     } else {
-      const r = this.enemy.rect;
-      const tx = r.x + r.w / 2;
-      const ty = r.y + r.h / 2;
-      const len = Math.hypot(tx - hand.x, ty - hand.y) || 1;
-      this.shots.push({
-        style: w.style === "bow" ? "arrow" : "orb",
-        x: hand.x,
-        y: hand.y,
-        vx: ((tx - hand.x) / len) * w.speed,
-        vy: ((ty - hand.y) / len) * w.speed,
-        damage: w.damage,
-        element: w.element,
-        age: 0,
-      });
+      const style = w.style === "bow" ? "arrow" : "orb";
+      this.shoot(style, hand.x, hand.y, w.damage * step.power, w.speed, 0);
+      if (finisher) {
+        // Triple Shot: two more arrows in a narrow fan. Orb Burst: two more orbs thrown wide,
+        // which then curve back toward the enemy.
+        const spread = style === "arrow" ? 0.12 : 0.9;
+        for (const side of [-1, 1]) {
+          this.shoot(style, hand.x, hand.y, w.finisherDamage, w.speed, side * spread);
+        }
+      }
     }
-    this.heroCooldown = Math.round(w.intervalSec * STEPS_PER_SECOND);
-    this.events.push({ kind: "heroAttack", weapon: w, x: hand.x, y: hand.y });
+    this.heroCooldown = Math.round(step.recoverSec * STEPS_PER_SECOND);
+    this.comboIdle = 0;
+    this.comboStep = finisher ? 0 : index + 1;
+    this.events.push({
+      kind: "heroAttack",
+      weapon: w,
+      x: hand.x,
+      y: hand.y,
+      combo: index,
+      finisher,
+    });
+  }
+
+  /** How many hits of the current combo have landed (for the pips over the hero). */
+  get comboShown(): number {
+    return this.comboIdle > COMBO_RESET_STEPS ? 0 : this.comboStep;
+  }
+
+  /** Fires a hero shot at the enemy's center, turned by `turn` radians. */
+  private shoot(
+    style: HeroShot["style"],
+    x: number,
+    y: number,
+    damage: number,
+    speed: number,
+    turn: number,
+  ): void {
+    const r = this.enemy.rect;
+    const aim = Math.atan2(r.y + r.h / 2 - y, r.x + r.w / 2 - x) + turn;
+    this.shots.push({
+      style,
+      x,
+      y,
+      vx: Math.cos(aim) * speed,
+      vy: Math.sin(aim) * speed,
+      damage,
+      element: this.weapon.element,
+      age: 0,
+    });
   }
 
   /** Is the enemy inside the weapon's reach, horizontally and (for flyers) vertically? */
@@ -1004,9 +1110,32 @@ export class Battle {
     return r.x <= front + this.weapon.reach && r.x + r.w >= h.x + 4 && r.y + r.h >= weaponTop;
   }
 
+  /** The moment a swing connects. A finisher also throws its special move. */
   private meleeHit(): void {
     if (!this.targetable || this.phase !== "fighting") return;
-    if (this.inMeleeReach()) this.strikeEnemy(this.weapon.element, this.weapon.damage);
+    const w = this.weapon;
+    if (this.inMeleeReach()) this.strikeEnemy(w.element, w.damage * this.swingPower);
+    if (!this.swingFinisher) return;
+    const hand = this.heroHand;
+    if (w.style === "sword") {
+      // Flame Crescent: a slash that flies on, so it also finds a high or retreating enemy.
+      this.shoot("crescent", hand.x, hand.y, w.finisherDamage, 2.2, 0);
+    } else {
+      // Quake Slam: a shock wave runs along the ground, and a rock spike rises behind the hero,
+      // a little wall between the enemy and the shrine.
+      this.shots.push({
+        style: "quake",
+        x: hand.x + 2,
+        y: this.groundY - 2,
+        vx: 1.5,
+        vy: 0,
+        damage: w.finisherDamage,
+        element: w.element,
+        age: 0,
+      });
+      const rockX = Math.round(this.hero.x - 6);
+      if (rockX > this.shrine.x + this.shrine.w + 4) this.raiseSpike(rockX, 7, 2);
+    }
   }
 
   private moveShots(): void {
@@ -1028,14 +1157,18 @@ export class Battle {
       s.x += s.vx;
       s.y += s.vy;
       s.age++;
+      const pad = s.style === "crescent" ? 3 : 1;
+      // The quake runs along the ground, so it only reaches an enemy that stands low.
       const hit =
         this.targetable &&
-        s.x >= r.x - 1 &&
-        s.x <= r.x + r.w + 1 &&
-        s.y >= r.y - 1 &&
-        s.y <= r.y + r.h + 1;
+        s.x >= r.x - pad &&
+        s.x <= r.x + r.w + pad &&
+        (s.style === "quake"
+          ? r.y + r.h >= this.groundY - 6
+          : s.y >= r.y - pad && s.y <= r.y + r.h + pad);
       if (hit) this.strikeEnemy(s.element, s.damage);
-      if (hit || s.age > 160 || s.x > this.grid.width + 4 || s.y < -6 || s.y > this.groundY) {
+      const life = s.style === "quake" ? 70 : 160;
+      if (hit || s.age > life || s.x > this.grid.width + 4 || s.y < -6 || s.y > this.groundY) {
         this.shots.splice(i, 1);
       }
     }
@@ -1065,6 +1198,7 @@ export class Battle {
     this.hero.hurt(this.shrine.x + this.shrine.w + 2);
     this.swingLeft = 0;
     this.swingHitAt = -1;
+    this.comboStep = 0;
     this.events.push({ kind: "heroHurt", x: this.hero.centerX, y: this.groundY - 12 });
   }
 

@@ -64,7 +64,7 @@
     },
     {
       "name": "overblast",
-      "seconds": 2.0,
+      "seconds": 2,
       "variants": 2,
       "prompt": "A deep magical explosion with a rising crystal shimmer and a short echoing tail"
     },
@@ -76,7 +76,7 @@
     },
     {
       "name": "enemyDefeated",
-      "seconds": 2.0,
+      "seconds": 2,
       "variants": 1,
       "prompt": "A shadow creature dissolving into sparkles, rising glittering arpeggio and a soft pop"
     },
@@ -106,7 +106,7 @@
     },
     {
       "name": "skill",
-      "seconds": 1.0,
+      "seconds": 1,
       "variants": 2,
       "prompt": "A quick magical skill cast, rising whoosh with a bright sparkling burst"
     },
@@ -118,19 +118,19 @@
     },
     {
       "name": "energyFull",
-      "seconds": 1.0,
+      "seconds": 1,
       "variants": 1,
       "prompt": "A bright two-note ready chime with a glowing sparkle, power is full"
     },
     {
       "name": "victory",
-      "seconds": 4.0,
+      "seconds": 4,
       "variants": 1,
       "prompt": "A short triumphant fantasy fanfare with harp glissando and bells, resolving warmly"
     },
     {
       "name": "defeat",
-      "seconds": 4.0,
+      "seconds": 4,
       "variants": 1,
       "prompt": "A soft sad falling phrase with a quiet pad and a fading chime, unresolved"
     },
@@ -148,9 +148,33 @@
     },
     {
       "name": "levelClear",
-      "seconds": 3.0,
+      "seconds": 3,
       "variants": 1,
       "prompt": "A bright celebratory level complete jingle with harp, bells and a warm string swell, resolving happily"
+    },
+    {
+      "name": "swing",
+      "seconds": 0.5,
+      "variants": 3,
+      "prompt": "A quick light blade whoosh through the air, short and clean"
+    },
+    {
+      "name": "shoot",
+      "seconds": 0.5,
+      "variants": 3,
+      "prompt": "A soft bowstring twang with a tiny magical sparkle as a shot flies off"
+    },
+    {
+      "name": "finisher",
+      "seconds": 0.8,
+      "variants": 2,
+      "prompt": "A heavy weapon strike with a deep thud and a bright magical ring, a combo finisher"
+    },
+    {
+      "name": "crystal",
+      "seconds": 0.8,
+      "variants": 2,
+      "prompt": "Crystals forming with a glassy chime cluster and a soft stone crunch"
     }
   ]
 }

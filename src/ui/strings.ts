@@ -38,7 +38,7 @@ export const T = {
   skipTutorial: "Skip",
   hintMove: "Move with W A D or the joystick (up jumps). Your weapon attacks by itself.",
   hintWall: "Choose Terra (3) and paint a wall to block the enemy's shots.",
-  hintReact: "Paint Hydro, then Pyro, on the enemy to trigger a reaction.",
+  hintReact: "Let Marin (2) hit the enemy, then swap to Ember (1) or Volt (4) for a reaction.",
   hintSkill: "Tap the Skill button (E) for a special move.",
   hintBurst: "Reactions charge the ring. When it is full, tap Burst (Q).",
   soundOn: "Sound on",

@@ -50,8 +50,8 @@ Suggested page text:
 
 > Elemental Canvas is a small fantasy battle where you paint the field itself. Pick one of four
 > companions and paint Pyro, Hydro, Electro, or Geo straight onto the battlefield. The pixels
-> fall, flow, burn, and spark against each other: mix Hydro and Pyro into a Steam Burst, send
-> lightning through a pool for a Chain Shock, or set off an Overblast. Raise Geo walls to stop the
+> fall, flow, burn, and spark against each other: mix Hydro and Pyro into a Vaporize, send
+> lightning through a pool for a Electro-Charged, or set off an Overloaded. Raise Geo walls to stop the
 > enemy's shots, charge your burst with reactions, and protect the shrine through five waves from
 > day to night.
 >

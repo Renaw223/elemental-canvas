@@ -26,7 +26,11 @@ export type Sfx =
   | "hint"
   | "warning"
   | "thunder"
-  | "levelClear";
+  | "levelClear"
+  | "swing"
+  | "shoot"
+  | "finisher"
+  | "crystal";
 
 type Wave = OscillatorType;
 
@@ -223,6 +227,8 @@ const MIN_GAP: Partial<Record<Sfx, number>> = {
   outOfInk: 0.35,
   enemyHit: 0.09,
   projectileBlocked: 0.05,
+  swing: 0.08,
+  shoot: 0.08,
 };
 
 const r = (a: number, b: number): number => a + Math.random() * (b - a);
@@ -343,6 +349,31 @@ const SOUNDS: Record<Sfx, (e: AudioEngine) => void> = {
       delay: 0.03,
     });
     e.tone({ freq: 70, endFreq: 38, duration: 0.6, type: "sine", volume: 0.3, delay: 0.02 });
+  },
+  // Weapons: a short airy whoosh for a swing, a plucked twang for a shot, and a heavier hit with a
+  // bright tail for a finisher. Kept quiet, since they play all the time.
+  swing: (e) =>
+    e.noise({
+      duration: 0.09,
+      filter: "bandpass",
+      freq: r(1800, 2400),
+      endFreq: 700,
+      volume: 0.07,
+    }),
+  shoot: (e) => {
+    e.tone({ freq: r(620, 700), endFreq: 300, duration: 0.07, type: "triangle", volume: 0.06 });
+    e.noise({ duration: 0.05, filter: "highpass", freq: 3500, volume: 0.03 });
+  },
+  finisher: (e) => {
+    e.noise({ duration: 0.18, filter: "bandpass", freq: 1500, endFreq: 400, volume: 0.12 });
+    e.tone({ freq: 196, endFreq: 98, duration: 0.18, type: "triangle", volume: 0.14 });
+    e.tone({ freq: 1175, duration: 0.14, type: "sine", volume: 0.05, delay: 0.05 });
+  },
+  crystal: (e) => {
+    [1568, 2093, 2637].forEach((f, i) =>
+      e.tone({ freq: f, duration: 0.18, type: "sine", volume: 0.06, delay: i * 0.04 }),
+    );
+    e.noise({ duration: 0.08, filter: "lowpass", freq: 500, volume: 0.1 });
   },
   levelClear: (e) => {
     [587, 740, 880, 1175, 1480].forEach((f, i) =>

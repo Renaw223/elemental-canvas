@@ -40,7 +40,7 @@ thumb taps buttons.
   number. The active one has a gold ring. Tapping one switches the brush element and the skill.
 - **Skill button (E):** round, element colored ring, cooldown sweep, seconds in the middle.
 - **Burst button (Q):** larger. An energy ring fills around it. When full it pulses and glows.
-- **Energy:** gained from reactions (Steam Burst, Chain Shock, Overblast), from reaction damage to
+- **Energy:** gained from reactions (Vaporize, Electro-Charged, Overloaded), from reaction damage to
   the enemy, and a little from painting. Spending it triggers the burst cut-in described in
   `docs/effects.md`.
 - **Size:** buttons at least 48 px so a thumb never misses; the burst 56 px.

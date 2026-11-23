@@ -30,11 +30,11 @@ shaded by their surroundings (bright edge facing the air, deeper edge facing dow
 
 ## Reactions
 
-| Reaction    | Trigger                         | Visual                                                        | Sound       | Feel                 |
-| ----------- | ------------------------------- | ------------------------------------------------------------- | ----------- | -------------------- |
-| Steam Burst | Pyro meets Hydro                | White-orange puff of rising vapor cells, expanding ring       | Steam Burst | Light shake          |
-| Chain Shock | Electro touches connected Hydro | Violet arc running through the water body, cells flicker pale | Chain Shock | Flash, tiny freeze   |
-| Overblast   | Pyro meets Electro              | Expanding shockwave ring, cells cleared, bright white flash   | Overblast   | Strong shake, freeze |
+| Reaction        | Trigger                         | Visual                                                        | Sound           | Feel                 |
+| --------------- | ------------------------------- | ------------------------------------------------------------- | --------------- | -------------------- |
+| Vaporize        | Pyro meets Hydro                | White-orange puff of rising vapor cells, expanding ring       | Vaporize        | Light shake          |
+| Electro-Charged | Electro touches connected Hydro | Violet arc running through the water body, cells flicker pale | Electro-Charged | Flash, tiny freeze   |
+| Overloaded      | Pyro meets Electro              | Expanding shockwave ring, cells cleared, bright white flash   | Overloaded      | Strong shake, freeze |
 
 An enemy also carries an **aura** from the last element that touched it. Hitting it with a
 different element triggers a reaction bonus on top of the normal damage (see `docs` for the table
@@ -55,9 +55,9 @@ once the enemy system exists).
 
 | Effect          | Value                                                      |
 | --------------- | ---------------------------------------------------------- |
-| Screen shake    | 1 to 3 px, decays over 200 ms; Overblast uses the maximum  |
+| Screen shake    | 1 to 3 px, decays over 200 ms; Overloaded uses the maximum |
 | Hit stop        | 40 to 60 ms freeze on reactions only (never on plain hits) |
-| White flash     | One frame at 40% opacity for Overblast and enemy defeat    |
+| White flash     | One frame at 40% opacity for Overloaded and enemy defeat   |
 | Enemy hit flash | Enemy cells turn white for 2 frames                        |
 
 ## Character burst cut-in

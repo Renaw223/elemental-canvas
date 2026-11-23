@@ -33,15 +33,23 @@ export function drawHeroWeapon(ctx: CanvasRenderingContext2D, battle: Battle, ti
 
   switch (w.style) {
     case "sword": {
+      // Hit 1 slashes down, hit 2 slashes back up, the finisher is a wide overhead arc.
+      const fin = battle.swingFinisher;
+      const [from, to] = fin ? [-2.6, 1.2] : battle.swingIndex === 1 ? [0.9, -2.0] : [-2.1, 0.8];
       const rest = -1.0;
-      const angle = swinging ? -2.1 + easeOut(t) * 2.9 : rest;
-      const len = 11;
+      const angle = swinging ? from + easeOut(t) * (to - from) : rest;
+      const len = fin ? 13 : 11;
       const tip = translate2d(rotate2d([len, 0], angle), hx, hy);
       if (swinging) {
-        // The slash: a fading arc of pixels along the path of the tip.
-        for (let a = -2.1; a < angle; a += 0.09) {
-          const p = translate2d(rotate2d([len + 2, 0], a), hx, hy);
-          plot(ctx, [[Math.round(p[0]), Math.round(p[1])]], a > angle - 0.5 ? c.hi : c.main);
+        // The slash: a fading arc of pixels along the path of the tip (two rings for a finisher).
+        const lo = Math.min(from, angle);
+        const hi = Math.max(from, angle);
+        for (let a = lo; a < hi; a += 0.08) {
+          const near = Math.abs(a - angle) < 0.5;
+          for (const extra of fin ? [2, 4] : [2]) {
+            const p = translate2d(rotate2d([len + extra, 0], a), hx, hy);
+            plot(ctx, [[Math.round(p[0]), Math.round(p[1])]], near ? c.hi : c.main);
+          }
         }
       }
       plotLine(ctx, hx, hy, tip[0], tip[1], "#f4f7fb");
@@ -75,17 +83,22 @@ export function drawHeroWeapon(ctx: CanvasRenderingContext2D, battle: Battle, ti
         c.main,
       );
       if (swinging && t > 0.55) {
-        // The slam: a shock ring on the ground in front of the hero.
+        // The slam: a shock line on the ground in front of the hero, wider for the finisher.
         const k = (t - 0.55) / 0.45;
+        const size = battle.swingFinisher ? 10 : 5;
         const gx = Math.round(hx + 12 + k * 6);
-        plotLine(
-          ctx,
-          gx - Math.round(k * 5),
-          battle.groundY - 1,
-          gx + Math.round(k * 5),
-          battle.groundY - 1,
-          c.hi,
-        );
+        const y = battle.groundY - 1;
+        plotLine(ctx, gx - Math.round(k * size), y, gx + Math.round(k * size), y, c.hi);
+        if (battle.swingFinisher) {
+          plotLine(
+            ctx,
+            gx - Math.round(k * size * 0.6),
+            y - 1,
+            gx + Math.round(k * size * 0.6),
+            y - 1,
+            c.main,
+          );
+        }
       }
       break;
     }
@@ -117,13 +130,57 @@ export function drawHeroWeapon(ctx: CanvasRenderingContext2D, battle: Battle, ti
   }
 }
 
-/** Arrows and orbs in flight. */
+/**
+ * Pips over the hero's head: how many hits of the combo have landed. The last pip lights up for
+ * the finisher.
+ */
+export function drawComboPips(ctx: CanvasRenderingContext2D, battle: Battle): void {
+  const done = battle.comboShown;
+  if (done === 0 || battle.phase !== "fighting") return;
+  const n = battle.weapon.combo.length;
+  const c = palette(battle.weapon.element);
+  const x0 = Math.round(battle.hero.x + 7 - (n * 3 - 1) / 2);
+  const y = Math.round(battle.groundY - 22 - battle.hero.lift - 4);
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = i < done ? c.hi : "rgba(255, 255, 255, 0.25)";
+    ctx.fillRect(x0 + i * 3, y, 2, 1);
+  }
+}
+
+/** Arrows, orbs, flame crescents, and quakes in flight. */
 export function drawHeroShots(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
   for (const s of battle.shots) {
     const c = palette(s.element);
     const x = Math.round(s.x);
     const y = Math.round(s.y);
-    if (s.style === "arrow") {
+    if (s.style === "crescent") {
+      // A crescent: points on two circles around the flight direction (polar coordinates).
+      const dir = Math.atan2(s.vy, s.vx);
+      for (let a = -1.2; a <= 1.2; a += 0.15) {
+        for (const [r, col] of [
+          [5, c.hi],
+          [4, c.main],
+        ] as const) {
+          const p = translate2d(rotate2d([r - 3, 0], dir + a), s.x, s.y);
+          plot(ctx, [[Math.round(p[0]), Math.round(p[1])]], col);
+        }
+      }
+      plot(ctx, [[x, y]], "#ffffff");
+    } else if (s.style === "quake") {
+      // A rock wave: a small triangle that pulses as it runs along the ground.
+      const h = 3 + ((s.age >> 2) & 1);
+      const g = battle.groundY;
+      fillPolygon(
+        ctx,
+        [
+          [x - 3, g - 1],
+          [x, g - 1 - h],
+          [x + 3, g - 1],
+        ],
+        c.main,
+      );
+      plot(ctx, [[x, g - 1 - h]], c.hi);
+    } else if (s.style === "arrow") {
       const len = Math.hypot(s.vx, s.vy) || 1;
       const tx = s.x - (s.vx / len) * 6;
       const ty = s.y - (s.vy / len) * 6;
