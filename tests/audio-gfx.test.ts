@@ -7,6 +7,7 @@ import {
   menuNotes,
   midiToHz,
   stepSeconds,
+  UNPITCHED,
   type Layer,
   type NoteEvent,
 } from "../src/audio/musicData";
@@ -17,8 +18,10 @@ import { Effects } from "../src/gfx/effects";
 import { textWidth } from "../src/gfx/font";
 import { buildScenery, stageForWave } from "../src/gfx/scenery";
 
-const DORIAN_D = new Set([2, 4, 5, 7, 9, 11, 0]); // D E F G A B C
-const PENTATONIC_D = new Set([2, 4, 6, 9, 11]); // D E F# A B
+// D minor with its dorian (B natural) and harmonic (C sharp) colors: D E F G A Bb B C C#
+const D_MINOR_FAMILY = new Set([2, 4, 5, 7, 9, 10, 11, 0, 1]);
+// D major scale: D E F# G A B C#
+const D_MAJOR = new Set([2, 4, 6, 7, 9, 11, 1]);
 
 function collect(layer: Layer): NoteEvent[] {
   const notes: NoteEvent[] = [];
@@ -33,22 +36,53 @@ describe("Music data", () => {
     expect(midiToHz(81)).toBeCloseTo(880);
   });
 
-  it("keeps every pitched battle note in D Dorian", () => {
+  it("keeps every pitched battle note in the D minor family", () => {
     for (const layer of ["calm", "mid", "intense"] as const) {
       for (const n of collect(layer)) {
-        if (["kick", "snare", "hat"].includes(n.voice)) continue;
-        expect(DORIAN_D.has(n.midi % 12), `${layer} ${n.voice} ${n.midi}`).toBe(true);
+        if (UNPITCHED.includes(n.voice)) continue;
+        expect(D_MINOR_FAMILY.has(n.midi % 12), `${layer} ${n.voice} ${n.midi}`).toBe(true);
       }
     }
   });
 
-  it("keeps the menu theme in D major pentatonic or its chord tones", () => {
-    const chordTones = new Set([2, 6, 9, 1, 4, 11, 7]); // D F# A, A C# E, B D F#, G B D
+  it("keeps the menu theme in D major", () => {
     for (let s = 0; s < MENU_LOOP_STEPS; s++) {
       for (const n of menuNotes(s)) {
-        const pc = n.midi % 12;
-        expect(PENTATONIC_D.has(pc) || chordTones.has(pc), `${n.voice} ${n.midi}`).toBe(true);
+        expect(D_MAJOR.has(n.midi % 12), `${n.voice} ${n.midi}`).toBe(true);
       }
+    }
+  });
+
+  it("keeps melodies in a singable range and bass low", () => {
+    for (const n of collect("intense")) {
+      if (n.voice === "violin") {
+        expect(n.midi).toBeGreaterThanOrEqual(66);
+        expect(n.midi).toBeLessThanOrEqual(90);
+      }
+    }
+    for (const n of collect("calm")) {
+      if (n.voice === "cello") {
+        expect(n.midi).toBeGreaterThanOrEqual(33);
+        expect(n.midi).toBeLessThanOrEqual(55);
+      }
+    }
+  });
+
+  it("uses a melody phrase that fills each bar without overlapping itself", () => {
+    // The lead of every bar must start at step 0 and each note must start after the last one ends.
+    for (let bar = 0; bar < 16; bar++) {
+      const notes: { at: number; steps: number }[] = [];
+      for (let i = 0; i < 16; i++) {
+        for (const n of battleNotes("intense", bar * 16 + i)) {
+          if (n.voice === "violin") notes.push({ at: i, steps: n.steps });
+        }
+      }
+      expect(notes[0]?.at, `bar ${bar + 1}`).toBe(0);
+      for (let k = 1; k < notes.length; k++) {
+        expect(notes[k]!.at).toBeGreaterThanOrEqual(notes[k - 1]!.at + notes[k - 1]!.steps);
+      }
+      const last = notes[notes.length - 1]!;
+      expect(last.at + last.steps).toBeLessThanOrEqual(16);
     }
   });
 

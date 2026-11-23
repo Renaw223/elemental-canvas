@@ -5,11 +5,22 @@ generator or composing tool, and keep it updated when the direction changes.
 
 ## Current state
 
-The first version of the soundtrack is written as note data in `src/audio/musicData.ts` and played
-by a small synthesizer (`src/audio/music.ts`). Nothing is downloaded, so there is no license to
-track and the bundle stays tiny. Battle has three layers (calm, mid, intense) that share tempo,
-key, and length and fade in by how tense the fight is. Generated or recorded tracks can replace
-it later; this brief says what they must match.
+The soundtrack is written as note data in `src/audio/musicData.ts` and played by a synthesized
+orchestra (`src/audio/voices.ts`, `src/audio/music.ts`). Nothing is downloaded, so there is no
+license to track and the bundle stays tiny. Recorded tracks replace it when they exist (see
+`docs/audio-generation.md`); this brief says what they must match.
+
+- **Menu** (92 BPM, D major, 8 bars): harp arpeggios, a flute melody, a string pad, cello, and
+  celesta glints. Airy and wondrous.
+- **Battle** (124 BPM, D minor with a dorian color, 16 bars): section A (bars 1 to 8) is steady and
+  hopeful, section B (9 to 16) climbs and turns dramatic, and the last bar leans on A so the loop
+  lands back on D minor. Three layers share tempo, key, and length and fade in by tension:
+  calm (harp, cello, soft strings, celesta, shaker), mid (adds pizzicato strings, taiko, hand
+  drum, flute lead), intense (adds violin lead, brass stabs, wordless choir, timpani, celesta).
+- **Sound:** every instrument goes through one shared room reverb. Levels were measured with an
+  offline render (no clipping, no NaN); the layers are trimmed so tension is audible.
+- **Not yet checked by ear.** Tune `LAYER_LEVEL` in `music.ts` and each voice volume in `voices.ts`
+  after listening.
 
 ## Mood and style
 
@@ -39,8 +50,8 @@ The goal is original music with a similar feeling, not a replica.
 
 | Item         | Value                                                                   |
 | ------------ | ----------------------------------------------------------------------- |
-| Tempo        | 128 BPM for every battle layer (needed so layers can crossfade in sync) |
-| Key and mode | D Dorian (battle), D major pentatonic (menu and victory)                |
+| Tempo        | 124 BPM for every battle layer (needed so layers can crossfade in sync) |
+| Key and mode | D minor with dorian color (battle), D major (menu and victory)          |
 | Loop length  | 16 bars (battle), 8 bars (menu); the end must flow into the start       |
 | Format       | Master in WAV 44.1 kHz stereo, ship as **MP3 128 kbps** (safe on iOS)   |
 | Loudness     | About -16 LUFS integrated, true peak below -1 dBTP                      |
