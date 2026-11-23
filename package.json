@@ -1,7 +1,7 @@
 {
   "name": "elemental-canvas",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Elemental Canvas: a pixel-sim fantasy battle where you paint elements and trigger reactions.",
   "type": "module",
   "engines": {

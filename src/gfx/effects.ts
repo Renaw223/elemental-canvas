@@ -482,7 +482,16 @@ export class Effects {
   }
 
   addText(text: string, x: number, y: number, color: string, life = 42): void {
-    this.texts.push({ text, x, y, age: 0, life, color });
+    // Stack on top of recent labels at the same spot instead of drawing over them.
+    let ty = y;
+    for (let tries = 0; tries < 4; tries++) {
+      const clash = this.texts.some(
+        (t) => t.age < 30 && Math.abs(t.x - x) < 36 && Math.abs(t.y - ty) < 7,
+      );
+      if (!clash) break;
+      ty -= 7;
+    }
+    this.texts.push({ text, x, y: Math.max(2, ty), age: 0, life, color });
   }
 
   private addShake(amount: number): void {

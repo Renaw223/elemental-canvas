@@ -4,11 +4,19 @@ A pixel-simulation fantasy battle for desktop and mobile browsers. You paint ele
 battlefield, the pixels react to each other (elemental reactions in an anime-fantasy style), and
 you defend your shrine by drawing walls.
 
-Status: feature complete, in release preparation. A full playable fight with a party of four
-(Ember, Marin, Terra, Volt; placeholder names): paint elements, trigger reactions, use skills and
-bursts, wall off the enemy's shots, and survive 5 waves across day, dusk, and night. Effects,
-generated sound and voice lines, an orchestral synthesized score, pixel art, a short tutorial, and a
-balance pass are in. Still to do before release: test on real phones and publish.
+**Version 1.0.** Six levels played in order, from a sunny meadow to a night siege, with a party of
+four (Ember, Marin, Terra, Volt): paint Pyro, Hydro, Geo, and Electro, trigger reactions, use
+skills and bursts, wall off the enemy's shots, and protect the shrine. Effects, generated sound
+and voice lines, an orchestral synthesized score, pixel art, a tutorial, pause, and saved progress
+with stars are in. Not yet published; see [docs/release.md](docs/release.md).
+
+| Title                                       | Level select                                       |
+| ------------------------------------------- | -------------------------------------------------- |
+| ![Title screen](docs/screenshots/title.jpg) | ![Level select](docs/screenshots/level-select.jpg) |
+
+| Skills and reactions                                  | Burst cut-in                                            |
+| ----------------------------------------------------- | ------------------------------------------------------- |
+| ![Battle at night](docs/screenshots/battle-night.jpg) | ![Storm Surge burst](docs/screenshots/burst-cut-in.jpg) |
 
 Sound effects and voice lines were generated with [elevenlabs.io](https://elevenlabs.io) on its free
 plan, which requires this credit (also shown in the game) and has no commercial license.
