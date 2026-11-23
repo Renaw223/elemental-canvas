@@ -20,6 +20,17 @@ export const CONFIG = {
     maxCatchUpSteps: 4,
   },
 
+  sim: {
+    /** Seed for the simulation random numbers. Same seed and same input give the same result. */
+    seed: 1337,
+    /** Cell lifetimes in simulation steps. */
+    lifetime: { fire: 45, electro: 6, steam: 140, charged: 5 },
+    /** Chain Shock: max connected water cells that get charged by one spark. */
+    chainShockLimit: 400,
+    /** Overblast: radius in cells of the cleared area. */
+    overblastRadius: 4,
+  },
+
   brush: {
     /** Radius in cells. */
     radius: 2,

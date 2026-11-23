@@ -4,7 +4,8 @@ A pixel-simulation fantasy battle for desktop and mobile browsers. You paint ele
 battlefield, the pixels react to each other (elemental reactions in an anime-fantasy style), and
 you defend your shrine by drawing walls.
 
-Status: project setup and design docs only. The game code comes next; `src/main.ts` is a boot screen.
+Status: M1 done. The simulation core (`src/core`) and its tests exist; there is no painting or
+rendering yet, so `src/main.ts` is still a boot screen.
 
 ## Design docs
 

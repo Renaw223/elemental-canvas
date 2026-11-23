@@ -1,0 +1,256 @@
+import { CONFIG } from "../config";
+import { Element, type ElementId } from "./elements";
+import { Grid } from "./grid";
+import { Rng } from "./rng";
+
+export type ReactionKind = "steamBurst" | "chainShock" | "overblast";
+
+/** Something that happened in the grid. Effects, sound, and damage listen to these. */
+export interface ReactionEvent {
+  readonly kind: ReactionKind;
+  readonly x: number;
+  readonly y: number;
+  /** Steam Burst: cells turned to steam. Chain Shock: cells charged. Overblast: radius. */
+  readonly size: number;
+}
+
+const NEIGHBORS_4 = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+] as const;
+
+/**
+ * The rules of the battlefield. One call to step() moves every cell at most once.
+ * It never draws and never reads the clock, so the same seed and input always give the same result.
+ */
+export class Simulation {
+  private readonly events: ReactionEvent[] = [];
+  private readonly rng: Rng;
+  /** Last step in which each cell acted or was created, so no cell moves twice in one step. */
+  private readonly acted: Uint32Array;
+  private readonly visited: Uint32Array;
+  private visitMark = 0;
+  private tick = 0;
+  private readonly stack: number[] = [];
+
+  constructor(
+    readonly grid: Grid,
+    seed: number = CONFIG.sim.seed,
+  ) {
+    this.rng = new Rng(seed);
+    this.acted = new Uint32Array(grid.width * grid.height);
+    this.visited = new Uint32Array(grid.width * grid.height);
+  }
+
+  /** Returns the reactions since the last call and clears the list. */
+  drainEvents(): ReactionEvent[] {
+    return this.events.splice(0);
+  }
+
+  step(): void {
+    this.tick++;
+    const { width, height } = this.grid;
+    // Bottom to top so falling cells do not fall twice. Direction alternates to avoid drift.
+    for (let y = height - 1; y >= 0; y--) {
+      const leftToRight = ((this.tick + y) & 1) === 0;
+      for (let k = 0; k < width; k++) {
+        this.updateCell(leftToRight ? k : width - 1 - k, y);
+      }
+    }
+  }
+
+  private updateCell(x: number, y: number): void {
+    const i = this.grid.index(x, y);
+    const id = this.grid.cells[i] as ElementId;
+    if (id === Element.Empty || id === Element.Stone) return;
+    if (this.acted[i] === this.tick) return;
+    this.acted[i] = this.tick;
+
+    switch (id) {
+      case Element.Water:
+      case Element.Charged:
+        if (id === Element.Charged && this.age(i, id)) return;
+        this.flow(x, y);
+        break;
+      case Element.Fire:
+        if (this.reactFire(x, y)) return;
+        if (this.age(i, id)) return;
+        this.drift(x, y, 0.55);
+        break;
+      case Element.Electro:
+        if (this.reactElectro(x, y)) return;
+        if (this.age(i, id)) return;
+        this.wander(x, y);
+        break;
+      case Element.Steam:
+        if (this.age(i, id)) return;
+        this.drift(x, y, 0.7);
+        break;
+    }
+  }
+
+  /** Counts the cell down. Returns true when it expired and is no longer the same element. */
+  private age(i: number, id: ElementId): boolean {
+    const life = this.grid.life;
+    if (life[i]! > 1) {
+      life[i] = life[i]! - 1;
+      return false;
+    }
+    const x = i % this.grid.width;
+    const y = (i / this.grid.width) | 0;
+    this.put(x, y, id === Element.Charged ? Element.Water : Element.Empty);
+    return true;
+  }
+
+  // Movement -----------------------------------------------------------------------------------
+
+  /** Water: down, then diagonally down, then sideways. Sinks through steam. */
+  private flow(x: number, y: number): void {
+    const dir = this.rng.chance(0.5) ? 1 : -1;
+    if (this.tryMove(x, y, 0, 1, true)) return;
+    if (this.tryMove(x, y, dir, 1, true)) return;
+    if (this.tryMove(x, y, -dir, 1, true)) return;
+    if (this.tryMove(x, y, dir, 0, false)) return;
+    this.tryMove(x, y, -dir, 0, false);
+  }
+
+  /** Fire and steam: mostly up, otherwise sideways or diagonally up. */
+  private drift(x: number, y: number, upChance: number): void {
+    if (this.rng.chance(upChance) && this.tryMove(x, y, 0, -1, false)) return;
+    const dir = this.rng.chance(0.5) ? 1 : -1;
+    if (this.tryMove(x, y, dir, -1, false)) return;
+    if (this.tryMove(x, y, dir, 0, false)) return;
+    this.tryMove(x, y, -dir, 0, false);
+  }
+
+  /** Electro: random walk in any direction. */
+  private wander(x: number, y: number): void {
+    const dx = this.rng.int(3) - 1;
+    const dy = this.rng.int(3) - 1;
+    this.tryMove(x, y, dx, dy, false);
+  }
+
+  private tryMove(
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    sinksThroughSteam: boolean,
+  ): boolean {
+    const nx = x + dx;
+    const ny = y + dy;
+    if (!this.grid.inBounds(nx, ny) || (dx === 0 && dy === 0)) return false;
+    const from = this.grid.index(x, y);
+    const to = this.grid.index(nx, ny);
+    const target = this.grid.cells[to];
+    if (target !== Element.Empty && !(sinksThroughSteam && target === Element.Steam)) return false;
+    this.swap(from, to);
+    return true;
+  }
+
+  private swap(a: number, b: number): void {
+    const { cells, life } = this.grid;
+    const c = cells[a]!;
+    const l = life[a]!;
+    cells[a] = cells[b]!;
+    life[a] = life[b]!;
+    cells[b] = c;
+    life[b] = l;
+    this.acted[a] = this.tick;
+    this.acted[b] = this.tick;
+  }
+
+  /** Places an element and marks the cell as already handled this step. */
+  private put(x: number, y: number, id: ElementId): void {
+    this.grid.set(x, y, id);
+    this.acted[this.grid.index(x, y)] = this.tick;
+  }
+
+  // Reactions ----------------------------------------------------------------------------------
+
+  /** Fire meets water (Steam Burst) or electro (Overblast). Returns true when it reacted. */
+  private reactFire(x: number, y: number): boolean {
+    for (const [dx, dy] of NEIGHBORS_4) {
+      const other = this.grid.get(x + dx, y + dy);
+      if (other === Element.Water || other === Element.Charged) {
+        this.steamBurst(x, y, x + dx, y + dy);
+        return true;
+      }
+      if (other === Element.Electro) {
+        this.overblast(x, y);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Electro meets water (Chain Shock) or fire (Overblast). Returns true when it reacted. */
+  private reactElectro(x: number, y: number): boolean {
+    for (const [dx, dy] of NEIGHBORS_4) {
+      const other = this.grid.get(x + dx, y + dy);
+      if (other === Element.Water) {
+        this.chainShock(x, y, x + dx, y + dy);
+        return true;
+      }
+      if (other === Element.Fire) {
+        this.overblast(x, y);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private steamBurst(fx: number, fy: number, wx: number, wy: number): void {
+    this.put(fx, fy, Element.Steam);
+    this.put(wx, wy, Element.Steam);
+    if (this.grid.get(fx, fy - 1) === Element.Empty) this.put(fx, fy - 1, Element.Steam);
+    this.events.push({ kind: "steamBurst", x: fx, y: fy, size: 2 });
+  }
+
+  /** The spark is used up and every water cell connected to the hit cell is charged. */
+  private chainShock(ex: number, ey: number, wx: number, wy: number): void {
+    this.put(ex, ey, Element.Empty);
+    this.visitMark++;
+    this.stack.length = 0;
+    this.stack.push(this.grid.index(wx, wy));
+    this.visited[this.grid.index(wx, wy)] = this.visitMark;
+    let charged = 0;
+
+    while (this.stack.length > 0 && charged < CONFIG.sim.chainShockLimit) {
+      const i = this.stack.pop()!;
+      const x = i % this.grid.width;
+      const y = (i / this.grid.width) | 0;
+      this.put(x, y, Element.Charged);
+      charged++;
+      for (const [dx, dy] of NEIGHBORS_4) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (!this.grid.inBounds(nx, ny)) continue;
+        const ni = this.grid.index(nx, ny);
+        const type = this.grid.cells[ni];
+        if (this.visited[ni] === this.visitMark) continue;
+        if (type !== Element.Water && type !== Element.Charged) continue;
+        this.visited[ni] = this.visitMark;
+        this.stack.push(ni);
+      }
+    }
+    this.events.push({ kind: "chainShock", x: ex, y: ey, size: charged });
+  }
+
+  /** Clears a disc of everything except stone. */
+  private overblast(x: number, y: number): void {
+    const r = CONFIG.sim.overblastRadius;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > r * r) continue;
+        const nx = x + dx;
+        const ny = y + dy;
+        if (!this.grid.inBounds(nx, ny) || this.grid.get(nx, ny) === Element.Stone) continue;
+        this.put(nx, ny, Element.Empty);
+      }
+    }
+    this.events.push({ kind: "overblast", x, y, size: r });
+  }
+}
