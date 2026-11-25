@@ -1,10 +1,10 @@
 import { CONFIG } from "../config";
 import { ENEMIES } from "../game/enemies";
-import { enemyOffset } from "../game/motion";
+import { defeatPose, enemyOffset, enterPose } from "../game/motion";
 import { ELEMENTS, Element } from "../core/elements";
-import { beamAngles, type Aura, type Battle } from "../game/battle";
+import { ENTER_STEPS, FALL_STEPS, beamAngles, type Aura, type Battle } from "../game/battle";
 import type { CharacterId } from "../game/characters";
-import { heroSprite } from "./heroes";
+import { heroSprite, type HeroPose } from "./heroes";
 import { cssColor, THEME } from "./palette";
 import {
   CUBE_EDGES,
@@ -20,6 +20,7 @@ import {
   starPolygon,
   translate2d,
 } from "./shapes";
+import { drawSolids } from "./solidfx";
 import { enemySprite, shrineSprite } from "./sprites";
 import { drawComboPips, drawHeroShots, drawHeroWeapon } from "./weaponfx";
 
@@ -47,6 +48,7 @@ export function drawBattle(
   drawShrine(ctx, battle, tick);
   drawEnemy(ctx, battle, tick);
   drawWarning(ctx, battle, tick);
+  drawSolids(ctx, battle, tick);
   if (hero) {
     drawHero(ctx, battle, tick, hero);
     drawHeroWeapon(ctx, battle, tick);
@@ -72,7 +74,23 @@ function drawHero(
   const hero = battle.hero;
   // A stunned hero blinks.
   if (hero.stagger > 0 && (tick >> 1) & 1) return;
-  const sprite = heroSprite(view.id, view.casting, (tick >> 5) & 1 ? 1 : 0, hero.walkFrame);
+  // The pose tells the story: braced while an attack is coming, cheering after a wave is won,
+  // kneeling when the shrine falls.
+  const pose: HeroPose =
+    battle.phase === "lost"
+      ? "kneel"
+      : battle.phase === "intermission" || battle.phase === "won"
+        ? "cheer"
+        : battle.warning && hero.grounded && !view.casting && battle.swingLeft === 0
+          ? "guard"
+          : "idle";
+  const sprite = heroSprite(
+    view.id,
+    view.casting,
+    (tick >> 5) & 1 ? 1 : 0,
+    pose === "idle" ? hero.walkFrame : 0,
+    pose,
+  );
   // A soft shadow on the ground, shrinking as the hero jumps.
   ctx.fillStyle = "rgba(8, 12, 24, 0.35)";
   const shrink = Math.min(4, Math.round(hero.lift / 2));
@@ -95,12 +113,18 @@ function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number)
 }
 
 function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
-  if (battle.phase === "intermission" || battle.phase === "won") return;
+  const over = battle.phase === "intermission" || battle.phase === "won";
+  if (over && battle.fallen >= FALL_STEPS) return;
   const { enemy } = battle;
   const glow = enemy.aura ? auraColor(enemy.aura) : null;
   const bob = (tick >> 5) & 1 ? 1 : 0;
-  const flash = battle.enemyFlash > 0 && battle.enemyFlash % 3 !== 0;
   const def = ENEMIES[enemy.kind];
+  if (over) {
+    drawFallingEnemy(ctx, battle, bob);
+    return;
+  }
+  const flash = battle.enemyFlash > 0 && battle.enemyFlash % 3 !== 0;
+  const arriving = enemy.enter > 0 ? enterPose(enemy.kind, enemy.enter / ENTER_STEPS) : null;
   const move = enemyOffset(
     tick,
     battle.warning,
@@ -113,19 +137,16 @@ function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number):
   const height = battle.groundY - (enemy.rect.y + enemy.rect.h) - move.dy;
   ctx.fillStyle = "rgba(8, 12, 24, 0.4)";
   const shadowW = Math.max(6, Math.round(def.w * (1 - Math.min(0.5, height / 80))));
-  if (!gone) {
-    ctx.fillRect(
-      Math.round(enemy.rect.x + def.w / 2 - shadowW / 2),
-      battle.groundY - 1,
-      shadowW,
-      1,
-    );
+  // The shadow stays on the ground under the enemy, which shows where it is coming in.
+  const shadowX = Math.round(enemy.rect.x + def.w / 2 - shadowW / 2 + (arriving?.dx ?? 0));
+  if (!gone && (!arriving || arriving.alpha > 0.4)) {
+    ctx.fillRect(shadowX, battle.groundY - 1, shadowW, 1);
   }
-  ctx.globalAlpha = gone ? 0.12 : 1;
+  ctx.globalAlpha = gone ? 0.12 : (arriving?.alpha ?? 1);
   ctx.drawImage(
     enemySprite(enemy.kind, battle.wave, glow, bob, flash),
-    enemy.rect.x - 1 + move.dx,
-    enemy.rect.y - 1 + move.dy,
+    enemy.rect.x - 1 + move.dx + (arriving?.dx ?? 0),
+    enemy.rect.y - 1 + move.dy + (arriving?.dy ?? 0),
   );
   ctx.globalAlpha = 1;
 
@@ -140,6 +161,24 @@ function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number):
       plotLine(ctx, sx, sy, sx + (seed & 1 ? 2 : -2), sy + 2, k === 0 ? "#ffffff" : electro);
     }
   }
+}
+
+/** The defeated enemy falls apart in its own way (see defeatPose) instead of blinking out. */
+function drawFallingEnemy(ctx: CanvasRenderingContext2D, battle: Battle, bob: 0 | 1): void {
+  const { enemy } = battle;
+  const t = battle.fallen / FALL_STEPS;
+  const gap = Math.max(0, battle.groundY - (enemy.rect.y + enemy.rect.h));
+  const pose = defeatPose(enemy.kind, t, gap);
+  const sprite = enemySprite(enemy.kind, battle.wave, null, bob, t < 0.12);
+  const cx = enemy.rect.x - 1 + pose.dx + sprite.width / 2;
+  const cy = enemy.rect.y - 1 + pose.dy + sprite.height / 2;
+  ctx.globalAlpha = Math.max(0, Math.min(1, pose.alpha));
+  ctx.save();
+  ctx.translate(Math.round(cx), Math.round(cy));
+  if (pose.rot !== 0) ctx.rotate(pose.rot);
+  ctx.drawImage(sprite, -Math.round(sprite.width / 2), -Math.round(sprite.height / 2));
+  ctx.restore();
+  ctx.globalAlpha = 1;
 }
 
 /**
@@ -374,14 +413,24 @@ function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: nu
         break;
       }
       default: {
-        // The plain bolt: a fading tail behind the shard.
+        // The shadow orb: a small sphere lit from the upper left (each pixel's brightness follows
+        // how much it faces the light), with a short fading trail.
+        ctx.globalAlpha = 0.5;
         ctx.fillStyle = ROSE_DEEP;
-        ctx.fillRect(Math.round(p.x - p.vx * 6), Math.round(p.y - p.vy * 6), 1, 1);
-        ctx.fillStyle = ROSE;
-        ctx.fillRect(Math.round(p.x - p.vx * 3), Math.round(p.y - p.vy * 3), 2, 2);
-        ctx.fillRect(x - 1, y - 1, 3, 3);
-        ctx.fillStyle = (tick >> 1) & 1 ? "#ffffff" : "#ffe6ee";
-        ctx.fillRect(x, y, 1, 1);
+        ctx.fillRect(Math.round(p.x - p.vx * 7), Math.round(p.y - p.vy * 7), 1, 1);
+        ctx.fillRect(Math.round(p.x - p.vx * 4), Math.round(p.y - p.vy * 4), 2, 2);
+        ctx.globalAlpha = 1;
+        const r = 2;
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (dx * dx + dy * dy > r * r + 1) continue;
+            const nz = Math.sqrt(Math.max(0, 1 - (dx * dx + dy * dy) / (r * r + 1)));
+            const light = -0.45 * (dx / r) - 0.55 * (dy / r) + 0.7 * nz;
+            ctx.fillStyle =
+              light > 0.8 ? "#ffffff" : light > 0.4 ? "#ffd0dc" : light > 0.05 ? ROSE : ROSE_DEEP;
+            ctx.fillRect(x + dx, y + dy, 1, 1);
+          }
+        }
       }
     }
   }

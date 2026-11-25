@@ -11,8 +11,10 @@ import { ENEMIES } from "./game/enemies";
 import { REACTIONS, type ReactionName } from "./game/reactions";
 import { Abilities } from "./game/abilities";
 import { Battle, type BattleEvent, type Phase } from "./game/battle";
-import { inkCost, paintStroke } from "./game/brush";
-import { PARTY } from "./game/characters";
+import { inkCost, paintStroke, undoStroke, type StrokeLog } from "./game/brush";
+import { PARTY, SOLID_ELEMENT } from "./game/characters";
+import { recognizeShape, type Pt } from "./game/gesture";
+import { SHAPE_TO_SOLID, solidInk } from "./game/solids";
 import { Ink } from "./game/ink";
 import { LEVELS, levelById, nextLevel } from "./game/levels";
 import { loadProgress, recordWin, saveProgress, starsFor } from "./game/progress";
@@ -114,12 +116,25 @@ function setPaused(value: boolean): void {
   paused = value;
   if (paused) {
     audio.suspend();
-    const body = `${T.pausedBody}\n\n${reactionGuide()}`;
-    hud.showPanel(T.pausedTitle, body, T.resume, () => setPaused(false));
+    showPausePanel();
   } else {
     audio.resume();
     hud.hidePanel();
   }
+}
+
+/** The pause screen: the reactions, and a way to read about the heroes. */
+function showPausePanel(): void {
+  const body = `${T.pausedBody}\n\n${reactionGuide()}`;
+  hud.showPanel(T.pausedTitle, body, T.resume, () => setPaused(false), {
+    label: T.guide,
+    onClick: () => hud.showGuide(showPausePanel),
+  });
+}
+
+/** The start screen, with a way to read about the heroes before playing. */
+function showTitlePanel(): void {
+  hud.showTitle(openLevels, () => hud.showGuide(showTitlePanel));
 }
 
 /** One line per reaction, shown on the pause screen. */
@@ -135,9 +150,12 @@ document.addEventListener("visibilitychange", () => {
 });
 
 function selectMember(index: number): void {
-  if (index !== abilities.activeIndex) battle.hero.hop();
+  const changed = index !== abilities.activeIndex;
+  if (changed) battle.hero.hop();
   abilities.select(index);
   hud.setParty(abilities.activeIndex);
+  // Say who just stepped in and how they fight, so a new player is never left guessing.
+  if (changed && battle.phase === "fighting") effects.introduce(abilities.active, battle);
 }
 function useSkill(): void {
   if (paused || !abilities.useSkill()) return;
@@ -168,12 +186,61 @@ const PAINT_SOUND: Partial<Record<ElementId, Sfx>> = {
 /** Where the mouse points, for the brush preview ring. */
 let hover: { x: number; y: number } | null = null;
 
+// The path of the stroke being drawn, and what it painted, so a closed shape can be turned into a
+// solid when the finger lifts (see game/gesture.ts and game/solids.ts).
+let strokePoints: Pt[] = [];
+let strokeLog: StrokeLog = { cells: [], spent: 0 };
+let strokeElement: ElementId = abilities.active.element;
+
+/** The stroke is done: if it drew a shape, take the paint back and raise the solid instead. */
+function finishStroke(): void {
+  const points = strokePoints;
+  const log = strokeLog;
+  const element = strokeElement;
+  strokePoints = [];
+  strokeLog = { cells: [], spent: 0 };
+  if (paused || battle.phase !== "fighting") return;
+  const shape = recognizeShape(points);
+  if (!shape) return;
+  // A bigger drawing costs more ink. The strokes are refunded, so what counts is the ink the
+  // player would have after taking them back.
+  // A line is a slash when it cuts the enemy, and a mirror when it does not: they cost differently.
+  const cuts = shape.shape === "line" && shape.ends && battle.clipToEnemy(...shape.ends) !== null;
+  const cost = solidInk(cuts ? "slash" : SHAPE_TO_SOLID[shape.shape], shape.w, shape.h);
+  if (ink.value + log.spent < cost) {
+    audio.play("outOfInk");
+    hud.flash("ink");
+    return;
+  }
+  const solid = battle.conjure(
+    shape.shape,
+    SOLID_ELEMENT[abilities.active.id],
+    shape.cx,
+    shape.cy,
+    shape.w,
+    shape.h,
+    shape.angle,
+    shape.ends,
+  );
+  if (!solid) return; // too soon after the last one: the strokes stay as plain paint
+  effects.fuse(shape, points, SOLID_ELEMENT[abilities.active.id]);
+  undoStroke(grid, ink, element, log);
+  ink.spend(cost);
+  if (tutorial.onShape()) audio.play("hint");
+}
+
 attachStrokeInput(canvas, width, height, {
+  onStrokeEnd: finishStroke,
   onStroke: (x0, y0, x1, y1) => {
     if (paused) return;
     const element = abilities.active.element;
     const perk = abilities.active.perk;
-    const placed = paintStroke(grid, brushRng, element, x0, y0, x1, y1, ink, perk);
+    if (strokePoints.length === 0) {
+      strokePoints.push({ x: x0, y: y0 });
+      strokeElement = element;
+    }
+    strokePoints.push({ x: x1, y: y1 });
+    const placed = paintStroke(grid, brushRng, element, x0, y0, x1, y1, ink, perk, strokeLog);
     const sound = PAINT_SOUND[element];
     if (placed > 0) {
       effects.paintSparkle(x1, y1, abilities.active.id);
@@ -253,7 +320,7 @@ function syncPhase(): void {
   music.setScene(scene);
   switch (battle.phase) {
     case "ready":
-      hud.showPanel(T.title, T.intro, T.play, openLevels);
+      showTitlePanel();
       break;
     case "won":
       showLevelClear();
@@ -285,7 +352,7 @@ function openLevels(): void {
       stars: progress.stars[l.id] ?? 0,
     })),
     playLevel,
-    () => hud.showPanel(T.title, T.intro, T.play, openLevels),
+    showTitlePanel,
   );
 }
 
@@ -308,7 +375,7 @@ function showLevelClear(): void {
   if (next) {
     hud.showPanel(
       T.levelClearTitle,
-      T.levelClearBody(level.name, starText(stars), stats.summary()),
+      T.levelClearBody(level.name, starText(stars), stats.summary(), level.ending),
       T.nextLevel,
       () => playLevel(next.id),
       { label: T.levels, onClick: openLevels },
@@ -316,7 +383,7 @@ function showLevelClear(): void {
   } else {
     hud.showPanel(
       T.wonTitle,
-      T.journeyDone(starText(stars), stats.summary()),
+      T.journeyDone(starText(stars), stats.summary(), level.ending),
       T.playAgain,
       restart,
       { label: T.levels, onClick: openLevels },
@@ -342,6 +409,9 @@ const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
   projectileBlocked: "projectileBlocked",
   heroHurt: "projectileBlocked",
   enemyBlink: "switch",
+  solidMade: "conjure",
+  solidBroke: "solidBreak",
+  solidHit: "projectileBlocked",
   shrineHit: "shrineHit",
   enemyDefeated: "enemyDefeated",
   waveStarted: "waveStart",
@@ -406,9 +476,12 @@ function simulateStep(): void {
       const last = e.wave >= battle.waves;
       const foe = ENEMIES[e.enemy];
       if (e.wave === 1) {
-        effects.showBanner(T.levelBanner(battle.level.id), battle.level.name);
+        effects.showBanner(T.levelBanner(battle.level.id), battle.level.story);
       } else {
-        effects.showBanner(T.wave(e.wave, battle.waves), last ? T.finalWave : foe.name);
+        effects.showBanner(
+          last ? T.finalWave : T.waveBanner(e.wave, battle.waves),
+          T.foeLine(foe.name, foe.tagline),
+        );
       }
     }
   }
@@ -459,6 +532,7 @@ function hintFor(): { text: string; highlight: "geo" | "skill" | "burst" | null 
   const text = {
     move: T.hintMove,
     wall: T.hintWall,
+    shape: T.hintShape,
     react: T.hintReact,
     skill: T.hintSkill,
     burst: T.hintBurst,

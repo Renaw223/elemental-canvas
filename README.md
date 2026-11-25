@@ -25,12 +25,16 @@ Debug options in the address: `?debug` shows the frame rate and exposes `ec` in 
 `?stage=day|dusk|night` previews a backdrop, `?notutorial` skips the tutorial.
 Keys: A D walk, W or Space jump (on a phone: the joystick), 1-4 party, E skill, Q burst, C clears the field, M mutes, P or Esc pauses. Weapons attack by themselves in three-hit combos with a finisher, and swapping weapons triggers reactions (Vaporize, Overloaded, Electro-Charged, Crystallize; the pause screen lists them).
 
+Draw a closed shape on the field and it becomes a solid in the active hero's element, exactly as you drew it: a square or rectangle makes a cube of the same width and height that falls from where you drew it (a wall in front of the shrine, or a hammer dropped on the enemy), a triangle makes a pyramid that fires spikes the way its tip points, a circle makes a sphere of the same size that bounces at the enemy and back. Open strokes work too: a straight line through the enemy is a slash that only cuts inside the enemy's window (Cohen-Sutherland clipping), a straight line elsewhere is a mirror that reflects enemy shots back (a reflection matrix), and a V is a boomerang that spins out and returns. Bigger drawings are stronger and cost more ink. Painting on the enemy does nothing: the brush builds walls and reactions on the field. The enemies attack with shapes too (orbs, triangles, squares, wheels, cubes, pyramids, stars), never lasers. The Heroes button on the start and pause screens explains every hero.
+
 Six levels are played in order (Meadow Shrine to Night of the Herald); each win unlocks the next, and stars (1 to 3) depend on how healthy the shrine stays. Progress is saved in the browser.
 
-Four kinds of enemy (Herald, Wisp, Brute, Phantom) move differently and attack with shapes: lines, triangles, squares, a rolling wheel, a 3D cube and pyramids, a nova fan, a bouncing star and a sweeping beam,
+Four kinds of enemy (Herald, Wisp, Brute, Phantom) move differently and attack with shapes only: orbs, triangles, squares, a rolling wheel, 3D cubes and pyramids and a bouncing star,
 announced a moment ahead so the player can react. Every party member (Geo included, which also
 attacks with spikes and crystals) has a skill with its own drawing technique, and the hero and the
-enemy move around the field. See [docs/graphics-concepts.md](docs/graphics-concepts.md).
+enemy move around the field, and the movement tells a small story: enemies arrive and fall in their
+own ways, the hero braces, cheers and kneels, and each level has a story line. See
+[docs/graphics-concepts.md](docs/graphics-concepts.md).
 
 ## Balance
 

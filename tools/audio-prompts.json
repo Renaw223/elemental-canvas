@@ -175,6 +175,18 @@
       "seconds": 0.8,
       "variants": 2,
       "prompt": "Crystals forming with a glassy chime cluster and a soft stone crunch"
+    },
+    {
+      "name": "conjure",
+      "seconds": 0.5,
+      "variants": 2,
+      "prompt": "A rising magical shimmer that snaps into a solid shape with a soft thud"
+    },
+    {
+      "name": "solidBreak",
+      "seconds": 0.6,
+      "variants": 2,
+      "prompt": "A stone block cracking and crumbling into rubble with a dull rumble"
     }
   ]
 }

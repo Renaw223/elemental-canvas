@@ -492,6 +492,103 @@ body {
   }
 }
 
+/* Hero guide ---------------------------------------------------------------------------------- */
+
+.panel.guide {
+  max-height: 92%;
+  overflow-y: auto;
+  gap: 10px;
+}
+
+.guide-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+
+.guide-card {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px;
+  border-radius: 8px;
+  background: linear-gradient(160deg, rgba(98, 185, 228, 0.12), rgba(14, 20, 36, 0.6));
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+
+.guide-card[data-element="pyro"] {
+  background: linear-gradient(160deg, rgba(238, 120, 76, 0.2), rgba(14, 20, 36, 0.6));
+}
+
+.guide-card[data-element="geo"] {
+  background: linear-gradient(160deg, rgba(226, 190, 100, 0.2), rgba(14, 20, 36, 0.6));
+}
+
+.guide-card[data-element="electro"] {
+  background: linear-gradient(160deg, rgba(169, 127, 224, 0.22), rgba(14, 20, 36, 0.6));
+}
+
+.guide-portrait {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  image-rendering: pixelated;
+}
+
+.guide-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.guide-name {
+  font: 700 14px/1.2 var(--serif);
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+
+.guide-role {
+  margin: 0;
+  font: 400 12px/1.4 var(--serif);
+  color: var(--cream);
+}
+
+.guide-line {
+  margin: 0;
+  font: 400 11px/1.4 var(--serif);
+  color: rgba(246, 240, 226, 0.8);
+}
+
+.guide-label {
+  font-weight: 700;
+  color: var(--gold);
+  text-transform: capitalize;
+}
+
+.guide-shapes {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+
+@media (max-width: 560px), (max-height: 480px) {
+  .guide-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guide-line {
+    font-size: 10px;
+  }
+}
+
 .panel-credit {
   margin: 4px 0 0;
   font: 400 10px/1.3 var(--serif);

@@ -7,6 +7,9 @@ import type { Character, CharacterId } from "../game/characters";
 import { drawText, textWidth } from "./font";
 import { drawPortrait } from "./heroes";
 import { ATTACKS } from "../game/attacks";
+import type { Recognized, ShapeKind } from "../game/gesture";
+import { SOLIDS, type SolidElement } from "../game/solids";
+import { plotCircle, plotPolyline } from "./shapes";
 import { SIGIL_OF, drawSigil, type Sigil, type SigilKind } from "./sigils";
 import { THEME, cssColor } from "./palette";
 
@@ -27,6 +30,14 @@ const COLOR = {
 } as const;
 
 /** Main and highlight color of each character's element. */
+/** Which party member's colors a solid of each element wears. */
+const SOLID_TONE: Record<SolidElement, CharacterId> = {
+  fire: "pyro",
+  water: "hydro",
+  geo: "geo",
+  electro: "electro",
+};
+
 const TONE_COLORS: Record<CharacterId, readonly [string, string]> = {
   pyro: [COLOR.fire, COLOR.fireHi],
   hydro: [COLOR.water, COLOR.waterHi],
@@ -78,6 +89,55 @@ interface Ring {
  * Particles, floating numbers, rings, screen shake, flashes, and hit stops.
  * Step it once per simulation step; draw it after the grid. Pure data, no timers.
  */
+/** How long the fusion of a drawing into a solid lasts, in steps. */
+const FUSION_STEPS = 22;
+
+interface Fusion extends Recognized {
+  age: number;
+  main: string;
+  hi: string;
+}
+
+/** The corners of the clean shape the game recognized, scaled about its middle by `s`. */
+function fusionOutline(f: Fusion, s: number): [number, number][] {
+  const kind: ShapeKind = f.shape;
+  if ((kind === "line" || kind === "chevron") && f.ends) {
+    // The clean line, or the clean V with its arms straightened, shrinking toward its middle.
+    const pts =
+      kind === "line" || !f.vertex ? [f.ends[0], f.ends[1]] : [f.ends[0], f.vertex, f.ends[1]];
+    return pts.map((p): [number, number] => [f.cx + (p.x - f.cx) * s, f.cy + (p.y - f.cy) * s]);
+  }
+  if (kind === "triangle") {
+    // Three corners round a circle, one of them where the tip points.
+    const r = (Math.max(f.w, f.h) / 2) * s;
+    return [0, 1, 2].map((k) => {
+      const a = f.angle + (k * Math.PI * 2) / 3;
+      return [f.cx + Math.cos(a) * r, f.cy + Math.sin(a) * r];
+    });
+  }
+  const hw = (f.w / 2) * s;
+  const hh = (f.h / 2) * s;
+  return [
+    [f.cx - hw, f.cy - hh],
+    [f.cx + hw, f.cy - hh],
+    [f.cx + hw, f.cy + hh],
+    [f.cx - hw, f.cy + hh],
+  ];
+}
+
+/** Flashes the clean shape white, then lets it shrink into the middle and fade as the solid forms. */
+function drawFusion(ctx: CanvasRenderingContext2D, f: Fusion): void {
+  const t = f.age / FUSION_STEPS;
+  const shrink = f.age < 8 ? 1 : Math.max(0.15, 1 - (f.age - 8) / 14);
+  ctx.globalAlpha = Math.max(0, 1 - t * t);
+  const color = f.age < 8 ? COLOR.white : f.hi;
+  if (f.shape === "circle") {
+    plotCircle(ctx, f.cx, f.cy, ((f.w + f.h) / 4) * shrink, color);
+  } else {
+    plotPolyline(ctx, fusionOutline(f, shrink), color, f.shape !== "line" && f.shape !== "chevron");
+  }
+}
+
 export class Effects {
   /** Simulation steps the game should freeze. The game loop counts it down. */
   hitStop = 0;
@@ -109,6 +169,8 @@ export class Effects {
   private cutIn: { character: Character; age: number } | null = null;
   private banner: { title: string; sub: string; age: number } | null = null;
   private sigils: Sigil[] = [];
+  /** Drawings that are just now fusing into solids: the clean shape snapping in. */
+  private fusions: Fusion[] = [];
   private skillBanner: { character: Character; age: number } | null = null;
   /** 0 (calm) to 1 (the shrine is about to fall): drives the red edge pulse. */
   private urgency = 0;
@@ -285,6 +347,39 @@ export class Effects {
         // A purple puff where the phantom vanishes or appears.
         this.ring(e.x, e.y, e.appear ? 12 : 8, COLOR.electroHi);
         this.burst(e.x, e.y, 16, [COLOR.electro, COLOR.electroHi, COLOR.white], 1.1, 22, 0);
+        break;
+      case "solidMade": {
+        // The drawing snaps into a solid: a ring, sparks in its element, and its name and technique.
+        const [main, hi] = TONE_COLORS[SOLID_TONE[e.element]];
+        this.ring(e.x, e.y, 14, hi);
+        this.burst(e.x, e.y, 18, [main, hi, COLOR.white], 1.1, 24, 0.01);
+        const info = SOLIDS[e.solid];
+        const label = `${info.name} - ${info.technique}`;
+        // Labels are centered on x, so keep half of the label inside each edge.
+        const half = textWidth(label) / 2 + 2;
+        const x = Math.max(half, Math.min(CONFIG.grid.width - half, e.x));
+        this.addText(label, x, battle.groundY + 2, hi, 55);
+        this.addShake(0.5);
+        break;
+      }
+      case "solidHit":
+        if (e.solid === "slash") {
+          // The cut lands: a bright spray and a small jolt.
+          this.burst(e.x, e.y, 16, [COLOR.white, COLOR.gold], 1.4, 16, 0);
+          this.ring(e.x, e.y, 9, COLOR.white);
+          this.addShake(1);
+          this.addHitStop(1);
+        } else if (e.solid === "mirror") {
+          // A shot turned around: a ring of light where it met the mirror.
+          this.burst(e.x, e.y, 10, [COLOR.white, COLOR.electroHi], 1, 14, 0);
+          this.ring(e.x, e.y, 6, COLOR.white);
+        } else {
+          this.burst(e.x, e.y, 6, [COLOR.white, COLOR.stoneHi], 0.8, 12, 0.02);
+        }
+        break;
+      case "solidBroke":
+        this.burst(e.x, e.y, 16, [COLOR.stone, COLOR.stoneHi, COLOR.white], 1, 24, 0.05);
+        if (e.solid === "cube") this.addShake(0.8);
         break;
       case "projectileBlocked":
         this.burst(
@@ -624,8 +719,52 @@ export class Effects {
     this.size[i] = size;
   }
 
+  /**
+   * The fusion: a finished drawing flows into its middle, and the clean shape the game recognized
+   * flashes over it and shrinks into the solid. `path` is where the player's stroke went.
+   */
+  fuse(shape: Recognized, path: readonly { x: number; y: number }[], element: SolidElement): void {
+    const [main, hi] = TONE_COLORS[SOLID_TONE[element]];
+    this.fusions.push({ ...shape, age: 0, main, hi });
+    const every = Math.max(1, Math.floor(path.length / 30));
+    for (let i = 0; i < path.length; i += every) {
+      const p = path[i]!;
+      const life = 14 + (i % 6);
+      this.spawn(
+        p.x,
+        p.y,
+        (shape.cx - p.x) / life,
+        (shape.cy - p.y) / life,
+        life,
+        i % 3 === 0 ? COLOR.white : i % 2 ? hi : main,
+        0,
+        1,
+      );
+    }
+    this.addFlash(hi, 0.16);
+  }
+
   ring(x: number, y: number, maxRadius: number, color: string): void {
     this.rings.push({ x, y, radius: 1, maxRadius, color });
+  }
+
+  /**
+   * Names the hero who just stepped in, with their element and weapon, over their head. This is
+   * the small caption that keeps a new player from wondering who is who.
+   */
+  introduce(character: Character, battle: Battle): void {
+    const [, hi] = TONE_COLORS[character.id];
+    const weapon = character.weapon;
+    const line = `${character.elementName} ${weapon.style}`;
+    const x = Math.max(
+      2,
+      Math.min(
+        CONFIG.grid.width - textWidth(line) - 2,
+        Math.round(battle.hero.x + 7 - textWidth(line) / 2),
+      ),
+    );
+    this.addText(character.name, x, battle.groundY - 40, COLOR.white, 70);
+    this.addText(line, x, battle.groundY - 33, hi, 70);
   }
 
   addText(text: string, x: number, y: number, color: string, life = 42): void {
@@ -707,6 +846,8 @@ export class Effects {
     if (this.skillBanner && ++this.skillBanner.age >= SKILL_BANNER_STEPS) this.skillBanner = null;
     for (const s of this.sigils) s.age++;
     this.sigils = this.sigils.filter((s) => s.age < s.life);
+    for (const f of this.fusions) f.age++;
+    this.fusions = this.fusions.filter((f) => f.age < FUSION_STEPS);
     this.pulse++;
     // Urgency follows the shrine's health: nothing above 40%, full at 10%.
     const target = Math.min(1, Math.max(0, (0.4 - battle.baseHp / CONFIG.base.hp) / 0.3));
@@ -753,6 +894,8 @@ export class Effects {
       const [main, hi] = SIGIL_TONES[s.kind];
       drawSigil(ctx, s, { main, hi, white: COLOR.white });
     }
+    ctx.globalAlpha = 1;
+    for (const f of this.fusions) drawFusion(ctx, f);
     ctx.globalAlpha = 1;
 
     for (let i = 0; i < this.count; i++) {

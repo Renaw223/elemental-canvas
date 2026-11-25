@@ -5,6 +5,7 @@ import { Grid } from "../src/core/grid";
 import { Rng } from "../src/core/rng";
 import { ATTACKS, chooseAttack, type AttackKind } from "../src/game/attacks";
 import { Battle, type Projectile } from "../src/game/battle";
+import { ENEMIES } from "../src/game/enemies";
 import { DEFAULT_LEVEL, LEVELS, type LevelDef } from "../src/game/levels";
 
 const ALL: AttackKind[] = [
@@ -19,11 +20,15 @@ const ALL: AttackKind[] = [
   "beam",
 ];
 
+/** The attacks the levels use: flat shapes and solids. */
+const GEOMETRY = ALL.filter((k) => k !== "nova" && k !== "beam");
+
 /** A battle where the enemy only ever uses one attack. */
 function battleWith(kind: AttackKind): Battle {
   const level: LevelDef = { ...DEFAULT_LEVEL, attacks: [kind], maxVolley: 1 };
   const battle = new Battle(new Grid(CONFIG.grid.width, CONFIG.grid.height), 7, level);
   battle.start();
+  battle.skipEntrance();
   battle.enemy.nextAttack = kind;
   return battle;
 }
@@ -56,11 +61,27 @@ describe("Attack choice", () => {
     expect(chooseAttack(["bolt"], "bolt", rng)).toBe("bolt");
   });
 
-  it("introduces new shapes level by level, starting with only the bolt", () => {
+  it("introduces new shapes level by level, starting with only the orb", () => {
     expect(LEVELS[0]!.attacks).toEqual(["bolt"]);
     const kinds = new Set(LEVELS.flatMap((l) => l.attacks));
-    expect([...kinds].sort()).toEqual([...ALL].sort());
+    expect([...kinds].sort()).toEqual([...GEOMETRY].sort());
     expect(LEVELS[LEVELS.length - 1]!.attacks.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("the levels play with solid geometry, not lasers: no beam and no nova fan", () => {
+    for (const level of LEVELS) {
+      expect(level.attacks).not.toContain("beam");
+      expect(level.attacks).not.toContain("nova");
+    }
+    for (const def of Object.values(ENEMIES)) {
+      expect(def.attacks).not.toContain("beam");
+      expect(def.attacks).not.toContain("nova");
+    }
+  });
+
+  it("the plain attack is a shaded sphere, not a line", () => {
+    expect(ATTACKS.bolt.name).toBe("Shadow Orb");
+    expect(ATTACKS.bolt.technique).not.toMatch(/line/i);
   });
 
   it("names every attack and the graphics technique behind it", () => {

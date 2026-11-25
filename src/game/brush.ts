@@ -31,6 +31,28 @@ export interface BrushPerk {
 const NO_PERK: BrushPerk = { radius: 0, inkScale: 1, lifeScale: 1 };
 
 /**
+ * What one stroke put on the field: every cell it painted (x, y pairs) and the ink it cost. When
+ * the stroke turns out to be a shape (see gesture.ts), the cells are taken back and the ink
+ * refunded, and the shape becomes a solid instead.
+ */
+export interface StrokeLog {
+  cells: number[];
+  spent: number;
+}
+
+/** Takes back the cells a stroke painted that are still the same element, and refunds the ink. */
+export function undoStroke(grid: Grid, ink: Ink, element: ElementId, log: StrokeLog): void {
+  for (let i = 0; i < log.cells.length; i += 2) {
+    const x = log.cells[i]!;
+    const y = log.cells[i + 1]!;
+    if (grid.inBounds(x, y) && grid.get(x, y) === element) grid.set(x, y, Element.Empty);
+  }
+  ink.value = Math.min(ink.max, ink.value + log.spent);
+  log.cells.length = 0;
+  log.spent = 0;
+}
+
+/**
  * Paints a round, slightly sprayed stroke along the line from (x0, y0) to (x1, y1).
  * Only empty cells are painted, so a stroke never erases or overwrites anything.
  * Stops when the ink runs out. Returns how many cells were painted.
@@ -45,6 +67,7 @@ export function paintStroke(
   y1: number,
   ink: Ink,
   perk: BrushPerk = NO_PERK,
+  log?: StrokeLog,
 ): number {
   const r = CONFIG.brush.radius + perk.radius;
   const cost = inkCost(element) * perk.inkScale;
@@ -69,6 +92,10 @@ export function paintStroke(
         }
         grid.set(x, y, element, life);
         placed++;
+        if (log) {
+          log.cells.push(x, y);
+          log.spent += cost;
+        }
       }
     }
   });

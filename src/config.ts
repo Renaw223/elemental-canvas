@@ -39,10 +39,10 @@ export const CONFIG = {
   },
 
   ink: {
-    max: 100,
-    regenPerSecond: 18,
+    max: 240,
+    regenPerSecond: 36,
     /** Ink spent per painted cell. */
-    cost: { fire: 0.6, water: 0.35, electro: 1.2, stone: 0.9 },
+    cost: { fire: 0.3, water: 0.18, electro: 0.6, stone: 0.45 },
   },
 
   base: {
@@ -86,8 +86,6 @@ export const CONFIG = {
     },
     /** How long an element stays on the enemy and can react with the next one. */
     auraSec: 4,
-    /** Damage for each painted cell that touches the enemy. */
-    hitDamage: { fire: 0.25, water: 0.08, electro: 0.35 },
     /**
      * Damage multiplier when an element hits an enemy carrying a different aura (see
      * src/game/reactions.ts). Vaporize is stronger when Hydro lands on a Pyro aura.

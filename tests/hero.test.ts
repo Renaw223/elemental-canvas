@@ -54,10 +54,10 @@ describe("Hero", () => {
       if (hero.lift > 0) airborne++;
       if (i === 5) hero.wantJump = true; // pressed again in the air: ignored
     }
-    expect(peak).toBeGreaterThan(6);
-    expect(peak).toBeLessThan(11);
-    expect(airborne).toBeGreaterThan(20);
-    expect(airborne).toBeLessThan(40);
+    expect(peak).toBeGreaterThan(17); // nearly the hero's own height (22 cells)
+    expect(peak).toBeLessThan(24);
+    expect(airborne).toBeGreaterThan(35);
+    expect(airborne).toBeLessThan(55);
     expect(hero.lift).toBe(0);
   });
 

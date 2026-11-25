@@ -30,7 +30,9 @@ export type Sfx =
   | "swing"
   | "shoot"
   | "finisher"
-  | "crystal";
+  | "crystal"
+  | "conjure"
+  | "solidBreak";
 
 type Wave = OscillatorType;
 
@@ -374,6 +376,16 @@ const SOUNDS: Record<Sfx, (e: AudioEngine) => void> = {
       e.tone({ freq: f, duration: 0.18, type: "sine", volume: 0.06, delay: i * 0.04 }),
     );
     e.noise({ duration: 0.08, filter: "lowpass", freq: 500, volume: 0.1 });
+  },
+  conjure: (e) => {
+    // A rising shimmer that ends on a soft thud: a shape snaps into a solid.
+    e.tone({ freq: 330, endFreq: 880, duration: 0.2, type: "triangle", volume: 0.1 });
+    e.tone({ freq: 1320, duration: 0.12, type: "sine", volume: 0.05, delay: 0.14 });
+    e.noise({ duration: 0.08, filter: "lowpass", freq: 600, volume: 0.1, delay: 0.16 });
+  },
+  solidBreak: (e) => {
+    e.noise({ duration: 0.2, filter: "lowpass", freq: 900, endFreq: 200, volume: 0.14 });
+    e.tone({ freq: 220, endFreq: 90, duration: 0.18, type: "square", volume: 0.06 });
   },
   levelClear: (e) => {
     [587, 740, 880, 1175, 1480].forEach((f, i) =>

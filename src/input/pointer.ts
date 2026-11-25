@@ -3,6 +3,8 @@ export interface StrokeHandlers {
   onStroke(x0: number, y0: number, x1: number, y1: number): void;
   /** Where a mouse points (grid cells), or null when it leaves. Touch has no hover. */
   onHover?(cell: { x: number; y: number } | null): void;
+  /** The finger or mouse button came up, so the stroke is complete. */
+  onStrokeEnd?(): void;
 }
 
 /**
@@ -58,6 +60,7 @@ export function attachStrokeInput(
     if (e.pointerId !== activeId) return;
     activeId = null;
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    handlers.onStrokeEnd?.();
   };
 
   const noMenu = (e: Event) => e.preventDefault();

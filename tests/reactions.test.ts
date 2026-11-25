@@ -13,6 +13,7 @@ function arena(): Battle {
   const level: LevelDef = { ...DEFAULT_LEVEL, roster: ["herald"], attacks: ["bolt"] };
   const battle = new Battle(new Grid(CONFIG.grid.width, CONFIG.grid.height), 4, level);
   battle.start();
+  battle.skipEntrance();
   battle.enemy.attackSteps = 1_000_000;
   return battle;
 }

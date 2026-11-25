@@ -1,11 +1,20 @@
 /** All text shown to the player. Keep new strings here so translating later is one file. */
 export const T = {
   title: "Elemental Canvas",
-  intro:
-    "Walk with WASD or the joystick: your weapon attacks by itself. Paint elements to build " +
-    "walls and trigger reactions, swap between Ember, Marin, Terra, and Volt, and use skills " +
-    "and bursts. Protect the shrine!",
+  intro: "Protect the shrine from every wave.",
+  /** The start screen's how to play: a label and one short line each. */
+  howTo: [
+    ["Move", "WASD or the joystick. Your weapon attacks by itself."],
+    ["Draw", "Drag on the field. Square, triangle, circle, line, or V each make an attack."],
+    ["Swap", "Keys 1 to 4 switch heroes. E is a skill, Q is a burst."],
+  ] as const,
   start: "Start",
+  guide: "Heroes",
+  guideTitle: "Heroes",
+  guideBody:
+    "Swap heroes with keys 1 to 4 or the portraits. Each one has a weapon that attacks by itself, " +
+    "a skill, a burst, and an element for painting.",
+  guideShapes: "Draw to attack",
   wonTitle: "Victory!",
   wonBody: (waves: number, stats: string) =>
     `The shrine still stands. All ${waves} waves cleared.\n${stats}`,
@@ -26,9 +35,13 @@ export const T = {
   levels: "Levels",
   nextLevel: "Next level",
   levelClearTitle: "Level clear!",
-  levelClearBody: (name: string, stars: string, stats: string) => `${name}  ${stars}\n${stats}`,
-  journeyDone: (stars: string, stats: string) =>
-    `The herald is gone and the shrine is safe.  ${stars}\n${stats}`,
+  levelClearBody: (name: string, stars: string, stats: string, ending: string) =>
+    `${name}  ${stars}\n${ending}\n${stats}`,
+  journeyDone: (stars: string, stats: string, ending: string) => `${ending}  ${stars}\n${stats}`,
+  /** The line under the wave banner: who arrives and how it fights (pixel font: no punctuation). */
+  foeLine: (name: string, tagline: string) => `${name} - ${tagline}`,
+  /** The wave banner title (the pixel font has no slash). */
+  waveBanner: (wave: number, waves: number) => `Wave ${wave} of ${waves}`,
   levelBanner: (id: number) => `Level ${id}`,
   pausedTitle: "Paused",
   pausedBody: "Take a breath. The battle waits for you.",
@@ -38,6 +51,8 @@ export const T = {
   skipTutorial: "Skip",
   hintMove: "Move with W A D or the joystick (up jumps). Your weapon attacks by itself.",
   hintWall: "Choose Terra (3) and paint a wall to block the enemy's shots.",
+  hintShape:
+    "Draw a shape. A square is a cube, a triangle a pyramid that fires where its tip points, a circle a sphere, a line through the enemy a slash, and a V a boomerang.",
   hintReact: "Let Marin (2) hit the enemy, then swap to Ember (1) or Volt (4) for a reaction.",
   hintSkill: "Tap the Skill button (E) for a special move.",
   hintBurst: "Reactions charge the ring. When it is full, tap Burst (Q).",

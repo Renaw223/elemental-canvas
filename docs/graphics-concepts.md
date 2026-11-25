@@ -7,16 +7,16 @@ All primitives live in [src/gfx/shapes.ts](../src/gfx/shapes.ts) and are covered
 
 ## Primitives
 
-| Idea                          | Function                             | Used for                                      |
-| ----------------------------- | ------------------------------------ | --------------------------------------------- |
-| Bresenham line                | `linePixels`, `plotLine`             | Shadow Bolt, wireframe edges, Pyro star rays  |
-| Midpoint circle               | `circlePixels`, `plotCircle`         | Rolling Wheel, Hydro ripples                  |
-| Scanline polygon fill         | `polygonSpans`, `fillPolygon`        | Triangle Volley, Geo crystals and hexagons    |
-| 2D rotation, scale, translate | `rotate2d`, `scale2d`, `translate2d` | Spinning projectiles, Pyro star, Square Crush |
-| 3D rotation                   | `rotate3d`                           | Cube Cannon, Pyramid Rain                     |
-| Perspective projection        | `projectPerspective`, `projectShape` | Cube and pyramid wireframes                   |
-| Midpoint displacement         | `lightningPath`                      | Electro lightning (fractal line)              |
-| Regular and star polygons     | `regularPolygon`, `starPolygon`      | Sigils, triangle and square shapes            |
+| Idea                          | Function                             | Used for                                            |
+| ----------------------------- | ------------------------------------ | --------------------------------------------------- |
+| Bresenham line                | `linePixels`, `plotLine`             | Shadow Orb outline, wireframe edges, Pyro star rays |
+| Midpoint circle               | `circlePixels`, `plotCircle`         | Rolling Wheel, Hydro ripples                        |
+| Scanline polygon fill         | `polygonSpans`, `fillPolygon`        | Triangle Volley, Geo crystals and hexagons          |
+| 2D rotation, scale, translate | `rotate2d`, `scale2d`, `translate2d` | Spinning projectiles, Pyro star, Square Crush       |
+| 3D rotation                   | `rotate3d`                           | Cube Cannon, Pyramid Rain                           |
+| Perspective projection        | `projectPerspective`, `projectShape` | Cube and pyramid wireframes                         |
+| Midpoint displacement         | `lightningPath`                      | Electro lightning (fractal line)                    |
+| Regular and star polygons     | `regularPolygon`, `starPolygon`      | Sigils, triangle and square shapes                  |
 
 Other techniques used in the scene: Bayer ordered dithering for the sky gradient, parallax layers
 for the scenery, automatic sprite outlines, a particle system, and a fixed 60 Hz timestep.
@@ -57,9 +57,10 @@ rolling wheel. The hero never shields the shrine.
 
 ## Elemental reactions
 
-Every weapon hit, skill, and painted cell that touches the enemy applies its element as an aura for
-a few seconds. The next different element reacts with it (`src/game/reactions.ts`). Painted cells
-that meet on the field cause the same reactions, with the same names. The pause screen lists them.
+Every weapon hit, skill, spike, ball, and dropped cube applies its element as an aura for a few
+seconds. The next different element reacts with it (`src/game/reactions.ts`). Painting on the enemy
+does nothing: the cursor is for building the field. Painted cells that meet each other near the
+enemy cause the same reactions, with the same names, and hurt it. The pause screen lists them.
 
 | Reaction        | Elements        | Effect                                                                               |
 | --------------- | --------------- | ------------------------------------------------------------------------------------ |
@@ -83,27 +84,140 @@ which kind comes in each wave, and unlocks the shapes it may use.
 | Brute   | Marches toward the shrine and stomps nearby heroes | Square, wheel, cube, pyramid, bolt    |
 | Phantom | Vanishes (cannot be hurt) and reappears elsewhere  | Beam, star, nova, bolt, triangle      |
 
+## Story told through movement
+
+The game has a small story (a dark herald and its host come to erase the shrine, and the heroes
+hold it for six levels), and the way everyone moves carries it. Each level has a one line `story`
+shown on its banner and an `ending` on the level clear panel (`src/game/levels.ts`).
+
+- **Arrival.** A wave starts with an entrance of about 1.2 seconds (`enterPose` in
+  `src/game/motion.ts`): the herald glides in from the right, the wisp swoops down from above, the
+  brute walks in with heavy steps, and the phantom fades in out of a ring of light. The enemy holds
+  its fire until it has arrived. The banner names the enemy and how it fights.
+- **Distance.** The herald throws shapes from afar: it backs away about six cells when the hero
+  comes close, and steps forward again when the hero leaves. The brute stomps a hero standing
+  against it. The wisp keeps looping and the phantom blinks.
+- **Defeat.** A defeated enemy falls apart (`defeatPose`): the herald shudders and sinks, the wisp
+  spirals down (a 2D rotation of the sprite), the brute kneels, the phantom flickers and drifts up.
+  The next wave starts only after it is gone.
+- **The hero.** It braces (feet apart, a little lower) while an attack is announced, hops and
+  cheers with both arms up when a wave is cleared, is knocked back and stunned when hit, and kneels
+  when the shrine falls (`HeroPose` in `src/gfx/heroes.ts`).
+
 ## Boss attacks
 
 The boss chooses randomly from the list of its level, never the same attack twice in a row. Each
 attack is announced about 0.7 seconds ahead with a flash and a label (name in white, technique in
 gold), so the player can build a wall in time.
 
-| Attack          | Shape        | Technique         | Behaviour                                              |
-| --------------- | ------------ | ----------------- | ------------------------------------------------------ |
-| Shadow Bolt     | Line segment | Bresenham Line    | Fast straight bolt                                     |
-| Triangle Volley | Triangles    | Polygon Fill      | Fan of three triangles (a 2D rotation of the aim)      |
-| Square Crush    | Square       | Translation       | Drops straight down onto a marked spot, big blast      |
-| Rolling Wheel   | Circle       | Midpoint Circle   | Rolls along the ground, chewing through walls          |
-| Cube Cannon     | Cube (3D)    | 3D Projection     | Lobbed in an arc, spinning wireframe in 3D             |
-| Pyramid Rain    | Pyramid (3D) | 3D Rotation       | Three spinning pyramids falling from the sky           |
-| Nova Fan        | Small bolts  | Polar Coordinates | Nine bolts in a fan, one angle step apart              |
-| Bouncing Star   | Star polygon | Reflection        | Spins and bounces along the ground, bursts on walls    |
-| Sweeping Beam   | Line         | Line Rotation     | A line turned a little each step, burns slits in walls |
+| Attack          | Shape        | Technique       | Behaviour                                           |
+| --------------- | ------------ | --------------- | --------------------------------------------------- |
+| Shadow Orb      | Sphere       | Light Shading   | A small lit sphere flying straight at the shrine    |
+| Triangle Volley | Triangles    | Polygon Fill    | Fan of three triangles (a 2D rotation of the aim)   |
+| Square Crush    | Square       | Translation     | Drops straight down onto a marked spot, big blast   |
+| Rolling Wheel   | Circle       | Midpoint Circle | Rolls along the ground, chewing through walls       |
+| Cube Cannon     | Cube (3D)    | 3D Projection   | Lobbed in an arc, spinning wireframe in 3D          |
+| Pyramid Rain    | Pyramid (3D) | 3D Rotation     | Three spinning pyramids falling from the sky        |
+| Bouncing Star   | Star polygon | Reflection      | Spins and bounces along the ground, bursts on walls |
 
-Levels introduce the attacks gradually: level 1 only has the bolt, level 2 adds triangles and the
-bouncing star, level 3 the square, level 4 the wheel and the nova fan, level 5 the cube and the
-beam, and level 6 uses all nine.
+Every attack is a shape, flat or solid, and there are no lasers. (The nova fan and the sweeping
+beam are still in the engine, but no level or enemy uses them any more.) Levels introduce the
+attacks gradually: level 1 only has the orb, level 2 adds triangles and the bouncing star, level 3
+the square, level 4 the wheel and the cube, level 5 the pyramid, and level 6 uses all seven.
+
+## Drawing shapes: solids
+
+The player's drawing is the core of the game, and the solid is the drawing: it keeps its place, its
+size, and (for a triangle) the way it points. Paint freely to build walls, or draw one **closed
+shape** and it becomes a **solid** of the active hero's element (`src/game/gesture.ts`,
+`src/game/solids.ts`):
+
+| Draw     | Solid   | Technique     | What it does                                                                        |
+| -------- | ------- | ------------- | ----------------------------------------------------------------------------------- |
+| Square   | Cube    | 3D Projection | A block as wide and tall as the rectangle drawn. It falls from where it was drawn   |
+| Triangle | Pyramid | 3D Rotation   | Hangs where drawn, looses three spikes at once, then fires the way its tip points   |
+| Circle   | Sphere  | Reflection    | A ball as big as the circle drawn, sets off at the enemy, hits it, and is reflected |
+
+- **Fusion.** The moment the shape is closed it fuses into the solid: the drawn path flows into its
+  middle as sparks, the clean shape the game recognized (an even triangle with its tip where yours
+  pointed, a rectangle, a circle) flashes white and shrinks into the solid, and its name and
+  technique appear on the ground. Every solid attacks at once: the pyramid looses a fan of three
+  spikes, the sphere sets off at the enemy, and the cube sends a shock wave along the ground when it
+  lands (and hits hard if it lands on the enemy).
+- **Mana.** Ink is the mana for drawing: 240 points, refilling 36 a second, and a stroke costs half
+  of what it did before, so there is room to try shapes. A normal drawing costs 55 (cube), 70
+  (pyramid) or 45 (sphere), more for a big one and less for a small one. The ink spent on the
+  strokes themselves is given back when the shape is recognized.
+- **Control.** Where the shape is drawn is where the solid appears. A cube drawn in front of the
+  shrine is a wall (a tall, thin rectangle is a pillar); drawn above the enemy it falls on it and hits
+  once with its weight. A pyramid aims where its tip was drawn, with a little help when the tip is
+  within about 16 degrees of the enemy. A bigger drawing makes a stronger solid and costs more ink.
+- **Recognition.** When the finger lifts, the path of the stroke is smoothed, resampled to equal
+  steps, and checked for corners by the turning angle. No corner is a circle, three a triangle, four
+  a square; anything else (a line, a zigzag, a star) stays plain paint. A triangle's tip is its
+  sharpest corner, or the corner where the stroke started when it is nearly even. A shape must be
+  closed and at least 10 by 7 cells.
+- **Pixel changes.** The strokes that drew the shape are taken back out of the grid and their ink is
+  refunded, then the solid costs ink by its size. The
+  sphere stamps a filled disc of its element into the grid where it hits (a scanline fill with the
+  circle equation). A broken cube falls into a pile of stone cells as wide as the cube was.
+- **Element.** The hero's element decides the color and what the solid does to the enemy: spikes,
+  sphere hits and a dropped cube apply Pyro, Hydro, Electro or Geo, so every solid can start a
+  reaction. A Geo cube is sturdier. At most two of a kind and four in all stand at once.
+- **Drawing the solids.** The cube uses an oblique projection (front face square, depth carried up
+  and to the right) that fills the box that was drawn. The pyramid is a real 3D rotation with
+  perspective, back faces skipped, each face lit by the angle of its normal, then turned in the
+  picture plane by a 2D rotation so its tip points along the aim. The sphere is a disc whose pixels
+  are lit by a surface normal.
+
+## Drawing shapes: window, clipping, and transformations
+
+Three more drawings are made from open strokes. They use the two classic tools of 2D graphics, and
+the math lives in one pure file, `src/game/transform.ts`:
+
+| Draw                  | Result    | Technique       | What it does                                                                       |
+| --------------------- | --------- | --------------- | ---------------------------------------------------------------------------------- |
+| Line across the enemy | Slash     | Window Clipping | Only the part of the line inside the enemy's window cuts. Through the middle: crit |
+| Line anywhere else    | Mirror    | Reflect Matrix  | Every shot that touches it flies back at the enemy as the hero's own               |
+| V                     | Boomerang | Spin and Move   | Spins out the way its point faces, hits the enemy, and returns for a second hit    |
+
+- **Window and clipping (Slash).** The enemy's body, with two cells of room, is the clipping window.
+  Each end of the stroke gets a 4 bit **Cohen-Sutherland** code (left, right, top, bottom). If both
+  codes are zero the line is inside; if they share a bit it is wholly outside; otherwise an end that
+  is outside is moved onto the window edge it crosses and the test repeats. What is left is the
+  cut: its length sets the damage, and a cut within 3 cells of the enemy's center is a critical hit.
+  On screen the whole stroke stays faint, the four corners of the window flash, and only the clipped
+  part is bright with a marker at each clipped end.
+- **Reflection (Mirror).** The reflection across the drawn line is one 2x3 matrix built the
+  textbook way: translate the line to the origin, rotate it onto the x axis, scale y by -1, rotate
+  back, translate back (`reflectionAcross`). The same matrix moves the shot's position and, without
+  the translation, its velocity, so the shot leaves at the angle it arrived. A vertical mirror turns
+  a shot back the way it came, a tilted one sends it up or down. A shot leaving nearly toward the
+  enemy is nudged to fly right at it. A mirror lasts seven seconds and a long one is cut to 70 cells.
+- **Translation and rotation (Boomerang).** The V's point sets the direction (a V pointing nearly at
+  the enemy turns to fly at it). Its distance from where it started is a parabola in time, zero at
+  both ends and farthest in the middle, so it flies out and comes back to the same spot. It is drawn
+  by a rotation matrix (the spin, plus the facing) followed by a translation to where it is, and the
+  same matrix at earlier moments leaves the faint copies behind it.
+- **Recognition.** A stroke that does not close is a line when no point strays more than 8% of its
+  length (plus one cell) from the straight line between its ends and it is at least 16 cells long.
+  It is a V when it turns sharply exactly once, each arm is at least 7 cells, and the angle between
+  the arms is 25 to 115 degrees. A straight stroke is therefore no longer plain paint: it is a slash
+  or a mirror.
+- **Ink.** A slash costs 28, a mirror 40, a boomerang 50, more for a longer drawing. If there is not
+  enough ink the stroke simply stays as paint.
+
+## The cursor builds the field
+
+Painting on the enemy does nothing. The brush is for the field: stone walls, and fire, water and
+electro that react with each other. A reaction between painted cells close to the enemy hurts it
+(steam burst, chain shock, overblast), and the hero's weapon, skills, and the solids do the rest.
+
+## Heroes guide
+
+The start and pause screens have a **Heroes** button that opens a guide: one card for every hero
+(element, role, weapon and finisher, skill, burst, brush) and a list of the shapes that can be
+drawn. When a hero is swapped in, their name, element and weapon float over their head.
 
 ## Movement
 

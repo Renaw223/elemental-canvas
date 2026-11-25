@@ -55,13 +55,14 @@ describe("Battle setup", () => {
 });
 
 describe("Damage", () => {
-  it("uses up painted cells that touch the enemy and hurts it", () => {
-    const battle = newBattle();
-    fillEnemy(battle, Element.Fire, 10);
-    battle.update([]);
-    expect(battle.enemy.hp).toBeCloseTo(battle.enemy.maxHp - 10 * CONFIG.battle.hitDamage.fire);
-    expect(battle.grid.count(Element.Fire)).toBe(0);
-    expect(battle.enemy.aura).toBe("fire");
+  it("painting on the enemy does nothing: no damage and no aura", () => {
+    for (const id of [Element.Fire, Element.Water, Element.Electro]) {
+      const battle = newBattle();
+      fillEnemy(battle, id, 40);
+      for (let i = 0; i < 30; i++) battle.update([]);
+      expect(battle.enemy.hp).toBe(battle.enemy.maxHp);
+      expect(battle.enemy.aura).toBeNull();
+    }
   });
 
   it("ignores stone and steam", () => {
@@ -71,20 +72,17 @@ describe("Damage", () => {
     expect(battle.enemy.hp).toBe(battle.enemy.maxHp);
   });
 
-  it("rewards switching elements with a reaction", () => {
+  it("rewards switching elements with a reaction when the elements come from real hits", () => {
     const plain = newBattle();
-    fillEnemy(plain, Element.Fire, 5);
-    plain.update([]);
+    plain.strikeEnemy("fire", 10);
     const plainDamage = plain.enemy.maxHp - plain.enemy.hp;
 
     const reacted = newBattle();
-    fillEnemy(reacted, Element.Water, 1);
-    reacted.update([]);
+    reacted.strikeEnemy("water", 1);
     expect(reacted.enemy.aura).toBe("water");
     const before = reacted.enemy.hp;
     reacted.drainEvents();
-    fillEnemy(reacted, Element.Fire, 5);
-    reacted.update([]);
+    reacted.strikeEnemy("fire", 10);
     const reactedDamage = before - reacted.enemy.hp;
 
     expect(reactedDamage).toBeGreaterThan(plainDamage);
@@ -105,8 +103,7 @@ describe("Damage", () => {
 
   it("forgets the aura after a while", () => {
     const battle = newBattle();
-    fillEnemy(battle, Element.Water, 1);
-    battle.update([]);
+    battle.strikeEnemy("water", 1);
     expect(battle.enemy.aura).toBe("water");
     for (let i = 0; i < CONFIG.battle.auraSec * CONFIG.loop.simHz + 2; i++) battle.update([]);
     expect(battle.enemy.aura).toBeNull();

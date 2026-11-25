@@ -63,20 +63,34 @@ const LOOKS: Record<CharacterId, Look> = {
 
 const cache = new Map<string, HTMLCanvasElement>();
 
+/**
+ * How the hero carries itself: standing, braced while an attack is coming (feet apart, a little
+ * lower), cheering with both arms up after a wave is cleared, or kneeling when the shrine falls.
+ */
+export type HeroPose = "idle" | "guard" | "cheer" | "kneel";
+
 /** A party member. `cast` raises an arm with a spark; `bob` is the idle breathing frame. */
 export function heroSprite(
   id: CharacterId,
   cast: boolean,
   bob: 0 | 1,
   walk: 0 | 1 | 2 = 0,
+  pose: HeroPose = "idle",
 ): HTMLCanvasElement {
-  const key = `${id}:${cast}:${bob}:${walk}`;
+  const key = `${id}:${cast}:${bob}:${walk}:${pose}`;
   const cached = cache.get(key);
   if (cached) return cached;
 
   const l = LOOKS[id];
-  const b = bob;
-  const draw: Draw = (r) => {
+  const guard = pose === "guard";
+  const cheer = pose === "cheer";
+  const kneel = pose === "kneel";
+  // Braced, the body sits one cell lower; kneeling, four cells lower (drawn through `r`).
+  const b = guard ? 1 : bob;
+  const down = kneel ? 4 : 0;
+  const draw: Draw = (raw) => {
+    const r = (c: string, x: number, y: number, w: number, h: number): void =>
+      raw(c, x, y + down, w, h);
     // Hair behind the body
     switch (id) {
       case "pyro":
@@ -102,14 +116,22 @@ export function heroSprite(
     // While walking, one leg lifts at a time.
     const up1 = walk === 1 ? 1 : 0;
     const up2 = walk === 2 ? 1 : 0;
-    r(l.outfitDark, 4, 19, 2, 3 - up1);
-    r(l.outfitDark, 8, 19, 2, 3 - up2);
-    r(l.trim, 4, 21 - up1, 2, 1);
-    r(l.trim, 8, 21 - up2, 2, 1);
+    if (kneel) {
+      // Folded legs on the ground (drawn without the downward shift)
+      raw(l.outfitDark, 3, 19, 8, 2);
+      raw(l.trim, 3, 21, 8, 1);
+    } else {
+      // Braced, the feet are set wide apart.
+      const [lx, rx] = guard ? [3, 9] : [4, 8];
+      r(l.outfitDark, lx, 19, 2, 3 - up1);
+      r(l.outfitDark, rx, 19, 2, 3 - up2);
+      r(l.trim, lx, 21 - up1, 2, 1);
+      r(l.trim, rx, 21 - up2, 2, 1);
 
-    // Skirt
-    r(l.outfit, 3, 16, 8, 3);
-    r(l.accent, 3, 18, 8, 1);
+      // Skirt
+      r(l.outfit, 3, 16, 8, 3);
+      r(l.accent, 3, 18, 8, 1);
+    }
 
     // Torso, belt, and gem
     r(l.outfit, 3, 10 + b, 8, 6);
@@ -117,9 +139,17 @@ export function heroSprite(
     r(l.accent, 6, 11 + b, 2, 2);
 
     // Arms
-    r(l.outfitDark, 2, 10 + b, 1, 5);
-    r(SKIN, 2, 15 + b, 1, 1);
-    if (cast) {
+    if (cheer) {
+      // Both arms thrown up in joy, with a little sparkle above one hand.
+      r(l.outfitDark, 2, 5 + b, 1, 6);
+      r(SKIN, 2, 4 + b, 1, 1);
+      r(l.accent, 1, 1 + b, 1, 2);
+      r(l.accent, 0, 2 + b, 3, 1);
+    } else {
+      r(l.outfitDark, 2, 10 + b, 1, 5);
+      r(SKIN, 2, 15 + b, 1, 1);
+    }
+    if (cast || cheer) {
       r(l.outfitDark, 11, 5 + b, 1, 6);
       r(SKIN, 11, 4 + b, 1, 1);
       r(l.accent, 11, 1 + b, 3, 3); // spark in the raised hand

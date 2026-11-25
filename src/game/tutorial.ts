@@ -1,6 +1,6 @@
 import { Element, type ElementId } from "../core/elements";
 
-export type TutorialStep = "move" | "wall" | "react" | "skill" | "burst" | "done";
+export type TutorialStep = "move" | "wall" | "shape" | "react" | "skill" | "burst" | "done";
 
 /** What the player should do next, and which control to highlight. */
 export interface Hint {
@@ -8,7 +8,7 @@ export interface Hint {
   highlight: "geo" | "skill" | "burst" | null;
 }
 
-const ORDER: TutorialStep[] = ["move", "wall", "react", "skill", "burst", "done"];
+const ORDER: TutorialStep[] = ["move", "wall", "shape", "react", "skill", "burst", "done"];
 const WALL_CELLS = 40;
 
 /**
@@ -34,6 +34,8 @@ export class Tutorial {
         return { step: "move", highlight: null };
       case "wall":
         return { step: "wall", highlight: "geo" };
+      case "shape":
+        return { step: "shape", highlight: null };
       case "react":
         return { step: "react", highlight: null };
       case "skill":
@@ -54,6 +56,11 @@ export class Tutorial {
     if (this.step !== "wall" || element !== Element.Stone) return false;
     this.wallCells += placed;
     return this.wallCells >= WALL_CELLS ? this.advance("wall") : false;
+  }
+
+  /** A drawn shape became a solid. */
+  onShape(): boolean {
+    return this.advance("shape");
   }
 
   onReaction(): boolean {

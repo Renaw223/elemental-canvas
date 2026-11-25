@@ -14,6 +14,7 @@ function arena(kind: EnemyKind = "herald", attacks: AttackKind[] = ["bolt"]): Ba
   const level: LevelDef = { ...DEFAULT_LEVEL, attacks, roster: [kind], maxVolley: 1 };
   const battle = new Battle(new Grid(CONFIG.grid.width, CONFIG.grid.height), 5, level);
   battle.start();
+  battle.skipEntrance();
   battle.enemy.attackSteps = 1_000_000;
   return battle;
 }
@@ -29,7 +30,9 @@ function run(battle: Battle, steps: number): BattleEvent[] {
 
 /** Puts the hero right in front of the enemy, where a sword or hammer can reach. */
 function walkUpToEnemy(battle: Battle): void {
-  battle.hero.x = battle.enemy.rect.x - 22;
+  // A herald backs away from a hero that comes close, so stand where it will end up.
+  const e = battle.enemy;
+  battle.hero.x = (e.kind === "herald" ? e.anchorX : e.rect.x) - 22;
 }
 
 describe("Weapons", () => {

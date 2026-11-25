@@ -7,9 +7,11 @@ export const HERO_WIDTH = 13;
 export const HERO_HEIGHT = 22;
 
 const SPEED = 0.6; // cells per step on the ground
-const JUMP_SPEED = 1.15;
+// A full jump reaches about 20 cells: nearly the height of the hero itself, enough to clear a
+// rolling wheel with room to spare and to reach a flying enemy with a sword.
+const JUMP_SPEED = 1.85;
 const HOP_SPEED = 0.62; // the small hop when a party member is swapped in
-const GRAVITY = 0.075;
+const GRAVITY = 0.085;
 const STAGGER_STEPS = 45;
 const KNOCKBACK = 7;
 

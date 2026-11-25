@@ -1,13 +1,49 @@
 import { CONFIG } from "../config";
-import { Element, type ElementId } from "../core/elements";
+import { ELEMENTS, Element, type ElementId } from "../core/elements";
 import type { Grid } from "../core/grid";
 import { Rng } from "../core/rng";
 import type { ReactionEvent, ReactionKind } from "../core/simulation";
 import { ATTACKS, chooseAttack, type AttackKind } from "./attacks";
 import { ENEMIES, attackPool, type EnemyKind } from "./enemies";
+import type { ShapeKind } from "./gesture";
+import {
+  applyPoint,
+  applyVector,
+  clipSegment,
+  distanceToSegment,
+  reflectionAcross,
+  segmentsCross,
+  type Vec,
+} from "./transform";
 import { HERO_HEIGHT, HERO_WIDTH, Hero } from "./hero";
 import { DEFAULT_LEVEL, type LevelDef } from "./levels";
 import { resolveReaction, type Aura, type ReactionName, type Resolved } from "./reactions";
+import {
+  BOOMERANG_HIT_GAP,
+  BOOMERANG_REACH,
+  CONJURE_COOLDOWN,
+  MAX_SOLIDS,
+  MIRROR_MAX_LENGTH,
+  SLASH_CRIT_REACH,
+  boomerangDamage,
+  boomerangDistance,
+  mirrorDamage,
+  slashDamage,
+  PYRAMID_EVERY,
+  SHAPE_TO_SOLID,
+  SOLID_LIFE,
+  AIM_ASSIST,
+  CUBE_GRAVITY,
+  SPIKE_SPEED,
+  cubeHp,
+  dropDamage,
+  solidDims,
+  spikeDamage,
+  sphereDamage,
+  type Solid,
+  type SolidElement,
+  type SolidKind,
+} from "./solids";
 import { COMBO_RESET_STEPS, WEAPONS, type Weapon } from "./weapons";
 
 export type Phase = "ready" | "fighting" | "intermission" | "won" | "lost";
@@ -38,6 +74,8 @@ export interface Enemy {
   blinkIn: number;
   /** Brute: steps until its next stomp can hurt the hero. */
   stompCool: number;
+  /** Steps left of its entrance. It is drawn arriving and holds its fire until it ends. */
+  enter: number;
   /** Electro-Charged: steps of shocks left. */
   charged: number;
   /** Steps until a reaction's side effect can happen again. */
@@ -86,7 +124,7 @@ export interface Projectile {
 /** Something the hero's weapon sends flying: an arrow, an orb, a flame crescent, or a quake. */
 export interface HeroShot {
   /** Arrow and orb from bows and orbs; crescent and quake from melee finishers. */
-  style: "arrow" | "orb" | "crescent" | "quake";
+  style: "arrow" | "orb" | "crescent" | "quake" | "spike";
   x: number;
   y: number;
   vx: number;
@@ -117,12 +155,21 @@ export type BattleEvent =
   | { kind: "reaction"; name: ReactionName; x: number; y: number }
   | { kind: "heroHurt"; x: number; y: number }
   | { kind: "enemyBlink"; x: number; y: number; appear: boolean }
+  | { kind: "solidMade"; solid: SolidKind; element: SolidElement; x: number; y: number }
+  | { kind: "solidHit"; solid: SolidKind; x: number; y: number }
+  | { kind: "solidBroke"; solid: SolidKind; x: number; y: number }
   | { kind: "won" }
   | { kind: "lost" };
 
 const STEPS_PER_SECOND = CONFIG.loop.simHz;
 /** How long a sweeping beam lasts, in steps. */
 export const BEAM_STEPS = 50;
+/** How long an enemy takes to arrive at the start of a wave, in steps. */
+export const ENTER_STEPS = 70;
+/** How long a defeated enemy takes to fall apart before the next wave, in steps. */
+export const FALL_STEPS = 64;
+/** How many cells the herald backs away when the hero closes in. */
+const HERALD_RETREAT = 6;
 
 /**
  * The start and end angle of a beam sweep from the muzzle: from above the shrine down to the
@@ -149,21 +196,6 @@ const GRID_REACTION_NAMES: Record<ReactionKind, ReactionName> = {
   overblast: "Overloaded",
 };
 
-/** Maps a grid cell to the element it applies to the enemy, or null if it does nothing. */
-function auraOf(id: number): Aura | null {
-  switch (id) {
-    case Element.Fire:
-      return "fire";
-    case Element.Water:
-      return "water";
-    case Element.Electro:
-    case Element.Charged:
-      return "electro";
-    default:
-      return null;
-  }
-}
-
 /**
  * The rules of one fight: an enemy with an aura, its projectiles, the shrine, and the waves.
  * It reads the grid but never draws. Call update() once per simulation step.
@@ -181,6 +213,9 @@ export class Battle {
   /** The weapon of the active party member (set by Abilities when the party changes). */
   weapon: Weapon = WEAPONS.pyro;
   readonly shots: HeroShot[] = [];
+  /** The solids the player drew (cubes, pyramids, spheres). */
+  readonly solids: Solid[] = [];
+  private solidCool = 0;
   /** Steps left of a melee swing and its length, for drawing. */
   swingLeft = 0;
   swingLen = 1;
@@ -198,6 +233,8 @@ export class Battle {
   shrineFlash = 0;
   /** Steps left of the boss's lunge after it fires (for drawing). */
   enemyRecoil = 0;
+  /** Steps since the enemy was defeated, while it falls apart (for drawing). */
+  fallen = 0;
   private events: BattleEvent[] = [];
   private intermissionSteps = 0;
   private readonly rng: Rng;
@@ -249,6 +286,8 @@ export class Battle {
     this.baseHp = CONFIG.base.hp;
     this.projectiles.length = 0;
     this.shots.length = 0;
+    this.solids.length = 0;
+    this.solidCool = 0;
     this.swingLeft = 0;
     this.swingHitAt = -1;
     this.comboStep = 0;
@@ -311,6 +350,7 @@ export class Battle {
       const b = this.heroBounds;
       this.hero.update(b.min, b.max);
     }
+    if (this.phase === "intermission" || this.phase === "won") this.fallen++;
     if (this.phase === "intermission") {
       this.shots.length = 0;
       if (--this.intermissionSteps <= 0) this.nextWave();
@@ -319,7 +359,6 @@ export class Battle {
     if (this.phase !== "fighting") return;
 
     this.moveEnemy();
-    this.applyContactDamage();
     for (const r of reactions) this.applyGridReaction(r);
     if (this.enemy.hp <= 0) {
       this.enemyDefeated();
@@ -329,9 +368,10 @@ export class Battle {
     if (this.enemy.aura && --this.enemy.auraSteps <= 0) this.enemy.aura = null;
     this.tickCharged();
     this.heroAttack();
+    this.moveSolids();
     this.moveShots();
-    if (this.enemy.vanish > 0) {
-      // A phantom that is gone holds its fire until it is back.
+    if (this.enemy.vanish > 0 || this.enemy.enter > 0) {
+      // A phantom that is gone, or an enemy still arriving, holds its fire.
     } else if (--this.enemy.attackSteps <= 0) {
       this.fire();
       this.enemy.attackSteps = this.enemy.attackInterval;
@@ -375,17 +415,21 @@ export class Battle {
     // The wisp flies a wide loop, so its center sits further from the edge.
     const x = this.grid.width - e.rightMargin - def.w - (def.move === "fly" ? 8 : 0);
     const y = def.move === "fly" ? this.groundY - def.h - 24 : this.groundY - def.h;
+    this.fallen = 0;
+    // The herald waits a few cells closer than its limit and backs away when the hero comes near.
+    const startX = def.move === "hover" ? x - HERALD_RETREAT : x;
     this.enemy = {
       kind,
       pool: attackPool(def, lv.attacks),
-      rect: { x, y, w: def.w, h: def.h },
+      rect: { x: startX, y, w: def.w, h: def.h },
       anchorX: x,
       anchorY: y,
       clock: 0,
-      px: x,
+      px: startX,
       vanish: 0,
       blinkIn: 240,
       stompCool: 0,
+      enter: ENTER_STEPS,
       charged: 0,
       reactCool: 0,
       hp: maxHp,
@@ -406,7 +450,27 @@ export class Battle {
     const r = e.rect;
     e.clock++;
     if (e.stompCool > 0) e.stompCool--;
+    if (e.enter > 0) {
+      // A phantom appears in a ring of light as it arrives.
+      if (e.enter === ENTER_STEPS && e.kind === "phantom") {
+        this.events.push({
+          kind: "enemyBlink",
+          x: r.x + r.w / 2,
+          y: r.y + r.h / 2,
+          appear: true,
+        });
+      }
+      e.enter--;
+    }
     switch (ENEMIES[e.kind].move) {
+      case "hover": {
+        // Keeps its distance: it backs away when the hero gets close, and returns when it leaves.
+        const gap = r.x - (this.hero.x + HERO_WIDTH);
+        const target = gap < 26 ? e.anchorX : e.anchorX - HERALD_RETREAT;
+        e.px += (target - e.px) * 0.05;
+        r.x = Math.round(e.px);
+        break;
+      }
       case "fly":
         r.x = Math.round(e.anchorX + Math.sin(e.clock * 0.021) * 18);
         r.y = Math.round(e.anchorY + Math.sin(e.clock * 0.043) * 9);
@@ -463,6 +527,16 @@ export class Battle {
     }
   }
 
+  /** Ends the entrance at once and puts the enemy in its fighting spot (for tests and the bots). */
+  skipEntrance(): void {
+    const e = this.enemy;
+    e.enter = 0;
+    if (ENEMIES[e.kind].move === "hover") {
+      e.px = e.anchorX;
+      e.rect.x = e.anchorX;
+    }
+  }
+
   /** True while the enemy can be hit (a phantom between blinks cannot). */
   get targetable(): boolean {
     return this.enemy.vanish === 0;
@@ -494,9 +568,12 @@ export class Battle {
   }
 
   private enemyDefeated(): void {
+    this.fallen = 0;
+    this.hero.hop(); // a little jump of joy
     this.events.push({ kind: "enemyDefeated", wave: this.wave });
     this.projectiles.length = 0;
     this.shots.length = 0;
+    this.solids.length = 0;
     if (this.wave >= this.levelDef.waves) {
       this.phase = "won";
       this.events.push({ kind: "won" });
@@ -506,32 +583,11 @@ export class Battle {
     }
   }
 
-  /** Every painted cell touching the enemy is used up and hurts it. */
-  private applyContactDamage(): void {
-    if (!this.targetable) return;
-    const { rect } = this.enemy;
-    let total = 0;
-    let reaction: ReactionName | null = null;
-    let lastAura: Aura | null = null;
-
-    for (let y = rect.y - 1; y <= rect.y + rect.h; y++) {
-      for (let x = rect.x - 1; x <= rect.x + rect.w; x++) {
-        if (!this.grid.inBounds(x, y)) continue;
-        const aura = auraOf(this.grid.get(x, y));
-        if (!aura) continue;
-        this.grid.set(x, y, Element.Empty);
-        const r = this.applyAura(aura);
-        total += CONFIG.battle.hitDamage[aura] * r.multiplier;
-        if (r.reaction) reaction = r.reaction;
-        lastAura = aura;
-      }
-    }
-
-    if (total > 0) this.damageEnemy(total, lastAura, reaction ?? undefined);
-    if (reaction) this.afterReaction(reaction);
-  }
-
-  /** A reaction on the field close to the enemy hurts it, and has the same side effect. */
+  /**
+   * Painting on the enemy does nothing: damage comes from the weapon, skills, bursts, the solids
+   * the player draws, and reactions between painted cells that happen close to the enemy. This one
+   * hurts it, and has the same side effect as the reaction on the enemy itself.
+   */
   private applyGridReaction(r: ReactionEvent): void {
     if (!this.targetable) return;
     const { rect } = this.enemy;
@@ -814,7 +870,9 @@ export class Battle {
   private moveProjectiles(): void {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i]!;
-      const gone = this.step(p);
+      let gone = this.step(p);
+      if (!gone && p.kind !== "beam" && p.kind !== "wheel" && this.mirrorReflects(p)) gone = true;
+      if (!gone && p.kind !== "beam" && this.cubeBlocks(p)) gone = true;
       if (!p.hitHero && p.kind !== "beam" && this.touchesHero(p)) {
         p.hitHero = true;
         this.hurtHero();
@@ -1168,10 +1226,429 @@ export class Battle {
           : s.y >= r.y - pad && s.y <= r.y + r.h + pad);
       if (hit) this.strikeEnemy(s.element, s.damage);
       const life = s.style === "quake" ? 70 : 160;
-      if (hit || s.age > life || s.x > this.grid.width + 4 || s.y < -6 || s.y > this.groundY) {
+      if (
+        hit ||
+        s.age > life ||
+        s.x > this.grid.width + 4 ||
+        s.x < -6 ||
+        s.y < -6 ||
+        s.y > this.groundY
+      ) {
         this.shots.splice(i, 1);
       }
     }
+  }
+
+  // Solids -------------------------------------------------------------------------------------
+
+  /**
+   * Turns a drawn shape into a solid of the given element. (cx, cy) is where it was drawn and
+   * (w, h) how big, so the solid appears there at that size. `tip` is the way a triangle points.
+   * Returns null while a fight is not on, or when the last drawing was too recent.
+   */
+  conjure(
+    shape: ShapeKind,
+    element: SolidElement,
+    cx: number,
+    cy: number,
+    w: number,
+    h: number,
+    tip = 0,
+    ends?: readonly [Vec, Vec],
+  ): Solid | null {
+    if (this.phase !== "fighting" || this.solidCool > 0) return null;
+    let kind = SHAPE_TO_SOLID[shape];
+    const e = this.enemy.rect;
+
+    // A drawn line is the two ends of the stroke. It is a slash when it cuts the enemy's window,
+    // and a mirror when it does not.
+    let line: Solid["line"];
+    if (kind === "mirror") {
+      let a: Vec;
+      let b: Vec;
+      if (ends) {
+        a = { x: ends[0].x, y: ends[0].y };
+        b = { x: ends[1].x, y: ends[1].y };
+      } else {
+        const half = Math.hypot(w, h) / 2;
+        a = { x: cx - Math.cos(tip) * half, y: cy - Math.sin(tip) * half };
+        b = { x: cx + Math.cos(tip) * half, y: cy + Math.sin(tip) * half };
+      }
+      const cut = this.clipToEnemy(a, b);
+      if (cut) {
+        kind = "slash";
+        const middle = { x: e.x + e.w / 2, y: e.y + e.h / 2 };
+        const crit = distanceToSegment(middle, cut.a, cut.b) <= SLASH_CRIT_REACH;
+        line = { a, b, cut, crit };
+      } else {
+        // A mirror stays in the field, and is not longer than the field can hold.
+        const length = Math.hypot(b.x - a.x, b.y - a.y);
+        if (length > MIRROR_MAX_LENGTH) {
+          const k = MIRROR_MAX_LENGTH / length;
+          b = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+        }
+        const left = this.shrine.x + this.shrine.w + 1;
+        for (const p of [a, b]) {
+          p.x = Math.min(this.grid.width - 1, Math.max(left, p.x));
+          p.y = Math.min(this.groundY - 1, Math.max(1, p.y));
+        }
+        line = { a, b };
+      }
+    }
+
+    const { hw, hh } = solidDims(kind, w, h);
+    // It stays in the field: right of the shrine, left of the edge, between the sky and the ground.
+    let x = Math.min(this.grid.width - hw - 1, Math.max(this.shrine.x + this.shrine.w + hw, cx));
+    let y = Math.min(this.groundY - hh, Math.max(hh + 1, cy));
+    if (line) {
+      x = (line.a.x + line.b.x) / 2;
+      y = (line.a.y + line.b.y) / 2;
+    }
+    let aim = kind === "pyramid" || kind === "boomerang" ? tip : 0;
+    let reach: number | undefined;
+    if (kind === "boomerang") {
+      // A boomerang pointed nearly at the enemy turns to fly right at it, and reaches just past it.
+      const toEnemy = Math.atan2(e.y + e.h / 2 - y, e.x + e.w / 2 - x);
+      let diff = toEnemy - aim;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) <= AIM_ASSIST + 0.12) {
+        aim = toEnemy;
+        const away = Math.hypot(e.x + e.w / 2 - x, e.y + e.h / 2 - y);
+        reach = Math.min(BOOMERANG_REACH.max, Math.max(BOOMERANG_REACH.min, away + 8));
+      } else {
+        reach = BOOMERANG_REACH.unaimed;
+      }
+    }
+    const solid: Solid = {
+      kind,
+      element,
+      x,
+      y,
+      hw,
+      hh,
+      size: Math.max(hw, hh),
+      aim,
+      hp: cubeHp(element, hw, hh),
+      life: SOLID_LIFE[kind],
+      clock: 0,
+      // A sphere sets off toward the enemy, faster when it is smaller.
+      vx: kind === "sphere" ? (e.x + e.w / 2 >= x ? 1 : -1) * (1.15 - hw * 0.03) : 0,
+      vy: 0,
+      settled: false,
+      hitCool: 0,
+      hits: 0,
+      ox: x,
+      oy: y,
+      ...(line ? { line } : {}),
+      ...(reach !== undefined ? { reach } : {}),
+    };
+    // Two of a kind at most, and four in all: the oldest gives way. A slash is over in a blink
+    // and takes no room.
+    if (kind !== "slash") {
+      const same = this.solids.filter((o) => o.kind === kind);
+      if (same.length >= 2) this.removeSolid(same[0]!);
+      const staying = this.solids.filter((o) => o.kind !== "slash");
+      if (staying.length >= MAX_SOLIDS) this.removeSolid(staying[0]!);
+    }
+    this.solids.push(solid);
+    this.solidCool = CONJURE_COOLDOWN;
+    this.events.push({ kind: "solidMade", solid: kind, element, x: solid.x, y: solid.y });
+    // The drawing is an attack from the first moment: a pyramid looses a fan of spikes as it forms,
+    // and a slash cuts at once.
+    if (kind === "pyramid") for (const turn of [-0.2, 0, 0.2]) this.fireSpike(solid, turn);
+    if (kind === "slash" && line?.cut) {
+      const { a, b } = line.cut;
+      const damage = slashDamage(Math.hypot(b.x - a.x, b.y - a.y), line.crit === true);
+      this.strikeEnemy(element, damage);
+      this.events.push({
+        kind: "solidHit",
+        solid: "slash",
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+      });
+    }
+    return solid;
+  }
+
+  /** The window around the enemy that a slash is clipped to, a little roomier than its body. */
+  clipToEnemy(a: Vec, b: Vec): { a: Vec; b: Vec } | null {
+    if (!this.targetable) return null;
+    const e = this.enemy.rect;
+    const cut = clipSegment(a, b, {
+      left: e.x - 2,
+      top: e.y - 2,
+      right: e.x + e.w + 2,
+      bottom: e.y + e.h + 2,
+    });
+    if (!cut) return null;
+    return Math.hypot(cut.b.x - cut.a.x, cut.b.y - cut.a.y) >= 3 ? cut : null;
+  }
+
+  private removeSolid(solid: Solid): void {
+    const i = this.solids.indexOf(solid);
+    if (i >= 0) this.solids.splice(i, 1);
+  }
+
+  /** Cells of the grid that a solid's element leaves behind when it lands a hit. */
+  private cellOf(element: SolidElement): ElementId {
+    switch (element) {
+      case "fire":
+        return Element.Fire;
+      case "water":
+        return Element.Water;
+      case "electro":
+        return Element.Electro;
+      default:
+        return Element.Stone;
+    }
+  }
+
+  /**
+   * Writes a filled disc of the element into the grid, one row at a time (a scanline fill with
+   * the circle equation). Only empty cells change, so it never erases a wall.
+   */
+  private stampDisc(cx: number, cy: number, r: number, element: SolidElement): void {
+    const id = this.cellOf(element);
+    const life = ELEMENTS[id].lifetime;
+    for (let dy = -r; dy <= r; dy++) {
+      const half = Math.floor(Math.sqrt(r * r - dy * dy));
+      for (let dx = -half; dx <= half; dx++) {
+        const x = Math.round(cx) + dx;
+        const y = Math.round(cy) + dy;
+        if (!this.grid.inBounds(x, y) || y >= this.groundY) continue;
+        if (this.grid.get(x, y) === Element.Empty) this.grid.set(x, y, id, life);
+      }
+    }
+  }
+
+  /** A broken cube falls into a pile of rubble as wide and as high as the cube was. */
+  private stampRubble(cx: number, hw: number, hh: number): void {
+    const rows = Math.max(3, Math.round(hh * 0.8));
+    for (let row = 0; row < rows; row++) {
+      const half = Math.max(1, hw - Math.floor((row * hw) / (rows + 2)));
+      const y = this.groundY - 1 - row;
+      for (let x = Math.round(cx) - half; x < Math.round(cx) + half; x++) {
+        if (this.grid.inBounds(x, y) && this.grid.get(x, y) === Element.Empty) {
+          this.grid.set(x, y, Element.Stone);
+        }
+      }
+    }
+  }
+
+  private moveSolids(): void {
+    if (this.solidCool > 0) this.solidCool--;
+    for (let i = this.solids.length - 1; i >= 0; i--) {
+      const s = this.solids[i]!;
+      s.clock++;
+      if (--s.life <= 0) {
+        if (s.kind !== "slash")
+          this.events.push({ kind: "solidBroke", solid: s.kind, x: s.x, y: s.y });
+        this.solids.splice(i, 1);
+        continue;
+      }
+      if (s.kind === "cube") this.moveCube(s);
+      else if (s.kind === "pyramid") this.movePyramid(s);
+      else if (s.kind === "sphere") this.moveSphere(s, i);
+      else if (s.kind === "boomerang") this.moveBoomerang(s);
+    }
+  }
+
+  /** Is the enemy overlapping this box (half sizes hw and hh around x, y)? */
+  private overlapsEnemy(x: number, y: number, hw: number, hh: number): boolean {
+    const e = this.enemy.rect;
+    return (
+      this.targetable &&
+      Math.abs(x - (e.x + e.w / 2)) <= hw + e.w / 2 &&
+      Math.abs(y - (e.y + e.h / 2)) <= hh + e.h / 2
+    );
+  }
+
+  /**
+   * A cube falls from where it was drawn and lands on the ground. If it comes down on the enemy
+   * it hits it with its weight, once. Then it stands as a wall.
+   */
+  private moveCube(s: Solid): void {
+    if (s.settled) return;
+    s.vy += CUBE_GRAVITY;
+    s.y += s.vy;
+    const landed = s.y + s.hh >= this.groundY;
+    if (landed) s.y = this.groundY - s.hh;
+    if (s.hits === 0 && this.overlapsEnemy(s.x, s.y, s.hw, s.hh)) {
+      s.hits = 1;
+      this.strikeEnemy(s.element, dropDamage(s.hw, s.hh));
+      this.events.push({ kind: "solidHit", solid: "cube", x: s.x, y: s.y + s.hh });
+    }
+    if (landed) {
+      s.settled = true;
+      s.vy = 0;
+      this.events.push({ kind: "solidHit", solid: "cube", x: s.x, y: this.groundY - 1 });
+      // The impact runs along the ground toward the enemy as a shock wave, like the maul's quake.
+      const e = this.enemy.rect;
+      this.shots.push({
+        style: "quake",
+        x: s.x,
+        y: this.groundY - 2,
+        vx: e.x + e.w / 2 >= s.x ? 1.5 : -1.5,
+        vy: 0,
+        damage: Math.round(dropDamage(s.hw, s.hh) * 0.6),
+        element: s.element,
+        age: 0,
+      });
+    }
+  }
+
+  /**
+   * A pyramid hangs where it was drawn and fires a spike at a steady beat in the direction its tip
+   * points. If the tip points nearly at the enemy it turns the last bit to aim right at it, so a
+   * rough drawing still hits.
+   */
+  private movePyramid(s: Solid): void {
+    if (s.clock % PYRAMID_EVERY === 20) this.fireSpike(s, 0);
+  }
+
+  /** One spike from the tip of a pyramid, turned a little by `turn` radians. */
+  private fireSpike(s: Solid, turn: number): void {
+    const e = this.enemy.rect;
+    let aim = s.aim;
+    const toEnemy = Math.atan2(e.y + e.h / 2 - s.y, e.x + e.w / 2 - s.x);
+    let diff = toEnemy - aim;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) <= AIM_ASSIST) aim = toEnemy;
+    aim += turn;
+    this.shots.push({
+      style: "spike",
+      x: s.x + Math.cos(aim) * s.hw * 1.2,
+      y: s.y + Math.sin(aim) * s.hh * 1.2,
+      vx: Math.cos(aim) * SPIKE_SPEED,
+      vy: Math.sin(aim) * SPIKE_SPEED,
+      damage: spikeDamage(s.hw),
+      element: s.element,
+      age: 0,
+    });
+  }
+
+  /**
+   * The sphere falls and bounces on the ground (a reflection: the vertical speed flips). Each
+   * bounce is as high as the enemy so it can reach it. On the enemy it hits, leaves a disc of its
+   * element in the grid, and bounces back the other way, off the shrine, and so on.
+   */
+  private moveSphere(s: Solid, index: number): void {
+    const g = 0.06;
+    const r = s.hw;
+    s.vy += g;
+    s.x += s.vx;
+    s.y += s.vy;
+    if (s.hitCool > 0) s.hitCool--;
+    if (s.y + r >= this.groundY) {
+      s.y = this.groundY - r;
+      const e = this.enemy.rect;
+      const wanted = Math.min(70, Math.max(10, this.groundY - (e.y + e.h / 2)));
+      s.vy = -Math.sqrt(2 * g * wanted);
+    }
+    if (s.y - r <= 0) {
+      s.y = r;
+      s.vy = Math.abs(s.vy);
+    }
+    const left = this.shrine.x + this.shrine.w + r;
+    if (s.x <= left && s.vx < 0) s.vx = -s.vx;
+    if (s.x >= this.grid.width - r && s.vx > 0) s.vx = -s.vx;
+
+    if (this.overlapsEnemy(s.x, s.y, r, r) && s.hitCool === 0) {
+      const e = this.enemy.rect;
+      this.strikeEnemy(s.element, sphereDamage(r));
+      this.stampDisc(
+        Math.max(e.x, Math.min(e.x + e.w, s.x)),
+        s.y,
+        Math.max(2, Math.round(r / 2)),
+        s.element,
+      );
+      this.events.push({ kind: "solidHit", solid: "sphere", x: s.x, y: s.y });
+      s.vx = -Math.abs(s.vx); // reflected: it heads back the other way
+      s.hitCool = 24;
+      if (++s.hits >= 3) {
+        this.events.push({ kind: "solidBroke", solid: "sphere", x: s.x, y: s.y });
+        this.solids.splice(index, 1);
+      }
+    }
+  }
+
+  /**
+   * The boomerang follows a path out and back: its distance from where it started is a parabola in
+   * time, zero at the start, farthest halfway, zero again at the end. Each step it is moved to
+   * that spot (a translation along the way it points) while it spins (a rotation, in the drawing).
+   */
+  private moveBoomerang(s: Solid): void {
+    const away = boomerangDistance(s.reach ?? BOOMERANG_REACH.unaimed, s.clock);
+    s.x = Math.min(this.grid.width - 1, Math.max(0, s.ox + Math.cos(s.aim) * away));
+    s.y = Math.min(this.groundY - s.hh, Math.max(s.hh, s.oy + Math.sin(s.aim) * away));
+    if (s.hitCool > 0) s.hitCool--;
+    if (s.hits < 2 && s.hitCool === 0 && this.overlapsEnemy(s.x, s.y, s.hw, s.hh)) {
+      this.strikeEnemy(s.element, boomerangDamage(s.hw));
+      this.events.push({ kind: "solidHit", solid: "boomerang", x: s.x, y: s.y });
+      s.hits++;
+      s.hitCool = BOOMERANG_HIT_GAP;
+    }
+  }
+
+  /**
+   * A shot that touches a mirror is reflected across the line the player drew. The reflection is
+   * one matrix: move the line to the origin, turn it flat, flip it, turn back, move back. The
+   * same matrix carries the shot's position and (without the move) its velocity, so it leaves at
+   * the angle it came in. The shot is then the hero's own, and a shot that leaves nearly toward
+   * the enemy is nudged to fly right at it.
+   */
+  private mirrorReflects(p: Projectile): boolean {
+    for (const s of this.solids) {
+      if (s.kind !== "mirror" || !s.line) continue;
+      const { a, b } = s.line;
+      const now = { x: p.x, y: p.y };
+      const before = { x: p.x - p.vx, y: p.y - p.vy };
+      if (!segmentsCross(before, now, a, b) && distanceToSegment(now, a, b) > 1) continue;
+      const m = reflectionAcross(a, Math.atan2(b.y - a.y, b.x - a.x));
+      const at = applyPoint(m, now);
+      const v = applyVector(m, { x: p.vx, y: p.vy });
+      const speed = Math.max(1.4, Math.hypot(v.x, v.y) * 1.8);
+      let heading = Math.atan2(v.y, v.x);
+      const e = this.enemy.rect;
+      const toEnemy = Math.atan2(e.y + e.h / 2 - at.y, e.x + e.w / 2 - at.x);
+      let diff = toEnemy - heading;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) <= AIM_ASSIST) heading = toEnemy;
+      this.shots.push({
+        style: "spike",
+        x: at.x,
+        y: at.y,
+        vx: Math.cos(heading) * speed,
+        vy: Math.sin(heading) * speed,
+        damage: mirrorDamage(p.damage),
+        element: s.element,
+        age: 0,
+      });
+      this.events.push({ kind: "solidHit", solid: "mirror", x: now.x, y: now.y });
+      return true;
+    }
+    return false;
+  }
+
+  /** A cube takes the shape that touches it, and breaks into rubble when it has taken enough. */
+  private cubeBlocks(p: Projectile): boolean {
+    const reach = p.kind === "bolt" ? 1.5 : p.size;
+    for (const s of this.solids) {
+      if (s.kind !== "cube") continue;
+      if (Math.abs(p.x - s.x) > s.hw + reach || Math.abs(p.y - s.y) > s.hh + reach) continue;
+      s.hp -= p.damage;
+      this.events.push({ kind: "solidHit", solid: "cube", x: p.x, y: p.y });
+      if (s.hp <= 0) {
+        this.stampRubble(s.x, s.hw, s.hh);
+        this.events.push({ kind: "solidBroke", solid: "cube", x: s.x, y: s.y });
+        this.removeSolid(s);
+      }
+      return true;
+    }
+    return false;
   }
 
   private touchesHero(p: Projectile): boolean {

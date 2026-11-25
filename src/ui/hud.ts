@@ -1,6 +1,7 @@
 import { Element, type ElementId } from "../core/elements";
 import type { Aura } from "../game/battle";
-import { PARTY } from "../game/characters";
+import { PARTY, type Character } from "../game/characters";
+import { SOLIDS } from "../game/solids";
 import { drawPortrait } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
 import { Joystick } from "./joystick";
@@ -88,6 +89,31 @@ function icon(inner: string): HTMLElement {
   return wrap;
 }
 
+/** A small round portrait of a party member on a backdrop in their color. */
+function portraitCanvas(c: Character, className: string): HTMLCanvasElement {
+  const canvas = el("canvas", className);
+  canvas.width = 48;
+  canvas.height = 48;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = cssColor(THEME.ui.navy);
+    ctx.fillRect(0, 0, 48, 48);
+    ctx.fillStyle = cssColor(c.tone.deep);
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(0, 24, 48, 24);
+    ctx.globalAlpha = 1;
+    drawPortrait(ctx, c.id, 0, 2, 48);
+  }
+  return canvas;
+}
+
+/** One labelled line of the guide: a small gold label, then the text. */
+function guideLine(label: string, text: string): HTMLElement {
+  const line = el("p", "guide-line");
+  line.append(el("span", "guide-label", label), document.createTextNode(` ${text}`));
+  return line;
+}
+
 function bar(className: string): { root: HTMLElement; fill: HTMLElement } {
   const root = el("div", `bar ${className}`);
   const fill = el("div", "bar-fill");
@@ -163,19 +189,7 @@ export class Hud {
       button.setAttribute("aria-label", c.name);
       button.dataset.element = c.id;
 
-      const canvas = el("canvas", "portrait");
-      canvas.width = 48;
-      canvas.height = 48;
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.fillStyle = cssColor(THEME.ui.navy);
-        ctx.fillRect(0, 0, 48, 48);
-        ctx.fillStyle = cssColor(c.tone.deep);
-        ctx.globalAlpha = 0.55;
-        ctx.fillRect(0, 24, 48, 24);
-        ctx.globalAlpha = 1;
-        drawPortrait(ctx, c.id, 0, 2, 48);
-      }
+      const canvas = portraitCanvas(c, "portrait");
 
       const badge = el("span", "badge");
       badge.append(icon(ICONS[c.element] ?? ""));
@@ -381,8 +395,50 @@ export class Hud {
       this.onSecondaryClick = secondary.onClick;
     }
     this.panelExtra.replaceChildren();
-    this.panel.classList.remove("wide");
+    this.panel.classList.remove("wide", "guide");
     this.panel.hidden = false;
+  }
+
+  /** The start screen: one line of purpose and the three things a new player must know. */
+  showTitle(onPlay: () => void, onGuide: () => void): void {
+    this.showPanel(T.title, T.intro, T.play, onPlay, { label: T.guide, onClick: onGuide });
+    const steps = el("div", "guide-shapes");
+    for (const [label, text] of T.howTo) steps.append(guideLine(label, text));
+    this.panelExtra.append(steps);
+  }
+
+  /**
+   * The guide for new players: one card for each hero (element, weapon, skill, burst, brush) and
+   * a short list of the shapes that can be drawn into solids.
+   */
+  showGuide(onBack: () => void): void {
+    this.showPanel(T.guideTitle, T.guideBody, T.back, onBack);
+    this.panel.classList.add("wide", "guide");
+    const list = el("div", "guide-list");
+    for (const c of PARTY) {
+      const card = el("div", "guide-card");
+      card.dataset.element = c.id;
+      const text = el("div", "guide-text");
+      text.append(
+        el("div", "guide-name", `${c.name}, ${c.elementName}`),
+        el("p", "guide-role", c.role),
+        guideLine(
+          "Weapon",
+          `${c.weapon.name} (${c.weapon.melee ? "close range" : "ranged"}). Finisher: ${c.weapon.finisher}.`,
+        ),
+        guideLine("Skill E", `${c.skillName}. ${c.skillText}`),
+        guideLine("Burst Q", `${c.burstName}. ${c.burstText}`),
+        guideLine("Brush", c.perk.text),
+      );
+      card.append(portraitCanvas(c, "guide-portrait"), text);
+      list.append(card);
+    }
+    const shapes = el("div", "guide-shapes");
+    shapes.append(el("div", "guide-name", T.guideShapes));
+    for (const s of Object.values(SOLIDS)) {
+      shapes.append(guideLine(`${s.gesture} = ${s.name}`, s.text));
+    }
+    this.panelExtra.append(list, shapes);
   }
 
   /** The level select screen: one card per level, locked ones greyed out. */

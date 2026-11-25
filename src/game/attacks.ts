@@ -17,7 +17,7 @@ export interface AttackInfo {
 }
 
 export const ATTACKS: Record<AttackKind, AttackInfo> = {
-  bolt: { name: "Shadow Bolt", technique: "Bresenham Line", damage: 9 },
+  bolt: { name: "Shadow Orb", technique: "Light Shading", damage: 9 },
   triangle: { name: "Triangle Volley", technique: "Polygon Fill", damage: 6 },
   square: { name: "Square Crush", technique: "Translation", damage: 14 },
   wheel: { name: "Rolling Wheel", technique: "Midpoint Circle", damage: 16 },

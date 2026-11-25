@@ -6,9 +6,11 @@ import { Simulation } from "../src/core/simulation";
 import { Abilities } from "../src/game/abilities";
 import { Battle } from "../src/game/battle";
 import { paintStroke } from "../src/game/brush";
-import { PARTY } from "../src/game/characters";
+import { PARTY, SOLID_ELEMENT } from "../src/game/characters";
+import type { ShapeKind } from "../src/game/gesture";
 import { Ink } from "../src/game/ink";
 import { DEFAULT_LEVEL, type LevelDef } from "../src/game/levels";
+import { SHAPE_TO_SOLID, solidInk } from "../src/game/solids";
 
 /** A headless game used to check balance: the same rules as the browser, driven by a simple bot. */
 export interface Result {
@@ -30,10 +32,12 @@ function indexOfCharacter(id: string): number {
 /**
  * Plays one full game. Skill levels:
  * - idle: does nothing.
- * - casual: paints a wall once, then paints elements on the enemy, and uses skills and bursts
- *   when they are ready, but never plans reactions. It walks a melee hero up to the enemy.
- * - good: the same, but alternates Hydro then Pyro for reactions, rebuilds walls, and mixes
- *   in Electro. It also walks Pyro and Terra up to the enemy and jumps when it is high up.
+ * - casual: paints a wall once, draws a shape now and then without aiming it well, and uses
+ *   skills and bursts when they are ready, but never plans reactions. It walks a melee hero up to
+ *   the enemy.
+ * - good: the same, but alternates Hydro then Pyro for reactions, rebuilds walls, and draws its
+ *   shapes with care: pyramids aimed at the enemy, cubes dropped on it, spheres of a good size.
+ *   It also walks Pyro and Terra up to the enemy and jumps when it is high up.
  *
  * Weapons attack by themselves, so even the idle bot's active hero fires if it can reach.
  */
@@ -55,20 +59,16 @@ export function play(
   const maxSteps = maxSeconds * CONFIG.loop.simHz;
 
   const rect = () => battle.enemy.rect;
-  const strokeAtEnemy = (): void => {
+  /** Draws a shape the way the game does: the solid costs ink, and the cooldown applies. */
+  const draw = (shape: ShapeKind, x: number, y: number, w: number, h: number, tip = 0): void => {
+    const cost = solidInk(SHAPE_TO_SOLID[shape], w, h);
+    if (ink.value < cost) return;
+    const element = SOLID_ELEMENT[abilities.active.id];
+    if (battle.conjure(shape, element, x, y, w, h, tip)) ink.spend(cost);
+  };
+  const centre = () => {
     const r = rect();
-    const y = r.y + 6 + rng.int(12);
-    paintStroke(
-      grid,
-      rng,
-      abilities.active.element,
-      r.x - 3,
-      y,
-      r.x + r.w + 3,
-      y,
-      ink,
-      abilities.active.perk,
-    );
+    return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
   };
   const buildWall = (): void => {
     const x = battle.shrine.x + battle.shrine.w + 28;
@@ -107,19 +107,36 @@ export function play(
       }
     }
     if (skill !== "idle" && battle.phase === "fighting") {
-      // Ten actions per second at most, like a busy but human player.
+      // A few actions per second at most, like a busy but human player.
       if (steps % 6 === 0) {
         if (skill === "casual") {
           // Rotate through the party without thinking about reactions.
           abilities.select(Math.floor(steps / 360) % PARTY.length);
-          if (abilities.active.id !== "geo") strokeAtEnemy();
         } else {
           // Hydro first, then Pyro or Electro on top for a reaction.
           const aura = battle.enemy.aura;
           const next = aura === "water" ? (steps % 12 === 0 ? "pyro" : "electro") : "hydro";
           abilities.select(indexOfCharacter(next));
-          strokeAtEnemy();
         }
+      }
+      if (skill === "casual" && steps % 240 === 0) {
+        // A shape every four seconds, roughly placed and not aimed: the tip points the way it
+        // came out, a cube is dropped somewhere in the middle, a ball starts low.
+        const shapes: ShapeKind[] = ["circle", "triangle", "square"];
+        const shape = shapes[Math.floor(steps / 240) % 3]!;
+        const c = centre();
+        if (shape === "triangle") draw(shape, 70, 60, 16, 16, Math.atan2(c.y - 60, c.x - 70) + 0.5);
+        else if (shape === "square") draw(shape, 70 + rng.int(60), 40, 16, 16);
+        else draw(shape, 50, 70, 14, 14);
+      }
+      if (skill === "good" && steps % 100 === 0) {
+        // Careful drawing: a pyramid aimed at the enemy, a cube dropped on it, a big ball.
+        const shapes: ShapeKind[] = ["triangle", "square", "circle"];
+        const shape = shapes[Math.floor(steps / 100) % 3]!;
+        const c = centre();
+        if (shape === "triangle") draw(shape, 70, 60, 18, 18, Math.atan2(c.y - 60, c.x - 70));
+        else if (shape === "square") draw(shape, c.x, 20, 18, 18);
+        else draw(shape, 50, 70, 18, 18);
       }
       if (steps % 30 === 0) {
         if (skill === "good") {

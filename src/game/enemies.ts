@@ -53,7 +53,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     move: "fly",
     hpScale: 0.6,
     intervalScale: 0.75,
-    attacks: ["bolt", "triangle", "nova", "star"],
+    attacks: ["bolt", "triangle", "star"],
     tagline: "Fast and hard to pin down",
   },
   brute: {
@@ -75,7 +75,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     move: "blink",
     hpScale: 0.9,
     intervalScale: 0.9,
-    attacks: ["beam", "star", "nova", "bolt", "triangle"],
+    attacks: ["star", "triangle", "cube", "pyramid", "bolt"],
     tagline: "Slips through space",
   },
 };

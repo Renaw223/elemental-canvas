@@ -21,7 +21,8 @@ const easeOut = (t: number): number => 1 - (1 - t) ** 3;
 
 /** The weapon in the hero's hand. While a melee swing is on, it sweeps through an arc. */
 export function drawHeroWeapon(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
-  if (battle.phase !== "fighting" && battle.phase !== "intermission") return;
+  // Between waves the hero cheers with empty hands, so the weapon is only drawn in a fight.
+  if (battle.phase !== "fighting") return;
   const w = battle.weapon;
   const c = palette(w.element);
   const hand = battle.heroHand;
@@ -180,6 +181,18 @@ export function drawHeroShots(ctx: CanvasRenderingContext2D, battle: Battle, tic
         c.main,
       );
       plot(ctx, [[x, g - 1 - h]], c.hi);
+    } else if (s.style === "spike") {
+      // A pyramid's spike: a small triangle turned to face where it flies (a 2D rotation).
+      const dir = Math.atan2(s.vy, s.vx);
+      const tri = (
+        [
+          [3.5, 0],
+          [-2.5, -2],
+          [-2.5, 2],
+        ] as [number, number][]
+      ).map((p) => translate2d(rotate2d(p, dir), s.x, s.y));
+      fillPolygon(ctx, tri, c.main);
+      plot(ctx, [[Math.round(tri[0]![0]), Math.round(tri[0]![1])]], "#ffffff");
     } else if (s.style === "arrow") {
       const len = Math.hypot(s.vx, s.vy) || 1;
       const tx = s.x - (s.vx / len) * 6;

@@ -1,5 +1,6 @@
 import { Element, type ElementId } from "../core/elements";
 import { THEME, type Tone } from "../gfx/palette";
+import type { SolidElement } from "./solids";
 import { WEAPONS, type Weapon } from "./weapons";
 
 export type CharacterId = "pyro" | "hydro" | "geo" | "electro";
@@ -20,6 +21,10 @@ export interface Character {
   /** Placeholder names, change freely. */
   name: string;
   element: ElementId;
+  /** The real name of the element, shown in the guide. */
+  elementName: string;
+  /** One line on how this character plays, shown in the guide. */
+  role: string;
   tone: Tone;
   skillName: string;
   burstName: string;
@@ -40,6 +45,8 @@ export const PARTY: readonly Character[] = [
     id: "pyro",
     name: "Ember",
     element: Element.Fire,
+    elementName: "Pyro",
+    role: "A swordfighter who fights up close. Sword hits set the enemy ablaze, ready for Vaporize or Overloaded.",
     tone: THEME.pyro,
     skillName: "Flame Arc",
     burstName: "Inferno",
@@ -53,6 +60,8 @@ export const PARTY: readonly Character[] = [
     id: "hydro",
     name: "Marin",
     element: Element.Water,
+    elementName: "Hydro",
+    role: "An archer who shoots from afar. Arrows soak the enemy so Pyro or Electro can react.",
     tone: THEME.hydro,
     skillName: "Downpour",
     burstName: "Deluge",
@@ -66,6 +75,8 @@ export const PARTY: readonly Character[] = [
     id: "geo",
     name: "Terra",
     element: Element.Stone,
+    elementName: "Geo",
+    role: "A hammer bearer who defends. Builds cheap walls and crystallizes any element on the enemy.",
     tone: THEME.geo,
     skillName: "Geo Spikes",
     burstName: "Crystal Ring",
@@ -79,6 +90,8 @@ export const PARTY: readonly Character[] = [
     id: "electro",
     name: "Volt",
     element: Element.Electro,
+    elementName: "Electro",
+    role: "A caster who throws homing orbs. Sparks last longer and shock enemies soaked by Hydro.",
     tone: THEME.electro,
     skillName: "Thunderfall",
     burstName: "Storm Surge",
@@ -89,6 +102,14 @@ export const PARTY: readonly Character[] = [
     weapon: WEAPONS.electro,
   },
 ];
+
+/** The element of the solids each party member draws into being. */
+export const SOLID_ELEMENT: Record<CharacterId, SolidElement> = {
+  pyro: "fire",
+  hydro: "water",
+  geo: "geo",
+  electro: "electro",
+};
 
 export function characterFor(element: ElementId): Character {
   return PARTY.find((c) => c.element === element) ?? PARTY[0]!;
