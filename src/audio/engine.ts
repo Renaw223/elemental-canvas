@@ -68,12 +68,39 @@ export class AudioEngine {
   private lastPlayed = new Map<Sfx, number>();
   private readonly samples = new SampleBank();
   private _muted = false;
+  /** Player volume for music and effects, 0..1, on top of the mix in CONFIG. */
+  private levels = { music: 1, sfx: 1 };
 
   constructor() {
     try {
       this._muted = localStorage.getItem("ec-muted") === "1";
+      for (const key of ["music", "sfx"] as const) {
+        const saved = Number(localStorage.getItem(`ec-vol-${key}`));
+        if (localStorage.getItem(`ec-vol-${key}`) !== null && Number.isFinite(saved)) {
+          this.levels[key] = Math.max(0, Math.min(1, saved));
+        }
+      }
     } catch {
       // Storage can be blocked (private window). Sound just starts on.
+    }
+  }
+
+  /** The player's volume for "music" or "sfx", 0..1. */
+  volume(kind: "music" | "sfx"): number {
+    return this.levels[kind];
+  }
+
+  /** Sets the player's volume for "music" or "sfx" (0..1) and remembers it. */
+  setVolume(kind: "music" | "sfx", value: number): void {
+    this.levels[kind] = Math.max(0, Math.min(1, value));
+    try {
+      localStorage.setItem(`ec-vol-${kind}`, String(this.levels[kind]));
+    } catch {
+      // Not saving is fine.
+    }
+    const bus = kind === "music" ? this.musicBus : this.sfxBus;
+    if (this.ctx && bus) {
+      bus.gain.setTargetAtTime(CONFIG.audio[kind] * this.levels[kind], this.ctx.currentTime, 0.03);
     }
   }
 
@@ -103,10 +130,10 @@ export class AudioEngine {
       this.master.gain.value = this._muted ? 0 : CONFIG.audio.master;
       this.master.connect(this.ctx.destination);
       this.sfxBus = this.ctx.createGain();
-      this.sfxBus.gain.value = CONFIG.audio.sfx;
+      this.sfxBus.gain.value = CONFIG.audio.sfx * this.levels.sfx;
       this.sfxBus.connect(this.master);
       this.musicBus = this.ctx.createGain();
-      this.musicBus.gain.value = CONFIG.audio.music;
+      this.musicBus.gain.value = CONFIG.audio.music * this.levels.music;
       this.musicBus.connect(this.master);
       this.noiseBuffer = this.makeNoise(this.ctx);
       void this.samples.load(this.ctx); // optional generated sounds replace the synth ones

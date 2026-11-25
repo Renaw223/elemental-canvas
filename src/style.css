@@ -1112,3 +1112,23 @@ body {
     bottom: calc(var(--safe-bottom) + 96px);
   }
 }
+
+.option-row {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  align-items: center;
+  gap: 10px;
+  font: 400 12px/1.4 var(--serif);
+}
+
+.option-row input[type="range"] {
+  width: 100%;
+  height: 32px;
+  accent-color: var(--gold);
+  touch-action: manipulation;
+}
+
+.option-full {
+  justify-self: center;
+  margin-top: 6px;
+}

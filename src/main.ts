@@ -26,6 +26,7 @@ import { THEME, cssColor } from "./gfx/palette";
 import { Renderer } from "./gfx/renderer";
 import { buildScenery, type Scenery, type Stage } from "./gfx/scenery";
 import { attachStrokeInput } from "./input/pointer";
+import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "./ui/fullscreen";
 import { Hud, starText } from "./ui/hud";
 import { T } from "./ui/strings";
 
@@ -126,15 +127,39 @@ function setPaused(value: boolean): void {
 /** The pause screen: the reactions, and a way to read about the heroes. */
 function showPausePanel(): void {
   const body = `${T.pausedBody}\n\n${reactionGuide()}`;
-  hud.showPanel(T.pausedTitle, body, T.resume, () => setPaused(false), {
-    label: T.guide,
-    onClick: () => hud.showGuide(showPausePanel),
-  });
+  hud.showPanel(T.pausedTitle, body, T.resume, () => setPaused(false), [
+    { label: T.guide, onClick: () => hud.showGuide(showPausePanel) },
+    { label: T.options, onClick: () => showOptions(showPausePanel) },
+  ]);
 }
 
 /** The start screen, with a way to read about the heroes before playing. */
 function showTitlePanel(): void {
-  hud.showTitle(openLevels, () => hud.showGuide(showTitlePanel));
+  hud.showTitle(
+    openLevels,
+    () => hud.showGuide(showTitlePanel),
+    () => showOptions(showTitlePanel),
+  );
+}
+
+/** The options screen. Volume changes are heard at once, so the first touch also wakes the audio. */
+function showOptions(onBack: () => void): void {
+  hud.showOptions(
+    {
+      music: audio.volume("music"),
+      effects: audio.volume("sfx"),
+      fullscreenAvailable: fullscreenAvailable(),
+      fullscreen: isFullscreen(),
+      onMusic: (v) => audio.setVolume("music", v),
+      onEffects: (v) => {
+        audio.unlock();
+        audio.setVolume("sfx", v);
+        audio.play("tap");
+      },
+      onFullscreen: toggleFullscreen,
+    },
+    onBack,
+  );
 }
 
 /** One line per reaction, shown on the pause screen. */
@@ -290,7 +315,7 @@ window.addEventListener("keydown", (e) => {
     setPaused(!paused);
     return;
   }
-  if (paused) return;
+  if (paused || e.target instanceof HTMLInputElement) return;
   if ([...LEFT_KEYS, ...RIGHT_KEYS, ...JUMP_KEYS].includes(key)) {
     held.add(key);
     if (JUMP_KEYS.includes(key) && !e.repeat) keyJump = true;
@@ -303,6 +328,7 @@ window.addEventListener("keydown", (e) => {
   else if (e.key === "q" || e.key === "Q") useBurst();
   else if (e.key === "c" || e.key === "C") battle.clearField();
   else if (e.key === "m" || e.key === "M") toggleSound();
+  else if (e.key === "f" || e.key === "F") toggleFullscreen();
 });
 
 // Panels and music scenes follow the battle phase ----------------------------------------------

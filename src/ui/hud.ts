@@ -17,6 +17,23 @@ export interface HudHandlers {
   onTogglePause(): void;
 }
 
+export interface PanelAction {
+  label: string;
+  onClick: () => void;
+}
+
+export interface OptionsView {
+  /** 0..1 */
+  music: number;
+  /** 0..1 */
+  effects: number;
+  fullscreenAvailable: boolean;
+  fullscreen: boolean;
+  onMusic(value: number): void;
+  onEffects(value: number): void;
+  onFullscreen(): void;
+}
+
 export interface BattleView {
   waveText: string;
   /** 0..1 */
@@ -166,6 +183,8 @@ export class Hud {
   private onSecondaryClick: () => void = () => {};
   private readonly panelExtra: HTMLElement;
   private readonly panelSecondary: HTMLButtonElement;
+  private readonly panelThird: HTMLButtonElement;
+  private onThirdClick: () => void = () => {};
   private lastAction = "";
   /** The thumb stick for walking and jumping on phones. */
   readonly joystick = new Joystick();
@@ -265,8 +284,11 @@ export class Hud {
     this.panelSecondary = el("button", "panel-secondary");
     this.panelSecondary.type = "button";
     this.panelSecondary.addEventListener("click", () => this.onSecondaryClick());
+    this.panelThird = el("button", "panel-secondary");
+    this.panelThird.type = "button";
+    this.panelThird.addEventListener("click", () => this.onThirdClick());
     const buttons = el("div", "panel-buttons");
-    buttons.append(this.panelButton, this.panelSecondary);
+    buttons.append(this.panelButton, this.panelSecondary, this.panelThird);
     this.panel.append(
       this.panelTitle,
       el("div", "ornament"),
@@ -381,18 +403,24 @@ export class Hud {
     body: string,
     button: string,
     onClick: () => void,
-    secondary?: { label: string; onClick: () => void },
+    secondary?: PanelAction | [PanelAction, PanelAction],
   ): void {
+    const quiet = secondary === undefined ? [] : Array.isArray(secondary) ? secondary : [secondary];
     this.panelTitle.textContent = title;
     this.panelBody.textContent = body;
     this.panelBody.hidden = body === "";
     this.panelButton.textContent = button;
     this.panelButton.hidden = false;
     this.onPanelClick = onClick;
-    this.panelSecondary.hidden = !secondary;
-    if (secondary) {
-      this.panelSecondary.textContent = secondary.label;
-      this.onSecondaryClick = secondary.onClick;
+    this.panelSecondary.hidden = quiet.length < 1;
+    this.panelThird.hidden = quiet.length < 2;
+    if (quiet[0]) {
+      this.panelSecondary.textContent = quiet[0].label;
+      this.onSecondaryClick = quiet[0].onClick;
+    }
+    if (quiet[1]) {
+      this.panelThird.textContent = quiet[1].label;
+      this.onThirdClick = quiet[1].onClick;
     }
     this.panelExtra.replaceChildren();
     this.panel.classList.remove("wide", "guide");
@@ -400,11 +428,53 @@ export class Hud {
   }
 
   /** The start screen: one line of purpose and the three things a new player must know. */
-  showTitle(onPlay: () => void, onGuide: () => void): void {
-    this.showPanel(T.title, T.intro, T.play, onPlay, { label: T.guide, onClick: onGuide });
+  showTitle(onPlay: () => void, onGuide: () => void, onOptions: () => void): void {
+    this.showPanel(T.title, T.intro, T.play, onPlay, [
+      { label: T.guide, onClick: onGuide },
+      { label: T.options, onClick: onOptions },
+    ]);
     const steps = el("div", "guide-shapes");
     for (const [label, text] of T.howTo) steps.append(guideLine(label, text));
     this.panelExtra.append(steps);
+  }
+
+  /** Volume sliders, full screen, and the list of keys. Every change applies at once. */
+  showOptions(opts: OptionsView, onBack: () => void): void {
+    this.showPanel(T.optionsTitle, "", T.back, onBack);
+    const slider = (label: string, value: number, onInput: (v: number) => void): HTMLElement => {
+      const row = el("label", "option-row");
+      const input = document.createElement("input");
+      input.type = "range";
+      input.min = "0";
+      input.max = "100";
+      input.value = String(Math.round(value * 100));
+      input.setAttribute("aria-label", label);
+      input.addEventListener("input", () => onInput(Number(input.value) / 100));
+      row.append(el("span", "guide-label", label), input);
+      return row;
+    };
+    const box = el("div", "guide-shapes");
+    box.append(
+      slider(T.music, opts.music, opts.onMusic),
+      slider(T.effects, opts.effects, opts.onEffects),
+    );
+    if (opts.fullscreenAvailable) {
+      const full = el(
+        "button",
+        "panel-secondary option-full",
+        opts.fullscreen ? T.exitFullscreen : T.fullscreen,
+      );
+      full.type = "button";
+      full.addEventListener("click", () => {
+        opts.onFullscreen();
+        full.textContent = document.fullscreenElement ? T.fullscreen : T.exitFullscreen;
+      });
+      box.append(full);
+    }
+    const keys = el("div", "guide-shapes");
+    keys.append(el("div", "guide-name", T.controlsTitle));
+    for (const [label, text] of T.controls) keys.append(guideLine(label, text));
+    this.panelExtra.append(box, keys);
   }
 
   /**
