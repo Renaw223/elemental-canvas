@@ -53,7 +53,11 @@ export const PARTY: readonly Character[] = [
     technique: "2D Rotation",
     skillText: "A spinning star of flame scorches the enemy.",
     burstText: "A pillar of fire engulfs the enemy.",
-    perk: { ...NO_PERK, lifeScale: 1.3, text: "Painted flames burn longer." },
+    perk: {
+      ...NO_PERK,
+      lifeScale: 1.3,
+      text: "Painted flames burn up enemy shots and last longer.",
+    },
     weapon: WEAPONS.pyro,
   },
   {
@@ -98,7 +102,11 @@ export const PARTY: readonly Character[] = [
     technique: "Fractal Line",
     skillText: "A forking bolt of lightning strikes the enemy.",
     burstText: "A storm of lightning strikes again and again.",
-    perk: { ...NO_PERK, lifeScale: 1.5, text: "Sparks last longer." },
+    perk: {
+      ...NO_PERK,
+      lifeScale: 1.5,
+      text: "Painted sparks zap enemy shots that pass near and last longer.",
+    },
     weapon: WEAPONS.electro,
   },
 ];

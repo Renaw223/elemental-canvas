@@ -24,7 +24,7 @@ export const CONFIG = {
     /** Seed for the simulation random numbers. Same seed and same input give the same result. */
     seed: 1337,
     /** Cell lifetimes in simulation steps. */
-    lifetime: { fire: 45, electro: 6, steam: 140, charged: 5 },
+    lifetime: { fire: 60, electro: 70, steam: 140, charged: 5 },
     /** Chain Shock: max connected water cells that get charged by one spark. */
     chainShockLimit: 400,
     /** Overblast: radius in cells of the cleared area. */
@@ -84,6 +84,11 @@ export const CONFIG = {
       wavesPerExtraShot: 2,
       maxVolley: 2,
     },
+    /**
+     * What painted Pyro and Electro do to the enemy's shots: a shot that flies into this many
+     * flames burns up, and a spark this many cells away (or closer) zaps it with lightning.
+     */
+    paint: { burnFlames: 2, zapRange: 5 },
     /** How long an element stays on the enemy and can react with the next one. */
     auraSec: 4,
     /**

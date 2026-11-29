@@ -194,12 +194,28 @@ export function drawHeroShots(ctx: CanvasRenderingContext2D, battle: Battle, tic
       fillPolygon(ctx, tri, c.main);
       plot(ctx, [[Math.round(tri[0]![0]), Math.round(tri[0]![1])]], "#ffffff");
     } else if (s.style === "arrow") {
-      const len = Math.hypot(s.vx, s.vy) || 1;
-      const tx = s.x - (s.vx / len) * 6;
-      const ty = s.y - (s.vy / len) * 6;
-      plotLine(ctx, tx, ty, s.x, s.y, c.main);
+      // Tide Bow: a shaft (Bresenham), an arrowhead turned to the flight direction (a 2D
+      // rotation of a small triangle, scanline filled), and a wave trail behind it: points along
+      // a sine curve in the arrow's own frame, rotated and moved to where it flies.
+      const dir = Math.atan2(s.vy, s.vx);
+      const at = (lx: number, ly: number): [number, number] =>
+        translate2d(rotate2d([lx, ly], dir), s.x, s.y) as [number, number];
+      const tail = at(-6, 0);
+      plotLine(ctx, tail[0], tail[1], s.x, s.y, c.main);
+      fillPolygon(ctx, [at(2.5, 0), at(-1, -2), at(-1, 2)], c.hi);
       plot(ctx, [[x, y]], "#ffffff");
-      plot(ctx, [[Math.round(tx), Math.round(ty)]], c.deep);
+      for (let k = 0; k < 10; k++) {
+        const lx = -7 - k;
+        const ly = Math.sin(k * 0.9 - s.age * 0.6) * 1.6;
+        const p = at(lx, ly);
+        ctx.globalAlpha = 1 - k / 11;
+        plot(
+          ctx,
+          [[Math.round(p[0]), Math.round(p[1])]],
+          k % 3 === 0 ? "#ffffff" : k % 2 ? c.main : c.hi,
+        );
+      }
+      ctx.globalAlpha = 1;
     } else {
       plotCircle(ctx, x, y, 2, c.main);
       ctx.fillStyle = (tick >> 1) & 1 ? "#ffffff" : c.hi;

@@ -40,6 +40,15 @@ export interface StrokeLog {
   spent: number;
 }
 
+/** The finger lifted: the stroke's cells start falling, flowing, and fading like any paint. */
+export function releaseStroke(grid: Grid, log: StrokeLog): void {
+  for (let i = 0; i < log.cells.length; i += 2) {
+    const x = log.cells[i]!;
+    const y = log.cells[i + 1]!;
+    if (grid.inBounds(x, y)) grid.held[grid.index(x, y)] = 0;
+  }
+}
+
 /** Takes back the cells a stroke painted that are still the same element, and refunds the ink. */
 export function undoStroke(grid: Grid, ink: Ink, element: ElementId, log: StrokeLog): void {
   for (let i = 0; i < log.cells.length; i += 2) {
@@ -93,6 +102,8 @@ export function paintStroke(
         grid.set(x, y, element, life);
         placed++;
         if (log) {
+          // A stroke that is still being drawn holds still (see Grid.held).
+          grid.held[grid.index(x, y)] = 1;
           log.cells.push(x, y);
           log.spent += cost;
         }

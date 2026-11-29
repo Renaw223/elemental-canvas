@@ -58,7 +58,10 @@ rolling wheel. The hero never shields the shrine.
 ## Elemental reactions
 
 Every weapon hit, skill, spike, ball, and dropped cube applies its element as an aura for a few
-seconds. The next different element reacts with it (`src/game/reactions.ts`). Painting on the enemy
+seconds. The next different element reacts with it (`src/game/reactions.ts`). The element on the enemy is
+drawn as a mark over its head: a filled triangle for Pyro, a circle under a small triangle for Hydro,
+and a diamond whose width follows a cosine (it seems to turn) for Electro. The mark pops in at twice
+its size (a scale about its middle) and blinks in its last second. Painting on the enemy
 does nothing: the cursor is for building the field. Painted cells that meet each other near the
 enemy cause the same reactions, with the same names, and hurt it. The pause screen lists them.
 
@@ -211,8 +214,12 @@ the math lives in one pure file, `src/game/transform.ts`:
 
 ## The cursor builds the field
 
-Painting on the enemy does nothing. The brush is for the field: stone walls, and fire, water and
-electro that react with each other. A reaction between painted cells close to the enemy hurts it
+Painting on the enemy does nothing. The brush is for the field, and every element guards it in its
+own way: stone walls and water stop shots, a shot that flies into two or more flames burns up (the
+flames go with it), and a shot that comes within five cells of a spark is struck by a lightning bolt
+from it (midpoint displacement, `lightningPath` in `src/gfx/shapes.ts`; the spark is used up). Fire
+and electro paint fade after about one second, so they are quick, cheap shields while stone lasts.
+Painted cells also react with each other. A reaction between painted cells close to the enemy hurts it
 (steam burst, chain shock, overblast), and the hero's weapon, skills, and the solids do the rest.
 
 ## Heroes guide

@@ -65,6 +65,7 @@ export class Simulation {
     const i = this.grid.index(x, y);
     const id = this.grid.cells[i] as ElementId;
     if (id === Element.Empty || id === Element.Stone) return;
+    if (this.grid.held[i]) return; // part of the stroke being drawn: it waits for the finger
     if (this.acted[i] === this.tick) return;
     this.acted[i] = this.tick;
 
@@ -151,7 +152,10 @@ export class Simulation {
   }
 
   private swap(a: number, b: number): void {
-    const { cells, life } = this.grid;
+    const { cells, life, held } = this.grid;
+    const h = held[a]!;
+    held[a] = held[b]!;
+    held[b] = h;
     const c = cells[a]!;
     const l = life[a]!;
     cells[a] = cells[b]!;

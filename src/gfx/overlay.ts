@@ -17,6 +17,7 @@ import {
   plotPolyline,
   projectShape,
   rotate2d,
+  scale2d,
   starPolygon,
   translate2d,
 } from "./shapes";
@@ -149,6 +150,16 @@ function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number):
     enemy.rect.y - 1 + move.dy + (arriving?.dy ?? 0),
   );
   ctx.globalAlpha = 1;
+  if (enemy.aura && !gone && !arriving) {
+    drawAuraMark(
+      ctx,
+      enemy.aura,
+      enemy.auraSteps,
+      enemy.rect.x + def.w / 2 + move.dx,
+      enemy.rect.y - 7 + move.dy,
+      tick,
+    );
+  }
 
   // Electro-Charged: little sparks jump around the enemy while the shocks last.
   if (enemy.charged > 0 && !gone) {
@@ -160,6 +171,109 @@ function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number):
       const sy = r.y + ((seed * 53) % r.h);
       plotLine(ctx, sx, sy, sx + (seed & 1 ? 2 : -2), sy + 2, k === 0 ? "#ffffff" : electro);
     }
+  }
+}
+
+/** A filled disc, one row at a time: each row spans the circle equation x² + y² <= r². */
+function fillDisc(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string,
+): void {
+  ctx.fillStyle = color;
+  for (let dy = -r; dy <= r; dy++) {
+    const half = Math.floor(Math.sqrt(r * r - dy * dy));
+    ctx.fillRect(cx - half, cy + dy, half * 2 + 1, 1);
+  }
+}
+
+/** Steps an aura lasts on the enemy, the same number battle.ts uses. */
+const AURA_STEPS = Math.round(CONFIG.battle.auraSec * CONFIG.loop.simHz);
+
+/**
+ * The element now on the enemy, as a small mark over its head: a flame (a triangle) for Pyro, a
+ * drop (a circle under a small triangle) for Hydro, and a turning diamond for Electro. The mark
+ * pops in big (a scale about its middle), and blinks in its last second as a warning that the
+ * aura is about to fade.
+ */
+function drawAuraMark(
+  ctx: CanvasRenderingContext2D,
+  aura: Aura,
+  stepsLeft: number,
+  x: number,
+  y: number,
+  tick: number,
+): void {
+  const age = AURA_STEPS - stepsLeft;
+  const s = age < 6 ? 2 - age / 6 : 1;
+  if (stepsLeft < 60 && (tick >> 3) & 1) return;
+  const bob = (tick >> 4) & 1;
+  const cx = Math.round(x);
+  const cy = Math.round(y) - bob;
+  const at = (pts: readonly (readonly [number, number])[]) =>
+    pts.map((p) => translate2d(scale2d(p, s), cx, cy));
+  // A dark backing disc keeps the mark readable on any backdrop.
+  fillDisc(ctx, cx, cy, Math.round(4.5 * s), "#0b0f1a");
+  const tone = aura === "fire" ? THEME.pyro : aura === "water" ? THEME.hydro : THEME.electro;
+  const main = cssColor(tone.main);
+  const hi = cssColor(tone.hi);
+  if (aura === "fire") {
+    fillPolygon(
+      ctx,
+      at([
+        [0, -4],
+        [3, 3],
+        [-3, 3],
+      ]),
+      main,
+    );
+    fillPolygon(
+      ctx,
+      at([
+        [0, -1],
+        [1.5, 3],
+        [-1.5, 3],
+      ]),
+      hi,
+    );
+  } else if (aura === "water") {
+    fillPolygon(
+      ctx,
+      at([
+        [0, -4],
+        [2, -1],
+        [-2, -1],
+      ]),
+      main,
+    );
+    fillDisc(ctx, cx, cy + Math.round(s), Math.round(2.5 * s), main);
+    ctx.fillStyle = hi;
+    ctx.fillRect(cx - 1, cy, 1, 1);
+  } else {
+    // The diamond turns: its width follows a cosine, like a square spinning in 3D.
+    const w = 3 * Math.abs(Math.cos(tick * 0.12)) + 0.6;
+    fillPolygon(
+      ctx,
+      at([
+        [0, -4],
+        [w, 0],
+        [0, 4],
+        [-w, 0],
+      ]),
+      main,
+    );
+    fillPolygon(
+      ctx,
+      at([
+        [0, -2],
+        [w * 0.5, 0],
+        [0, 2],
+        [-w * 0.5, 0],
+      ]),
+      hi,
+    );
   }
 }
 

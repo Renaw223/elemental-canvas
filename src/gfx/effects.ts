@@ -9,7 +9,7 @@ import { drawPortrait } from "./heroes";
 import { ATTACKS } from "../game/attacks";
 import type { Recognized, ShapeKind } from "../game/gesture";
 import { SOLIDS, type SolidElement } from "../game/solids";
-import { plotCircle, plotPolyline } from "./shapes";
+import { lightningPath, plotCircle, plotLine, plotPolyline, type Point } from "./shapes";
 import { SIGIL_OF, drawSigil, type Sigil, type SigilKind } from "./sigils";
 import { THEME, cssColor } from "./palette";
 
@@ -90,7 +90,15 @@ interface Ring {
  * Step it once per simulation step; draw it after the grid. Pure data, no timers.
  */
 /** How long the fusion of a drawing into a solid lasts, in steps. */
-const FUSION_STEPS = 22;
+const FUSION_STEPS = 30;
+
+/** How long a lightning zap from a painted spark stays on screen, in steps. */
+const ZAP_STEPS = 8;
+
+interface Zap {
+  path: Point[];
+  age: number;
+}
 
 interface Fusion extends Recognized {
   age: number;
@@ -125,16 +133,74 @@ function fusionOutline(f: Fusion, s: number): [number, number][] {
   ];
 }
 
-/** Flashes the clean shape white, then lets it shrink into the middle and fade as the solid forms. */
+const easeOut = (t: number): number => 1 - (1 - t) ** 3;
+
+/**
+ * The "correct!" moment of a drawing: the clean shape the game recognized flashes and pops past
+ * its size (a scale about its middle), then shrinks into the solid. A check mark drawn with
+ * Bresenham lines pops in over it with the word Perfect, so the player knows at once that the
+ * drawing was read right.
+ */
 function drawFusion(ctx: CanvasRenderingContext2D, f: Fusion): void {
-  const t = f.age / FUSION_STEPS;
-  const shrink = f.age < 8 ? 1 : Math.max(0.15, 1 - (f.age - 8) / 14);
+  const a = f.age;
+  const t = a / FUSION_STEPS;
+  const scale =
+    a < 6
+      ? 1 + 0.35 * easeOut(a / 6)
+      : a < 12
+        ? 1.35 - (0.35 * (a - 6)) / 6
+        : Math.max(0.15, 1 - (a - 12) / 16);
   ctx.globalAlpha = Math.max(0, 1 - t * t);
-  const color = f.age < 8 ? COLOR.white : f.hi;
-  if (f.shape === "circle") {
-    plotCircle(ctx, f.cx, f.cy, ((f.w + f.h) / 4) * shrink, color);
-  } else {
-    plotPolyline(ctx, fusionOutline(f, shrink), color, f.shape !== "line" && f.shape !== "chevron");
+  const color = a < 10 ? ((a >> 1) & 1 ? f.hi : COLOR.white) : f.hi;
+  // A thick outline (drawn three times, one cell apart) while it pops, a thin one as it shrinks.
+  const offsets: readonly [number, number][] =
+    a < 12
+      ? [
+          [0, 0],
+          [1, 0],
+          [0, 1],
+        ]
+      : [[0, 0]];
+  for (const [ox, oy] of offsets) {
+    if (f.shape === "circle") {
+      plotCircle(ctx, f.cx + ox, f.cy + oy, ((f.w + f.h) / 4) * scale, color);
+    } else {
+      const outline = fusionOutline(f, scale).map(([x, y]) => [x + ox, y + oy] as [number, number]);
+      plotPolyline(ctx, outline, color, f.shape !== "line" && f.shape !== "chevron");
+    }
+  }
+  drawCheck(ctx, f);
+  ctx.globalAlpha = 1;
+}
+
+/** The check mark and the word over a recognized drawing: pops in big, settles, then fades. */
+function drawCheck(ctx: CanvasRenderingContext2D, f: Fusion): void {
+  const a = f.age;
+  const pop = a < 5 ? (1.5 * a) / 5 : a < 9 ? 1.5 - (0.5 * (a - 5)) / 4 : 1;
+  ctx.globalAlpha = a > 22 ? Math.max(0, (FUSION_STEPS - a) / 8) : 1;
+  const x = Math.max(8, Math.min(CONFIG.grid.width - 8, Math.round(f.cx)));
+  const y = Math.max(16, Math.round(f.cy - f.h / 2 - 5));
+  // The check: a short stroke down and a long stroke up, scaled about its corner.
+  const p = (dx: number, dy: number): [number, number] => [
+    Math.round(x + dx * pop),
+    Math.round(y + dy * pop),
+  ];
+  const [l, c, r] = [p(-4, -1), p(-1, 2), p(5, -5)];
+  for (const [ox, oy, col] of [
+    [1, 1, "#0b0f1a"],
+    [0, 0, COLOR.gold],
+    [0, -1, COLOR.white],
+  ] as const) {
+    plotLine(ctx, l[0] + ox, l[1] + oy, c[0] + ox, c[1] + oy, col);
+    plotLine(ctx, c[0] + ox, c[1] + oy, r[0] + ox, r[1] + oy, col);
+  }
+  if (a >= 3) {
+    const word = "Perfect!";
+    const left = Math.max(
+      2,
+      Math.min(CONFIG.grid.width - textWidth(word) - 2, x - textWidth(word) / 2),
+    );
+    drawText(ctx, word, Math.round(left), Math.max(2, y - 13), COLOR.gold);
   }
 }
 
@@ -171,6 +237,8 @@ export class Effects {
   private sigils: Sigil[] = [];
   /** Drawings that are just now fusing into solids: the clean shape snapping in. */
   private fusions: Fusion[] = [];
+  /** Lightning from painted sparks to the shots they struck. */
+  private zaps: Zap[] = [];
   private skillBanner: { character: Character; age: number } | null = null;
   /** 0 (calm) to 1 (the shrine is about to fall): drives the red edge pulse. */
   private urgency = 0;
@@ -204,6 +272,7 @@ export class Effects {
     this.banner = null;
     this.sigils = [];
     this.fusions = [];
+    this.zaps = [];
     this.skillBanner = null;
     this.urgency = 0;
     this.pulse = 0;
@@ -400,6 +469,30 @@ export class Effects {
       case "solidBroke":
         this.burst(e.x, e.y, 16, [COLOR.stone, COLOR.stoneHi, COLOR.white], 1, 24, 0.05);
         if (e.solid === "cube") this.addShake(0.8);
+        break;
+      case "shotStopped":
+        if (e.by === "fire") {
+          // Burned up in the flames: embers fly and a small ring of heat.
+          this.burst(e.x, e.y, 12, [COLOR.fire, COLOR.fireHi, COLOR.white], 1, 18, -0.03);
+          this.ring(e.x, e.y, 5, COLOR.fireHi);
+        } else {
+          // A bolt from the spark to the shot (midpoint displacement), and a pop where it hits.
+          this.zaps.push({
+            path: lightningPath([e.fromX, e.fromY], [e.x, e.y], () => this.rng.next(), 0.35, 3),
+            age: 0,
+          });
+          this.burst(e.x, e.y, 10, [COLOR.electro, COLOR.electroHi, COLOR.white], 1.1, 14, 0);
+          this.ring(e.x, e.y, 4, COLOR.electroHi);
+        }
+        this.addShake(0.4);
+        break;
+      case "shotLanded":
+        if (e.style === "arrow") {
+          // Tide Bow: ripples spread from where the arrow landed (two midpoint circles).
+          this.ring(e.x, e.y, 7, COLOR.waterHi);
+          this.ring(e.x, e.y, 4, COLOR.white);
+          this.burst(e.x, e.y, 6, [COLOR.water, COLOR.waterHi], 0.8, 12, 0.06);
+        }
         break;
       case "projectileBlocked":
         this.burst(
@@ -739,10 +832,6 @@ export class Effects {
     this.size[i] = size;
   }
 
-  /**
-   * The fusion: a finished drawing flows into its middle, and the clean shape the game recognized
-   * flashes over it and shrinks into the solid. `path` is where the player's stroke went.
-   */
   /** A short note where a drawing failed to become a solid (no ink, or drawn too soon). */
   refuse(text: string, x: number, y: number): void {
     const left = Math.round(x - textWidth(text) / 2);
@@ -750,6 +839,10 @@ export class Effects {
     this.addText(text, clamped, Math.max(4, Math.round(y) - 3), COLOR.white, 40);
   }
 
+  /**
+   * The fusion: a finished drawing flows into its middle, and the clean shape the game recognized
+   * pops over it with a check mark and shrinks into the solid. `path` is where the stroke went.
+   */
   fuse(shape: Recognized, path: readonly { x: number; y: number }[], element: SolidElement): void {
     const [main, hi] = TONE_COLORS[SOLID_TONE[element]];
     this.fusions.push({ ...shape, age: 0, main, hi });
@@ -768,7 +861,13 @@ export class Effects {
         1,
       );
     }
-    this.addFlash(hi, 0.16);
+    // Two rings race out from the middle and gold sparks fly: the drawing was read right.
+    this.ring(shape.cx, shape.cy, Math.max(shape.w, shape.h) * 0.9 + 6, COLOR.white);
+    this.ring(shape.cx, shape.cy, Math.max(shape.w, shape.h) * 0.6 + 4, hi);
+    this.burst(shape.cx, shape.cy, 14, [COLOR.gold, COLOR.white, hi], 1.3, 20, 0.02);
+    this.addFlash(hi, 0.22);
+    this.addShake(0.6);
+    this.addHitStop(2);
   }
 
   ring(x: number, y: number, maxRadius: number, color: string): void {
@@ -875,6 +974,8 @@ export class Effects {
     this.sigils = this.sigils.filter((s) => s.age < s.life);
     for (const f of this.fusions) f.age++;
     this.fusions = this.fusions.filter((f) => f.age < FUSION_STEPS);
+    for (const z of this.zaps) z.age++;
+    this.zaps = this.zaps.filter((z) => z.age < ZAP_STEPS);
     this.pulse++;
     // Urgency follows the shrine's health: nothing above 40%, full at 10%.
     const target = Math.min(1, Math.max(0, (0.4 - battle.baseHp / CONFIG.base.hp) / 0.3));
@@ -923,6 +1024,12 @@ export class Effects {
     }
     ctx.globalAlpha = 1;
     for (const f of this.fusions) drawFusion(ctx, f);
+    ctx.globalAlpha = 1;
+    for (const z of this.zaps) {
+      // The bolt flickers between white and yellow, then fades.
+      ctx.globalAlpha = 1 - z.age / ZAP_STEPS;
+      plotPolyline(ctx, z.path, (z.age >> 1) & 1 ? COLOR.electroHi : COLOR.white, false);
+    }
     ctx.globalAlpha = 1;
 
     for (let i = 0; i < this.count; i++) {

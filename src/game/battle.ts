@@ -44,7 +44,7 @@ import {
   type SolidElement,
   type SolidKind,
 } from "./solids";
-import { COMBO_RESET_STEPS, WEAPONS, type Weapon } from "./weapons";
+import { COMBO_RESET_STEPS, WEAPONS, type Weapon, type WeaponElement } from "./weapons";
 
 export type Phase = "ready" | "fighting" | "intermission" | "won" | "lost";
 
@@ -140,6 +140,17 @@ export type BattleEvent =
   | { kind: "warning"; x: number; y: number; attack: AttackKind }
   | { kind: "projectileFired"; x: number; y: number; attack: AttackKind }
   | { kind: "projectileBlocked"; x: number; y: number; on: "stone" | "water" }
+  /** Painted Pyro burned a shot, or a painted Electro spark at (fromX, fromY) zapped it. */
+  | {
+      kind: "shotStopped";
+      x: number;
+      y: number;
+      by: "fire" | "electro";
+      fromX: number;
+      fromY: number;
+    }
+  /** One of the hero's shots reached the enemy. */
+  | { kind: "shotLanded"; x: number; y: number; style: HeroShot["style"]; element: WeaponElement }
   | { kind: "shrineHit"; amount: number }
   | { kind: "enemyDefeated"; wave: number }
   | { kind: "waveStarted"; wave: number; enemy: EnemyKind }
@@ -873,12 +884,57 @@ export class Battle {
       let gone = this.step(p);
       if (!gone && p.kind !== "beam" && p.kind !== "wheel" && this.mirrorReflects(p)) gone = true;
       if (!gone && p.kind !== "beam" && this.cubeBlocks(p)) gone = true;
+      if (!gone && p.kind !== "beam" && this.paintStops(p)) gone = true;
       if (!p.hitHero && p.kind !== "beam" && this.touchesHero(p)) {
         p.hitHero = true;
         this.hurtHero();
       }
       if (gone) this.projectiles.splice(i, 1);
     }
+  }
+
+  /**
+   * Painted Pyro and Electro guard the field: a shot that flies into flames burns up (the flames
+   * are used up with it), and a shot that comes near a spark is struck by lightning from it (the
+   * spark is used up). Big shapes (the wheel, the square) are checked over their whole size.
+   */
+  private paintStops(p: Projectile): boolean {
+    const cx = Math.round(p.x);
+    const cy = Math.round(p.y);
+    const { burnFlames, zapRange } = CONFIG.battle.paint;
+    const reach = p.kind === "wheel" || p.kind === "square" ? p.size + 1 : 1;
+    const flames: number[] = [];
+    for (let dy = -reach; dy <= reach; dy++) {
+      for (let dx = -reach; dx <= reach; dx++) {
+        if (this.grid.get(cx + dx, cy + dy) === Element.Fire) flames.push(cx + dx, cy + dy);
+      }
+    }
+    if (flames.length / 2 >= burnFlames) {
+      for (let k = 0; k < flames.length; k += 2) {
+        this.grid.set(flames[k]!, flames[k + 1]!, Element.Empty);
+      }
+      this.events.push({ kind: "shotStopped", x: cx, y: cy, by: "fire", fromX: cx, fromY: cy });
+      return true;
+    }
+    // The nearest spark in a disc around the shot (x² + y² <= r², the circle equation).
+    const r = zapRange + (reach - 1);
+    let best = Infinity;
+    let sx = 0;
+    let sy = 0;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const d = dx * dx + dy * dy;
+        if (d > r * r || d >= best) continue;
+        if (this.grid.get(cx + dx, cy + dy) !== Element.Electro) continue;
+        best = d;
+        sx = cx + dx;
+        sy = cy + dy;
+      }
+    }
+    if (best === Infinity) return false;
+    this.grid.set(sx, sy, Element.Empty);
+    this.events.push({ kind: "shotStopped", x: cx, y: cy, by: "electro", fromX: sx, fromY: sy });
+    return true;
   }
 
   /** Moves one projectile by one step. Returns true when it is used up and should be removed. */
@@ -1224,7 +1280,16 @@ export class Battle {
         (s.style === "quake"
           ? r.y + r.h >= this.groundY - 6
           : s.y >= r.y - pad && s.y <= r.y + r.h + pad);
-      if (hit) this.strikeEnemy(s.element, s.damage);
+      if (hit) {
+        this.strikeEnemy(s.element, s.damage);
+        this.events.push({
+          kind: "shotLanded",
+          x: Math.round(s.x),
+          y: Math.round(s.y),
+          style: s.style,
+          element: s.element,
+        });
+      }
       const life = s.style === "quake" ? 70 : 160;
       if (
         hit ||

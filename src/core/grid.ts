@@ -4,6 +4,11 @@ import { ELEMENTS, Element, type ElementId } from "./elements";
 export class Grid {
   readonly cells: Uint8Array;
   readonly life: Uint8Array;
+  /**
+   * 1 for a cell of the stroke the player is drawing right now. Held cells keep still (no
+   * falling, flowing, fading, or reacting) so the drawing keeps its shape until the finger lifts.
+   */
+  readonly held: Uint8Array;
 
   constructor(
     readonly width: number,
@@ -11,6 +16,7 @@ export class Grid {
   ) {
     this.cells = new Uint8Array(width * height);
     this.life = new Uint8Array(width * height);
+    this.held = new Uint8Array(width * height);
   }
 
   index(x: number, y: number): number {
@@ -32,12 +38,14 @@ export class Grid {
     const i = this.index(x, y);
     this.cells[i] = id;
     this.life[i] = life;
+    this.held[i] = 0;
     return true;
   }
 
   clear(): void {
     this.cells.fill(0);
     this.life.fill(0);
+    this.held.fill(0);
   }
 
   /** Number of cells holding the given element. */

@@ -29,6 +29,44 @@ describe("Grid", () => {
   });
 });
 
+describe("A stroke being drawn", () => {
+  it("holds still until the finger lifts, then falls and fades like any paint", () => {
+    const { grid, sim } = setup(8, 12);
+    grid.set(3, 2, Element.Water);
+    grid.set(5, 2, Element.Fire);
+    grid.held[grid.index(3, 2)] = 1;
+    grid.held[grid.index(5, 2)] = 1;
+    run(sim, CONFIG.sim.lifetime.fire + 20);
+    expect(grid.get(3, 2)).toBe(Element.Water);
+    expect(grid.get(5, 2)).toBe(Element.Fire);
+
+    grid.held.fill(0);
+    run(sim, CONFIG.sim.lifetime.fire + 20);
+    expect(grid.get(3, 2)).toBe(Element.Empty);
+    // The drop fell to the floor (it may roll sideways once it lands).
+    const floor = Array.from({ length: 8 }, (_, x) => grid.get(x, 11));
+    expect(floor).toContain(Element.Water);
+    expect(grid.count(Element.Fire)).toBe(0);
+  });
+
+  it("does not react while held, so a drawing next to water keeps its shape", () => {
+    const { grid, sim } = setup(8, 8);
+    grid.set(3, 7, Element.Water);
+    grid.set(3, 6, Element.Fire);
+    grid.held[grid.index(3, 6)] = 1;
+    run(sim, 5);
+    expect(grid.get(3, 6)).toBe(Element.Fire);
+    expect(grid.count(Element.Steam)).toBe(0);
+  });
+
+  it("a cell placed over a held one is not held", () => {
+    const grid = new Grid(4, 4);
+    grid.held[grid.index(1, 1)] = 1;
+    grid.set(1, 1, Element.Water);
+    expect(grid.held[grid.index(1, 1)]).toBe(0);
+  });
+});
+
 describe("Rng", () => {
   it("repeats the same sequence for the same seed", () => {
     const a = new Rng(42);

@@ -6,6 +6,7 @@ import type { Effects } from "./effects";
 import { drawBattle, type HeroView } from "./overlay";
 import { THEME } from "./palette";
 import type { Scenery } from "./scenery";
+import { plotPolyline } from "./shapes";
 
 /**
  * Draws the grid with one putImageData per frame: every cell becomes one pixel of a small canvas
@@ -38,6 +39,7 @@ export class Renderer {
   };
   private scenery: Scenery | null = null;
   private cursor: { x: number; y: number; radius: number; color: string } | null = null;
+  private trail: { points: readonly { x: number; y: number }[]; color: string } | null = null;
   private frame = 0;
 
   constructor(
@@ -62,6 +64,29 @@ export class Renderer {
   /** A ring showing where and how big the brush paints (mouse only), or null to hide it. */
   setCursor(cursor: { x: number; y: number; radius: number; color: string } | null): void {
     this.cursor = cursor;
+  }
+
+  /** The stroke being drawn (grid cells in order), or null when no finger is down. */
+  setTrail(points: readonly { x: number; y: number }[] | null, color: string): void {
+    this.trail = points ? { points, color } : null;
+  }
+
+  /** The stroke as ink: a dark outline under a bright Bresenham polyline through its points. */
+  private drawTrail(): void {
+    const t = this.trail;
+    if (!t) return;
+    const ctx = this.ctx;
+    const pts = t.points.map((p) => [p.x, p.y] as [number, number]);
+    ctx.globalAlpha = 0.55;
+    plotPolyline(
+      ctx,
+      pts.map(([x, y]) => [x + 1, y + 1] as [number, number]),
+      "#0b0f1a",
+      false,
+    );
+    ctx.globalAlpha = 0.95;
+    plotPolyline(ctx, pts, t.color, false);
+    ctx.globalAlpha = 1;
   }
 
   private drawCursor(): void {
@@ -153,6 +178,7 @@ export class Renderer {
     this.ctx.putImageData(this.image, 0, 0);
     if (battle) drawBattle(this.ctx, battle, this.frame, hero);
     effects?.draw(this.ctx);
+    this.drawTrail();
     this.drawCursor();
   }
 }

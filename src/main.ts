@@ -11,7 +11,7 @@ import { ENEMIES } from "./game/enemies";
 import { REACTIONS, type ReactionName } from "./game/reactions";
 import { Abilities } from "./game/abilities";
 import { Battle, type BattleEvent, type Phase } from "./game/battle";
-import { inkCost, paintStroke, undoStroke, type StrokeLog } from "./game/brush";
+import { inkCost, paintStroke, releaseStroke, undoStroke, type StrokeLog } from "./game/brush";
 import { PARTY, SOLID_ELEMENT } from "./game/characters";
 import { recognizeShape, type Pt } from "./game/gesture";
 import { drawnSolid, solidInk } from "./game/solids";
@@ -224,6 +224,9 @@ function finishStroke(): void {
   const element = strokeElement;
   strokePoints = [];
   strokeLog = { cells: [], spent: 0 };
+  // The drawing held still while the finger was down. Now it falls, flows, and fades as paint,
+  // unless it becomes a solid below (then the cells are taken back anyway).
+  releaseStroke(grid, log);
   if (paused || battle.phase !== "fighting") return;
   const shape = recognizeShape(points);
   if (!shape) return;
@@ -260,6 +263,7 @@ function finishStroke(): void {
     return;
   }
   effects.fuse(shape, points, SOLID_ELEMENT[abilities.active.id]);
+  audio.play("hint");
   undoStroke(grid, ink, element, log);
   ink.spend(cost);
   if (tutorial.onShape()) audio.play("hint");
@@ -445,6 +449,7 @@ const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
   warning: "warning",
   projectileFired: "projectileFired",
   projectileBlocked: "projectileBlocked",
+  shotStopped: "projectileBlocked",
   heroHurt: "projectileBlocked",
   enemyBlink: "switch",
   solidMade: "conjure",
@@ -609,6 +614,12 @@ function tick(now: number): void {
           color: cssColor(abilities.active.tone.hi),
         }
       : null,
+  );
+
+  // The stroke being drawn, as a clean ink line over the paint, so its shape is easy to see.
+  renderer.setTrail(
+    strokePoints.length > 1 ? strokePoints : null,
+    cssColor(abilities.active.tone.hi),
   );
 
   const s = effects.shake;

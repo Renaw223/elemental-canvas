@@ -138,6 +138,40 @@ describe("Projectiles and the shrine", () => {
     expect(battle.baseHp).toBe(CONFIG.base.hp);
   });
 
+  it("burns up in painted flames, which are used up with it", () => {
+    const battle = newBattle();
+    for (let y = 0; y < battle.groundY; y++) battle.grid.set(80, y, Element.Fire);
+    const flames = battle.grid.count(Element.Fire);
+    let stopped: { by: string } | undefined;
+    runUntil(battle, () => {
+      const e = battle.drainEvents().find((e) => e.kind === "shotStopped");
+      if (e?.kind === "shotStopped") stopped = e;
+      return stopped !== undefined;
+    });
+    expect(stopped?.by).toBe("fire");
+    expect(battle.grid.count(Element.Fire)).toBeLessThan(flames);
+    expect(battle.baseHp).toBe(CONFIG.base.hp);
+  });
+
+  it("is struck by lightning from a painted spark nearby, which is used up", () => {
+    const battle = newBattle();
+    // Sparks every few rows: none on the shot's path, but always one within reach.
+    for (let y = 2; y < battle.groundY; y += CONFIG.battle.paint.zapRange) {
+      battle.grid.set(80, y, Element.Electro);
+    }
+    const sparks = battle.grid.count(Element.Electro);
+    let stopped: { by: string; fromX: number } | undefined;
+    runUntil(battle, () => {
+      const e = battle.drainEvents().find((e) => e.kind === "shotStopped");
+      if (e?.kind === "shotStopped") stopped = e;
+      return stopped !== undefined;
+    });
+    expect(stopped?.by).toBe("electro");
+    expect(stopped?.fromX).toBe(80);
+    expect(battle.grid.count(Element.Electro)).toBe(sparks - 1);
+    expect(battle.baseHp).toBe(CONFIG.base.hp);
+  });
+
   it("never damages the floor", () => {
     const battle = newBattle();
     const floor = battle.grid.count(Element.Stone);
