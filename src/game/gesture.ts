@@ -16,6 +16,8 @@
  * Pure math with no drawing and no game state, so it is easy to test.
  */
 
+import { bresenham } from "./line";
+
 export interface Pt {
   x: number;
   y: number;
@@ -290,11 +292,19 @@ function recognizeOpen(path: readonly Pt[]): Recognized | null {
 
 /** Looks at one stroke and says which shape it is, or null when it is not a clear one. */
 export function recognizeShape(points: readonly Pt[]): Recognized | null {
-  // Drop repeats of the same cell; a stroke that stands still tells nothing.
+  // Walk the stroke cell by cell. A fast swipe (or a phone browser without coalesced events)
+  // reports points several cells apart; filling the gaps with Bresenham lines gives every stroke
+  // the same dense path. Repeats of the same cell are dropped: a stroke that stands still tells
+  // nothing.
   const path: Pt[] = [];
+  const add = (x: number, y: number): void => {
+    const last = path[path.length - 1];
+    if (!last || last.x !== x || last.y !== y) path.push({ x, y });
+  };
   for (const p of points) {
     const last = path[path.length - 1];
-    if (!last || last.x !== p.x || last.y !== p.y) path.push(p);
+    if (last) bresenham(last.x, last.y, p.x, p.y, add);
+    else add(Math.round(p.x), Math.round(p.y));
   }
   if (path.length < 8) return null;
 

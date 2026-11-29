@@ -138,6 +138,19 @@ describe("Shape recognition", () => {
     expect(recognizeShape([])).toBeNull();
     expect(recognizeShape([{ x: 5, y: 5 }])).toBeNull();
   });
+
+  it("a fast swipe with points several cells apart still counts", () => {
+    // A phone browser without coalesced events reports about one point every four cells.
+    const square = [
+      { x: 95, y: 20 },
+      { x: 118, y: 20 },
+      { x: 118, y: 42 },
+      { x: 95, y: 42 },
+    ];
+    expect(recognizeShape(wobble(polygon(square, 6), 21, 0.3))?.shape).toBe("square");
+    expect(recognizeShape(wobble(polygon(TRIANGLE, 5), 22, 0.3))?.shape).toBe("triangle");
+    expect(recognizeShape(wobble(circle(80, 50, 12, 0, 1.02, 16), 23, 0.3))?.shape).toBe("circle");
+  });
 });
 
 describe("Which way a triangle points", () => {
