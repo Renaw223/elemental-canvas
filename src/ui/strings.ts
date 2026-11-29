@@ -77,6 +77,14 @@ export const T = {
   /** Notes over a drawing that did not become a solid (pixel font: letters only). */
   noInk: "No ink",
   tooSoon: "Too soon",
+  /** Story scenes (DOM text, so any punctuation is fine here). */
+  storyNext: "Tap to continue",
+  storySkip: "Skip",
+  rewardTitle: (name: string) => `${name} obtained!`,
+  rewardBody: (text: string, stars: string, stats: string) => `${text}
+${stars}
+${stats}`,
+  introSaved: "The shrine is safe, and the Prism Heart shines in your hands. Play again any time.",
   soundOn: "Sound on",
   soundOff: "Sound off",
 } as const;

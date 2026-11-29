@@ -20,6 +20,8 @@ import { LEVELS, levelById, nextLevel } from "./game/levels";
 import { loadProgress, recordWin, saveProgress, starsFor } from "./game/progress";
 import { RunStats } from "./game/stats";
 import { DrawTime } from "./game/drawtime";
+import { EPILOGUE, REWARD, sceneBefore } from "./game/script";
+import { StoryDialog } from "./ui/dialog";
 import { FixedStepper } from "./game/stepper";
 import { Tutorial } from "./game/tutorial";
 import { Effects } from "./gfx/effects";
@@ -93,6 +95,27 @@ function syncScenery(): void {
 
 // HUD and input ---------------------------------------------------------------------------------
 
+// Story scenes before each level and after the last one. A line with a sound effect hits harder.
+const story = new StoryDialog(hudRoot.parentElement ?? document.body, (line) => {
+  audio.play(line.sfx ? "finisher" : "tap");
+});
+
+const REWARD_KEY = "ec-prism-heart";
+function rewardWon(): boolean {
+  try {
+    return localStorage.getItem(REWARD_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function saveReward(): void {
+  try {
+    localStorage.setItem(REWARD_KEY, "1");
+  } catch {
+    // Not saving is fine: the title just keeps its first line.
+  }
+}
+
 const hud = new Hud(hudRoot, {
   onSelect: selectMember,
   onSkill: useSkill,
@@ -138,6 +161,7 @@ function showPausePanel(): void {
 /** The start screen, with a way to read about the heroes before playing. */
 function showTitlePanel(): void {
   hud.showTitle(
+    rewardWon() ? T.introSaved : T.intro,
     openLevels,
     () => hud.showGuide(showTitlePanel),
     () => showOptions(showTitlePanel),
@@ -328,6 +352,13 @@ function inputDir(): -1 | 0 | 1 {
 // Desktop shortcuts: WASD move, 1-4 party, E skill, Q burst, C clear, M mute, P or Esc pause.
 window.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
+  if (story.open) {
+    // A story scene: Space or Enter goes on, Escape skips the rest.
+    if (key === " " || key === "enter") story.advance();
+    else if (key === "escape") story.finish();
+    e.preventDefault();
+    return;
+  }
   if (key === "p" || key === "escape") {
     setPaused(!paused);
     return;
@@ -403,7 +434,9 @@ function playLevel(id: number): void {
   battle.setLevel(levelById(id));
   abilities.reset();
   shownPhase = battle.phase;
-  startBattle();
+  // The level's scene plays first (the prologue before level 1), then the fight starts.
+  hud.hidePanel();
+  story.play(sceneBefore(id), startBattle);
 }
 
 /** Saves the result, celebrates, and offers the next level. */
@@ -424,12 +457,16 @@ function showLevelClear(): void {
       { label: T.levels, onClick: openLevels },
     );
   } else {
-    hud.showPanel(
-      T.wonTitle,
-      T.journeyDone(starText(stars), stats.summary(), level.ending),
-      T.playAgain,
-      restart,
-      { label: T.levels, onClick: openLevels },
+    // The journey is over: the Herald falls, Lumi is saved, and the party wins the Prism Heart.
+    saveReward();
+    story.play(EPILOGUE, () =>
+      hud.showReward(
+        T.rewardTitle(REWARD.name),
+        T.rewardBody(REWARD.text, starText(stars), stats.summary()),
+        T.playAgain,
+        restart,
+        { label: T.levels, onClick: openLevels },
+      ),
     );
   }
 }

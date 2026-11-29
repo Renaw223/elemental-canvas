@@ -124,6 +124,70 @@ function portraitCanvas(c: Character, className: string): HTMLCanvasElement {
   return canvas;
 }
 
+/**
+ * The Prism Heart: a gem cut as a hexagon, each facet a triangle from the centre (scanline
+ * filled) in one of the colors it gave back to the world.
+ */
+function prismGem(): HTMLCanvasElement {
+  const canvas = el("canvas", "reward-gem");
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  const colors = [
+    THEME.pyro.hi,
+    THEME.ui.gold,
+    THEME.geo.hi,
+    THEME.hydro.hi,
+    THEME.electro.hi,
+    THEME.rose,
+  ];
+  const cx = 16;
+  const cy = 16;
+  const corner = (k: number): [number, number] => {
+    const a = (k / 6) * Math.PI * 2 - Math.PI / 2;
+    return [cx + Math.cos(a) * 13, cy + Math.sin(a) * 15];
+  };
+  for (let k = 0; k < 6; k++) {
+    const [ax, ay] = corner(k);
+    const [bx, by] = corner(k + 1);
+    ctx.fillStyle = cssColor(colors[k]!);
+    // Scanline fill of the facet triangle (centre, a, b): one row at a time.
+    const ys = [cy, ay, by];
+    for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) {
+      const xs: number[] = [];
+      for (const [p, q] of [
+        [
+          [cx, cy],
+          [ax, ay],
+        ],
+        [
+          [ax, ay],
+          [bx, by],
+        ],
+        [
+          [bx, by],
+          [cx, cy],
+        ],
+      ] as const) {
+        const [x0, y0] = p;
+        const [x1, y1] = q;
+        if ((y0 <= y && y1 > y) || (y1 <= y && y0 > y))
+          xs.push(x0 + ((y - y0) / (y1 - y0)) * (x1 - x0));
+      }
+      if (xs.length >= 2) {
+        const l = Math.round(Math.min(...xs));
+        const r = Math.round(Math.max(...xs));
+        ctx.fillRect(l, y, r - l + 1, 1);
+      }
+    }
+  }
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(12, 7, 2, 5);
+  ctx.fillRect(11, 8, 1, 2);
+  return canvas;
+}
+
 /** One labelled line of the guide: a small gold label, then the text. */
 function guideLine(label: string, text: string): HTMLElement {
   const line = el("p", "guide-line");
@@ -427,9 +491,21 @@ export class Hud {
     this.panel.hidden = false;
   }
 
+  /** The last panel of the journey, with the reward the party won shown as a glowing gem. */
+  showReward(
+    title: string,
+    body: string,
+    button: string,
+    onClick: () => void,
+    secondary: PanelAction,
+  ): void {
+    this.showPanel(title, body, button, onClick, secondary);
+    this.panelExtra.append(prismGem());
+  }
+
   /** The start screen: one line of purpose and the three things a new player must know. */
-  showTitle(onPlay: () => void, onGuide: () => void, onOptions: () => void): void {
-    this.showPanel(T.title, T.intro, T.play, onPlay, [
+  showTitle(intro: string, onPlay: () => void, onGuide: () => void, onOptions: () => void): void {
+    this.showPanel(T.title, intro, T.play, onPlay, [
       { label: T.guide, onClick: onGuide },
       { label: T.options, onClick: onOptions },
     ]);

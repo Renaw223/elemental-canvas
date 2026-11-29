@@ -1132,3 +1132,244 @@ body {
   justify-self: center;
   margin-top: 6px;
 }
+
+/* Story scenes, manga style -------------------------------------------------------------------- */
+
+.story {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgba(5, 7, 15, 0.72);
+  --speaker: var(--gold);
+}
+
+/* Focus lines: thin rays from the middle, cleared in the centre, turning slowly. */
+.story-lines {
+  position: absolute;
+  inset: -40%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.12) 0deg 1.2deg,
+    transparent 1.2deg 7deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 18%, #000 52%);
+  mask-image: radial-gradient(circle, transparent 18%, #000 52%);
+  animation: story-spin 24s linear infinite;
+}
+
+@keyframes story-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.story-portrait {
+  position: absolute;
+  bottom: calc(118px + var(--safe-bottom));
+  left: max(5%, var(--safe-left));
+  width: min(30vh, 200px);
+  aspect-ratio: 1;
+}
+
+.story[data-side="right"] .story-portrait {
+  left: auto;
+  right: max(5%, var(--safe-right));
+}
+
+.story-art {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  border: 4px solid #0b0f1a;
+  outline: 3px solid var(--speaker);
+  box-shadow: 8px 8px 0 #000;
+  transform: rotate(-3deg);
+  background: #0e1424;
+}
+
+.story[data-side="right"] .story-art {
+  transform: rotate(3deg) scaleX(-1);
+}
+
+.story-portrait.enter {
+  animation: story-in-left 0.28s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.story[data-side="right"] .story-portrait.enter {
+  animation-name: story-in-right;
+}
+
+@keyframes story-in-left {
+  from {
+    transform: translateX(-120%) skewX(-12deg);
+    opacity: 0;
+  }
+}
+
+@keyframes story-in-right {
+  from {
+    transform: translateX(120%) skewX(12deg);
+    opacity: 0;
+  }
+}
+
+/* The speech panel: white, slanted, with a hard black shadow like a manga frame. */
+.story-box {
+  position: absolute;
+  left: 50%;
+  bottom: calc(18px + var(--safe-bottom));
+  width: min(92vw, 760px);
+  min-height: 96px;
+  padding: 22px 26px 18px;
+  transform: translateX(-50%) skewX(-6deg);
+  background: #fbf8ef;
+  color: #111;
+  border: 4px solid #0b0f1a;
+  box-shadow: 9px 9px 0 #000;
+}
+
+.story-box > * {
+  transform: skewX(6deg);
+}
+
+.story-name {
+  position: absolute;
+  top: -20px;
+  left: 18px;
+  padding: 4px 16px;
+  font:
+    900 italic 17px/1 system-ui,
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--speaker);
+  border: 3px solid #0b0f1a;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.story[data-side="right"] .story-name {
+  left: auto;
+  right: 18px;
+}
+
+.story-text {
+  margin: 0;
+  min-height: 2.6em;
+  font:
+    800 clamp(15px, 2.4vw, 21px) / 1.35 system-ui,
+    sans-serif;
+  letter-spacing: 0.01em;
+}
+
+.story-next {
+  margin-top: 6px;
+  text-align: right;
+  font:
+    700 12px/1 system-ui,
+    sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6b6458;
+  animation: story-blink 1s steps(2, start) infinite;
+}
+
+@keyframes story-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* The sound effect: huge outlined letters that slam onto the page. */
+.story-sfx {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  font:
+    900 italic clamp(44px, 11vw, 120px) / 1 system-ui,
+    sans-serif;
+  letter-spacing: 0.04em;
+  color: var(--speaker);
+  -webkit-text-stroke: 4px #000;
+  paint-order: stroke fill;
+  text-shadow: 7px 7px 0 #000;
+  transform: translateX(-50%) rotate(-9deg);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.story.hit .story-sfx {
+  animation: story-slam 0.32s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+
+.story.hit {
+  animation: story-shake 0.3s linear;
+}
+
+@keyframes story-slam {
+  from {
+    transform: translateX(-50%) rotate(-20deg) scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes story-shake {
+  20% {
+    transform: translate(-6px, 4px);
+  }
+  40% {
+    transform: translate(5px, -5px);
+  }
+  60% {
+    transform: translate(-4px, 3px);
+  }
+  80% {
+    transform: translate(3px, -2px);
+  }
+}
+
+.story-skip {
+  position: absolute;
+  top: calc(12px + var(--safe-top));
+  right: calc(14px + var(--safe-right));
+  padding: 6px 14px;
+  font:
+    800 13px/1 system-ui,
+    sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* The reward at the end: a gem that glows on the final panel. */
+.reward-gem {
+  width: 96px;
+  height: 96px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 10px rgba(232, 201, 135, 0.8));
+  animation: reward-glow 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes reward-glow {
+  to {
+    filter: drop-shadow(0 0 22px rgba(255, 255, 255, 0.95));
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-lines,
+  .story.hit,
+  .story.hit .story-sfx,
+  .story-portrait.enter,
+  .reward-gem {
+    animation: none;
+  }
+}
