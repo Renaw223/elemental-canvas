@@ -62,7 +62,7 @@ const SIGIL_TONES: Record<SigilKind, readonly [string, string]> = {
   crystal: TONE_COLORS.geo,
 };
 
-const CUT_IN_STEPS = 36;
+const CUT_IN_STEPS = 48;
 const SKILL_BANNER_STEPS = 46;
 const BANNER_STEPS = 110;
 
@@ -1178,48 +1178,105 @@ export class Effects {
   }
 
   /**
-   * The burst cut-in: the screen dims, a band of the element's color sweeps across, and the
-   * character's portrait slides in with the name of the burst.
+   * The burst cut-in, anime style, bigger than the skill banner:
+   * - a white flash, then the screen goes dark;
+   * - manga focus lines: streaks on rays from the edge of the screen toward the hero's portrait
+   *   (polar coordinates: an angle and a distance from the centre), redrawn every few steps;
+   * - two diagonal bands cross: a wide one in the element's color from the left, a thin bright
+   *   one from the right, both easing out with a small overshoot;
+   * - the portrait breaks out of the wide band, and the burst name shakes as it lands.
+   * Then everything whips away to the right.
    */
   private drawCutIn(ctx: CanvasRenderingContext2D, character: Character, age: number): void {
     const w = ctx.canvas.width;
     const h = ctx.canvas.height;
     const [main, hi] = TONE_COLORS[character.id];
-    const inT = Math.min(1, age / 10);
-    const outT = Math.max(0, (age - (CUT_IN_STEPS - 12)) / 12);
-    const strength = Math.min(inT, 1 - outT);
-    const ease = 1 - (1 - inT) ** 3;
+    const inT = Math.min(1, age / 9);
+    const outT = Math.max(0, (age - (CUT_IN_STEPS - 11)) / 11);
+    const strength = Math.min(1, age / 3) * (1 - outT);
+    const back = 1 + 2.7 * (inT - 1) ** 3 + 1.7 * (inT - 1) ** 2;
+    const away = Math.round(outT * outT * 260);
 
-    ctx.globalAlpha = 0.55 * strength;
-    ctx.fillStyle = "#070a14";
+    ctx.globalAlpha = 0.7 * strength;
+    ctx.fillStyle = "#05070f";
     ctx.fillRect(0, 0, w, h);
 
-    // Band, wiping in from the left
-    const bandTop = 34;
-    const bandH = 40;
-    ctx.globalAlpha = 0.85 * strength;
-    ctx.fillStyle = main;
-    ctx.fillRect(0, bandTop, Math.round(w * ease), bandH);
-    ctx.globalAlpha = strength;
-    ctx.fillStyle = hi;
-    ctx.fillRect(0, bandTop, Math.round(w * ease), 1);
-    ctx.fillRect(0, bandTop + bandH - 1, Math.round(w * ease), 1);
+    // Focus lines toward the portrait.
+    const cx = 58;
+    const cy = 52;
+    const seed = age >> 1;
+    ctx.globalAlpha = 0.6 * strength;
+    for (let k = 0; k < 40; k++) {
+      const a = (k / 40) * Math.PI * 2 + (((seed * 31 + k * 17) % 13) / 13) * 0.12;
+      const far = 150;
+      const near = 34 + ((seed * 7 + k * 23) % 30);
+      plotLine(
+        ctx,
+        cx + Math.cos(a) * far,
+        cy + Math.sin(a) * far,
+        cx + Math.cos(a) * near,
+        cy + Math.sin(a) * near,
+        k % 4 === 0 ? hi : "#ffffff",
+      );
+    }
 
-    // Portrait slides in from the left, then drifts out to the right
-    const size = 56;
-    const px = Math.round(-size + (28 + size) * ease + outT * 40);
+    // The wide band from the left and the thin bright band from the right.
+    const top = 32;
+    const bandH = 42;
+    const tilt = 10;
+    const dx = Math.round((back - 1) * 260) + away;
+    const wide: [number, number][] = [
+      [-30 + dx, top + tilt],
+      [w + 30 + dx, top - tilt],
+      [w + 30 + dx, top + bandH - tilt],
+      [-30 + dx, top + bandH + tilt],
+    ];
     ctx.globalAlpha = strength;
-    drawPortrait(ctx, character.id, px, bandTop + bandH - size + 6, size);
+    fillPolygon(
+      ctx,
+      wide.map(([x, y], i) => [x, y + (i < 2 ? -2 : 2)] as [number, number]),
+      "#0b0f1a",
+    );
+    fillPolygon(ctx, wide, age < 4 ? "#ffffff" : main);
+    plotLine(ctx, wide[0]![0], wide[0]![1], wide[1]![0], wide[1]![1], hi);
+    plotLine(ctx, wide[0]![0], wide[0]![1] + 2, wide[1]![0], wide[1]![1] + 2, "#ffffff");
+    plotLine(ctx, wide[3]![0], wide[3]![1], wide[2]![0], wide[2]![1], hi);
+    // Speed lines inside the wide band.
+    ctx.globalAlpha = 0.5 * strength;
+    for (let k = 0; k < 16; k++) {
+      const y = top + 4 + ((k * 7) % (bandH - 8));
+      const lean = Math.round(((y - top) / bandH - 0.5) * tilt * 2);
+      const x = ((((k * 61 - age * 13) % (w + 60)) + w + 60) % (w + 60)) - 30 + dx;
+      ctx.fillStyle = k % 3 === 0 ? "#ffffff" : hi;
+      ctx.fillRect(x - lean, y, 8 + ((k * 5) % 16), 1);
+    }
+    const thinDx = Math.round((1 - back) * 260) + away;
+    const thinTop = top + bandH + 6;
+    ctx.globalAlpha = strength;
+    fillPolygon(
+      ctx,
+      [
+        [-30 + thinDx, thinTop + tilt],
+        [w + 30 + thinDx, thinTop - tilt],
+        [w + 30 + thinDx, thinTop + 4 - tilt],
+        [-30 + thinDx, thinTop + 4 + tilt],
+      ],
+      hi,
+    );
 
-    // Name of the burst
-    const name = character.burstName.toUpperCase();
-    const tx = Math.round(98 + (1 - ease) * 30 + outT * 30);
-    drawText(ctx, name, tx, bandTop + 12, "#ffffff", "#14121f", 2);
+    // The portrait breaks out over the top of the wide band.
+    const size = 60;
+    drawPortrait(ctx, character.id, Math.round(14 + dx * 1.1), top + bandH - size + 8, size);
+
+    // The burst name lands with a short shake.
+    const shake = age < 14 ? ((age & 1) * 2 - 1) * Math.max(0, 3 - (age - 9) * 0.6) : 0;
+    const tx = Math.round(84 + dx * 0.9 + (age >= 9 ? shake : 0));
+    drawText(ctx, character.burstName.toUpperCase(), tx, top + 12, "#ffffff", "#14121f", 2);
     drawText(
       ctx,
-      `${character.name} ${character.technique}`.toUpperCase(),
-      tx,
-      bandTop + 26,
+      `${character.name} - ${character.technique}`.toUpperCase(),
+      tx + 2,
+      top + 26,
       hi,
       "#14121f",
     );
