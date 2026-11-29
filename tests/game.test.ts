@@ -19,6 +19,15 @@ describe("bresenham", () => {
     expect(line(3, 4, 3, 4)).toEqual([[3, 4]]);
   });
 
+  it("snaps fractional ends to whole cells instead of looping forever", () => {
+    expect(line(1.3, 2.2, 3.6, 2.4)).toEqual([
+      [1, 2],
+      [2, 2],
+      [3, 2],
+      [4, 2],
+    ]);
+  });
+
   it("walks a horizontal line in order, ends included", () => {
     expect(line(1, 2, 4, 2)).toEqual([
       [1, 2],

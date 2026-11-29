@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { Grid } from "../src/core/grid";
+import { Element } from "../src/core/elements";
+import { Rng } from "../src/core/rng";
+import { paintStroke } from "../src/game/brush";
+import { PARTY } from "../src/game/characters";
+import { Ink } from "../src/game/ink";
 import { Battle, type BattleEvent, type Projectile } from "../src/game/battle";
 import { recognizeShape, type Pt } from "../src/game/gesture";
 import { DEFAULT_LEVEL, type LevelDef } from "../src/game/levels";
@@ -457,5 +462,69 @@ describe("what a drawing becomes", () => {
     expect(drawnSolid("triangle", false, false)).toBe("pyramid");
     expect(drawnSolid("circle", false, true)).toBe("sphere");
     expect(drawnSolid("chevron", false, true)).toBe("boomerang");
+  });
+});
+
+describe("a straight stroke played the way main.ts plays it", () => {
+  /** Paints a stroke cell by cell, then decides what it becomes, like finishStroke in main.ts. */
+  function drawStroke(heroId: string, x0: number, y0: number, x1: number, y1: number) {
+    const grid = new Grid(CONFIG.grid.width, CONFIG.grid.height);
+    const battle = new Battle(grid, 1, DEFAULT_LEVEL);
+    battle.start();
+    const hero = PARTY.find((c) => c.id === heroId)!;
+    const ink = new Ink();
+    const rng = new Rng(3);
+    const points: Pt[] = [];
+    const n = 28;
+    for (let i = 0; i <= n; i++) {
+      points.push({ x: x0 + ((x1 - x0) * i) / n, y: y0 + ((y1 - y0) * i) / n });
+    }
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1]!;
+      const b = points[i]!;
+      paintStroke(grid, rng, hero.element, a.x, a.y, b.x, b.y, ink, hero.perk);
+    }
+    const shape = recognizeShape(points)!;
+    const cuts = shape.ends !== undefined && battle.clipToEnemy(...shape.ends) !== null;
+    const kind = drawnSolid(shape.shape, cuts, hero.element === Element.Stone);
+    let painted = 0;
+    for (let y = 0; y < grid.height; y++) {
+      for (let x = 0; x < grid.width; x++) if (grid.get(x, y) === Element.Stone) painted++;
+    }
+    return { shape: shape.shape, kind, painted, battle };
+  }
+
+  it("Terra's vertical line in front of the shrine stays a painted stone wall", () => {
+    const grid = new Grid(CONFIG.grid.width, CONFIG.grid.height);
+    const probe = new Battle(grid, 1, DEFAULT_LEVEL);
+    const x = probe.shrine.x + probe.shrine.w + 20;
+    const r = drawStroke("geo", x, probe.groundY - 2, x, probe.groundY - 30);
+    expect(r.shape).toBe("line");
+    expect(r.kind).toBeNull();
+    expect(r.painted).toBeGreaterThan(20);
+  });
+
+  it("Ember's same line becomes a mirror, and a second drawing at once is too soon", () => {
+    const grid = new Grid(CONFIG.grid.width, CONFIG.grid.height);
+    const probe = new Battle(grid, 1, DEFAULT_LEVEL);
+    const x = probe.shrine.x + probe.shrine.w + 20;
+    const r = drawStroke("pyro", x, probe.groundY - 2, x, probe.groundY - 30);
+    expect(r.kind).toBe("mirror");
+    const first = r.battle.conjure("line", "fire", x, probe.groundY - 16, 1, 28, Math.PI / 2, [
+      { x, y: probe.groundY - 2 },
+      { x, y: probe.groundY - 30 },
+    ]);
+    expect(first?.kind).toBe("mirror");
+    expect(r.battle.conjure("square", "fire", 60, 40, 14, 14)).toBeNull();
+  });
+
+  it("Terra's line through the enemy still cuts as a slash", () => {
+    const grid = new Grid(CONFIG.grid.width, CONFIG.grid.height);
+    const probe = new Battle(grid, 1, DEFAULT_LEVEL);
+    probe.start();
+    const e = probe.enemy.rect;
+    const r = drawStroke("geo", e.x - 10, e.y + e.h / 2, e.x + e.w + 10, e.y + e.h / 2);
+    expect(r.shape).toBe("line");
+    expect(r.kind).toBe("slash");
   });
 });
