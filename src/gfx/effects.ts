@@ -190,6 +190,26 @@ export class Effects {
     return this.count;
   }
 
+  /** Drops everything still on screen, so a new fight does not start under the last one's confetti. */
+  clear(): void {
+    this.hitStop = 0;
+    this.shake = 0;
+    this.flash = 0;
+    this.count = 0;
+    this.texts.length = 0;
+    this.rings.length = 0;
+    this.pendingDamage = 0;
+    this.damageCooldown = 0;
+    this.cutIn = null;
+    this.banner = null;
+    this.sigils = [];
+    this.fusions = [];
+    this.skillBanner = null;
+    this.urgency = 0;
+    this.pulse = 0;
+    this.castSteps = 0;
+  }
+
   // Events -------------------------------------------------------------------------------------
 
   handleReaction(e: ReactionEvent): void {

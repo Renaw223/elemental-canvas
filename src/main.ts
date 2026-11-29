@@ -431,6 +431,7 @@ function showLevelClear(): void {
 function startBattle(): void {
   ink.value = ink.max;
   stats.reset();
+  effects.clear();
   battle.start();
 }
 function restart(): void {

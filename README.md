@@ -1,8 +1,9 @@
 # Elemental Canvas
 
-A pixel-simulation fantasy battle for desktop and mobile browsers. You paint elements onto the
-battlefield, the pixels react to each other (elemental reactions in an anime-fantasy style), and
-you defend your shrine by drawing walls.
+A pixel-simulation fantasy battle for desktop and mobile browsers. What you draw on the field
+becomes your attack (a square is a falling cube, a triangle a pyramid, a circle a sphere, a line a
+slash or a mirror, a V a boomerang), the painted pixels react to each other (elemental reactions in
+an anime-fantasy style), and you defend your shrine.
 
 **Version 1.0.** Six levels played in order, from a sunny meadow to a night siege, with a party of
 four (Ember, Marin, Terra, Volt): paint Pyro, Hydro, Geo, and Electro, trigger reactions, use
@@ -23,7 +24,7 @@ plan, which requires this credit (also shown in the game) and has no commercial 
 
 Debug options in the address: `?debug` shows the frame rate and exposes `ec` in the console,
 `?stage=day|dusk|night` previews a backdrop, `?notutorial` skips the tutorial.
-Keys: A D walk, W or Space jump (on a phone: the joystick), 1-4 party, E skill, Q burst, C clears the field, M mutes, P or Esc pauses. Weapons attack by themselves in three-hit combos with a finisher, and swapping weapons triggers reactions (Vaporize, Overloaded, Electro-Charged, Crystallize; the pause screen lists them).
+Keys: A D walk, W or Space jump (on a phone: the joystick), 1-4 party, E skill, Q burst, C clears the field, M mutes, F full screen, P or Esc pauses. Options (start and pause screens) has music and effects volume, full screen, and the key list. Weapons attack by themselves in three-hit combos with a finisher, and swapping weapons triggers reactions (Vaporize, Overloaded, Electro-Charged, Crystallize; the pause screen lists them).
 
 Draw a closed shape on the field and it becomes a solid in the active hero's element, exactly as you drew it: a square or rectangle makes a cube of the same width and height that falls from where you drew it (a wall in front of the shrine, or a hammer dropped on the enemy), a triangle makes a pyramid that fires spikes the way its tip points, a circle makes a sphere of the same size that bounces at the enemy and back. Open strokes work too: a straight line through the enemy is a slash that only cuts inside the enemy's window (Cohen-Sutherland clipping), a straight line elsewhere is a mirror that reflects enemy shots back (a reflection matrix) (Terra's line stays a stone wall instead), and a V is a boomerang that spins out and returns. Bigger drawings are stronger and cost more ink. Painting on the enemy does nothing: the brush builds walls and reactions on the field. The enemies attack with shapes too (orbs, triangles, squares, wheels, cubes, pyramids, stars), never lasers. The Heroes button on the start and pause screens explains every hero.
 

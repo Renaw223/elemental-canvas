@@ -206,6 +206,18 @@ describe("Effects", () => {
     effects.step(battle);
   });
 
+  it("starts a new fight with nothing left over from the last one", () => {
+    const { effects } = setup();
+    effects.celebrate();
+    effects.handleReaction({ kind: "overblast", x: 50, y: 50, size: 4 });
+    effects.showBanner("Level clear", "Meadow Shrine");
+    effects.clear();
+    expect(effects.particleCount).toBe(0);
+    expect(effects.hitStop).toBe(0);
+    expect(effects.shake).toBe(0);
+    expect((effects as unknown as { banner: unknown }).banner).toBeNull();
+  });
+
   it("shows one damage number per short window instead of one per step", () => {
     const { battle, effects } = setup();
     for (let i = 0; i < 5; i++) {
