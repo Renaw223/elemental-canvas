@@ -19,6 +19,7 @@ import { Ink } from "./game/ink";
 import { LEVELS, levelById, nextLevel } from "./game/levels";
 import { loadProgress, recordWin, saveProgress, starsFor } from "./game/progress";
 import { RunStats } from "./game/stats";
+import { DrawTime } from "./game/drawtime";
 import { FixedStepper } from "./game/stepper";
 import { Tutorial } from "./game/tutorial";
 import { Effects } from "./gfx/effects";
@@ -42,6 +43,7 @@ const abilities = new Abilities(grid, battle);
 const renderer = new Renderer(canvas, width, height, battle.groundY);
 const stepper = new FixedStepper(CONFIG.loop.simHz, CONFIG.loop.maxCatchUpSteps);
 const ink = new Ink();
+const drawTime = new DrawTime();
 const effects = new Effects();
 const brushRng = new Rng(CONFIG.sim.seed + 1);
 const ambientRng = new Rng(CONFIG.sim.seed + 4);
@@ -436,6 +438,7 @@ function startBattle(): void {
   ink.value = ink.max;
   stats.reset();
   effects.clear();
+  drawTime.reset();
   battle.start();
 }
 function restart(): void {
@@ -588,7 +591,10 @@ function tick(now: number): void {
   const elapsed = now - lastTime;
   lastTime = now;
 
-  let steps = stepper.advance(elapsed);
+  // Drawing slows the fight down for a moment (see game/drawtime.ts).
+  const drawing = strokePoints.length > 0 && !paused && battle.phase === "fighting";
+  const timeScale = drawTime.update(drawing, Math.min(elapsed, 250));
+  let steps = stepper.advance(elapsed * timeScale);
   if (paused) steps = 0;
   if (effects.hitStop > 0) {
     // Hit stop: freeze the simulation for a moment on big reactions.
@@ -597,7 +603,7 @@ function tick(now: number): void {
   }
   for (let i = 0; i < steps; i++) simulateStep();
 
-  if (!paused) ink.update(Math.min(elapsed, 250) / 1000);
+  if (!paused) ink.update((Math.min(elapsed, 250) * timeScale) / 1000);
   syncScenery();
   syncPhase();
   if (paused && !canPause()) setPaused(false);
@@ -621,6 +627,7 @@ function tick(now: number): void {
     strokePoints.length > 1 ? strokePoints : null,
     cssColor(abilities.active.tone.hi),
   );
+  renderer.setFocus(drawTime.focus);
 
   const s = effects.shake;
   renderer.setShake(s ? (Math.random() * 2 - 1) * s : 0, s ? (Math.random() * 2 - 1) * s : 0);

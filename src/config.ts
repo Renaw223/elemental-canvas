@@ -132,6 +132,16 @@ export const CONFIG = {
     skillCooldownSec: { pyro: 4.5, hydro: 5, geo: 8, electro: 5 },
   },
 
+  /** Slow motion while a stroke is being drawn (see game/drawtime.ts). */
+  draw: {
+    /** Game speed while drawing: 0.35 is about a third of normal speed. */
+    slowScale: 0.35,
+    /** Real milliseconds of slow motion one stroke can get. */
+    slowMaxMs: 3000,
+    /** How quickly time eases in and out of slow motion, in real milliseconds. */
+    easeMs: 90,
+  },
+
   effects: {
     maxParticles: 300,
     /** Max screen shake in cells. */

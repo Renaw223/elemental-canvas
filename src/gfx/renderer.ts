@@ -40,6 +40,8 @@ export class Renderer {
   private scenery: Scenery | null = null;
   private cursor: { x: number; y: number; radius: number; color: string } | null = null;
   private trail: { points: readonly { x: number; y: number }[]; color: string } | null = null;
+  /** 0 to 1: how far the focus frame (dim, letterbox, viewfinder) is in while drawing. */
+  private focus = 0;
   private frame = 0;
 
   constructor(
@@ -69,6 +71,71 @@ export class Renderer {
   /** The stroke being drawn (grid cells in order), or null when no finger is down. */
   setTrail(points: readonly { x: number; y: number }[] | null, color: string): void {
     this.trail = points ? { points, color } : null;
+  }
+
+  setFocus(focus: number): void {
+    this.focus = Math.max(0, Math.min(1, focus));
+  }
+
+  /**
+   * The focus frame while drawing: the scene dims, letterbox bars slide in from the top and the
+   * bottom like a film frame, and viewfinder corners close in around the stroke being drawn.
+   */
+  private drawFocus(): void {
+    const f = this.focus;
+    if (f < 0.02) return;
+    const ctx = this.ctx;
+    const { width: w, height: h } = this;
+    ctx.globalAlpha = 0.3 * f;
+    ctx.fillStyle = "#070a14";
+    ctx.fillRect(0, 0, w, h);
+    // A vignette: rows and columns near the edges get darker, one cell at a time.
+    for (let i = 0; i < 12; i++) {
+      ctx.globalAlpha = 0.05 * f * (1 - i / 12);
+      ctx.fillRect(i, 0, 1, h);
+      ctx.fillRect(w - 1 - i, 0, 1, h);
+    }
+    const bar = Math.round(8 * f);
+    ctx.globalAlpha = 0.9;
+    ctx.fillRect(0, 0, w, bar);
+    ctx.fillRect(0, h - bar, w, bar);
+    ctx.globalAlpha = 0.8 * f;
+    ctx.fillStyle = "#e8c77a";
+    ctx.fillRect(0, bar, w, 1);
+    ctx.fillRect(0, h - bar - 1, w, 1);
+
+    const t = this.trail;
+    if (t && t.points.length > 1) {
+      // Viewfinder corners around the stroke: they start wide and close in as focus grows.
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (const p of t.points) {
+        x0 = Math.min(x0, p.x);
+        y0 = Math.min(y0, p.y);
+        x1 = Math.max(x1, p.x);
+        y1 = Math.max(y1, p.y);
+      }
+      const pad = Math.round(4 + (1 - f) * 10);
+      const l = x0 - pad;
+      const r = x1 + pad;
+      const top = y0 - pad;
+      const bottom = y1 + pad;
+      const arm = Math.max(3, Math.min(8, Math.round(Math.min(r - l, bottom - top) / 4)));
+      ctx.globalAlpha = f * ((this.frame >> 3) & 1 ? 1 : 0.7);
+      ctx.fillStyle = t.color;
+      for (const [cx, cy, sx, sy] of [
+        [l, top, 1, 1],
+        [r, top, -1, 1],
+        [l, bottom, 1, -1],
+        [r, bottom, -1, -1],
+      ] as const) {
+        ctx.fillRect(sx > 0 ? cx : cx - arm + 1, cy, arm, 1);
+        ctx.fillRect(cx, sy > 0 ? cy : cy - arm + 1, 1, arm);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** The stroke as ink: a dark outline under a bright Bresenham polyline through its points. */
@@ -178,6 +245,7 @@ export class Renderer {
     this.ctx.putImageData(this.image, 0, 0);
     if (battle) drawBattle(this.ctx, battle, this.frame, hero);
     effects?.draw(this.ctx);
+    this.drawFocus();
     this.drawTrail();
     this.drawCursor();
   }

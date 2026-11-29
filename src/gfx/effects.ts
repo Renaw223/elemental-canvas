@@ -9,7 +9,14 @@ import { drawPortrait } from "./heroes";
 import { ATTACKS } from "../game/attacks";
 import type { Recognized, ShapeKind } from "../game/gesture";
 import { SOLIDS, type SolidElement } from "../game/solids";
-import { lightningPath, plotCircle, plotLine, plotPolyline, type Point } from "./shapes";
+import {
+  fillPolygon,
+  lightningPath,
+  plotCircle,
+  plotLine,
+  plotPolyline,
+  type Point,
+} from "./shapes";
 import { SIGIL_OF, drawSigil, type Sigil, type SigilKind } from "./sigils";
 import { THEME, cssColor } from "./palette";
 
@@ -56,7 +63,7 @@ const SIGIL_TONES: Record<SigilKind, readonly [string, string]> = {
 };
 
 const CUT_IN_STEPS = 36;
-const SKILL_BANNER_STEPS = 34;
+const SKILL_BANNER_STEPS = 46;
 const BANNER_STEPS = 110;
 
 const PALETTE: string[] = Object.values(COLOR);
@@ -1063,40 +1070,70 @@ export class Effects {
   }
 
   /**
-   * The skill banner: a colored strip that snaps in from the left with the portrait, the skill
-   * name, and the caster, holds for a moment, then slides out to the right. Quick and light, so it
-   * announces the move without slowing the fight.
+   * The skill banner, anime style: a thick diagonal band slams in from the left with a white
+   * flash, overshoots a little and settles (an ease-out-back curve), speed lines stream through
+   * it, the hero's portrait breaks out over its top edge, and the skill name is written large.
+   * Then it all whips out to the right. The band is a parallelogram filled by scanlines.
    */
   private drawSkillBanner(ctx: CanvasRenderingContext2D, character: Character, age: number): void {
     const [main, hi] = TONE_COLORS[character.id];
+    const w = ctx.canvas.width;
     const inT = Math.min(1, age / 7);
-    const outT = Math.max(0, (age - (SKILL_BANNER_STEPS - 8)) / 8);
-    const ease = 1 - (1 - inT) ** 3;
-    const slide = Math.round((ease - 1) * 150 + outT * outT * 150);
-    const top = 66;
-    const h = 17;
-    const width = 134;
-    const x = 24 + slide;
+    const outT = Math.max(0, (age - (SKILL_BANNER_STEPS - 9)) / 9);
+    // Ease out back: shoots a bit past the end, then comes back to it.
+    const back = 1 + 2.7 * (inT - 1) ** 3 + 1.7 * (inT - 1) ** 2;
+    const dx = Math.round((back - 1) * 230 + outT * outT * 240);
+    const top = 60;
+    const h = 22;
+    const tilt = 7;
 
-    ctx.globalAlpha = 0.92 * (1 - outT * 0.5);
-    // A slanted block: each row is shifted a little, like a speed-line label.
-    for (let row = 0; row < h; row++) {
-      const skew = Math.round((h - row) * 0.45);
-      ctx.fillStyle = row < 1 || row > h - 2 ? hi : main;
-      ctx.fillRect(x + skew, top + row, width, 1);
+    // The scene behind darkens a little so the band reads.
+    ctx.globalAlpha = 0.25 * (1 - outT);
+    ctx.fillStyle = "#070a14";
+    ctx.fillRect(0, 0, w, ctx.canvas.height);
+
+    const band = (grow: number): [number, number][] => [
+      [-20 + dx, top + tilt - grow],
+      [w + 20 + dx, top - tilt - grow],
+      [w + 20 + dx, top + h - tilt + grow],
+      [-20 + dx, top + h + tilt + grow],
+    ];
+    ctx.globalAlpha = 0.95;
+    fillPolygon(ctx, band(2), "#0b0f1a");
+    fillPolygon(ctx, band(0), age < 3 ? "#ffffff" : main);
+    // Bright edges along the top and bottom of the band.
+    const [a, b, c, d] = band(0);
+    plotLine(ctx, a[0], a[1], b[0], b[1], hi);
+    plotLine(ctx, d[0], d[1], c[0], c[1], hi);
+    plotLine(ctx, a[0], a[1] + 2, b[0], b[1] + 2, "#ffffff");
+
+    // Speed lines: streaks that race to the left inside the band.
+    ctx.globalAlpha = 0.55;
+    for (let k = 0; k < 12; k++) {
+      const len = 6 + ((k * 7) % 14);
+      const y = top + 3 + ((k * 5) % (h - 5));
+      const x = ((((k * 53 - age * 11) % (w + 40)) + w + 40) % (w + 40)) - 20 + dx;
+      // Follow the tilt of the band: rows lower on the screen sit further left.
+      const lean = Math.round(((y - top) / h - 0.5) * tilt * 2);
+      ctx.fillStyle = k % 3 === 0 ? "#ffffff" : hi;
+      ctx.fillRect(x + lean, y, len, 1);
     }
     ctx.globalAlpha = 1;
-    drawPortrait(ctx, character.id, x + 6, top + 1, 15);
-    const name = character.skillName.toUpperCase();
-    drawText(ctx, name, x + 26, top + 3, "#ffffff", "#14121f");
+
+    // The portrait breaks out over the top edge of the band.
+    const size = 30;
+    drawPortrait(ctx, character.id, 8 + dx, top + h - size + 3, size);
+    const tx = 44 + dx;
+    drawText(ctx, character.skillName.toUpperCase(), tx, top + 4, "#ffffff", "#14121f", 2);
     drawText(
       ctx,
-      `${character.name} ${character.technique}`.toUpperCase(),
-      x + 26,
-      top + 10,
+      `${character.name} - ${character.technique}`.toUpperCase(),
+      tx + 2,
+      top + 16,
       hi,
       "#14121f",
     );
+    ctx.globalAlpha = 1;
   }
 
   /** A red pulse around the edges of the screen when the shrine is nearly broken. */
