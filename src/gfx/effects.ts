@@ -723,6 +723,13 @@ export class Effects {
    * The fusion: a finished drawing flows into its middle, and the clean shape the game recognized
    * flashes over it and shrinks into the solid. `path` is where the player's stroke went.
    */
+  /** A short note where a drawing failed to become a solid (no ink, or drawn too soon). */
+  refuse(text: string, x: number, y: number): void {
+    const left = Math.round(x - textWidth(text) / 2);
+    const clamped = Math.max(2, Math.min(CONFIG.grid.width - textWidth(text) - 2, left));
+    this.addText(text, clamped, Math.max(4, Math.round(y) - 3), COLOR.white, 40);
+  }
+
   fuse(shape: Recognized, path: readonly { x: number; y: number }[], element: SolidElement): void {
     const [main, hi] = TONE_COLORS[SOLID_TONE[element]];
     this.fusions.push({ ...shape, age: 0, main, hi });

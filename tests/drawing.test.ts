@@ -12,6 +12,7 @@ import {
   mirrorDamage,
   slashDamage,
   solidInk,
+  drawnSolid,
 } from "../src/game/solids";
 import {
   IDENTITY,
@@ -437,5 +438,24 @@ describe("The new drawings in the rules", () => {
       expect(solidInk(kind, 400, 400)).toBeLessThanOrEqual(CONFIG.ink.max);
     }
     expect(solidInk("mirror", 60, 10)).toBeGreaterThan(solidInk("mirror", 20, 4));
+  });
+});
+
+describe("what a drawing becomes", () => {
+  it("a line cuts as a slash for every hero", () => {
+    expect(drawnSolid("line", true, false)).toBe("slash");
+    expect(drawnSolid("line", true, true)).toBe("slash");
+  });
+
+  it("a line away from the enemy is a mirror, but Terra keeps her stone wall", () => {
+    expect(drawnSolid("line", false, false)).toBe("mirror");
+    expect(drawnSolid("line", false, true)).toBeNull();
+  });
+
+  it("closed shapes and the V do not depend on the brush", () => {
+    expect(drawnSolid("square", false, true)).toBe("cube");
+    expect(drawnSolid("triangle", false, false)).toBe("pyramid");
+    expect(drawnSolid("circle", false, true)).toBe("sphere");
+    expect(drawnSolid("chevron", false, true)).toBe("boomerang");
   });
 });

@@ -14,7 +14,7 @@ import { Battle, type BattleEvent, type Phase } from "./game/battle";
 import { inkCost, paintStroke, undoStroke, type StrokeLog } from "./game/brush";
 import { PARTY, SOLID_ELEMENT } from "./game/characters";
 import { recognizeShape, type Pt } from "./game/gesture";
-import { SHAPE_TO_SOLID, solidInk } from "./game/solids";
+import { drawnSolid, solidInk } from "./game/solids";
 import { Ink } from "./game/ink";
 import { LEVELS, levelById, nextLevel } from "./game/levels";
 import { loadProgress, recordWin, saveProgress, starsFor } from "./game/progress";
@@ -229,12 +229,19 @@ function finishStroke(): void {
   if (!shape) return;
   // A bigger drawing costs more ink. The strokes are refunded, so what counts is the ink the
   // player would have after taking them back.
-  // A line is a slash when it cuts the enemy, and a mirror when it does not: they cost differently.
-  const cuts = shape.shape === "line" && shape.ends && battle.clipToEnemy(...shape.ends) !== null;
-  const cost = solidInk(cuts ? "slash" : SHAPE_TO_SOLID[shape.shape], shape.w, shape.h);
+  // A line is a slash when it cuts the enemy, a mirror when it does not, and a stone wall when
+  // Terra draws it away from the enemy (then the paint simply stays).
+  const cuts =
+    shape.shape === "line" &&
+    shape.ends !== undefined &&
+    battle.clipToEnemy(...shape.ends) !== null;
+  const kind = drawnSolid(shape.shape, cuts, element === Element.Stone);
+  if (kind === null) return;
+  const cost = solidInk(kind, shape.w, shape.h);
   if (ink.value + log.spent < cost) {
     audio.play("outOfInk");
     hud.flash("ink");
+    effects.refuse(T.noInk, shape.cx, shape.cy);
     return;
   }
   const solid = battle.conjure(
@@ -247,7 +254,11 @@ function finishStroke(): void {
     shape.angle,
     shape.ends,
   );
-  if (!solid) return; // too soon after the last one: the strokes stay as plain paint
+  if (!solid) {
+    // Too soon after the last one: the strokes stay as plain paint, and the player is told why.
+    effects.refuse(T.tooSoon, shape.cx, shape.cy);
+    return;
+  }
   effects.fuse(shape, points, SOLID_ELEMENT[abilities.active.id]);
   undoStroke(grid, ink, element, log);
   ink.spend(cost);

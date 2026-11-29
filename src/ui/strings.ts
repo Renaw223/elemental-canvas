@@ -74,6 +74,9 @@ export const T = {
   hintReact: "Let Marin (2) hit the enemy, then swap to Ember (1) or Volt (4) for a reaction.",
   hintSkill: "Tap the Skill button (E) for a special move.",
   hintBurst: "Reactions charge the ring. When it is full, tap Burst (Q).",
+  /** Notes over a drawing that did not become a solid (pixel font: letters only). */
+  noInk: "No ink",
+  tooSoon: "Too soon",
   soundOn: "Sound on",
   soundOff: "Sound off",
 } as const;

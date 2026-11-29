@@ -202,10 +202,12 @@ the math lives in one pure file, `src/game/transform.ts`:
 - **Recognition.** A stroke that does not close is a line when no point strays more than 8% of its
   length (plus one cell) from the straight line between its ends and it is at least 16 cells long.
   It is a V when it turns sharply exactly once, each arm is at least 7 cells, and the angle between
-  the arms is 25 to 115 degrees. A straight stroke is therefore no longer plain paint: it is a slash
-  or a mirror.
+  the arms is 25 to 115 degrees. A straight stroke is therefore a slash or a mirror, with one
+  exception: Terra's straight line away from the enemy stays painted stone pixels, a wall, so the
+  pixel brush keeps its job.
 - **Ink.** A slash costs 28, a mirror 40, a boomerang 50, more for a longer drawing. If there is not
-  enough ink the stroke simply stays as paint.
+  enough ink, or the last drawing was less than a moment ago, the stroke stays as paint and a short
+  note (No ink, Too soon) appears where it was drawn.
 
 ## The cursor builds the field
 

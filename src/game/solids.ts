@@ -90,7 +90,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     name: "Mirror",
     technique: "Reflect Matrix",
     ink: 40,
-    text: "Draw a straight line away from the enemy. Every shot that touches it is reflected back at the enemy as your own, so tilt it to aim.",
+    text: "Draw a straight line away from the enemy. Every shot that touches it is reflected back at the enemy as your own, so tilt it to aim. Terra's line stays a stone wall instead.",
   },
   boomerang: {
     kind: "boomerang",
@@ -111,6 +111,21 @@ export const SHAPE_TO_SOLID: Record<ShapeKind, SolidKind> = {
   line: "mirror",
   chevron: "boomerang",
 };
+
+/**
+ * What a recognized drawing turns into. A line is a slash when it cuts the enemy's window. When it
+ * does not, it is a mirror, except for a stone brush (Terra): her straight line stays painted
+ * pixels, a stone wall, so painting walls still works. Null means "keep the paint".
+ */
+export function drawnSolid(
+  shape: ShapeKind,
+  cutsEnemy: boolean,
+  stoneBrush: boolean,
+): SolidKind | null {
+  if (shape !== "line") return SHAPE_TO_SOLID[shape];
+  if (cutsEnemy) return "slash";
+  return stoneBrush ? null : "mirror";
+}
 
 /** How long each solid lasts, in steps (60 a second). */
 export const SOLID_LIFE: Record<SolidKind, number> = {
