@@ -5,6 +5,7 @@ import { Grid } from "../src/core/grid";
 import { Rng } from "../src/core/rng";
 import { Abilities } from "../src/game/abilities";
 import { Battle } from "../src/game/battle";
+import { impactOf } from "../src/game/impact";
 import { paintStroke } from "../src/game/brush";
 import { PARTY } from "../src/game/characters";
 import { Ink } from "../src/game/ink";
@@ -132,7 +133,10 @@ describe("Energy and bursts", () => {
     const { abilities } = setup();
     abilities.observe([{ kind: "overblast", x: 0, y: 0, size: 4 }], []);
     expect(abilities.energy).toBe(CONFIG.party.energyPerReaction);
-    abilities.observe([], [{ kind: "damage", amount: 50, x: 0, y: 0, aura: null }]);
+    abilities.observe(
+      [],
+      [{ kind: "damage", amount: 50, x: 0, y: 0, aura: null, impact: impactOf(50) }],
+    );
     expect(abilities.energy).toBeCloseTo(
       CONFIG.party.energyPerReaction + 50 * CONFIG.party.energyPerDamage,
     );

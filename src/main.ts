@@ -562,6 +562,7 @@ function simulateStep(): void {
       if (tutorial.onReaction()) audio.play("hint");
     }
     if (e.kind === "damage") {
+      if (e.impact.tier === "heavy" || e.impact.tier === "huge") audio.play("heavyHit");
       stats.damage += e.amount;
       if (e.reaction) {
         reacted = true;

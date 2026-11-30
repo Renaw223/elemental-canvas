@@ -75,6 +75,12 @@
       "prompt": "A short punchy magical impact hit with a bright accent"
     },
     {
+      "name": "heavyHit",
+      "seconds": 0.5,
+      "variants": 2,
+      "prompt": "A heavy weapon impact, a sharp crack with a deep low thump, very short, no tail"
+    },
+    {
       "name": "enemyDefeated",
       "seconds": 2,
       "variants": 1,

@@ -124,12 +124,14 @@ function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number):
     drawFallingEnemy(ctx, battle, bob);
     return;
   }
-  const flash = battle.enemyFlash > 0 && battle.enemyFlash % 3 !== 0;
+  // A hit turns it solid white for a few frames (see game/impact.ts).
+  const flash = battle.enemyFlash > 0;
   const arriving = enemy.enter > 0 ? enterPose(enemy.kind, enemy.enter / ENTER_STEPS) : null;
   const move = enemyOffset(
     tick,
     battle.warning,
-    battle.enemyRecoil,
+    // Knockback pushes it back the way a lunge pulls it forward.
+    battle.enemyRecoil - battle.enemyKnock,
     battle.enemyFlash,
     def.move !== "march",
   );

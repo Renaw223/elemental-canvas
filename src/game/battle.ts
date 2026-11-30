@@ -16,6 +16,7 @@ import {
   type Vec,
 } from "./transform";
 import { HERO_HEIGHT, HERO_WIDTH, Hero } from "./hero";
+import { impactOf, type Impact } from "./impact";
 import { DEFAULT_LEVEL, type LevelDef } from "./levels";
 import { resolveReaction, type Aura, type ReactionName, type Resolved } from "./reactions";
 import {
@@ -136,7 +137,16 @@ export interface HeroShot {
 
 /** What happened in the battle. Effects, sound, and the HUD listen to these. */
 export type BattleEvent =
-  | { kind: "damage"; amount: number; x: number; y: number; aura: Aura | null; reaction?: string }
+  | {
+      kind: "damage";
+      amount: number;
+      x: number;
+      y: number;
+      aura: Aura | null;
+      reaction?: string;
+      /** How hard the hit feels: flash, knockback, sparks, shake, and freeze (game/impact.ts). */
+      impact: Impact;
+    }
   | { kind: "warning"; x: number; y: number; attack: AttackKind }
   | { kind: "projectileFired"; x: number; y: number; attack: AttackKind }
   | { kind: "projectileBlocked"; x: number; y: number; on: "stone" | "water" }
@@ -244,6 +254,8 @@ export class Battle {
   shrineFlash = 0;
   /** Steps left of the boss's lunge after it fires (for drawing). */
   enemyRecoil = 0;
+  /** Knockback from the last hit, in recoil units, back to 0 one per step (drawing only). */
+  enemyKnock = 0;
   /** Steps since the enemy was defeated, while it falls apart (for drawing). */
   fallen = 0;
   private events: BattleEvent[] = [];
@@ -290,6 +302,7 @@ export class Battle {
   /** Back to the start screen: empty field, full shrine, wave 1. */
   reset(): void {
     this.enemyFlash = 0;
+    this.enemyKnock = 0;
     this.shrineFlash = 0;
     this.clearField();
     this.phase = "ready";
@@ -356,6 +369,7 @@ export class Battle {
   update(reactions: readonly ReactionEvent[]): void {
     if (this.enemyFlash > 0) this.enemyFlash--;
     if (this.enemyRecoil !== 0) this.enemyRecoil -= Math.sign(this.enemyRecoil);
+    if (this.enemyKnock > 0) this.enemyKnock--;
     if (this.shrineFlash > 0) this.shrineFlash--;
     if (this.phase === "fighting" || this.phase === "intermission") {
       const b = this.heroBounds;
@@ -689,7 +703,11 @@ export class Battle {
   private damageEnemy(amount: number, aura: Aura | null, reaction?: string): void {
     if (!this.targetable) return;
     this.enemy.hp = Math.max(0, this.enemy.hp - amount);
-    this.enemyFlash = reaction ? 6 : 3;
+    const impact = impactOf(amount, reaction !== undefined);
+    // Turn it white for a few frames and knock it back. The knockback is only drawn, so hits
+    // never slow the enemy's march (that is what the Overloaded stagger is for).
+    this.enemyFlash = Math.max(this.enemyFlash, impact.flash);
+    this.enemyKnock = Math.max(this.enemyKnock, impact.knock);
     const { rect } = this.enemy;
     this.events.push({
       kind: "damage",
@@ -698,6 +716,7 @@ export class Battle {
       y: rect.y,
       aura,
       reaction,
+      impact,
     });
   }
 

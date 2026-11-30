@@ -56,9 +56,34 @@ once the enemy system exists).
 | Effect          | Value                                                      |
 | --------------- | ---------------------------------------------------------- |
 | Screen shake    | 1 to 3 px, decays over 200 ms; Overloaded uses the maximum |
-| Hit stop        | 40 to 60 ms freeze on reactions only (never on plain hits) |
+| Hit stop        | 2 to 5 steps (33 to 83 ms) by hit weight, see below        |
 | White flash     | One frame at 40% opacity for Overloaded and enemy defeat   |
-| Enemy hit flash | Enemy cells turn white for 2 frames                        |
+| Enemy hit flash | The enemy is drawn solid white for 2 to 6 steps            |
+
+## Hit impact
+
+Every hit on the enemy is made to feel solid with the same five things at once, scaled by how hard
+the hit is (`src/game/impact.ts`):
+
+1. **Flash**: the enemy turns solid white for a few frames.
+2. **Sound**: a sharp whack (a bright noise click over a quick knock); heavy hits add a low thump.
+3. **Particles**: sparks bounce off the struck side, back toward the hero, in white, gold, and the
+   element's color.
+4. **Knockback**: the enemy is drawn pushed back a few pixels and slides home. It is drawn only, so
+   hits never slow the enemy's march.
+5. **Shake and freeze**: a tiny screen shake and a hit stop of a few frames.
+
+| Tier   | Damage   | Flash | Knockback | Sparks | Shake | Freeze  |
+| ------ | -------- | ----- | --------- | ------ | ----- | ------- |
+| Light  | below 8  | 2     | 1 px      | 3      | none  | none    |
+| Normal | 8 to 19  | 3     | 3 px      | 6      | 0.5   | 2 steps |
+| Heavy  | 20 to 44 | 4     | 4 px      | 10     | 1.2   | 3 steps |
+| Huge   | 45 up    | 6     | 7 px      | 16     | 2     | 5 steps |
+
+A reaction counts as at least heavy. Light hits are the repeated ticks (Electro-Charged, Hydro
+drops), so a stream of small damage never makes the screen stutter, and after a freeze the next one
+waits 12 steps unless the hit is huge. The killing blow freezes for 6 steps and the enemy bursts
+into square chunks that fall. The reduce motion setting turns off the shake and the freeze.
 
 ## Character burst cut-in
 

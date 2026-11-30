@@ -14,6 +14,7 @@ import {
 import { CONFIG } from "../src/config";
 import { Grid } from "../src/core/grid";
 import { Battle } from "../src/game/battle";
+import { impactOf } from "../src/game/impact";
 import { Effects } from "../src/gfx/effects";
 import { textWidth } from "../src/gfx/font";
 import { buildScenery, stageForWave } from "../src/gfx/scenery";
@@ -266,7 +267,10 @@ describe("Effects", () => {
   it("shows one damage number per short window instead of one per step", () => {
     const { battle, effects } = setup();
     for (let i = 0; i < 5; i++) {
-      effects.handleBattle({ kind: "damage", amount: 2, x: 100, y: 50, aura: "fire" }, battle);
+      effects.handleBattle(
+        { kind: "damage", amount: 2, x: 100, y: 50, aura: "fire", impact: impactOf(2) },
+        battle,
+      );
       effects.step(battle);
     }
     // The first number is shown right away; the rest are folded into the next one.

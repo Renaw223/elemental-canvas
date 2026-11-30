@@ -32,7 +32,8 @@ export type Sfx =
   | "finisher"
   | "crystal"
   | "conjure"
-  | "solidBreak";
+  | "solidBreak"
+  | "heavyHit";
 
 type Wave = OscillatorType;
 
@@ -255,6 +256,7 @@ const MIN_GAP: Partial<Record<Sfx, number>> = {
   paintStone: 0.07,
   outOfInk: 0.35,
   enemyHit: 0.09,
+  heavyHit: 0.12,
   projectileBlocked: 0.05,
   swing: 0.08,
   shoot: 0.08,
@@ -300,8 +302,11 @@ const SOUNDS: Record<Sfx, (e: AudioEngine) => void> = {
     e.tone({ freq: 800, endFreq: 2400, duration: 0.4, type: "sine", volume: 0.07, delay: 0.05 });
   },
 
-  enemyHit: (e) =>
-    e.tone({ freq: 240, endFreq: 150, duration: 0.07, type: "square", volume: 0.09 }),
+  enemyHit: (e) => {
+    // A sharp whack: a bright click of noise on top of a quick falling knock.
+    e.noise({ duration: 0.03, filter: "highpass", freq: 2600, volume: 0.16 });
+    e.tone({ freq: 320, endFreq: 120, duration: 0.07, type: "square", volume: 0.09 });
+  },
   enemyDefeated: (e) => {
     [523, 659, 784, 1047, 1319].forEach((f, i) =>
       e.tone({ freq: f, duration: 0.14, type: "sine", volume: 0.14, delay: i * 0.07 }),
@@ -409,6 +414,11 @@ const SOUNDS: Record<Sfx, (e: AudioEngine) => void> = {
     e.tone({ freq: 330, endFreq: 880, duration: 0.2, type: "triangle", volume: 0.1 });
     e.tone({ freq: 1320, duration: 0.12, type: "sine", volume: 0.05, delay: 0.14 });
     e.noise({ duration: 0.08, filter: "lowpass", freq: 600, volume: 0.1, delay: 0.16 });
+  },
+  heavyHit: (e) => {
+    // Played under the normal hit for big blows: a crack and a low thump the body can feel.
+    e.noise({ duration: 0.06, filter: "bandpass", freq: 1800, endFreq: 700, volume: 0.2 });
+    e.tone({ freq: 150, endFreq: 45, duration: 0.18, type: "sine", volume: 0.4 });
   },
   solidBreak: (e) => {
     e.noise({ duration: 0.2, filter: "lowpass", freq: 900, endFreq: 200, volume: 0.14 });

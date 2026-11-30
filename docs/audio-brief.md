@@ -124,17 +124,18 @@ the three battle layers.
 Core effects are synthesized in code with the Web Audio API (zero file size, easy to tune per
 element). Descriptions below are the target, not a recording.
 
-| Event            | Sound                                               | Length   |
-| ---------------- | --------------------------------------------------- | -------- |
-| Painting fire    | Soft airy crackle, filtered noise with random pops  | loop     |
-| Painting water   | Gentle bubbling, filtered noise with a rising blip  | loop     |
-| Painting electro | Thin buzzing zaps, fast square wave bursts          | loop     |
-| Painting stone   | Dull stony tick, short low noise burst              | per cell |
-| Out of ink       | Muted two-note descending tick                      | 150 ms   |
-| Steam Burst      | Hissing whoosh plus a glassy chime on top           | 400 ms   |
-| Chain Shock      | Crackling arc, descending zap with a bright shimmer | 500 ms   |
-| Overblast        | Deep thump plus a rising crystal shimmer, then tail | 600 ms   |
-| Enemy hit        | Short punchy tick, pitch depends on the element     | 80 ms    |
-| Enemy defeated   | Rising sparkle arpeggio, then soft pop              | 700 ms   |
-| Shrine hit       | Low dull crack, short shake rumble                  | 300 ms   |
-| UI tap           | Soft wooden click                                   | 60 ms    |
+| Event            | Sound                                                | Length   |
+| ---------------- | ---------------------------------------------------- | -------- |
+| Painting fire    | Soft airy crackle, filtered noise with random pops   | loop     |
+| Painting water   | Gentle bubbling, filtered noise with a rising blip   | loop     |
+| Painting electro | Thin buzzing zaps, fast square wave bursts           | loop     |
+| Painting stone   | Dull stony tick, short low noise burst               | per cell |
+| Out of ink       | Muted two-note descending tick                       | 150 ms   |
+| Steam Burst      | Hissing whoosh plus a glassy chime on top            | 400 ms   |
+| Chain Shock      | Crackling arc, descending zap with a bright shimmer  | 500 ms   |
+| Overblast        | Deep thump plus a rising crystal shimmer, then tail  | 600 ms   |
+| Enemy hit        | Sharp whack: a bright noise click over a quick knock | 80 ms    |
+| Heavy hit        | Under big blows: a crack and a low thump             | 180 ms   |
+| Enemy defeated   | Rising sparkle arpeggio, then soft pop               | 700 ms   |
+| Shrine hit       | Low dull crack, short shake rumble                   | 300 ms   |
+| UI tap           | Soft wooden click                                    | 60 ms    |

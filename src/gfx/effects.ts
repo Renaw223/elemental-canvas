@@ -7,6 +7,7 @@ import type { Character, CharacterId } from "../game/characters";
 import { drawText, textWidth } from "./font";
 import { drawPortrait } from "./heroes";
 import { ATTACKS } from "../game/attacks";
+import { HIT_STOP_COOLDOWN } from "../game/impact";
 import type { Recognized, ShapeKind } from "../game/gesture";
 import { SOLIDS, type SolidElement } from "../game/solids";
 import {
@@ -238,6 +239,8 @@ export class Effects {
   private pendingDamage = 0;
   private pendingColor: string = COLOR.white;
   private damageCooldown = 0;
+  /** Steps before a hit may freeze the game again, so a stream of hits never stutters. */
+  private stopCooldown = 0;
   private readonly reduced: boolean;
   private cutIn: { character: Character; age: number } | null = null;
   private banner: { title: string; sub: string; age: number } | null = null;
@@ -275,6 +278,7 @@ export class Effects {
     this.rings.length = 0;
     this.pendingDamage = 0;
     this.damageCooldown = 0;
+    this.stopCooldown = 0;
     this.cutIn = null;
     this.banner = null;
     this.sigils = [];
@@ -371,11 +375,30 @@ export class Effects {
   handleBattle(e: BattleEvent, battle: Battle): void {
     const enemy = battle.enemy.rect;
     switch (e.kind) {
-      case "damage":
+      case "damage": {
         this.pendingDamage += e.amount;
         this.pendingColor = e.aura ? AURA_COLOR[e.aura] : COLOR.white;
         if (e.reaction) this.addText(e.reaction.toUpperCase(), e.x, e.y - 13, COLOR.gold, 55);
+        // The juice of a hit (game/impact.ts): sparks bounce off the side that was struck, back
+        // toward the hero, then a tiny shake and a freeze of a few frames.
+        const { impact } = e;
+        const hi = e.aura ? AURA_COLOR[e.aura] : COLOR.gold;
+        this.spray(
+          enemy.x,
+          enemy.y + enemy.h * (0.3 + this.rng.next() * 0.4),
+          impact.sparks,
+          [COLOR.white, COLOR.gold, hi],
+          impact.tier === "light" ? 0.9 : 1.6,
+        );
+        if (impact.tier === "huge") this.ring(enemy.x + 1, enemy.y + enemy.h / 2, 10, COLOR.white);
+        this.addShake(impact.shake);
+        // A huge blow always freezes; smaller ones wait out the cooldown of the last freeze.
+        if (impact.stop > 0 && (this.stopCooldown === 0 || impact.tier === "huge")) {
+          this.addHitStop(impact.stop);
+          if (!this.reduced) this.stopCooldown = HIT_STOP_COOLDOWN;
+        }
         break;
+      }
       case "warning": {
         // The enemy is charging an attack: a red pulse, and the name of the attack with the
         // graphics technique behind it.
@@ -536,6 +559,9 @@ export class Effects {
         );
         break;
       case "enemyDefeated":
+        // The killing blow freezes a little longer, and the body breaks into chunks that fall.
+        this.addHitStop(6);
+        this.shatter(enemy.x, enemy.y, enemy.w, enemy.h);
         this.ring(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, 18, COLOR.white);
         this.burst(
           enemy.x + enemy.w / 2,
@@ -578,6 +604,57 @@ export class Effects {
         colors[this.rng.int(colors.length)]!,
         gravity,
         this.rng.chance(0.25) ? 2 : 1,
+      );
+    }
+  }
+
+  /**
+   * Impact sparks: a fan that bounces off the point that was struck, up and back toward the hero
+   * on the left (flying right they would vanish against the enemy while it flashes white). Fast
+   * and short-lived, so they read as a hit, not as smoke.
+   */
+  private spray(
+    x: number,
+    y: number,
+    amount: number,
+    colors: readonly string[],
+    speed: number,
+  ): void {
+    for (let i = 0; i < amount; i++) {
+      // Centered up and to the left, spread over 110 degrees.
+      const angle = Math.PI + 0.5 + (this.rng.next() - 0.5) * 1.9;
+      const s = speed * (0.5 + this.rng.next() * 0.5);
+      this.spawn(
+        x,
+        y,
+        Math.cos(angle) * s,
+        Math.sin(angle) * s,
+        8 + this.rng.int(8),
+        colors[this.rng.int(colors.length)]!,
+        0.05,
+        i < 2 ? 2 : 1,
+      );
+    }
+  }
+
+  /** The defeated enemy bursts into square chunks of its own colors, which fall to the ground. */
+  private shatter(x: number, y: number, w: number, h: number): void {
+    const colors = [COLOR.electro, COLOR.electroHi, COLOR.white];
+    for (let i = 0; i < 18; i++) {
+      const px = x + this.rng.next() * w;
+      const py = y + this.rng.next() * h;
+      // Each chunk flies out from the middle, faster the farther out it started.
+      const dx = (px - (x + w / 2)) / (w / 2);
+      const dy = (py - (y + h / 2)) / (h / 2);
+      this.spawn(
+        px,
+        py,
+        dx * 1.1 + (this.rng.next() - 0.5) * 0.6,
+        dy * 0.6 - 0.9 - this.rng.next() * 0.6,
+        40 + this.rng.int(20),
+        colors[this.rng.int(colors.length)]!,
+        0.06,
+        this.rng.chance(0.4) ? 3 : 2,
       );
     }
   }
@@ -972,6 +1049,7 @@ export class Effects {
 
     this.shake *= 0.9;
     if (this.shake < 0.05) this.shake = 0;
+    if (this.stopCooldown > 0) this.stopCooldown--;
     this.flash *= 0.85;
     if (this.castSteps > 0) this.castSteps--;
     if (this.cutIn && ++this.cutIn.age >= CUT_IN_STEPS) this.cutIn = null;
