@@ -202,13 +202,15 @@ export function battleNotes(layer: Layer, step: number): NoteEvent[] {
   }
 
   if (layer === "intense") {
-    // Plucked strings drive in eighth notes, with timpani underneath. Section B pushes harder.
-    if (inBar % 2 === 0) {
+    // Plucked violins drive in eighth notes, with timpani underneath. Section B pushes harder:
+    // the plucks double to sixteenth notes.
+    if (inBar % 2 === 0 || sectionB) {
+      const i = sectionB ? inBar : inBar / 2;
       out.push({
         voice: "pizz",
-        midi: chord.triad[[0, 1, 2, 1][(inBar / 2) % 4]!]! + (sectionB ? 12 : 0),
+        midi: chord.triad[[0, 1, 2, 1][i % 4]!]! + 12,
         steps: 1,
-        velocity: inBar % 4 === 0 ? 0.7 : 0.45,
+        velocity: inBar % 4 === 0 ? 0.7 : inBar % 2 === 0 ? 0.5 : 0.35,
       });
     }
     if (inBar === 0 || inBar === 8 || (sectionB && (inBar === 6 || inBar === 14))) {

@@ -1,0 +1,176 @@
+{
+  "drum": [
+    {
+      "file": "drum_1.mp3",
+      "midi": 0
+    },
+    {
+      "file": "drum_2.mp3",
+      "midi": 0
+    }
+  ],
+  "harp": [
+    {
+      "file": "harp_8.mp3",
+      "midi": 54.92
+    },
+    {
+      "file": "harp_2.mp3",
+      "midi": 58.86
+    },
+    {
+      "file": "harp_5.mp3",
+      "midi": 61.88
+    },
+    {
+      "file": "harp_7.mp3",
+      "midi": 64.99
+    },
+    {
+      "file": "harp_1.mp3",
+      "midi": 68.91
+    },
+    {
+      "file": "harp_4.mp3",
+      "midi": 71.89
+    },
+    {
+      "file": "harp_6.mp3",
+      "midi": 75.89
+    },
+    {
+      "file": "harp_9.mp3",
+      "midi": 78.95
+    },
+    {
+      "file": "harp_3.mp3",
+      "midi": 82.91
+    }
+  ],
+  "flute": [
+    {
+      "file": "flute_1.mp3",
+      "midi": 69.05
+    },
+    {
+      "file": "flute_3.mp3",
+      "midi": 71.97
+    },
+    {
+      "file": "flute_5.mp3",
+      "midi": 75.96
+    },
+    {
+      "file": "flute_2.mp3",
+      "midi": 80.94
+    },
+    {
+      "file": "flute_4.mp3",
+      "midi": 84.07
+    },
+    {
+      "file": "flute_6.mp3",
+      "midi": 88
+    }
+  ],
+  "timpani": [
+    {
+      "file": "timpani_1.mp3",
+      "midi": 0
+    },
+    {
+      "file": "timpani_2.mp3",
+      "midi": 0
+    },
+    {
+      "file": "timpani_3.mp3",
+      "midi": 0
+    }
+  ],
+  "pizz": [
+    {
+      "file": "pizz_7.mp3",
+      "midi": 55
+    },
+    {
+      "file": "pizz_2.mp3",
+      "midi": 58.94
+    },
+    {
+      "file": "pizz_4.mp3",
+      "midi": 61.97
+    },
+    {
+      "file": "pizz_6.mp3",
+      "midi": 66.04
+    },
+    {
+      "file": "pizz_1.mp3",
+      "midi": 69.04
+    },
+    {
+      "file": "pizz_3.mp3",
+      "midi": 72.03
+    },
+    {
+      "file": "pizz_5.mp3",
+      "midi": 75.95
+    },
+    {
+      "file": "pizz_8.mp3",
+      "midi": 79.01
+    }
+  ],
+  "violin": [
+    {
+      "file": "violin_6.mp3",
+      "midi": 55
+    },
+    {
+      "file": "violin_3.mp3",
+      "midi": 62.09
+    },
+    {
+      "file": "violin_1.mp3",
+      "midi": 68.97
+    },
+    {
+      "file": "violin_5.mp3",
+      "midi": 76.01
+    },
+    {
+      "file": "violin_7.mp3",
+      "midi": 78.97
+    },
+    {
+      "file": "violin_2.mp3",
+      "midi": 83.01
+    },
+    {
+      "file": "violin_4.mp3",
+      "midi": 85.96
+    }
+  ],
+  "cello": [
+    {
+      "file": "cello_2.mp3",
+      "midi": 35.97
+    },
+    {
+      "file": "cello_4.mp3",
+      "midi": 40.06
+    },
+    {
+      "file": "cello_5.mp3",
+      "midi": 42.99
+    },
+    {
+      "file": "cello_1.mp3",
+      "midi": 47.06
+    },
+    {
+      "file": "cello_3.mp3",
+      "midi": 50.04
+    }
+  ]
+}

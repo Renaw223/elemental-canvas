@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "tools/store-cover.ts", "vite.config.ts"]
+  "include": ["src", "tests", "tools/store-cover.ts", "tools/render-music.ts", "vite.config.ts"]
 }

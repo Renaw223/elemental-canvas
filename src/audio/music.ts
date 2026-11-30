@@ -1,4 +1,5 @@
 import type { AudioEngine } from "./engine";
+import { InstrumentBank } from "./instruments";
 import { layerIsOn } from "./intensity";
 import { BATTLE_BPM, MENU_BPM, battleNotes, menuNotes, stepSeconds, type Layer } from "./musicData";
 import { TrackMusic, chooseTrack, type TrackName } from "./tracks";
@@ -15,15 +16,16 @@ const TICK_MS = 40;
  * so the calm layer is pulled down and the intense one pushed up to make tension audible.
  */
 const LAYER_LEVEL: Record<Layer, number> = { calm: 0.85, mid: 1, intense: 1.25 };
-/** How much of the score goes through the room reverb. */
-const REVERB_WET = 0.32;
+/** How much of the score goes through the hall reverb. */
+const REVERB_WET = 0.3;
 
 /**
  * Plays the built-in soundtrack. A small scheduler looks a fraction of a second ahead and
  * starts the notes of each 16th step at exact audio times, so the beat never wobbles.
  * The three battle layers always play together; intensity only changes their volume.
- * Everything goes through one shared room reverb, which is what makes the synthesized
- * instruments sound like they play in the same space.
+ * The notes are played by recorded orchestral instruments (InstrumentBank), with the
+ * synthesized voices as the fallback while they load. Everything goes through one shared hall
+ * reverb, which is what makes the instruments sound like they play in the same space.
  */
 export class MusicPlayer {
   private scene: Scene | null = null;
@@ -34,6 +36,7 @@ export class MusicPlayer {
   private layerGains = new Map<Layer, GainNode>();
   private menuGain: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private readonly bank = new InstrumentBank();
   private finalWave = false;
   private readonly tracks = new TrackMusic();
 
@@ -96,6 +99,9 @@ export class MusicPlayer {
     this.nextTime = ctx.currentTime + 0.08;
     this.timer = window.setInterval(() => this.tick(), TICK_MS);
 
+    // The orchestra's recordings. Until they arrive, the synthesized voices play.
+    void this.bank.load(ctx);
+
     // Recorded music files, if any. When they arrive they take over from the synthesized music.
     void this.tracks.load(ctx, out).then(() => this.applyGains(true));
   }
@@ -132,12 +138,12 @@ export class MusicPlayer {
           const dest = this.layerGains.get(layer);
           if (!dest) continue;
           for (const note of battleNotes(layer, this.step)) {
-            playNote(ctx, dest, noise, note, this.nextTime, stepLength);
+            playNote(ctx, dest, noise, note, this.nextTime, stepLength, this.bank);
           }
         }
       } else if (this.menuGain) {
         for (const note of menuNotes(this.step)) {
-          playNote(ctx, this.menuGain, noise, note, this.nextTime, stepLength);
+          playNote(ctx, this.menuGain, noise, note, this.nextTime, stepLength, this.bank);
         }
       }
       this.step++;

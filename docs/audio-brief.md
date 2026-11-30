@@ -5,9 +5,12 @@ generator or composing tool, and keep it updated when the direction changes.
 
 ## Current state
 
-The soundtrack is written as note data in `src/audio/musicData.ts` and played by a synthesized
-orchestra (`src/audio/voices.ts`, `src/audio/music.ts`). Nothing is downloaded, so there is no
-license to track and the bundle stays tiny. Recorded tracks replace it when they exist (see
+The soundtrack is written as note data in `src/audio/musicData.ts` and played by real orchestral
+recordings: VSCO 2 Community Edition (CC0, github.com/sgossner/VSCO-2-CE), a few notes per
+instrument retuned like a sampler (`src/audio/instruments.ts`, `src/audio/voices.ts`). They weigh
+about 800 KB in `public/audio/inst`. `tools/build-instruments.mjs` makes them from the original WAV
+files (it measures each pitch), and `tools/render-music.mjs` measures voice levels and renders
+preview files. While the recordings load, the old synthesized voices play. Recorded tracks replace it when they exist (see
 `docs/audio-generation.md`); this brief says what they must match.
 
 - **Menu** (92 BPM, D major, 8 bars): a flute sings the melody over a harp arpeggio and a soft
@@ -19,10 +22,10 @@ license to track and the bundle stays tiny. Recorded tracks replace it when they
   (adds driving plucked strings and timpani). Six instruments in total, one melody at a time.
 - **Why so few:** an earlier version used many instruments and a wandering melody, which felt
   busy and generic. A test now fails if the instrument count grows or the hook stops returning.
-- **Sound:** every instrument goes through one shared room reverb. Levels were measured with an
-  offline render (no clipping, no NaN); the layers are trimmed so tension is audible.
-- **Not yet checked by ear.** Tune `LAYER_LEVEL` in `music.ts` and each voice volume in `voices.ts`
-  after listening.
+- **Sound:** the instruments sit like a small orchestra (violins left, cellos right) and share one
+  hall reverb whose highs fade first. Levels were measured with an offline render: the melody
+  (violin, flute) is loudest, harp and plucks sit below it, and the mix does not clip.
+- Tune each voice in `SAMPLED` (`voices.ts`) and `LAYER_LEVEL` in `music.ts` after listening.
 
 ## Mood and style
 

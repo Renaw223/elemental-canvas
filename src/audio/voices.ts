@@ -1,4 +1,5 @@
-import { midiToHz, type NoteEvent } from "./musicData";
+import type { Instrument, InstrumentBank } from "./instruments";
+import { midiToHz, type NoteEvent, type Voice } from "./musicData";
 
 /**
  * The instruments of the built-in score, built from oscillators and filtered noise. They only need
@@ -159,7 +160,90 @@ function drumBody(
   osc.stop(t + decay + 0.02);
 }
 
-/** Starts one note of the score at audio time `t`. */
+/** How a score voice plays from a recorded instrument. */
+interface Sampled {
+  inst: Instrument;
+  /** Volume at full velocity. The recordings are all brought to the same peak. */
+  gain: number;
+  /** "ring" lets the recording decay by itself; "hold" keeps it for the note and then releases. */
+  kind: "ring" | "hold";
+  attack: number;
+  release: number;
+  /** Seat in the orchestra, -1 left to 1 right. */
+  pan: number;
+}
+
+/**
+ * Score voices played by real recordings, seated like a small orchestra: violins on the left,
+ * cellos on the right, harp and flute near the middle. "strings" is the violin section played
+ * softly with a slow bow, used as a pad.
+ */
+export const SAMPLED: { readonly [V in Voice]?: Sampled } = {
+  harp: { inst: "harp", gain: 0.25, kind: "ring", attack: 0, release: 0, pan: -0.2 },
+  flute: { inst: "flute", gain: 0.82, kind: "hold", attack: 0.03, release: 0.22, pan: 0.15 },
+  violin: { inst: "violin", gain: 0.98, kind: "hold", attack: 0.05, release: 0.3, pan: -0.35 },
+  strings: { inst: "violin", gain: 0.22, kind: "hold", attack: 0.45, release: 0.7, pan: 0.05 },
+  pizz: { inst: "pizz", gain: 0.28, kind: "ring", attack: 0, release: 0, pan: 0.3 },
+  cello: { inst: "cello", gain: 0.58, kind: "hold", attack: 0.08, release: 0.45, pan: 0.4 },
+  taiko: { inst: "drum", gain: 0.62, kind: "ring", attack: 0, release: 0, pan: 0 },
+  timpani: { inst: "timpani", gain: 0.54, kind: "ring", attack: 0, release: 0, pan: 0.15 },
+};
+
+/** Plays a note from a recording. Returns false when that instrument has not loaded. */
+function playSampled(
+  ctx: BaseAudioContext,
+  dest: AudioNode,
+  bank: InstrumentBank,
+  note: NoteEvent,
+  t: number,
+  length: number,
+): boolean {
+  const how = SAMPLED[note.voice];
+  if (!how || !bank.has(how.inst)) return false;
+  const drum = how.inst === "drum" || how.inst === "timpani";
+  const picked = drum ? { zone: bank.hit(how.inst), rate: 1 } : bank.note(how.inst, note.midi);
+  if (!picked?.zone) return false;
+  const { zone, rate } = picked;
+
+  const src = ctx.createBufferSource();
+  src.buffer = zone.buffer;
+  src.playbackRate.value = rate;
+  const gain = ctx.createGain();
+  const volume = how.gain * note.velocity;
+  if (how.attack > 0) {
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(volume, t + how.attack);
+  } else {
+    gain.gain.setValueAtTime(volume, t);
+  }
+
+  // How long the recording lasts at this speed.
+  let stop = t + (zone.buffer.duration - zone.offset) / rate;
+  if (how.kind === "hold") {
+    const end = t + Math.max(length, how.attack);
+    gain.gain.setValueAtTime(volume, end);
+    gain.gain.setTargetAtTime(0, end, how.release / 3);
+    stop = Math.min(stop, end + how.release * 1.5);
+  }
+
+  let tail: AudioNode = gain;
+  if (how.pan !== 0 && typeof ctx.createStereoPanner === "function") {
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = how.pan;
+    gain.connect(pan);
+    tail = pan;
+  }
+  tail.connect(dest);
+  src.connect(gain);
+  src.start(t, zone.offset);
+  src.stop(stop + 0.02);
+  return true;
+}
+
+/**
+ * Starts one note of the score at audio time `t`. With a loaded instrument bank the note comes
+ * from a real recording; otherwise (still loading, or files missing) the synthesized voice plays.
+ */
 export function playNote(
   ctx: BaseAudioContext,
   dest: AudioNode,
@@ -167,8 +251,10 @@ export function playNote(
   note: NoteEvent,
   t: number,
   stepLength: number,
+  bank: InstrumentBank | null = null,
 ): void {
   const length = note.steps * stepLength;
+  if (bank && playSampled(ctx, dest, bank, note, t, length)) return;
   const v = note.velocity;
   const freq = midiToHz(note.midi);
 
@@ -387,10 +473,17 @@ function choir(
   }
 }
 
-/** A short decaying burst of noise used as a room's impulse response. */
-export function makeImpulse(ctx: BaseAudioContext, seconds = 2.4, decay = 2.6): AudioBuffer {
-  const length = Math.floor(ctx.sampleRate * seconds);
-  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+/**
+ * The impulse response of a concert hall, made from noise: a short gap before the first echo
+ * (pre-delay), a few early reflections, then a tail that decays exponentially. A one-pole low-pass
+ * that closes over time makes the high frequencies die first, as walls and air absorb them, which
+ * is what keeps the reverb warm instead of hissing. Left and right use different noise.
+ */
+export function makeImpulse(ctx: BaseAudioContext, seconds = 2.6, rt60 = 2.1): AudioBuffer {
+  const rate = ctx.sampleRate;
+  const length = Math.floor(rate * seconds);
+  const buffer = ctx.createBuffer(2, length, rate);
+  const preDelay = Math.floor(rate * 0.018);
   let seed = 12345;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -398,9 +491,27 @@ export function makeImpulse(ctx: BaseAudioContext, seconds = 2.4, decay = 2.6): 
   };
   for (let c = 0; c < 2; c++) {
     const data = buffer.getChannelData(c);
-    for (let i = 0; i < length; i++) {
-      const fall = (1 - i / length) ** decay;
-      data[i] = (rand() * 2 - 1) * fall;
+    let low = 0;
+    for (let i = preDelay; i < length; i++) {
+      const time = (i - preDelay) / rate;
+      // -60 dB after rt60 seconds.
+      const level = 10 ** ((-3 * time) / rt60);
+      // Cutoff falls from about 9 kHz to 1.5 kHz across the tail.
+      const cutoff = 1500 + 7500 * Math.exp(-time * 2.2);
+      const k = 1 - Math.exp((-2 * Math.PI * cutoff) / rate);
+      low += k * (rand() * 2 - 1 - low);
+      // Fade in over 25 ms so the onset is soft.
+      const fadeIn = Math.min(1, time / 0.025);
+      data[i] = low * level * fadeIn * 1.6;
+    }
+    for (const [ms, gain] of [
+      [11, 0.5],
+      [23, 0.35],
+      [37, 0.28],
+      [53, 0.2],
+    ] as const) {
+      const at = preDelay + Math.floor((rate * (ms + c * 3)) / 1000);
+      if (at < length) data[at] = (data[at] ?? 0) + (c ? -gain : gain);
     }
   }
   return buffer;
