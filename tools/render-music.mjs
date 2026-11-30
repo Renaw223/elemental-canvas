@@ -96,7 +96,7 @@ try {
     mkdirSync(dir, { recursive: true });
     for (const scene of ["menu", "battle"]) {
       const b64 = await ev(
-        `return m.wavBase64(await m.render({ scene: "${scene}", seconds: 30 }));`,
+        `return m.wavBase64(await m.render({ scene: "${scene}", seconds: 33 }));`,
       );
       writeFileSync(join(dir, `${scene}.wav`), Buffer.from(b64, "base64"));
       console.log("saved", join(dir, `${scene}.wav`));

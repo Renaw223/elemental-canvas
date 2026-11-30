@@ -115,6 +115,45 @@ describe("Music data", () => {
     }
   });
 
+  it("is not flat: chords move, phrases grow, and every section has its own figure", () => {
+    const barNotes = (layer: Layer, bar: number) =>
+      Array.from({ length: 16 }, (_, i) => battleNotes(layer, bar * 16 + i)).flat();
+    const loudness = (bars: number[]) => {
+      const v = bars.flatMap((b) => barNotes("calm", b).map((n) => n.velocity));
+      return v.reduce((a, b) => a + b, 0) / v.length;
+    };
+    // Phrase B is louder than phrase A, and each phrase grows from its first bar to its last.
+    expect(loudness([8, 9, 10, 11])).toBeGreaterThan(loudness([0, 1, 2, 3]) + 0.05);
+    expect(loudness([3])).toBeGreaterThan(loudness([0]));
+
+    // The bass changes inside a bar (two chords per bar) somewhere in every phrase.
+    for (const phrase of [0, 4, 8, 12]) {
+      const moves = [phrase, phrase + 1, phrase + 2, phrase + 3].some((b) => {
+        const bass = barNotes("calm", b).filter((n) => n.voice === "cello");
+        return new Set(bass.map((n) => n.midi)).size > 1;
+      });
+      expect(moves, `phrase at bar ${phrase + 1}`).toBe(true);
+    }
+
+    // The harp plays a different rhythm in each phrase.
+    const rhythm = (bar: number) =>
+      Array.from({ length: 16 }, (_, i) =>
+        battleNotes("calm", bar * 16 + i).some((n) => n.voice === "harp") ? "x" : ".",
+      ).join("");
+    expect(new Set([0, 5, 8, 12].map(rhythm)).size).toBe(4);
+
+    // Drum fills into each phrase, and a breath (no drums) right before the theme returns.
+    const drums = (bar: number, from: number) =>
+      Array.from({ length: 16 - from }, (_, i) => [
+        ...battleNotes("mid", bar * 16 + from + i),
+        ...battleNotes("intense", bar * 16 + from + i),
+      ])
+        .flat()
+        .filter((n) => n.voice === "taiko" || n.voice === "timpani").length;
+    expect(drums(3, 12)).toBeGreaterThanOrEqual(6);
+    expect(drums(11, 12)).toBe(0);
+  });
+
   it("loops: the step after the end plays the same as step zero", () => {
     for (const layer of ["calm", "mid", "intense"] as const) {
       expect(battleNotes(layer, BATTLE_LOOP_STEPS)).toEqual(battleNotes(layer, 0));
