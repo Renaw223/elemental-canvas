@@ -1,12 +1,14 @@
 import type { CharacterId } from "./characters";
 
 /**
- * The story told between fights, in short punchy lines like a manga page: who speaks, what they
- * say, and now and then a big sound effect that slams onto the panel.
+ * The story told between fights, in short lines like a manga page: who speaks, what they say, and
+ * now and then a heavy sound effect that lands on the panel. The tone is calm and weighty rather
+ * than loud: the villain is cold, the heroes speak with resolve, and the big hits are saved for
+ * the moments that matter.
  *
- * The plot: the shrine holds Lumi, the spirit of light that every color in the world flows from.
- * The Herald wants to erase the shrine and the colors with it. The four heroes hold the line one
- * level at a time. When the Herald falls, Lumi is saved and gives the party the Prism Heart.
+ * The plot: the shrine holds Lumi, the last light that every color in the world is woven from.
+ * The Herald wants to erase the shrine and leave the world a silent gray. The four heroes hold
+ * the line one level at a time. When the Herald falls, Lumi is saved and gives them the Prism Heart.
  */
 
 /** Who speaks a line: a party member, the villain, or the shrine's spirit. */
@@ -23,7 +25,7 @@ export interface StoryLine {
 export const REWARD = {
   name: "Prism Heart",
   text:
-    "A shard of Lumi's light. The shrine is safe, the world has its colors back, and the " +
+    "A shard of Lumi's own light. The shrine stands, the world has its colors back, and the " +
     "Prism Heart shines in your party's hands.",
 } as const;
 
@@ -31,24 +33,41 @@ export const REWARD = {
 const PROLOGUE: readonly StoryLine[] = [
   {
     who: "lumi",
-    sfx: "BA-DUM",
-    text: "Heroes... can you hear me? I am Lumi, the light inside this shrine.",
+    sfx: "DOKUN",
+    text: "Can you hear me? I am Lumi, the last light sleeping inside this shrine.",
   },
   {
     who: "lumi",
-    text: "Every color in this world flows from my heart. If the shrine falls, the world turns gray. Forever.",
+    text: "Every color in this world is a thread of my light. If the shrine falls, they all unravel.",
   },
   {
     who: "herald",
-    sfx: "GOGOGOGO",
-    text: "Hah! Found you, little light. I will ERASE this shrine, and every color with it!",
+    sfx: "ZUN",
+    text: "Found you at last. A thousand years in hiding, and you still shine so carelessly.",
   },
-  { who: "pyro", text: "Not on my watch! You want the shrine? Get through my blade first!" },
-  { who: "hydro", text: "Stay sharp, Ember. Water first, then fire. We fight smart!" },
-  { who: "geo", sfx: "KRAAK", text: "I raise the walls. Nothing touches Lumi. NOTHING!" },
-  { who: "electro", text: "Heh. My lightning is ready. Let's light this guy up!" },
-  { who: "lumi", text: "Draw, heroes! Paint the field with your power and protect the shrine!" },
-  { who: "pyro", sfx: "DOOON", text: "Everyone, LET'S GO!" },
+  {
+    who: "herald",
+    text: "Color is noise. I will erase this shrine and give the world a perfect, silent gray.",
+  },
+  { who: "pyro", text: "Then you will have to burn through me first. And I do not burn easy." },
+  {
+    who: "hydro",
+    text: "You are not alone, Ember. Read the field. Water first, then fire. We strike as one.",
+  },
+  { who: "geo", sfx: "THOOM", text: "My walls have never fallen. Tonight will not be the first." },
+  {
+    who: "electro",
+    text: "A world without color? How dull. Let me give you something bright to remember us by.",
+  },
+  {
+    who: "lumi",
+    text: "Then draw, heroes. Every line you paint carries my light. Protect the shrine.",
+  },
+  {
+    who: "pyro",
+    sfx: "DON",
+    text: "Blades up. Whatever comes through that gate, we hold the line.",
+  },
 ];
 
 /** A short scene before each level. Level 1 opens with the prologue. */
@@ -57,63 +76,74 @@ const BEFORE_LEVEL: Record<number, readonly StoryLine[]> = {
   2: [
     {
       who: "electro",
-      sfx: "ZZZT",
-      text: "Wisps all over the falls! They are snuffing out the light!",
+      sfx: "KRSSH",
+      text: "The falls are crawling with wisps. They are drinking the light right out of the water.",
     },
-    { who: "lumi", text: "My glow is fading... please, hurry!" },
-    { who: "hydro", text: "Hold on, Lumi. The falls are MY battlefield!" },
+    { who: "lumi", text: "I can feel each one of them... and each one dims me a little more." },
+    { who: "hydro", text: "Then this is my ground. Every drop of these falls answers to me." },
   ],
   3: [
-    { who: "herald", sfx: "DOSHIN", text: "Brute! Crush their pathetic little walls!" },
-    { who: "geo", text: "Crush my walls? Go ahead. I will just build ten more!" },
-    { who: "pyro", text: "The sun is setting... but our fire is only getting started!" },
+    { who: "herald", sfx: "DOOM", text: "Brute. Break their walls. Then break their will." },
+    { who: "geo", text: "Break my walls, and I raise them again. Stone is patient. Are you?" },
+    { who: "pyro", text: "The sun is going down. Good. Fire burns brightest in the dark." },
   ],
   4: [
     {
       who: "pyro",
-      sfx: "BOOOM",
-      text: "They set the fields on fire. That is MY element you are playing with!",
+      sfx: "FWOOSH",
+      text: "They set the fields ablaze with stolen fire. That flame was never theirs to hold.",
     },
-    { who: "lumi", text: "The host is closing in. I cannot hold the colors much longer!" },
-    { who: "electro", text: "Then we finish this fast. Full power!" },
+    { who: "lumi", text: "The host is closing in. I cannot keep the colors together much longer." },
+    { who: "electro", text: "Then we stop holding back. Full voltage. No second chances." },
   ],
   5: [
     {
       who: "herald",
-      sfx: "FUFUFU",
-      text: "In the dark, my phantoms cannot be seen. Your walls will crumble to dust!",
+      sfx: "ZAWA",
+      text: "In the dark, my phantoms have no shape. Your walls will be dust before you see them.",
     },
-    { who: "hydro", text: "Even in the dark, the tide knows where to strike." },
-    { who: "geo", text: "Walls crumble? Fine. Then we hit HARDER!" },
+    { who: "hydro", text: "Darkness blinds the eye, not the current. I know where they move." },
+    { who: "geo", text: "Let them crumble my walls. Then I will be the wall." },
   ],
   6: [
     {
       who: "herald",
-      sfx: "GOGOGOGO",
-      text: "ENOUGH! Tonight I bring my whole host. The last light dies HERE!",
+      sfx: "ZUN",
+      text: "Enough. Tonight my entire host descends. The last light dies here, with you.",
     },
-    { who: "lumi", text: "Heroes... this is everything. If you fall, so do I." },
-    { who: "pyro", text: "Then we do not fall. Not tonight. Not ever!" },
-    { who: "hydro", text: "Tide!" },
-    { who: "geo", text: "Stone!" },
-    { who: "electro", text: "Lightning!" },
-    { who: "pyro", sfx: "DOOON", text: "Flame! ALL TOGETHER, NOW!" },
+    { who: "lumi", text: "Heroes... this is everything I have left. If you fall, so do I." },
+    { who: "pyro", text: "Then we do not fall. Not tonight. Not ever." },
+    { who: "hydro", text: "Tide." },
+    { who: "geo", text: "Stone." },
+    { who: "electro", text: "Lightning." },
+    { who: "pyro", sfx: "DON", text: "Flame. Four elements, one will. NOW!" },
   ],
 };
 
 /** After the last fight: the Herald falls, Lumi is saved, and the party gets the Prism Heart. */
 export const EPILOGUE: readonly StoryLine[] = [
-  { who: "herald", sfx: "KRAAAK", text: "Impossible! Beaten by... a bunch of drawings!?" },
-  { who: "herald", text: "This... is not... OVER!" },
-  { who: "lumi", sfx: "PAAAH", text: "You did it! The light is coming back. Look, the colors!" },
+  {
+    who: "herald",
+    sfx: "KRA-KOOM",
+    text: "No... my perfect gray world... undone by a handful of brushstrokes?",
+  },
+  {
+    who: "herald",
+    text: "Treasure this light while it lasts. One day it will flicker, and I will be waiting.",
+  },
   {
     who: "lumi",
-    text: `Take this. The ${REWARD.name}, a piece of my light. With it, your brush can paint the whole world.`,
+    sfx: "SHAAA",
+    text: "Look. The colors are coming home. The world remembers how to shine.",
   },
-  { who: "pyro", text: "Whoa... it is warm. Like holding a sunrise." },
-  { who: "electro", text: "Heh. Best loot EVER." },
-  { who: "hydro", text: "We kept her safe. All of us, together." },
-  { who: "geo", sfx: "DOOON", text: "The shrine stands. And so do we!" },
+  {
+    who: "lumi",
+    text: `You gave me your strength. Take this in return: the ${REWARD.name}, a piece of my own light.`,
+  },
+  { who: "pyro", text: "It is warm... like holding the first sunrise." },
+  { who: "electro", text: "Best thing I have ever won. Not even close." },
+  { who: "hydro", text: "We kept her safe. All four of us, together." },
+  { who: "geo", sfx: "THOOM", text: "The shrine stands. And so do we." },
 ];
 
 /** The scene to play before a level, or an empty list when there is none. */
