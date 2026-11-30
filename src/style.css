@@ -1283,54 +1283,6 @@ body {
   }
 }
 
-/* The sound effect: huge outlined letters that slam onto the page. */
-.story-sfx {
-  position: absolute;
-  top: 12%;
-  left: 50%;
-  font:
-    900 italic clamp(44px, 11vw, 120px) / 1 system-ui,
-    sans-serif;
-  letter-spacing: 0.04em;
-  color: var(--speaker);
-  -webkit-text-stroke: 4px #000;
-  paint-order: stroke fill;
-  text-shadow: 7px 7px 0 #000;
-  transform: translateX(-50%) rotate(-9deg);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.story.hit .story-sfx {
-  animation: story-slam 0.32s cubic-bezier(0.2, 1.8, 0.4, 1);
-}
-
-.story.hit {
-  animation: story-shake 0.3s linear;
-}
-
-@keyframes story-slam {
-  from {
-    transform: translateX(-50%) rotate(-20deg) scale(2.6);
-    opacity: 0;
-  }
-}
-
-@keyframes story-shake {
-  20% {
-    transform: translate(-6px, 4px);
-  }
-  40% {
-    transform: translate(5px, -5px);
-  }
-  60% {
-    transform: translate(-4px, 3px);
-  }
-  80% {
-    transform: translate(3px, -2px);
-  }
-}
-
 .story-skip {
   position: absolute;
   top: calc(12px + var(--safe-top));
@@ -1366,8 +1318,6 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .story-lines,
-  .story.hit,
-  .story.hit .story-sfx,
   .story-portrait.enter,
   .reward-gem {
     animation: none;

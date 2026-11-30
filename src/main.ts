@@ -96,9 +96,7 @@ function syncScenery(): void {
 // HUD and input ---------------------------------------------------------------------------------
 
 // Story scenes before each level and after the last one. A line with a sound effect hits harder.
-const story = new StoryDialog(hudRoot.parentElement ?? document.body, (line) => {
-  audio.play(line.sfx ? "finisher" : "tap");
-});
+const story = new StoryDialog(hudRoot.parentElement ?? document.body, () => audio.play("tap"));
 
 const REWARD_KEY = "ec-prism-heart";
 function rewardWon(): boolean {
@@ -194,6 +192,22 @@ function reactionGuide(): string {
     .map((r) => `${r.elements}: ${r.name}, ${r.effect}`)
     .join("\n");
 }
+
+// Inside an embed such as itch.io, focus changes can scroll the page or a clipped box by a few
+// pixels even with overflow hidden, which cuts off the edge of the HUD. Keep them pinned in place.
+// Boxes that are meant to scroll (overflow auto, like a long panel) are left alone.
+document.addEventListener(
+  "scroll",
+  (e) => {
+    const t = e.target;
+    if (t === document) window.scrollTo(0, 0);
+    else if (t instanceof HTMLElement && getComputedStyle(t).overflowY === "hidden") {
+      t.scrollTop = 0;
+      t.scrollLeft = 0;
+    }
+  },
+  { capture: true, passive: true },
+);
 
 // Leaving the tab or locking the phone pauses the fight.
 document.addEventListener("visibilitychange", () => {

@@ -15,8 +15,8 @@ const OUT = resolve(process.argv[2] ?? "store");
 const URL = "http://localhost:5173/?debug&notutorial";
 const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const PORT = 9333;
-const W = 1280;
-const H = 720;
+const W = Number(process.env.WIDTH ?? 1280);
+const H = Number(process.env.HEIGHT ?? 720);
 
 mkdirSync(OUT, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), "ec-shots-"));

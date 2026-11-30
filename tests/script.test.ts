@@ -27,15 +27,12 @@ describe("Story", () => {
     for (const c of PARTY) expect(all().some((l) => l.who === c.id)).toBe(true);
   });
 
-  it("lines are short enough for the panel, and sound effects are loud capitals", () => {
+  it("lines are short enough for the panel, with no sound effects in the scenes", () => {
     for (const line of all()) {
       expect(line.text.length).toBeLessThanOrEqual(110);
       expect(line.text).not.toContain("—");
-      if (line.sfx) expect(line.sfx).toMatch(/^[A-Z-]+$/);
+      // Big sound effects belong to skills and bursts, not to the story.
+      expect(Object.keys(line)).toEqual(["who", "text"]);
     }
-    // A manga page hits hard now and then, not on every line.
-    const hits = all().filter((l) => l.sfx).length;
-    expect(hits).toBeGreaterThan(5);
-    expect(hits).toBeLessThan(all().length / 2);
   });
 });

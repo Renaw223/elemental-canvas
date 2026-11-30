@@ -105,7 +105,7 @@ function lookOf(who: Speaker): Look {
 /**
  * The story scenes between fights, drawn like a manga page: focus lines behind, a slanted white
  * speech panel with a hard shadow, the speaker's big portrait sliding in from their side, the text
- * typed out letter by letter, and sound effects that slam onto the page. A tap, Space, or Enter
+ * typed out letter by letter. A tap, Space, or Enter
  * finishes the line or moves on; Skip ends the scene.
  */
 export class StoryDialog {
@@ -113,7 +113,6 @@ export class StoryDialog {
   private readonly portraitBox: HTMLElement;
   private readonly nameTag: HTMLElement;
   private readonly text: HTMLElement;
-  private readonly sfx: HTMLElement;
   private lines: readonly StoryLine[] = [];
   private index = 0;
   private shown = 0;
@@ -134,8 +133,6 @@ export class StoryDialog {
     lines.className = "story-lines";
     this.portraitBox = document.createElement("div");
     this.portraitBox.className = "story-portrait";
-    this.sfx = document.createElement("div");
-    this.sfx.className = "story-sfx";
 
     const box = document.createElement("div");
     box.className = "story-box";
@@ -157,7 +154,7 @@ export class StoryDialog {
       this.finish();
     });
 
-    this.root.append(lines, this.portraitBox, this.sfx, box, skip);
+    this.root.append(lines, this.portraitBox, box, skip);
     this.root.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       this.advance();
@@ -214,15 +211,10 @@ export class StoryDialog {
     this.root.style.setProperty("--speaker", look.color);
     this.nameTag.textContent = look.name;
 
-    // Restart the slide-in and slam animations by replacing the nodes' content.
+    // Restart the slide-in animation by replacing the portrait.
     const art = look.portrait();
     art.className = "story-art";
     this.portraitBox.replaceChildren(art);
-    this.sfx.textContent = line.sfx ? `${line.sfx}!` : "";
-    this.sfx.hidden = !line.sfx;
-    this.root.classList.remove("hit");
-    void this.root.offsetWidth; // let the browser see the class go before it comes back
-    if (line.sfx) this.root.classList.add("hit");
     this.portraitBox.classList.remove("enter");
     void this.portraitBox.offsetWidth;
     this.portraitBox.classList.add("enter");

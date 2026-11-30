@@ -1,10 +1,9 @@
 import type { CharacterId } from "./characters";
 
 /**
- * The story told between fights, in short lines like a manga page: who speaks, what they say, and
- * now and then a loud sound effect that slams onto the panel, written in English the way localized
- * manga and comics do (CRACK, ROAR, QUAKE). The villain is cold, the heroes speak with resolve,
- * and the big hits are saved for the moments that matter.
+ * The story told between fights, in short lines like a manga page: who speaks and what they say.
+ * The villain is cold and the heroes speak with resolve. Big sound effects are kept for the fights
+ * (skills and bursts), so the scenes stay calm and let the words carry the weight.
  *
  * The plot: the shrine holds Lumi, the last light that every color in the world is woven from.
  * The Herald wants to erase the shrine and leave the world a silent gray. The four heroes hold
@@ -17,8 +16,6 @@ export type Speaker = CharacterId | "herald" | "lumi";
 export interface StoryLine {
   who: Speaker;
   text: string;
-  /** A manga sound effect shown big over the panel, for the lines that hit hard. */
-  sfx?: string;
 }
 
 /** What the party wins at the end of the journey. */
@@ -33,7 +30,6 @@ export const REWARD = {
 const PROLOGUE: readonly StoryLine[] = [
   {
     who: "lumi",
-    sfx: "THRUM",
     text: "Can you hear me? I am Lumi, the last light sleeping inside this shrine.",
   },
   {
@@ -42,7 +38,6 @@ const PROLOGUE: readonly StoryLine[] = [
   },
   {
     who: "herald",
-    sfx: "CRACK",
     text: "Found you at last. A thousand years in hiding, and you still shine so carelessly.",
   },
   {
@@ -54,7 +49,7 @@ const PROLOGUE: readonly StoryLine[] = [
     who: "hydro",
     text: "You are not alone, Ember. Read the field. Water first, then fire. We strike as one.",
   },
-  { who: "geo", sfx: "SLAM", text: "My walls have never fallen. Tonight will not be the first." },
+  { who: "geo", text: "My walls have never fallen. Tonight will not be the first." },
   {
     who: "electro",
     text: "A world without color? How dull. Let me give you something bright to remember us by.",
@@ -65,7 +60,6 @@ const PROLOGUE: readonly StoryLine[] = [
   },
   {
     who: "pyro",
-    sfx: "ROAR",
     text: "Blades up. Whatever comes through that gate, we hold the line.",
   },
 ];
@@ -76,21 +70,19 @@ const BEFORE_LEVEL: Record<number, readonly StoryLine[]> = {
   2: [
     {
       who: "electro",
-      sfx: "CRACKLE",
       text: "The falls are crawling with wisps. They are drinking the light right out of the water.",
     },
     { who: "lumi", text: "I can feel each one of them... and each one dims me a little more." },
     { who: "hydro", text: "Then this is my ground. Every drop of these falls answers to me." },
   ],
   3: [
-    { who: "herald", sfx: "STOMP", text: "Brute. Break their walls. Then break their will." },
+    { who: "herald", text: "Brute. Break their walls. Then break their will." },
     { who: "geo", text: "Break my walls, and I raise them again. Stone is patient. Are you?" },
     { who: "pyro", text: "The sun is going down. Good. Fire burns brightest in the dark." },
   ],
   4: [
     {
       who: "pyro",
-      sfx: "FWOOSH",
       text: "They set the fields ablaze with stolen fire. That flame was never theirs to hold.",
     },
     { who: "lumi", text: "The host is closing in. I cannot keep the colors together much longer." },
@@ -99,7 +91,6 @@ const BEFORE_LEVEL: Record<number, readonly StoryLine[]> = {
   5: [
     {
       who: "herald",
-      sfx: "HISSS",
       text: "In the dark, my phantoms have no shape. Your walls will be dust before you see them.",
     },
     { who: "hydro", text: "Darkness blinds the eye, not the current. I know where they move." },
@@ -108,7 +99,6 @@ const BEFORE_LEVEL: Record<number, readonly StoryLine[]> = {
   6: [
     {
       who: "herald",
-      sfx: "QUAKE",
       text: "Enough. Tonight my entire host descends. The last light dies here, with you.",
     },
     { who: "lumi", text: "Heroes... this is everything I have left. If you fall, so do I." },
@@ -116,7 +106,7 @@ const BEFORE_LEVEL: Record<number, readonly StoryLine[]> = {
     { who: "hydro", text: "Tide." },
     { who: "geo", text: "Stone." },
     { who: "electro", text: "Lightning." },
-    { who: "pyro", sfx: "BOOM", text: "Flame. Four elements, one will. NOW!" },
+    { who: "pyro", text: "Flame. Four elements, one will. NOW!" },
   ],
 };
 
@@ -124,7 +114,6 @@ const BEFORE_LEVEL: Record<number, readonly StoryLine[]> = {
 export const EPILOGUE: readonly StoryLine[] = [
   {
     who: "herald",
-    sfx: "SHATTER",
     text: "No... my perfect gray world... undone by a handful of brushstrokes?",
   },
   {
@@ -133,7 +122,6 @@ export const EPILOGUE: readonly StoryLine[] = [
   },
   {
     who: "lumi",
-    sfx: "FLASH",
     text: "Look. The colors are coming home. The world remembers how to shine.",
   },
   {
@@ -143,7 +131,7 @@ export const EPILOGUE: readonly StoryLine[] = [
   { who: "pyro", text: "It is warm... like holding the first sunrise." },
   { who: "electro", text: "Best thing I have ever won. Not even close." },
   { who: "hydro", text: "We kept her safe. All four of us, together." },
-  { who: "geo", sfx: "SLAM", text: "The shrine stands. And so do we." },
+  { who: "geo", text: "The shrine stands. And so do we." },
 ];
 
 /** The scene to play before a level, or an empty list when there is none. */
