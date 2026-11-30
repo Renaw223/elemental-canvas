@@ -23,7 +23,9 @@ const FAMILIES = [
   { voice: "pizz", match: /^VlnEns_Pizz_/, seconds: 0.8 },
   { voice: "cello", match: /^susvib_/, seconds: 3.5, held: true },
   { voice: "timpani", match: /^Timpani\d_Hit/, seconds: 2.0, unpitched: true },
-  { voice: "drum", match: /^BDrumNewhit_/, seconds: 1.5, unpitched: true },
+  { voice: "spic", match: /^VlnEns_Spic_/, seconds: 0.6 },
+  { voice: "flutestac", match: /^LDFlute_stac_/, seconds: 0.6 },
+  { voice: "snare", match: /^Snare2-HitSN_/, seconds: 0.8, unpitched: true },
 ];
 
 function readWav(buf) {

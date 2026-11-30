@@ -67,10 +67,11 @@ describe("Recorded instruments", () => {
     for (let s = 0; s < MENU_LOOP_STEPS; s++) notes.push(...menuNotes(s));
     for (const n of notes) {
       const how = SAMPLED[n.voice];
-      if (!how || how.inst === "drum" || how.inst === "timpani") continue;
-      const { rate } = pickZone(list[how.inst]!, n.midi)!;
+      if (!how || how.inst === "snare" || how.inst === "timpani") continue;
+      const inst = how.short && n.steps <= 2 ? how.short.inst : how.inst;
+      const { rate } = pickZone(list[inst]!, n.midi)!;
       const semitones = Math.abs(12 * Math.log2(rate));
-      expect(semitones, `${n.voice} ${n.midi}`).toBeLessThanOrEqual(7);
+      expect(semitones, `${inst} ${n.midi}`).toBeLessThanOrEqual(7);
     }
   });
 

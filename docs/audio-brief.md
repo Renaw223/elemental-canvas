@@ -15,11 +15,18 @@ preview files. While the recordings load, the old synthesized voices play. Recor
 
 - **Menu** (92 BPM, D major, 8 bars): a flute sings the melody over a harp arpeggio and a soft
   string pad. Only three instruments. Bars 5 and 6 repeat bars 1 and 2.
-- **Battle** (124 BPM, D minor, 16 bars): one theme in four phrases, A A' B A''. The "hook" (bars
-  1 and 2) returns in bars 5-6 and 13-14 so the ear can learn it. Section B is higher and moves in
-  steady quarter notes for urgency. Three layers share tempo, key, and length and fade in by
-  tension: calm (harp arpeggio and cello), mid (adds the violin theme and a taiko pulse), intense
-  (adds driving plucked strings and timpani). Six instruments in total, one melody at a time.
+- **Battle** (140 BPM, D minor, 16 bars): a rondo, the court dance form, so a fight feels like a
+  dance number on a stage. Refrain (bars 1-4, a dotted dance tune) / "flowers" (5-8, lyrical, in
+  F, softer) / refrain again (9-12) / "rapiers" (13-16, a fencing duel: repeated thrusts, snare in
+  3-3-2, a falling bass G F E to A). Two chords per bar with secondary dominants (E7, A7). The
+  refrain has an oom-pah accompaniment (cello on the downbeat, harp on the offbeat), flute runs in
+  the gaps of the tune, and bounced (spiccato) string chords. A harp glissando or a drum roll leads
+  into each section, and everything stops for one beat before the duel. Three layers share tempo,
+  key, and length and fade in by tension: calm (cello and harp), mid (adds the violin tune and
+  snare), intense (adds flute, string chords, timpani). Six instruments in total.
+- **Direction:** inspired by the feel of theatrical, French-flavored fantasy battle music (dance
+  forms, woodwind flourishes, fast bowed strings). Written from scratch: no melody, chord
+  progression, or recording from any existing soundtrack is used.
 - **Why so few:** an earlier version used many instruments and a wandering melody, which felt
   busy and generic. A test now fails if the instrument count grows or the hook stops returning.
 - **Sound:** the instruments sit like a small orchestra (violins left, cellos right) and share one

@@ -171,6 +171,11 @@ interface Sampled {
   release: number;
   /** Seat in the orchestra, -1 left to 1 right. */
   pan: number;
+  /**
+   * A short articulation (spiccato bow, tongued staccato) for notes of two steps or less, the way
+   * real players bounce quick notes instead of holding each one.
+   */
+  short?: { inst: Instrument; gain: number };
 }
 
 /**
@@ -180,12 +185,28 @@ interface Sampled {
  */
 export const SAMPLED: { readonly [V in Voice]?: Sampled } = {
   harp: { inst: "harp", gain: 0.25, kind: "ring", attack: 0, release: 0, pan: -0.2 },
-  flute: { inst: "flute", gain: 0.82, kind: "hold", attack: 0.03, release: 0.22, pan: 0.15 },
-  violin: { inst: "violin", gain: 0.98, kind: "hold", attack: 0.05, release: 0.3, pan: -0.35 },
+  flute: {
+    inst: "flute",
+    gain: 0.82,
+    kind: "hold",
+    attack: 0.03,
+    release: 0.22,
+    pan: 0.15,
+    short: { inst: "flutestac", gain: 0.4 },
+  },
+  violin: {
+    inst: "violin",
+    gain: 0.98,
+    kind: "hold",
+    attack: 0.05,
+    release: 0.3,
+    pan: -0.35,
+    short: { inst: "spic", gain: 0.5 },
+  },
   strings: { inst: "violin", gain: 0.22, kind: "hold", attack: 0.45, release: 0.7, pan: 0.05 },
   pizz: { inst: "pizz", gain: 0.28, kind: "ring", attack: 0, release: 0, pan: 0.3 },
-  cello: { inst: "cello", gain: 0.58, kind: "hold", attack: 0.08, release: 0.45, pan: 0.4 },
-  taiko: { inst: "drum", gain: 0.62, kind: "ring", attack: 0, release: 0, pan: 0 },
+  cello: { inst: "cello", gain: 0.75, kind: "hold", attack: 0.08, release: 0.45, pan: 0.4 },
+  snare: { inst: "snare", gain: 1, kind: "ring", attack: 0, release: 0, pan: -0.1 },
   timpani: { inst: "timpani", gain: 0.54, kind: "ring", attack: 0, release: 0, pan: 0.15 },
 };
 
@@ -200,8 +221,10 @@ function playSampled(
 ): boolean {
   const how = SAMPLED[note.voice];
   if (!how || !bank.has(how.inst)) return false;
-  const drum = how.inst === "drum" || how.inst === "timpani";
-  const picked = drum ? { zone: bank.hit(how.inst), rate: 1 } : bank.note(how.inst, note.midi);
+  const short = how.short && note.steps <= 2 && bank.has(how.short.inst) ? how.short : null;
+  const inst = short?.inst ?? how.inst;
+  const drum = inst === "timpani" || inst === "snare";
+  const picked = drum ? { zone: bank.hit(inst), rate: 1 } : bank.note(inst, note.midi);
   if (!picked?.zone) return false;
   const { zone, rate } = picked;
 
@@ -209,8 +232,8 @@ function playSampled(
   src.buffer = zone.buffer;
   src.playbackRate.value = rate;
   const gain = ctx.createGain();
-  const volume = how.gain * note.velocity;
-  if (how.attack > 0) {
+  const volume = (short?.gain ?? how.gain) * note.velocity;
+  if (how.attack > 0 && !short) {
     gain.gain.setValueAtTime(0, t);
     gain.gain.linearRampToValueAtTime(volume, t + how.attack);
   } else {
@@ -219,7 +242,7 @@ function playSampled(
 
   // How long the recording lasts at this speed.
   let stop = t + (zone.buffer.duration - zone.offset) / rate;
-  if (how.kind === "hold") {
+  if (how.kind === "hold" && !short) {
     const end = t + Math.max(length, how.attack);
     gain.gain.setValueAtTime(volume, end);
     gain.gain.setTargetAtTime(0, end, how.release / 3);
@@ -418,6 +441,11 @@ export function playNote(
 
     case "shaker":
       noiseHit(ctx, dest, noise, "highpass", 6500, t, 0.05, 0.1 * v);
+      break;
+
+    case "snare":
+      noiseHit(ctx, dest, noise, "highpass", 1800, t, 0.12, 0.2 * v);
+      drumBody(ctx, dest, t, 220, 170, 0.07, 0.12 * v);
       break;
   }
 }

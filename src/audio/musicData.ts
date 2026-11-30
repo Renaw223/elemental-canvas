@@ -5,10 +5,10 @@
  * theme that comes back (so it can be remembered), and few instruments at a time.
  *
  * - Menu (D major): flute melody over a harp arpeggio and a soft string pad.
- * - Battle (D minor, 16 bars): a four-phrase theme, A A' B A''. Three layers fade in with tension.
- *   calm = harp and a walking cello bass; mid = adds the violin theme and taiko;
- *   intense = adds driving plucked strings and timpani. Chords change every half bar, each phrase
- *   has its own accompaniment figure and grows louder, and phrase ends get a drum fill.
+ * - Battle (D minor, 140 BPM, 16 bars): a rondo with a dance feel, refrain / "flowers" / refrain /
+ *   "rapiers". Three layers fade in with tension: calm = cello and harp (oom-pah in the refrain);
+ *   mid = adds the violin tune and snare; intense = adds flute flourishes, bounced string chords,
+ *   and timpani. Two chords per bar, dynamics that follow the form, and fills into each section.
  */
 
 export type Voice =
@@ -24,10 +24,11 @@ export type Voice =
   | "taiko"
   | "timpani"
   | "hand"
-  | "shaker";
+  | "shaker"
+  | "snare";
 
 /** Voices with no pitch. */
-export const UNPITCHED: readonly Voice[] = ["taiko", "timpani", "hand", "shaker"];
+export const UNPITCHED: readonly Voice[] = ["taiko", "timpani", "hand", "shaker", "snare"];
 
 export type Layer = "calm" | "mid" | "intense";
 
@@ -42,7 +43,7 @@ export interface NoteEvent {
 }
 
 export const STEPS_PER_BAR = 16;
-export const BATTLE_BPM = 124;
+export const BATTLE_BPM = 140;
 export const MENU_BPM = 92;
 export const BATTLE_BARS = 16;
 export const MENU_BARS = 8;
@@ -69,147 +70,185 @@ interface Chord {
 }
 
 const Dm: Chord = { root: 38, triad: [50, 53, 57] };
-const DmC: Chord = { root: 36, triad: [50, 53, 57] }; // Dm over C: the bass steps down
 const DmF: Chord = { root: 41, triad: [50, 53, 57] };
-const Bb: Chord = { root: 34, triad: [46, 50, 53] };
-const F: Chord = { root: 41, triad: [53, 57, 60] };
-const FA: Chord = { root: 45, triad: [53, 57, 60] };
-const C: Chord = { root: 36, triad: [48, 52, 55] };
-const CE: Chord = { root: 40, triad: [48, 52, 55] };
+const A7: Chord = { root: 45, triad: [55, 61, 64] }; // G C# E: the dominant seventh
 const Gm: Chord = { root: 43, triad: [55, 58, 62] };
-const GmBb: Chord = { root: 46, triad: [55, 58, 62] };
-const Asus: Chord = { root: 45, triad: [57, 62, 64] };
-const A: Chord = { root: 45, triad: [57, 61, 64] };
-const A7: Chord = { root: 45, triad: [55, 61, 64] };
+const E7: Chord = { root: 40, triad: [50, 52, 56] }; // D E G#: the dominant of the dominant
+const F: Chord = { root: 41, triad: [53, 57, 60] };
+const CE: Chord = { root: 40, triad: [48, 52, 55] };
+const Bb: Chord = { root: 34, triad: [46, 50, 53] };
 
 /**
- * Two chords per bar (first half, second half). The bass walks between them instead of sitting
- * still: D-Bb-F-A-C-E in phrase A, and every phrase ends on A (or C) so it leans into the next.
+ * The battle is a rondo, a court dance form: a refrain that keeps coming back between two
+ * contrasting episodes. Refrain (bars 1-4), episode B "flowers" (5-8, light and lyrical, in F),
+ * the refrain again (9-12), episode C "rapiers" (13-16, a fencing duel over a falling bass).
+ * Two chords per bar, with secondary dominants (E7, A7) for a theatrical, Belle Epoque color.
  */
 const BATTLE_HARMONY: [Chord, Chord][] = [
-  // A
+  // Refrain
   [Dm, Dm],
-  [Bb, Bb],
-  [F, FA],
-  [C, CE],
-  // A'
-  [Dm, DmC],
-  [Bb, Gm],
-  [C, C],
-  [A, A7],
-  // B
-  [Gm, GmBb],
-  [Dm, DmF],
-  [Bb, C],
-  [Asus, A],
-  // A''
-  [Dm, DmC],
-  [Bb, Gm],
-  [C, CE],
-  [A, A7],
+  [A7, A7],
+  [Dm, Gm],
+  [E7, A7],
+  // Episode B: flowers
+  [F, F],
+  [CE, CE],
+  [Dm, Dm],
+  [Bb, A7],
+  // Refrain
+  [Dm, Dm],
+  [A7, A7],
+  [Dm, Gm],
+  [E7, A7],
+  // Episode C: rapiers, the bass falls G F E then lands on A
+  [Gm, Gm],
+  [DmF, DmF],
+  [E7, E7],
+  [A7, A7],
 ];
 
-type Section = "A" | "A2" | "B" | "A3";
-const SECTIONS: Section[] = ["A", "A2", "B", "A3"];
+type Section = "refrain" | "flowers" | "refrain2" | "rapiers";
+const SECTIONS: Section[] = ["refrain", "flowers", "refrain2", "rapiers"];
 
 /**
- * How loud each part of the loop plays. Every phrase grows over its four bars, phrase B is the
- * strongest, and the return of the theme (bar 13) lands as the peak. The loop breathes instead of
- * staying at one level.
+ * Dynamics like a stage number: the refrain is bold, the flowers episode drops back, the refrain
+ * returns stronger, and the duel is the loudest. Every phrase still grows over its four bars.
  */
-const SECTION_LEVEL: Record<Section, number> = { A: 0.72, A2: 0.82, B: 0.94, A3: 0.88 };
+const SECTION_LEVEL: Record<Section, number> = {
+  refrain: 0.84,
+  flowers: 0.68,
+  refrain2: 0.9,
+  rapiers: 0.96,
+};
 
 function dynamics(bar: number): number {
-  if (bar === 12) return 1;
-  return SECTION_LEVEL[SECTIONS[Math.floor(bar / 4)]!] + (bar % 4) * 0.04;
+  return Math.min(1, SECTION_LEVEL[SECTIONS[Math.floor(bar / 4)]!] + (bar % 4) * 0.035);
 }
 
-// The theme. Bars 1 and 2 are the "hook": a long note, a step up, then a leap and a fall. They return
-// in bars 5-6 and again in 13-14, so the ear learns them. Every bar starts on step 0.
-const HOOK_A: Phrase = [
-  [0, 74, 6],
-  [6, 76, 2],
-  [8, 77, 4],
-  [12, 74, 4],
-];
-const HOOK_B: Phrase = [
-  [0, 74, 6],
-  [6, 72, 2],
-  [8, 70, 4],
-  [12, 72, 4],
+// The refrain: a dance tune with a dotted step (long-short), a leap, and quick turns. Bars 1 and 2
+// are the hook, and the whole refrain returns in bars 9-12. Every bar starts on step 0.
+const REFRAIN: Phrase[] = [
+  [
+    [0, 74, 3],
+    [3, 76, 1],
+    [4, 77, 2],
+    [6, 74, 2],
+    [8, 81, 6],
+    [14, 79, 1],
+    [15, 77, 1],
+  ],
+  [
+    [0, 76, 3],
+    [3, 77, 1],
+    [4, 79, 2],
+    [6, 76, 2],
+    [8, 73, 6],
+    [14, 74, 1],
+    [15, 76, 1],
+  ],
+  [
+    [0, 77, 3],
+    [3, 79, 1],
+    [4, 81, 2],
+    [6, 77, 2],
+    [8, 82, 4],
+    [12, 81, 2],
+    [14, 79, 2],
+  ],
+  [
+    [0, 83, 4],
+    [4, 80, 4],
+    [8, 81, 8],
+  ],
 ];
 
 const BATTLE_LEAD: Phrase[] = [
-  // A: the hook, then a lift and a held answer
-  HOOK_A,
-  HOOK_B,
+  ...REFRAIN,
+  // Flowers: long, singing notes
   [
-    [0, 77, 6],
-    [6, 76, 2],
-    [8, 74, 4],
-    [12, 81, 4],
-  ],
-  [
-    [0, 79, 8],
-    [8, 76, 4],
-    [12, 72, 4],
-  ],
-  // A': the hook again, but the answer climbs
-  HOOK_A,
-  HOOK_B,
-  [
-    [0, 79, 6],
-    [6, 81, 2],
+    [0, 81, 8],
     [8, 84, 4],
     [12, 81, 4],
   ],
   [
-    [0, 81, 4],
-    [4, 85, 4],
-    [8, 85, 4],
-    [12, 81, 4],
-  ],
-  // B: higher, with snapped dotted rhythms that push forward
-  [
-    [0, 82, 3],
-    [3, 81, 1],
-    [4, 79, 4],
-    [8, 82, 2],
-    [10, 84, 2],
-    [12, 86, 4],
+    [0, 79, 6],
+    [6, 77, 2],
+    [8, 76, 8],
   ],
   [
-    [0, 84, 6],
-    [6, 82, 2],
-    [8, 81, 4],
-    [12, 77, 4],
+    [0, 77, 4],
+    [4, 81, 4],
+    [8, 86, 6],
+    [14, 84, 2],
   ],
   [
-    [0, 82, 3],
-    [3, 81, 1],
-    [4, 77, 4],
+    [0, 82, 8],
     [8, 79, 4],
     [12, 76, 4],
   ],
+  ...REFRAIN,
+  // Rapiers: repeated thrusts (one long, two quick), then a falling parry
   [
-    [0, 81, 6],
+    [0, 86, 2],
+    [2, 86, 1],
+    [3, 86, 1],
+    [4, 84, 2],
     [6, 82, 2],
-    [8, 85, 8],
-  ],
-  // A'': the hook one last time, then a clean landing that leads back to bar 1
-  HOOK_A,
-  HOOK_B,
-  [
-    [0, 79, 6],
-    [6, 81, 2],
-    [8, 84, 4],
+    [8, 81, 2],
+    [10, 82, 2],
     [12, 79, 4],
   ],
   [
-    [0, 85, 4],
-    [4, 81, 4],
-    [8, 85, 8],
+    [0, 84, 2],
+    [2, 84, 1],
+    [3, 84, 1],
+    [4, 82, 2],
+    [6, 81, 2],
+    [8, 77, 2],
+    [10, 81, 2],
+    [12, 74, 4],
   ],
+  [
+    [0, 83, 2],
+    [2, 83, 1],
+    [3, 83, 1],
+    [4, 80, 2],
+    [6, 83, 2],
+    [8, 86, 4],
+    [12, 88, 4],
+  ],
+  [
+    [0, 85, 6],
+    [6, 81, 2],
+    [8, 79, 4],
+    [12, 76, 4],
+  ],
+];
+
+/**
+ * Flute flourishes in the refrain: a quick four-note run into the gap the melody leaves while it
+ * holds a long note (bars 1-3), then a trill (bar 4).
+ */
+const REFRAIN_RUNS: Phrase[] = [
+  [
+    [9, 81, 1],
+    [10, 82, 1],
+    [11, 84, 1],
+    [12, 86, 2],
+  ],
+  [
+    [9, 76, 1],
+    [10, 79, 1],
+    [11, 82, 1],
+    [12, 85, 2],
+  ],
+  [
+    [9, 86, 1],
+    [10, 84, 1],
+    [11, 82, 1],
+    [12, 79, 2],
+  ],
+  [8, 9, 10, 11, 12, 13, 14, 15].map((s) => [s, s % 2 ? 86 : 85, 1] as [number, number, number]),
 ];
 
 /** Chord tone `i` counted upward: 0-2 are the triad, 3-5 the same an octave higher, and so on. */
@@ -217,11 +256,7 @@ function arpNote(chord: Chord, i: number): number {
   return chord.triad[i % 3]! + 12 * Math.floor(i / 3);
 }
 
-/** Harp figures. Eighths in A, flowing sixteenths later, offbeat chords in B. */
-const ARP = [0, 1, 2, 3, 2, 1, 2, 1];
-const ARP16 = [0, 1, 2, 3, 4, 3, 2, 1];
-
-/** A fifth above the bass, or an octave when that still fits the cello's low range. */
+/** An octave above the bass when that still fits the cello's low range, else a fifth. */
 function bassUpper(root: number): number {
   return root + 12 <= 55 ? root + 12 : root + 7;
 }
@@ -234,8 +269,9 @@ export function battleNotes(layer: Layer, step: number): NoteEvent[] {
   const [first, second] = BATTLE_HARMONY[bar]!;
   const chord = inBar < 8 ? first : second;
   const section = SECTIONS[Math.floor(bar / 4)]!;
-  // The last bar of each phrase ends with a fill; the end of B instead stops for a breath.
-  const phraseEnd = bar % 4 === 3 && inBar >= 12;
+  const refrain = section === "refrain" || section === "refrain2";
+  const lastBar = bar % 4 === 3;
+  // Before the duel everything but the held melody stops for a beat: a breath, then en garde.
   const breath = bar === 11 && inBar >= 12;
   const d = dynamics(bar);
   const out: NoteEvent[] = [];
@@ -243,94 +279,95 @@ export function battleNotes(layer: Layer, step: number): NoteEvent[] {
     out.push({ voice, midi, steps, velocity: Math.min(1, velocity * d) });
 
   if (layer === "calm") {
-    // Harp: a different figure in each phrase, so the accompaniment never loops the same bar.
-    if (section === "A" && inBar % 2 === 0) {
-      add("harp", arpNote(chord, ARP[inBar / 2]!) + 12, 2, inBar % 4 === 0 ? 0.8 : 0.6);
-    } else if (section === "A2") {
-      if (inBar < 8 && inBar % 2 === 0) {
-        add("harp", arpNote(chord, ARP[inBar / 2]!) + 12, 2, inBar % 4 === 0 ? 0.8 : 0.6);
-      } else if (inBar >= 8) {
-        add("harp", arpNote(chord, ARP16[inBar - 8]!) + 12, 1, inBar % 4 === 0 ? 0.7 : 0.48);
+    if (refrain) {
+      // A dance accompaniment: the cello on the downbeats, the harp on the offbeats (oom-pah).
+      if (inBar === 0) add("cello", first.root, 2, 0.9);
+      if (inBar === 8) add("cello", second === first ? bassUpper(first.root) : second.root, 2, 0.7);
+      if (lastBar && inBar >= 8) {
+        // A harp glissando up into the next phrase.
+        add("harp", arpNote(chord, inBar - 8), 1, 0.45 + (inBar - 8) * 0.05);
+      } else if (inBar === 4 || inBar === 12) {
+        for (const tone of chord.triad) add("harp", tone + 12, 2, 0.6);
       }
-    } else if (section === "B") {
+    } else if (section === "flowers") {
+      // Rolled harp chords and a singing cello: the music opens up.
       if (inBar === 0 || inBar === 8) {
-        for (const tone of chord.triad) add("harp", tone + 12, 4, 0.62);
-      } else if (inBar === 3 || inBar === 6 || inBar === 11 || inBar === 14) {
-        add("harp", arpNote(chord, inBar % 8 === 3 ? 3 : 4) + 12, 2, 0.5);
+        chord.triad.forEach((tone, i) => add("harp", tone + 12, 6, 0.55 - i * 0.05));
+        add("cello", chord.root, 8, 0.75);
       }
-    } else if (section === "A3") {
+    } else {
+      // The duel: the cello drives in eighth notes, jumping the octave, while the bass line falls.
+      if (inBar % 2 === 0) {
+        add(
+          "cello",
+          inBar % 4 === 2 ? bassUpper(chord.root) : chord.root,
+          2,
+          inBar % 8 ? 0.6 : 0.9,
+        );
+      }
       if (bar === 15) {
-        // Rising sweeps, one more chord tone each beat, that throw the music back to bar 1.
-        const beat = Math.floor(inBar / 4);
-        add("harp", arpNote(chord, beat + (inBar % 4)), 1, 0.45 + inBar * 0.03);
-      } else {
-        add("harp", arpNote(chord, ARP16[inBar % 8]!) + 12, 1, inBar % 4 === 0 ? 0.72 : 0.46);
+        // Rising harp sweeps, one chord tone higher each beat, back to the refrain.
+        add("harp", arpNote(chord, Math.floor(inBar / 4) + (inBar % 4)), 1, 0.45 + inBar * 0.03);
       }
-    }
-
-    // Cello: the bass line walks with the chords, and its rhythm tightens as the loop builds.
-    const r1 = first.root;
-    const r2 = second.root === first.root ? bassUpper(first.root) : second.root;
-    if (section === "A") {
-      if (inBar === 0) add("cello", r1, 8, 0.85);
-      if (inBar === 8) add("cello", r2, 8, 0.7);
-    } else if (section === "A2") {
-      if (inBar === 0) add("cello", r1, 6, 0.85);
-      if (inBar === 6) add("cello", bassUpper(r1), 2, 0.6);
-      if (inBar === 8) add("cello", second.root, 8, 0.8);
-    } else if (section === "B") {
-      if (inBar % 4 === 0) {
-        const root = inBar < 8 ? first.root : second.root;
-        add("cello", inBar % 8 === 4 ? bassUpper(root) : root, 4, inBar % 8 === 0 ? 0.9 : 0.65);
-      }
-    } else if (section === "A3") {
-      if (inBar === 0) add("cello", r1, 8, 0.95);
-      if (inBar === 8) add("cello", second.root, 8, 0.8);
     }
   }
 
   if (layer === "mid") {
-    // The violin plays the theme.
+    // The violin sings the tune; quick notes are bounced (spiccato) by the player.
     for (const [at, midi, steps] of BATTLE_LEAD[bar]!) {
-      if (at === inBar) add("violin", midi, steps, 0.75);
+      if (at === inBar) add("violin", midi, steps, 0.78);
     }
-    // Taiko: steady in A, a pickup in A', a 3-3-2 drive in B, four on the floor in A''.
-    const pattern: Record<Section, number[]> = {
-      A: [0, 8],
-      A2: [0, 8, 14],
-      B: [0, 3, 6, 8, 11, 14],
-      A3: [0, 4, 8, 12],
-    };
+    // Snare: a light backbeat in the refrain, silence for the flowers, a fencing rhythm in the duel.
     if (breath) {
-      // Silence before the theme returns.
-    } else if (phraseEnd) {
-      add("taiko", 0, 1, 0.35 + (inBar - 12) * 0.15);
-    } else if (pattern[section].includes(inBar)) {
-      add("taiko", 0, 1, inBar === 0 ? 0.7 : inBar === 8 ? 0.55 : 0.4);
+      // Held.
+    } else if (lastBar && inBar >= (section === "rapiers" ? 8 : 12)) {
+      add("snare", 0, 1, 0.3 + (inBar - 8) * 0.06);
+    } else if (refrain && (inBar === 4 || inBar === 12)) {
+      add("snare", 0, 1, 0.55);
+    } else if (refrain && inBar === 15) {
+      add("snare", 0, 1, 0.25);
+    } else if (section === "rapiers" && inBar % 2 === 0) {
+      add("snare", 0, 1, inBar === 0 || inBar === 6 || inBar === 12 ? 0.7 : 0.32);
     }
   }
 
   if (layer === "intense") {
-    // Plucked violins: eighths, then 3-3-2 accents, sixteenths in B, a falling figure in A''.
     if (!breath) {
-      if (section === "A" && inBar % 2 === 0) {
-        add("pizz", chord.triad[[0, 1, 2, 1][(inBar / 2) % 4]!]! + 12, 1, inBar % 4 ? 0.45 : 0.7);
-      } else if (section === "A2" && inBar % 2 === 0) {
-        const accent = inBar === 0 || inBar === 6 || inBar === 12;
-        add("pizz", chord.triad[[0, 1, 2][(inBar / 2) % 3]!]! + 12, 1, accent ? 0.78 : 0.4);
-      } else if (section === "B") {
-        add("pizz", chord.triad[[0, 1, 2, 1][inBar % 4]!]! + 12, 1, inBar % 4 ? 0.38 : 0.7);
-      } else if (section === "A3" && inBar % 2 === 0) {
-        add("pizz", chord.triad[[2, 1, 0, 1][(inBar / 2) % 4]!]! + 12, 1, inBar % 4 ? 0.45 : 0.72);
+      // Flute: flourishes in the refrain, a bubbling arpeggio in the flowers, flurries in the duel.
+      if (refrain) {
+        for (const [at, midi, steps] of REFRAIN_RUNS[bar % 4]!) {
+          if (at === inBar) add("flute", midi, steps, 0.7);
+        }
+      } else if (section === "flowers" && inBar % 2 === 0) {
+        add("flute", arpNote(chord, [2, 3, 4, 5, 4, 3, 4, 3][inBar / 2]!) + 12, 1, 0.5);
+      } else if (section === "rapiers" && inBar >= 8) {
+        const run =
+          bar === 14
+            ? [80, 81]
+            : bar === 15
+              ? [88, 85, 81, 79, 76, 73, 69, 67]
+              : [0, 1, 2, 3, 4, 3, 2, 1].map((i) => arpNote(chord, i) + 12);
+        add("flute", run[(inBar - 8) % run.length]!, 1, 0.45 + (inBar - 8) * 0.04);
+      }
+
+      // Bounced string chords: on the offbeats in the refrain, a sixteenth-note ostinato in the duel.
+      if (refrain && inBar % 4 === 2) {
+        add("violin", chord.triad[1] + 12, 1, 0.5);
+        add("violin", chord.triad[2] + 12, 1, 0.45);
+      } else if (section === "rapiers") {
+        add("violin", chord.triad[inBar % 3 === 0 ? 0 : 2] + 12, 1, inBar % 4 ? 0.35 : 0.6);
       }
     }
-    // Timpani on the strong beats, with a roll that swells into every new phrase.
+
+    // Timpani on the downbeat, with a roll that swells into every new section.
     if (breath) {
-      // Held back with everything else.
-    } else if (phraseEnd) {
-      add("timpani", 0, 1, 0.3 + (inBar - 12) * 0.17);
-    } else if (inBar === 0 || inBar === 8 || (section === "B" && (inBar === 6 || inBar === 14))) {
-      add("timpani", 0, 1, inBar === 0 ? 0.85 : 0.55);
+      // Held.
+    } else if (lastBar && inBar >= (section === "rapiers" ? 8 : 12)) {
+      add("timpani", 0, 1, 0.3 + (inBar - 8) * 0.07);
+    } else if (inBar === 0 && (section !== "flowers" || bar === 4)) {
+      add("timpani", 0, 1, section === "flowers" ? 0.45 : 0.8);
+    } else if (section === "rapiers" && inBar === 8) {
+      add("timpani", 0, 1, 0.6);
     }
   }
   return out;

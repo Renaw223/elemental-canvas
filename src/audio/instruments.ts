@@ -6,7 +6,17 @@
  */
 
 /** The recorded instruments. Score voices map onto these in voices.ts. */
-export const INSTRUMENTS = ["harp", "flute", "violin", "pizz", "cello", "timpani", "drum"] as const;
+export const INSTRUMENTS = [
+  "harp",
+  "flute",
+  "flutestac",
+  "violin",
+  "spic",
+  "pizz",
+  "cello",
+  "timpani",
+  "snare",
+] as const;
 export type Instrument = (typeof INSTRUMENTS)[number];
 
 export interface Zone {

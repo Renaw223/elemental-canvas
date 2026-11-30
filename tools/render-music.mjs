@@ -72,7 +72,7 @@ try {
   if (MODE === "levels") {
     const voices = {
       menu: ["strings", "harp", "flute"],
-      battle: ["harp", "cello", "violin", "taiko", "pizz", "timpani"],
+      battle: ["harp", "cello", "violin", "snare", "flute", "timpani"],
     };
     for (const [scene, list] of Object.entries(voices)) {
       for (const v of list) {

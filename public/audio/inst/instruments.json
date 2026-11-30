@@ -1,14 +1,4 @@
 {
-  "drum": [
-    {
-      "file": "drum_1.mp3",
-      "midi": 0
-    },
-    {
-      "file": "drum_2.mp3",
-      "midi": 0
-    }
-  ],
   "harp": [
     {
       "file": "harp_8.mp3",
@@ -47,6 +37,32 @@
       "midi": 82.91
     }
   ],
+  "flutestac": [
+    {
+      "file": "flutestac_1.mp3",
+      "midi": 68.98
+    },
+    {
+      "file": "flutestac_3.mp3",
+      "midi": 71.91
+    },
+    {
+      "file": "flutestac_5.mp3",
+      "midi": 75.98
+    },
+    {
+      "file": "flutestac_2.mp3",
+      "midi": 80.89
+    },
+    {
+      "file": "flutestac_4.mp3",
+      "midi": 84.07
+    },
+    {
+      "file": "flutestac_6.mp3",
+      "midi": 87.95
+    }
+  ],
   "flute": [
     {
       "file": "flute_1.mp3",
@@ -71,6 +87,24 @@
     {
       "file": "flute_6.mp3",
       "midi": 88
+    }
+  ],
+  "snare": [
+    {
+      "file": "snare_1.mp3",
+      "midi": 0
+    },
+    {
+      "file": "snare_2.mp3",
+      "midi": 0
+    },
+    {
+      "file": "snare_3.mp3",
+      "midi": 0
+    },
+    {
+      "file": "snare_4.mp3",
+      "midi": 0
     }
   ],
   "timpani": [
@@ -119,6 +153,48 @@
     {
       "file": "pizz_8.mp3",
       "midi": 79.01
+    }
+  ],
+  "spic": [
+    {
+      "file": "spic_9.mp3",
+      "midi": 55.01
+    },
+    {
+      "file": "spic_2.mp3",
+      "midi": 59.11
+    },
+    {
+      "file": "spic_5.mp3",
+      "midi": 62
+    },
+    {
+      "file": "spic_8.mp3",
+      "midi": 66.08
+    },
+    {
+      "file": "spic_1.mp3",
+      "midi": 69
+    },
+    {
+      "file": "spic_4.mp3",
+      "midi": 72
+    },
+    {
+      "file": "spic_7.mp3",
+      "midi": 76.02
+    },
+    {
+      "file": "spic_10.mp3",
+      "midi": 78.99
+    },
+    {
+      "file": "spic_3.mp3",
+      "midi": 83.02
+    },
+    {
+      "file": "spic_6.mp3",
+      "midi": 86.04
     }
   ],
   "violin": [

@@ -18,8 +18,9 @@ import { Effects } from "../src/gfx/effects";
 import { textWidth } from "../src/gfx/font";
 import { buildScenery, stageForWave } from "../src/gfx/scenery";
 
-// D minor with its dorian (B natural) and harmonic (C sharp) colors: D E F G A Bb B C C#
-const D_MINOR_FAMILY = new Set([2, 4, 5, 7, 9, 10, 11, 0, 1]);
+// D minor with its dorian (B natural) and harmonic (C sharp) colors: D E F G A Bb B C C#, plus
+// G# for the E7 chord (the dominant of the dominant).
+const D_MINOR_FAMILY = new Set([2, 4, 5, 7, 9, 10, 11, 0, 1, 8]);
 // D major scale: D E F# G A B C#
 const D_MAJOR = new Set([2, 4, 6, 7, 9, 11, 1]);
 
@@ -60,11 +61,10 @@ describe("Music data", () => {
         .filter((x) => x.voice === "violin")
         .map((x) => x.midi)
         .join(",");
-    // The hook returns in bars 5-6 and 13-14.
-    expect(bar(4)).toBe(bar(0));
-    expect(bar(5)).toBe(bar(1));
-    expect(bar(12)).toBe(bar(0));
-    expect(bar(13)).toBe(bar(1));
+    // A rondo: the whole refrain (bars 1-4) returns in bars 9-12, and the episodes differ from it.
+    for (let b = 0; b < 4; b++) expect(bar(b + 8)).toBe(bar(b));
+    expect(bar(4)).not.toBe(bar(0));
+    expect(bar(12)).not.toBe(bar(0));
 
     for (let s = 0; s < BATTLE_LOOP_STEPS; s++) {
       const voices = new Set(
@@ -118,12 +118,18 @@ describe("Music data", () => {
   it("is not flat: chords move, phrases grow, and every section has its own figure", () => {
     const barNotes = (layer: Layer, bar: number) =>
       Array.from({ length: 16 }, (_, i) => battleNotes(layer, bar * 16 + i)).flat();
+    // Loudness of the tune itself, so only the dynamics change it, not the figures.
     const loudness = (bars: number[]) => {
-      const v = bars.flatMap((b) => barNotes("calm", b).map((n) => n.velocity));
+      const v = bars.flatMap((b) =>
+        barNotes("mid", b)
+          .filter((n) => n.voice === "violin")
+          .map((n) => n.velocity),
+      );
       return v.reduce((a, b) => a + b, 0) / v.length;
     };
-    // Phrase B is louder than phrase A, and each phrase grows from its first bar to its last.
-    expect(loudness([8, 9, 10, 11])).toBeGreaterThan(loudness([0, 1, 2, 3]) + 0.05);
+    // The flowers episode drops back, the duel is the loudest, and each phrase grows.
+    expect(loudness([4, 5, 6, 7])).toBeLessThan(loudness([0, 1, 2, 3]) - 0.05);
+    expect(loudness([12, 13, 14, 15])).toBeGreaterThan(loudness([4, 5, 6, 7]) + 0.1);
     expect(loudness([3])).toBeGreaterThan(loudness([0]));
 
     // The bass changes inside a bar (two chords per bar) somewhere in every phrase.
@@ -140,16 +146,16 @@ describe("Music data", () => {
       Array.from({ length: 16 }, (_, i) =>
         battleNotes("calm", bar * 16 + i).some((n) => n.voice === "harp") ? "x" : ".",
       ).join("");
-    expect(new Set([0, 5, 8, 12].map(rhythm)).size).toBe(4);
+    expect(new Set([0, 4, 12].map(rhythm)).size).toBe(3);
 
-    // Drum fills into each phrase, and a breath (no drums) right before the theme returns.
+    // Drum fills into each section, and a breath (no drums) right before the duel.
     const drums = (bar: number, from: number) =>
       Array.from({ length: 16 - from }, (_, i) => [
         ...battleNotes("mid", bar * 16 + from + i),
         ...battleNotes("intense", bar * 16 + from + i),
       ])
         .flat()
-        .filter((n) => n.voice === "taiko" || n.voice === "timpani").length;
+        .filter((n) => n.voice === "snare" || n.voice === "timpani").length;
     expect(drums(3, 12)).toBeGreaterThanOrEqual(6);
     expect(drums(11, 12)).toBe(0);
   });
