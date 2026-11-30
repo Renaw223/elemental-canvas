@@ -21,7 +21,8 @@
     "audio:generate": "node tools/generate-audio.mjs",
     "music:plan": "node tools/generate-music.mjs --dry-run",
     "music:generate": "node tools/generate-music.mjs",
-    "package": "npm run build && node scripts/zip-dist.mjs"
+    "package": "npm run build && node scripts/zip-dist.mjs",
+    "store": "node tools/store-shots.mjs store"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
