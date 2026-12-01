@@ -1,0 +1,254 @@
+import { describe, expect, it } from "vitest";
+import { BOSS_LOOP_STEPS, STEPS_PER_BAR, bossNotes } from "../src/audio/musicData";
+import { CONFIG } from "../src/config";
+import { Grid } from "../src/core/grid";
+import { BOSS_HP, BOSS_SCALE, Battle, GROUP_HP_SHARE, type BattleEvent } from "../src/game/battle";
+import { ENEMIES, type EnemyKind } from "../src/game/enemies";
+import { Ink } from "../src/game/ink";
+import { DEFAULT_LEVEL, LEVELS, type LevelDef, type WaveEntry } from "../src/game/levels";
+import { SHAPE_INK_REWARD, SOLIDS, blastRadius, solidInk, starPointsAt } from "../src/game/solids";
+import { BOSS_INTRO } from "../src/ui/bossintro";
+
+function fight(roster: WaveEntry[], extra: Partial<LevelDef> = {}): Battle {
+  const level: LevelDef = {
+    ...DEFAULT_LEVEL,
+    roster,
+    attacks: ["bolt"],
+    waves: roster.length,
+    maxVolley: 1,
+    ...extra,
+  };
+  const battle = new Battle(new Grid(CONFIG.grid.width, CONFIG.grid.height), 11, level);
+  battle.start();
+  battle.skipEntrance();
+  for (const f of battle.foes) f.attackSteps = 1_000_000;
+  battle.drainEvents();
+  return battle;
+}
+
+function run(battle: Battle, steps: number): BattleEvent[] {
+  const events: BattleEvent[] = [];
+  for (let i = 0; i < steps; i++) {
+    battle.update([]);
+    events.push(...battle.drainEvents());
+  }
+  return events;
+}
+
+const HZ = CONFIG.loop.simHz;
+
+describe("Waves of two", () => {
+  it("spawns both enemies of a group, each with a share of the health and its own place", () => {
+    const solo = fight(["herald"]);
+    const pair = fight([["herald", "slime"]]);
+    expect(pair.foes.map((f) => f.kind)).toEqual(["herald", "slime"]);
+    const herald = pair.foes[0]!;
+    expect(herald.maxHp).toBe(Math.round(solo.enemy.maxHp * GROUP_HP_SHARE));
+    // They stand apart, and they never fire at the same moment.
+    expect(Math.abs(pair.foes[0]!.rect.x - pair.foes[1]!.rect.x)).toBeGreaterThan(10);
+    const fresh = new Battle(new Grid(192, 108), 3, {
+      ...DEFAULT_LEVEL,
+      roster: [["brute", "wisp"]],
+    });
+    expect(fresh.foes[0]!.attackSteps).not.toBe(fresh.foes[1]!.attackSteps);
+  });
+
+  it("goes on until every enemy of the wave is beaten", () => {
+    const battle = fight([["herald", "wisp"], "brute"]);
+    const [a, b] = battle.foes;
+    a!.hp = 0;
+    let events = run(battle, 2);
+    expect(events.some((e) => e.kind === "enemyDefeated" && !e.last)).toBe(true);
+    expect(battle.phase).toBe("fighting");
+    // The focus moves on to the one still standing.
+    expect(battle.enemy).toBe(b);
+    b!.hp = 0;
+    events = run(battle, 2);
+    expect(events.some((e) => e.kind === "enemyDefeated" && e.last)).toBe(true);
+    expect(battle.phase).toBe("intermission");
+  });
+
+  it("has a group wave in most levels, and the slime in the journey", () => {
+    const groups = LEVELS.filter((l) => l.roster.some((e) => typeof e !== "string"));
+    expect(groups.length).toBeGreaterThanOrEqual(4);
+    const kinds = new Set<EnemyKind>(
+      LEVELS.flatMap((l) => l.roster.flatMap((e) => (typeof e === "string" ? [e] : [...e]))),
+    );
+    expect(kinds.has("slime")).toBe(true);
+  });
+
+  it("a slime is made of water: it always carries Hydro, which comes back after a reaction", () => {
+    const battle = fight(["slime"]);
+    const slime = battle.enemy;
+    expect(slime.aura).toBe("water");
+    battle.strikeEnemy("electro", 5);
+    expect(battle.drainEvents().some((e) => e.kind === "reaction")).toBe(true);
+    expect(slime.aura).toBeNull();
+    run(battle, 4 * HZ);
+    expect(slime.aura).toBe("water");
+  });
+});
+
+describe("Bosses", () => {
+  it("every level ends with a boss whose name the pixel font can draw", () => {
+    for (const l of LEVELS) {
+      expect(l.boss, l.name).toBeDefined();
+      expect(l.boss!.title).toMatch(/^[A-Za-z0-9 !-]+$/);
+      expect(l.boss!.line).toMatch(/^[A-Za-z0-9 !-]+$/);
+    }
+  });
+
+  it("takes the last wave: bigger, tougher, and announced as a boss", () => {
+    const boss = { kind: "brute" as EnemyKind, title: "Test Brute", line: "Big" };
+    const battle = fight(["herald", "wisp"], { boss });
+    expect(battle.isBossWave).toBe(false);
+    for (const f of battle.foes) f.hp = 0;
+    const events = run(battle, Math.round(CONFIG.battle.intermissionSec * HZ) + 5);
+    expect(battle.isBossWave).toBe(true);
+    const started = events.find((e) => e.kind === "waveStarted");
+    expect(started?.kind === "waveStarted" && started.boss).toBe(true);
+    const b = battle.enemy;
+    expect(b.kind).toBe("brute");
+    expect(b.boss).toBe(true);
+    expect(b.rect.w).toBe(Math.round(ENEMIES.brute.w * BOSS_SCALE));
+    const plain = new Battle(new Grid(192, 108), 1, { ...DEFAULT_LEVEL, roster: ["brute"] });
+    const growth = CONFIG.enemy.hpGrowthPerWave;
+    expect(b.maxHp).toBeCloseTo(plain.enemy.maxHp * growth * BOSS_HP, -1);
+  });
+
+  it("has its own theme: a loop of whole bars, with a tune and drums in every bar", () => {
+    expect(BOSS_LOOP_STEPS % STEPS_PER_BAR).toBe(0);
+    for (let bar = 0; bar < BOSS_LOOP_STEPS / STEPS_PER_BAR; bar++) {
+      const steps = Array.from({ length: STEPS_PER_BAR }, (_, i) => bar * STEPS_PER_BAR + i);
+      const tune = steps.flatMap((s) => bossNotes("mid", s)).filter((n) => n.voice === "violin");
+      const drums = steps.flatMap((s) => bossNotes("calm", s)).filter((n) => n.voice === "timpani");
+      expect(tune.length, `bar ${bar}`).toBeGreaterThan(0);
+      expect(drums.length, `bar ${bar}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("plays its intro beats in order and lets the fight go on soon after", () => {
+    const beats = [
+      BOSS_INTRO.rise,
+      BOSS_INTRO.land,
+      BOSS_INTRO.name,
+      BOSS_INTRO.out,
+      BOSS_INTRO.end,
+    ];
+    for (let i = 1; i < beats.length; i++) expect(beats[i]!).toBeGreaterThan(beats[i - 1]!);
+    expect(BOSS_INTRO.end).toBeLessThanOrEqual(5000);
+    expect(BOSS_INTRO.reducedEnd).toBeLessThan(BOSS_INTRO.end);
+  });
+});
+
+describe("Reactions take their time", () => {
+  it("a pool of water shocked every step does not melt the enemy at once", () => {
+    const battle = fight(["herald"]);
+    battle.enemy.hp = battle.enemy.maxHp = 10_000;
+    const r = battle.enemy.rect;
+    const c = CONFIG.battle.electroCharged;
+    // A whole second of sparks pouring into a big charged pool right next to the enemy.
+    let hits = 0;
+    for (let i = 0; i < HZ; i++) {
+      battle.update([{ kind: "chainShock", x: r.x, y: r.y + 4, size: 400 }]);
+      hits += battle.drainEvents().filter((e) => e.kind === "damage").length;
+    }
+    const lost = 10_000 - battle.enemy.hp;
+    // One shock in the first second (after a short beat), never one per spark.
+    expect(hits).toBe(1);
+    expect(lost).toBeLessThanOrEqual(c.tickDamage + c.poolBonusMax);
+    // The shocks keep coming, one a second, while the charge lasts.
+    const events = run(battle, Math.round(c.forSec * HZ));
+    const shocks = events.filter((e) => e.kind === "shock").length;
+    expect(shocks).toBeGreaterThanOrEqual(2);
+    expect(shocks).toBeLessThanOrEqual(Math.ceil(c.forSec / c.everySec));
+  });
+
+  it("the first shock waits a short beat, like in action RPGs", () => {
+    const battle = fight(["herald"]);
+    battle.strikeEnemy("water", 1);
+    battle.strikeEnemy("electro", 1);
+    battle.drainEvents();
+    const first = Math.round(CONFIG.battle.electroCharged.firstSec * HZ);
+    expect(run(battle, first - 1).some((e) => e.kind === "shock")).toBe(false);
+    expect(run(battle, 2).some((e) => e.kind === "shock")).toBe(true);
+  });
+
+  it("other field reactions hurt an enemy at most once per short window", () => {
+    const battle = fight(["herald"]);
+    battle.enemy.hp = battle.enemy.maxHp = 10_000;
+    const r = battle.enemy.rect;
+    let hits = 0;
+    for (let i = 0; i < HZ; i++) {
+      battle.update([
+        { kind: "steamBurst", x: r.x, y: r.y + 4, size: 2 },
+        { kind: "steamBurst", x: r.x + 2, y: r.y + 6, size: 2 },
+      ]);
+      hits += battle.drainEvents().filter((e) => e.kind === "damage").length;
+    }
+    expect(hits).toBeLessThanOrEqual(Math.ceil(1 / CONFIG.battle.gridReactionGapSec.steamBurst));
+  });
+});
+
+describe("New shapes", () => {
+  it("a sphere explodes at the end, hurting every enemy close by", () => {
+    const battle = fight([["herald", "slime"]]);
+    for (const f of battle.foes) f.hp = f.maxHp = 10_000;
+    const [a, b] = battle.foes;
+    const mid = {
+      x: (a!.rect.x + a!.rect.w / 2 + b!.rect.x + b!.rect.w / 2) / 2,
+      y: battle.groundY - 12,
+    };
+    const ball = battle.conjure("circle", "fire", mid.x, mid.y, 18, 18)!;
+    ball.life = 1; // its time is up
+    const events = run(battle, 2);
+    const blast = events.find((e) => e.kind === "blast");
+    expect(blast).toBeDefined();
+    expect(blast?.kind === "blast" && blast.r).toBe(blastRadius(ball.hw));
+    expect(a!.hp).toBeLessThan(10_000);
+    expect(b!.hp).toBeLessThan(10_000);
+  });
+
+  it("a sword grows, then flies along its blade and pierces two enemies in a row", () => {
+    const battle = fight([["herald", "brute"]]);
+    for (const f of battle.foes) f.hp = f.maxHp = 10_000;
+    const y = battle.groundY - 8;
+    const sword = battle.conjure("sword", "electro", 60, y, 30, 4, 0);
+    expect(sword?.kind).toBe("sword");
+    run(battle, 120);
+    for (const f of battle.foes) expect(f.hp, f.kind).toBeLessThan(10_000);
+  });
+
+  it("a star bursts into five shards, one every 72 degrees", () => {
+    const pts = starPointsAt(0, 0, 10, 0);
+    expect(pts).toHaveLength(5);
+    for (let k = 1; k < 5; k++) {
+      expect(pts[k]!.a - pts[k - 1]!.a).toBeCloseTo((Math.PI * 2) / 5);
+      expect(Math.hypot(pts[k]!.x, pts[k]!.y)).toBeCloseTo(10);
+    }
+    const battle = fight(["herald"]);
+    battle.enemy.hp = battle.enemy.maxHp = 10_000;
+    battle.conjure("star", "water", 80, 50, 16, 16);
+    const events = run(battle, 200);
+    expect(events.some((e) => e.kind === "solidBroke" && e.solid === "star")).toBe(true);
+    expect(battle.enemy.hp).toBeLessThan(10_000);
+  });
+});
+
+describe("Ink for clean drawings", () => {
+  it("a recognized shape costs much less than its paint, and a small one about nothing", () => {
+    for (const info of Object.values(SOLIDS)) {
+      expect(solidInk(info.kind, 15, 15) - SHAPE_INK_REWARD).toBeLessThan(40);
+    }
+    expect(solidInk("slash", 12, 4) - SHAPE_INK_REWARD).toBeLessThanOrEqual(1);
+  });
+
+  it("gives ink back, never above the maximum", () => {
+    const ink = new Ink(100, 0);
+    ink.spend(30);
+    ink.refill(SHAPE_INK_REWARD);
+    expect(ink.value).toBe(70 + SHAPE_INK_REWARD);
+    ink.refill(1000);
+    expect(ink.value).toBe(100);
+  });
+});

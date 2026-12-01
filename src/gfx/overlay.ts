@@ -2,7 +2,14 @@ import { CONFIG } from "../config";
 import { ENEMIES } from "../game/enemies";
 import { defeatPose, enemyOffset, enterPose } from "../game/motion";
 import { ELEMENTS, Element } from "../core/elements";
-import { ENTER_STEPS, FALL_STEPS, beamAngles, type Aura, type Battle } from "../game/battle";
+import {
+  ENTER_STEPS,
+  FALL_STEPS,
+  beamAngles,
+  type Aura,
+  type Battle,
+  type Enemy,
+} from "../game/battle";
 import type { CharacterId } from "../game/characters";
 import { heroSprite, type HeroPose } from "./heroes";
 import { cssColor, THEME } from "./palette";
@@ -114,58 +121,116 @@ function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number)
 }
 
 function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
-  const over = battle.phase === "intermission" || battle.phase === "won";
-  if (over && battle.fallen >= FALL_STEPS) return;
-  const { enemy } = battle;
-  const glow = enemy.aura ? auraColor(enemy.aura) : null;
   const bob = (tick >> 5) & 1 ? 1 : 0;
-  const def = ENEMIES[enemy.kind];
-  if (over) {
-    drawFallingEnemy(ctx, battle, bob);
+  // The one at the back first, so the front one stands over it.
+  const order = [...battle.foes].sort((a, b) => b.slot - a.slot);
+  for (const e of order) {
+    if (e.dead) {
+      if (e.fallen < FALL_STEPS) drawFallingEnemy(ctx, battle, e, bob);
+    } else {
+      drawFoe(ctx, battle, e, tick, bob);
+    }
+  }
+}
+
+/** A sprite drawn `scale` times bigger with its outline, its top-left corner at the hitbox. */
+function drawScaled(
+  ctx: CanvasRenderingContext2D,
+  sprite: HTMLCanvasElement,
+  x: number,
+  y: number,
+  scale: number,
+): void {
+  if (scale === 1) {
+    ctx.drawImage(sprite, x - 1, y - 1);
     return;
   }
+  const smooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    sprite,
+    Math.round(x - scale),
+    Math.round(y - scale),
+    Math.round(sprite.width * scale),
+    Math.round(sprite.height * scale),
+  );
+  ctx.imageSmoothingEnabled = smooth;
+}
+
+function drawFoe(
+  ctx: CanvasRenderingContext2D,
+  battle: Battle,
+  enemy: Enemy,
+  tick: number,
+  bob: 0 | 1,
+): void {
+  const glow = enemy.aura ? auraColor(enemy.aura) : null;
+  const def = ENEMIES[enemy.kind];
+  const r = enemy.rect;
   // A hit turns it solid white for a few frames (see game/impact.ts).
-  const flash = battle.enemyFlash > 0;
-  const arriving = enemy.enter > 0 ? enterPose(enemy.kind, enemy.enter / ENTER_STEPS) : null;
+  const flash = enemy.flash > 0;
+  const arriving =
+    enemy.enter > 0 ? enterPose(enemy.kind, Math.min(1, enemy.enter / ENTER_STEPS)) : null;
   const move = enemyOffset(
-    tick,
-    battle.warning,
+    tick + enemy.slot * 37,
+    battle.warningOf(enemy),
     // Knockback pushes it back the way a lunge pulls it forward.
-    battle.enemyRecoil - battle.enemyKnock,
-    battle.enemyFlash,
-    def.move !== "march",
+    enemy.recoil - enemy.knock,
+    enemy.flash,
+    def.move !== "march" && def.move !== "hop",
   );
   // Floating enemies get a shadow on the ground; its size shows how high they are.
   const gone = enemy.vanish > 0;
-  const height = battle.groundY - (enemy.rect.y + enemy.rect.h) - move.dy;
+  const height = battle.groundY - (r.y + r.h) - move.dy;
   ctx.fillStyle = "rgba(8, 12, 24, 0.4)";
-  const shadowW = Math.max(6, Math.round(def.w * (1 - Math.min(0.5, height / 80))));
+  const shadowW = Math.max(6, Math.round(r.w * (1 - Math.min(0.5, height / 80))));
   // The shadow stays on the ground under the enemy, which shows where it is coming in.
-  const shadowX = Math.round(enemy.rect.x + def.w / 2 - shadowW / 2 + (arriving?.dx ?? 0));
+  const shadowX = Math.round(r.x + r.w / 2 - shadowW / 2 + (arriving?.dx ?? 0));
   if (!gone && (!arriving || arriving.alpha > 0.4)) {
     ctx.fillRect(shadowX, battle.groundY - 1, shadowW, 1);
   }
+  // A slime rises out of a puddle of water.
+  if (enemy.kind === "slime" && arriving) {
+    ctx.fillStyle = cssColor(THEME.hydro.main);
+    ctx.fillRect(r.x - 2, battle.groundY - 1, r.w + 4, 1);
+    ctx.fillStyle = cssColor(THEME.hydro.hi);
+    ctx.fillRect(r.x + ((tick >> 2) % r.w), battle.groundY - 1, 2, 1);
+  }
+  // A boss stands in a dark red glow that breathes slowly.
+  if (enemy.boss && !gone && !arriving) {
+    ctx.globalAlpha = 0.14 + Math.sin(tick * 0.08) * 0.05;
+    fillDisc(
+      ctx,
+      Math.round(r.x + r.w / 2 + move.dx),
+      Math.round(r.y + r.h / 2 + move.dy),
+      Math.round(r.w * 0.75),
+      ROSE,
+    );
+    ctx.globalAlpha = 1;
+  }
   ctx.globalAlpha = gone ? 0.12 : (arriving?.alpha ?? 1);
-  ctx.drawImage(
+  drawScaled(
+    ctx,
     enemySprite(enemy.kind, battle.wave, glow, bob, flash),
-    enemy.rect.x - 1 + move.dx + (arriving?.dx ?? 0),
-    enemy.rect.y - 1 + move.dy + (arriving?.dy ?? 0),
+    r.x + move.dx + (arriving?.dx ?? 0),
+    r.y + move.dy + (arriving?.dy ?? 0),
+    enemy.scale,
   );
   ctx.globalAlpha = 1;
   if (enemy.aura && !gone && !arriving) {
     drawAuraMark(
       ctx,
       enemy.aura,
-      enemy.auraSteps,
-      enemy.rect.x + def.w / 2 + move.dx,
-      enemy.rect.y - 7 + move.dy,
+      // An innate aura never runs out, so its mark never blinks.
+      enemy.aura === enemy.innate ? AURA_STEPS : enemy.auraSteps,
+      r.x + r.w / 2 + move.dx,
+      r.y - 7 + move.dy,
       tick,
     );
   }
 
   // Electro-Charged: little sparks jump around the enemy while the shocks last.
   if (enemy.charged > 0 && !gone) {
-    const r = enemy.rect;
     const electro = cssColor(THEME.electro.hi);
     for (let k = 0; k < 3; k++) {
       const seed = (tick >> 2) * 7 + k * 13;
@@ -279,20 +344,27 @@ function drawAuraMark(
   }
 }
 
-/** The defeated enemy falls apart in its own way (see defeatPose) instead of blinking out. */
-function drawFallingEnemy(ctx: CanvasRenderingContext2D, battle: Battle, bob: 0 | 1): void {
-  const { enemy } = battle;
-  const t = battle.fallen / FALL_STEPS;
+/** A beaten enemy falls apart in its own way (see defeatPose) instead of blinking out. */
+function drawFallingEnemy(
+  ctx: CanvasRenderingContext2D,
+  battle: Battle,
+  enemy: Enemy,
+  bob: 0 | 1,
+): void {
+  const t = enemy.fallen / FALL_STEPS;
   const gap = Math.max(0, battle.groundY - (enemy.rect.y + enemy.rect.h));
   const pose = defeatPose(enemy.kind, t, gap);
   const sprite = enemySprite(enemy.kind, battle.wave, null, bob, t < 0.12);
-  const cx = enemy.rect.x - 1 + pose.dx + sprite.width / 2;
-  const cy = enemy.rect.y - 1 + pose.dy + sprite.height / 2;
+  const w = sprite.width * enemy.scale;
+  const h = sprite.height * enemy.scale;
+  const cx = enemy.rect.x - enemy.scale + pose.dx + w / 2;
+  const cy = enemy.rect.y - enemy.scale + pose.dy + h / 2;
   ctx.globalAlpha = Math.max(0, Math.min(1, pose.alpha));
   ctx.save();
   ctx.translate(Math.round(cx), Math.round(cy));
   if (pose.rot !== 0) ctx.rotate(pose.rot);
-  ctx.drawImage(sprite, -Math.round(sprite.width / 2), -Math.round(sprite.height / 2));
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sprite, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h));
   ctx.restore();
   ctx.globalAlpha = 1;
 }
@@ -303,10 +375,18 @@ function drawFallingEnemy(ctx: CanvasRenderingContext2D, battle: Battle, bob: 0 
  * and a marked spot on the ground for shapes that fall from above.
  */
 function drawWarning(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
-  if (!battle.warning) return;
-  const m = battle.muzzle;
+  for (const e of battle.foes) if (battle.warningOf(e)) drawWarningOf(ctx, battle, e, tick);
+}
+
+function drawWarningOf(
+  ctx: CanvasRenderingContext2D,
+  battle: Battle,
+  enemy: Enemy,
+  tick: number,
+): void {
+  const m = battle.muzzleOf(enemy);
   const on = (tick >> 2) & 1;
-  const kind = battle.enemy.nextAttack;
+  const kind = enemy.nextAttack;
   ctx.fillStyle = ROSE;
   ctx.globalAlpha = on ? 0.9 : 0.5;
   ctx.fillRect(m.x - 2, m.y - 2, 5, 5);
@@ -327,7 +407,7 @@ function drawWarning(ctx: CanvasRenderingContext2D, battle: Battle, tick: number
   const tx = battle.shrine.x + battle.shrine.w / 2;
   const ty = battle.shrine.y + battle.shrine.h / 2;
   const floor = battle.groundY;
-  const target = battle.enemy.nextTargetX;
+  const target = enemy.nextTargetX;
 
   switch (kind) {
     case "bolt":

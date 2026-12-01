@@ -1,6 +1,8 @@
 import type { Battle } from "../game/battle";
 import {
   BOOMERANG_REACH,
+  STAR_SPIN_UP,
+  SWORD_GROW,
   boomerangDistance,
   cubeHp,
   type Solid,
@@ -17,6 +19,9 @@ import {
   plotPolyline,
   projectPerspective,
   rotate2d,
+  scale2d,
+  starPolygon,
+  translate2d,
   rotate3d,
   type Point,
   type Point3,
@@ -364,16 +369,120 @@ function drawBoomerang(ctx: CanvasRenderingContext2D, s: Solid, tone: Tone): voi
   ctx.globalAlpha = 1;
 }
 
+/**
+ * The star: a five-pointed star polygon (points at the outer radius, notches at the inner one,
+ * placed in polar coordinates) filled by scanline and spun about its middle. While it spins up a
+ * thin ring closes in around it.
+ */
+function drawStar(ctx: CanvasRenderingContext2D, s: Solid, tone: Tone): void {
+  const grow = Math.min(1, 0.35 + s.clock / 10);
+  const r = s.hw * grow;
+  const cx = Math.round(s.x);
+  const cy = Math.round(s.y);
+  if (s.clock < STAR_SPIN_UP) {
+    const ring = Math.round(r + 2 + (STAR_SPIN_UP - s.clock) * 0.4);
+    ctx.globalAlpha = 0.5;
+    plotCircle(ctx, cx, cy, ring, tone.hi);
+    ctx.globalAlpha = 1;
+  }
+  const outer = starPolygon(cx, cy, r, r * 0.45, 5, s.aim);
+  const inner = starPolygon(cx - 0.5, cy - 0.5, r * 0.6, r * 0.27, 5, s.aim);
+  fillPolygon(ctx, outer, tone.main);
+  fillPolygon(ctx, inner, tone.hi);
+  plotPolyline(
+    ctx,
+    outer.map((p) => [Math.round(p[0]), Math.round(p[1])] as Point),
+    OUTLINE,
+    true,
+  );
+  plot(ctx, [[cx, cy]], "#ffffff");
+}
+
+/**
+ * The sword: a blade, a guard, and a hilt made in its own frame (the blade along x), then scaled,
+ * turned to where it flies, and moved to its place (scale, rotate, translate). It grows from
+ * nothing to full size where it was drawn, and leaves a fading trail as it flies.
+ */
+function drawSword(ctx: CanvasRenderingContext2D, s: Solid, tone: Tone): void {
+  const t = Math.min(1, s.clock / SWORD_GROW);
+  // Grows with a little overshoot, then settles: an ease-out-back curve.
+  const k = 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
+  const L = s.hw;
+  const W = Math.max(1.5, s.hh + 0.5);
+  const place = (pts: Point[], back = 0): Point[] =>
+    pts.map((p) =>
+      translate2d(
+        rotate2d(scale2d(p, k), s.aim),
+        s.x - Math.cos(s.aim) * back,
+        s.y - Math.sin(s.aim) * back,
+      ),
+    );
+  const blade: Point[] = [
+    [L, 0],
+    [L * 0.75, -W],
+    [-L * 0.5, -W],
+    [-L * 0.5, W],
+    [L * 0.75, W],
+  ];
+  const upper: Point[] = [
+    [L, 0],
+    [L * 0.75, -W],
+    [-L * 0.5, -W],
+    [-L * 0.5, 0],
+  ];
+  const guard: Point[] = [
+    [-L * 0.5, -W - 2.5],
+    [-L * 0.5 - 2, -W - 2.5],
+    [-L * 0.5 - 2, W + 2.5],
+    [-L * 0.5, W + 2.5],
+  ];
+  const hilt: Point[] = [
+    [-L * 0.5 - 2, -1],
+    [-L, -1],
+    [-L, 1],
+    [-L * 0.5 - 2, 1],
+  ];
+  const flying = s.clock > SWORD_GROW && !s.settled;
+  if (flying) {
+    // The trail: the blade drawn faintly a little behind, twice.
+    for (const [back, alpha] of [
+      [5, 0.3],
+      [10, 0.14],
+    ] as const) {
+      ctx.globalAlpha = alpha;
+      fillPolygon(ctx, place(blade, back), tone.hi);
+    }
+    ctx.globalAlpha = 1;
+  }
+  fillPolygon(ctx, place(blade), tone.main);
+  fillPolygon(ctx, place(upper), tone.hi);
+  fillPolygon(ctx, place(guard), cssColor(THEME.ui.gold));
+  fillPolygon(ctx, place(hilt), tone.deep);
+  plotPolyline(
+    ctx,
+    place(blade).map((p) => [Math.round(p[0]), Math.round(p[1])] as Point),
+    OUTLINE,
+    true,
+  );
+  // The point glints while it grows.
+  if (!flying && !s.settled) {
+    const tip = place([[L, 0]])[0]!;
+    plot(ctx, [[Math.round(tip[0]), Math.round(tip[1])]], "#ffffff");
+  }
+}
+
 /** Draws every solid; one that is about to expire blinks. */
 export function drawSolids(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
   for (const s of battle.solids) {
-    if (s.kind !== "slash" && s.life < 45 && (tick >> 2) & 1) continue;
+    if (s.kind !== "slash" && s.kind !== "sword" && s.life < 45 && (tick >> 2) & 1) continue;
     const tone = toneOf(s.element);
     if (s.kind === "cube") drawCube(ctx, s, tone);
     else if (s.kind === "pyramid") drawPyramid(ctx, s, tone);
     else if (s.kind === "slash") drawSlash(ctx, s, battle, tone);
     else if (s.kind === "mirror") drawMirror(ctx, s, tone);
     else if (s.kind === "boomerang") drawBoomerang(ctx, s, tone);
+    else if (s.kind === "star") drawStar(ctx, s, tone);
+    else if (s.kind === "sword") drawSword(ctx, s, tone);
     else drawSphere(ctx, s, battle.groundY, tone);
   }
 }

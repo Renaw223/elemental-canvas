@@ -10,7 +10,7 @@ import { PARTY, SOLID_ELEMENT } from "../src/game/characters";
 import type { ShapeKind } from "../src/game/gesture";
 import { Ink } from "../src/game/ink";
 import { DEFAULT_LEVEL, type LevelDef } from "../src/game/levels";
-import { SHAPE_TO_SOLID, solidInk } from "../src/game/solids";
+import { SHAPE_INK_REWARD, SHAPE_TO_SOLID, solidInk } from "../src/game/solids";
 
 /** A headless game used to check balance: the same rules as the browser, driven by a simple bot. */
 export interface Result {
@@ -64,7 +64,10 @@ export function play(
     const cost = solidInk(SHAPE_TO_SOLID[shape], w, h);
     if (ink.value < cost) return;
     const element = SOLID_ELEMENT[abilities.active.id];
-    if (battle.conjure(shape, element, x, y, w, h, tip)) ink.spend(cost);
+    if (battle.conjure(shape, element, x, y, w, h, tip)) {
+      ink.spend(cost);
+      ink.refill(SHAPE_INK_REWARD);
+    }
   };
   const centre = () => {
     const r = rect();

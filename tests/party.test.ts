@@ -135,7 +135,17 @@ describe("Energy and bursts", () => {
     expect(abilities.energy).toBe(CONFIG.party.energyPerReaction);
     abilities.observe(
       [],
-      [{ kind: "damage", amount: 50, x: 0, y: 0, aura: null, impact: impactOf(50) }],
+      [
+        {
+          kind: "damage",
+          amount: 50,
+          x: 0,
+          y: 0,
+          aura: null,
+          impact: impactOf(50),
+          rect: { x: 0, y: 0, w: 16, h: 24 },
+        },
+      ],
     );
     expect(abilities.energy).toBeCloseTo(
       CONFIG.party.energyPerReaction + 50 * CONFIG.party.energyPerDamage,

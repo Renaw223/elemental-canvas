@@ -159,7 +159,7 @@ export function enemySprite(
   return sprite;
 }
 
-/** The wisp, the brute, and the phantom, drawn like the herald from a few rectangles. */
+/** The wisp, the brute, the phantom, and the slime, drawn like the herald from a few rectangles. */
 function otherEnemySprite(
   kind: Exclude<EnemyKind, "herald">,
   wave: number,
@@ -231,6 +231,28 @@ function otherEnemySprite(
       // A crack
       r(dark, 15, 12 + b, 1, 3);
       r(dark, 16, 15 + b, 1, 2);
+    });
+  } else if (kind === "slime") {
+    // A drop of living water: a dome that squashes as it bobs, with a shine and a crest of foam.
+    const water = css(THEME.hydro.main);
+    const deep = css(mix(THEME.hydro.main, 0x10152b, 0.45));
+    const shine = css(THEME.hydro.hi);
+    sprite = bake(14, 11, glow === null ? "#0f2a3d" : outline, (r) => {
+      const t = b; // squashed one pixel lower on the bob
+      r(water, 5, 0 + t, 4, 1);
+      r(water, 3, 1 + t, 8, 2);
+      r(water, 1, 3 + t, 12, 3);
+      r(water, 0, 6, 14, 4);
+      r(deep, 0, 9, 14, 2);
+      r(deep, 1, 6, 1, 3);
+      r(shine, 4, 2 + t, 2, 1); // the shine
+      r(shine, 3, 3 + t, 1, 2);
+      r("#ffffff", 4, 5 + t, 2, 2); // eyes
+      r("#ffffff", 8, 5 + t, 2, 2);
+      r(eye, 5, 6 + t, 1, 1);
+      r(eye, 9, 6 + t, 1, 1);
+      r(deep, 6, 8, 2, 1); // a small mouth
+      r(lining, 6, 0 + t, 2, 1); // a crest of the wave's color
     });
   } else {
     const cloak = "#241f3d";

@@ -1323,3 +1323,475 @@ body {
     animation: none;
   }
 }
+
+/* Panels that are taller than a phone screen scroll inside themselves --------------------------- */
+
+.panel {
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* The page blocks touch scrolling (painting needs it); a panel lets a finger scroll it. */
+  touch-action: pan-y;
+}
+
+/* Phones have no keyboard, so the E and Q letters on the skill buttons are left off there. */
+@media (pointer: coarse) {
+  .ability-key {
+    display: none;
+  }
+}
+
+/* Boss intro: a 2.5D diorama (see src/ui/bossintro.ts) ------------------------------------------ */
+
+.boss-intro {
+  --accent: #e0607e;
+  --floor-near: #3c5a2e;
+  --floor-far: #2a2a22;
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  background: #05070d;
+  pointer-events: auto;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.boss-intro.play {
+  opacity: 1;
+}
+
+.bi-camera {
+  position: absolute;
+  inset: 0;
+  perspective: 700px;
+  perspective-origin: 50% 42%;
+}
+
+.bi-world {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(12deg) rotateY(9deg) translateZ(-180px);
+}
+
+.play .bi-world {
+  animation: bi-dolly 4.6s cubic-bezier(0.45, 0, 0.2, 1) forwards;
+}
+
+.play.landed .bi-world {
+  animation:
+    bi-dolly 4.6s cubic-bezier(0.45, 0, 0.2, 1) -1.45s forwards,
+    bi-shake 0.45s steps(9) 1;
+}
+
+@keyframes bi-dolly {
+  from {
+    transform: rotateX(12deg) rotateY(9deg) translateZ(-180px);
+  }
+  to {
+    transform: rotateX(3deg) rotateY(-5deg) translateZ(40px);
+  }
+}
+
+@keyframes bi-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  20% {
+    translate: -7px 4px;
+  }
+  40% {
+    translate: 6px -5px;
+  }
+  60% {
+    translate: -4px 3px;
+  }
+  80% {
+    translate: 3px -2px;
+  }
+}
+
+/* Far: the level's own backdrop, dimmed, far behind. */
+.bi-sky {
+  position: absolute;
+  left: -75%;
+  top: -55%;
+  width: 250%;
+  height: 200%;
+  image-rendering: pixelated;
+  transform: translateZ(-520px);
+  filter: brightness(0.45) saturate(1.2) contrast(1.1);
+}
+
+/* Rays of light turning behind the boss. */
+.bi-rays {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 180vmax;
+  height: 180vmax;
+  margin: -90vmax 0 0 -90vmax;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--accent) 28%, transparent) 0deg 5deg,
+    transparent 5deg 15deg
+  );
+  -webkit-mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 22%, transparent 55%);
+  mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 22%, transparent 55%);
+  transform: translateZ(-300px);
+  opacity: 0;
+}
+
+.play .bi-rays {
+  animation:
+    bi-rays-in 1.2s ease 0.3s forwards,
+    bi-spin 16s linear infinite;
+}
+
+@keyframes bi-rays-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bi-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* The floor: a plane tilted back, with lines that run into the distance. */
+.bi-floor {
+  position: absolute;
+  left: -80%;
+  right: -80%;
+  bottom: 4%;
+  height: 90%;
+  transform-origin: 50% 100%;
+  transform: rotateX(78deg);
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 2px, transparent 2px 64px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 2px, transparent 2px 48px),
+    linear-gradient(0deg, var(--floor-near), var(--floor-far) 70%, #05070d);
+  -webkit-mask: linear-gradient(0deg, #000 30%, transparent 95%);
+  mask: linear-gradient(0deg, #000 30%, transparent 95%);
+}
+
+/* The boss stands on the floor, in the middle of the scene. */
+.bi-stand {
+  position: absolute;
+  left: 50%;
+  bottom: 21%;
+  transform-style: preserve-3d;
+  transform: translateX(-50%) translateZ(0);
+}
+
+.bi-boss {
+  position: relative;
+  display: block;
+  height: min(54vh, 52vw);
+  image-rendering: pixelated;
+  transform-origin: 50% 100%;
+  transform: translateY(40%) scale(0.82);
+  opacity: 0;
+  filter: brightness(0);
+}
+
+.play .bi-boss {
+  animation:
+    bi-rise 1s cubic-bezier(0.2, 0.9, 0.3, 1.25) 0.45s forwards,
+    bi-light 0.9s ease 1.45s forwards,
+    bi-breathe 2.4s ease-in-out 2.4s infinite;
+}
+
+@keyframes bi-rise {
+  from {
+    transform: translateY(40%) scale(0.82);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes bi-light {
+  from {
+    filter: brightness(2.4) drop-shadow(0 0 30px #fff);
+  }
+  to {
+    filter: brightness(1) drop-shadow(0 0 18px var(--accent));
+  }
+}
+
+@keyframes bi-breathe {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
+    scale: 1.025 1.04;
+  }
+}
+
+.bi-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -3%;
+  width: 80%;
+  height: 8%;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.75), transparent);
+  scale: 0.3;
+}
+
+.play .bi-shadow {
+  animation: bi-shadow-in 1s ease 0.45s forwards;
+}
+
+@keyframes bi-shadow-in {
+  to {
+    scale: 1.1;
+  }
+}
+
+/* Dust thrown up when it lands. */
+.bi-dust {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+}
+
+.bi-puff {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--floor-near) 50%, #d8d2c0);
+  opacity: 0;
+}
+
+.landed .bi-puff {
+  animation: bi-puff 0.9s ease-out forwards;
+}
+
+@keyframes bi-puff {
+  from {
+    opacity: 0.8;
+    transform: translate(0, 0) scale(var(--s));
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--dx) * 2.4), var(--dy)) scale(calc(var(--s) * 2.2));
+  }
+}
+
+/* Near: motes drifting up close to the camera. */
+.bi-motes {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(220px);
+  pointer-events: none;
+}
+
+.bi-mote {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: color-mix(in srgb, var(--accent) 60%, #fff);
+  box-shadow: 0 0 6px var(--accent);
+  opacity: 0;
+  animation: bi-mote 3s linear infinite;
+}
+
+@keyframes bi-mote {
+  0% {
+    opacity: 0;
+    translate: 0 30px;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    translate: 12px -90px;
+  }
+}
+
+/* Letterbox bars, the landing flash, and the name card. */
+.bi-bars::before,
+.bi-bars::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 11%;
+  background: #000;
+  transition: transform 0.45s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+
+.bi-bars::before {
+  top: 0;
+  transform: translateY(-100%);
+}
+
+.bi-bars::after {
+  bottom: 0;
+  transform: translateY(100%);
+}
+
+.play .bi-bars::before,
+.play .bi-bars::after {
+  transform: none;
+}
+
+.bi-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.landed .bi-flash {
+  animation: bi-flash 0.5s ease-out forwards;
+}
+
+@keyframes bi-flash {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.bi-card {
+  position: absolute;
+  left: max(6%, calc(var(--safe-left) + 16px));
+  bottom: 15%;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  max-width: 60%;
+  opacity: 0;
+  transform: translateX(-40px);
+}
+
+.play .bi-card {
+  animation: bi-card-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 1.9s forwards;
+}
+
+@keyframes bi-card-in {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bi-tag {
+  padding: 3px 10px;
+  background: var(--accent);
+  color: #12060b;
+  font: 700 12px/1 var(--serif);
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+}
+
+.bi-name {
+  margin: 0;
+  font: 600 clamp(26px, 6.4vw, 58px) / 1 var(--serif);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cream);
+  text-shadow:
+    0 0 18px var(--accent),
+    0 3px 0 rgba(0, 0, 0, 0.6);
+}
+
+.bi-rule {
+  width: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--gold), transparent);
+}
+
+.play .bi-rule {
+  animation: bi-rule 0.7s ease 2.2s forwards;
+}
+
+@keyframes bi-rule {
+  to {
+    width: min(70vw, 420px);
+  }
+}
+
+.bi-line {
+  margin: 0;
+  font: italic 400 clamp(13px, 2.2vw, 18px) / 1.3 var(--serif);
+  color: rgba(246, 240, 226, 0.85);
+}
+
+.bi-skip {
+  position: absolute;
+  right: max(16px, calc(var(--safe-right) + 16px));
+  bottom: 3.5%;
+  font: 600 11px/1 var(--serif);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(246, 240, 226, 0.55);
+}
+
+/* The end: the scene rushes past the camera and fades. */
+.boss-intro.out .bi-world {
+  transition:
+    transform 0.45s ease-in,
+    opacity 0.45s ease-in;
+  animation: none;
+  transform: rotateX(2deg) rotateY(-6deg) translateZ(420px);
+  opacity: 0;
+}
+
+.boss-intro.out .bi-card,
+.boss-intro.out .bi-skip {
+  transition: opacity 0.3s ease;
+  opacity: 0;
+}
+
+/* Reduced motion: no camera move, no shake or flash; the boss and its card simply fade in. */
+.boss-intro.reduced .bi-world {
+  animation: none;
+  transform: none;
+}
+
+.boss-intro.reduced .bi-boss {
+  animation: bi-fade 0.6s ease forwards;
+  transform: none;
+  filter: drop-shadow(0 0 14px var(--accent));
+}
+
+.boss-intro.reduced .bi-rays,
+.boss-intro.reduced .bi-mote,
+.boss-intro.reduced .bi-puff,
+.boss-intro.reduced .bi-flash {
+  display: none;
+}
+
+.boss-intro.reduced .bi-card {
+  animation: bi-fade 0.6s ease 0.4s forwards;
+  transform: none;
+}
+
+@keyframes bi-fade {
+  to {
+    opacity: 1;
+  }
+}

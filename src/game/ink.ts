@@ -22,6 +22,11 @@ export class Ink {
     return true;
   }
 
+  /** Gives ink back, never above the maximum. */
+  refill(amount: number): void {
+    this.value = Math.min(this.max, this.value + Math.max(0, amount));
+  }
+
   update(seconds: number): void {
     this.value = Math.min(this.max, this.value + this.regenPerSecond * seconds);
   }

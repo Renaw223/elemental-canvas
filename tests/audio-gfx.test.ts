@@ -268,7 +268,15 @@ describe("Effects", () => {
     const { battle, effects } = setup();
     for (let i = 0; i < 5; i++) {
       effects.handleBattle(
-        { kind: "damage", amount: 2, x: 100, y: 50, aura: "fire", impact: impactOf(2) },
+        {
+          kind: "damage",
+          amount: 2,
+          x: 100,
+          y: 50,
+          aura: "fire",
+          impact: impactOf(2),
+          rect: { x: 92, y: 50, w: 16, h: 24 },
+        },
         battle,
       );
       effects.step(battle);

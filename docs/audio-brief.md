@@ -24,6 +24,12 @@ preview files. While the recordings load, the old synthesized voices play. Recor
   into each section, and everything stops for one beat before the duel. Three layers share tempo,
   key, and length and fade in by tension: calm (cello and harp), mid (adds the violin tune and
   snare), intense (adds flute, string chords, timpani). Six instruments in total.
+- **Boss** (150 BPM, C minor, 8 bars): darker and heavier, and it never lets up. Low strings
+  gallop in eighth notes in a 3-3-2 pulse with the octave on the accents, violins bounce a
+  sixteenth-note ostinato, timpani hit every bar with a roll into each phrase. The theme is long
+  heroic notes on the violins with a climb to A flat in the second phrase (i - VI - iv - V, then
+  i - VI - VII - V). Mid (always on in a boss fight) adds the theme and a marching snare; intense
+  doubles the theme with flute above and brass below, adds a choir pad and big drums.
 - **Direction:** inspired by the feel of theatrical, French-flavored fantasy battle music (dance
   forms, woodwind flourishes, fast bowed strings). Written from scratch: no melody, chord
   progression, or recording from any existing soundtrack is used.

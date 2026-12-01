@@ -65,11 +65,19 @@ its size (a scale about its middle) and blinks in its last second. Painting on t
 does nothing: the cursor is for building the field. Painted cells that meet each other near the
 enemy cause the same reactions, with the same names, and hurt it. The pause screen lists them.
 
+Reactions take their time, the way they do in action RPGs. A pool of water hit by a stream of sparks
+reacts every step, so a field reaction hurts each enemy at most once per short window for each kind
+(`gridReactionGapSec` in `src/config.ts`: 0.4 s for Vaporize, 0.6 s for Overloaded). Electro-Charged
+never hits all at once: it charges the enemy, which takes its first shock 0.3 s later and then one
+shock a second for 4 seconds. Charging it again only makes it last longer; a bigger charged pool
+makes each shock a little stronger, up to a limit. Before this, a big pool of charged water next to
+the enemy could hit it many times a step and beat it in an instant.
+
 | Reaction        | Elements        | Effect                                                                               |
 | --------------- | --------------- | ------------------------------------------------------------------------------------ |
 | Vaporize        | Pyro + Hydro    | Hydro on a Pyro aura doubles the damage, Pyro on Hydro is 1.5 times                  |
 | Overloaded      | Pyro + Electro  | 1.6 times damage, an explosion that throws the enemy back and delays its next attack |
-| Electro-Charged | Hydro + Electro | 1.3 times damage, then shocks every half second for 3 seconds                        |
+| Electro-Charged | Hydro + Electro | 1.3 times damage, then a shock after 0.3 s and one a second for 4 seconds            |
 | Crystallize     | Geo + any aura  | 1.4 times damage, a crystal shard rises as a wall, the shrine mends                  |
 
 So swapping matters: let Marin's arrows soak the enemy, then swap to Volt to keep it shocked, or to
@@ -78,7 +86,11 @@ Ember right before it fires to stagger it with Overloaded.
 ## Enemy kinds
 
 Each kind moves differently and has its own favorite shapes (`src/game/enemies.ts`). A level lists
-which kind comes in each wave, and unlocks the shapes it may use.
+which kind comes in each wave, and unlocks the shapes it may use. A wave can bring two enemies at
+once: each has 62% of the health a lone one would have and waits 1.55 times as long between
+attacks, and the second never fires at the same moment as the first. The hero's weapon, skills, and
+the health bar follow the enemy nearest the shrine; shots, swings, solids, and bursts hit whichever
+enemy they touch (a swing or a slash can hit both). The health bar shows both together.
 
 | Enemy   | Movement                                           | Favorite shapes                       |
 | ------- | -------------------------------------------------- | ------------------------------------- |
@@ -86,6 +98,28 @@ which kind comes in each wave, and unlocks the shapes it may use.
 | Wisp    | Flies a wide loop, so shots come from many heights | Bolt, triangle, nova, star            |
 | Brute   | Marches toward the shrine and stomps nearby heroes | Square, wheel, cube, pyramid, bolt    |
 | Phantom | Vanishes (cannot be hurt) and reappears elsewhere  | Beam, star, nova, bolt, triangle      |
+| Slime   | Hops toward the shrine in parabolic arcs           | Bolt, star, triangle                  |
+
+The Tide Slime is made of water: it rises out of a puddle, always carries a Hydro aura, and the aura
+comes back 2.5 seconds after a reaction uses it. So Volt on a slime is always Electro-Charged, and
+Ember always Vaporize.
+
+## Bosses
+
+The last wave of every level is a boss (`boss` in `src/game/levels.ts`): one of the kinds, drawn
+1.5 times bigger (the sprite scaled with nearest neighbour), with 1.3 times the health, a little
+faster attacks, every shape the level unlocks, and a dark red glow that breathes. It is knocked back
+only half as far. Its name stands over the health bar.
+
+Before a boss wave a short cutscene plays (`src/ui/bossintro.ts`), built like a paper theater, a
+2.5D diorama: flat layers stand at different depths in one CSS 3D scene. Far back is the level's own
+backdrop, then rays of light that turn, a floor plane tilted back with grid lines running into the
+distance (perspective), the boss in the middle, and motes of light close to the camera. The camera
+dollies in and turns a little, so near layers slide past far ones (parallax). The boss rises as a
+black silhouette, lands with a shake, a flash, and dust, lights up with a glow, and its name card
+slides in. Then the scene rushes past the camera and the fight goes on. It lasts about 4.5 seconds,
+a tap or a key skips it, and with reduced motion only the boss and its card fade in. The boss has
+its own theme (see `docs/audio-brief.md`).
 
 ## Story told through movement
 
@@ -184,6 +218,29 @@ the math lives in one pure file, `src/game/transform.ts`:
 | Line anywhere else    | Mirror    | Reflect Matrix  | Every shot that touches it flies back at the enemy as the hero's own               |
 | V                     | Boomerang | Spin and Move   | Spins out the way its point faces, hits the enemy, and returns for a second hit    |
 
+Two more closed drawings, and an explosion for the circle:
+
+| Draw            | Result | Technique         | What it does                                                                        |
+| --------------- | ------ | ----------------- | ----------------------------------------------------------------------------------- |
+| Five-point star | Star   | Polar Coordinates | Spins up, flies at the enemy, and bursts into five shards 72 degrees apart          |
+| Long thin blade | Sword  | Scaling           | Grows to full size, then flies along its blade and pierces every enemy in its path  |
+| Circle          | Sphere | Reflection        | Bounces at the enemy and back; after three hits or when its time is up, it explodes |
+
+- **Star.** Recognized by measuring, not by counting corners: walking round the stroke, the distance
+  from its middle rises to near its farthest point and falls under 0.6 of it five times. That holds
+  for a star outline and for five crossing lines drawn in one go, and not for a pentagon. Its points
+  and shards are placed in polar coordinates (r, k times 72 degrees).
+- **Sword.** The main axis of the stroke comes from principal component analysis (the covariance
+  matrix of the points). A closed stroke at least three times longer than wide, at least 16 cells
+  long, that also encloses a real area, is a blade. A rectangle (four corners) stays a cube however
+  thin, and a wall painted up and down over itself encloses no area, so painting walls to defend is
+  never mistaken for a sword. The sword is drawn in its own frame, then scaled (it grows with a small
+  overshoot), rotated to where it flies, and translated; each enemy its blade segment crosses is hit
+  once (Cohen-Sutherland clipping against the enemy's box).
+- **Sphere blast.** Every enemy whose box lies within the blast radius (the distance to the nearest
+  point of the box) is hit, and the ball's element splashes into the field, where it can set off a
+  reaction of its own.
+
 - **Window and clipping (Slash).** The enemy's body, with two cells of room, is the clipping window.
   Each end of the stroke gets a 4 bit **Cohen-Sutherland** code (left, right, top, bottom). If both
   codes are zero the line is inside; if they share a bit it is wholly outside; otherwise an end that
@@ -208,9 +265,14 @@ the math lives in one pure file, `src/game/transform.ts`:
   the arms is 25 to 115 degrees. A straight stroke is therefore a slash or a mirror, with one
   exception: Terra's straight line away from the enemy stays painted stone pixels, a wall, so the
   pixel brush keeps its job.
-- **Ink.** A slash costs 28, a mirror 40, a boomerang 50, more for a longer drawing. If there is not
-  enough ink, or the last drawing was less than a moment ago, the stroke stays as paint and a short
-  note (No ink, Too soon) appears where it was drawn.
+- **Ink.** A clean drawing pays off. When a stroke becomes a solid, its paint comes back, the solid
+  costs its price (a slash 18, a mirror 26, a cube 36, a star 36, a sword 40, a pyramid 46, more for
+  a bigger drawing), and then 12 ink is given back as a reward, so a small neat shape costs about
+  nothing. The change shows under the drawing (INK -20, or INK +2 in gold). A stroke that is not a
+  shape keeps its paint and its normal cost: it is still a wall, water, or flames on the field, so
+  painting to defend works exactly as before. If there is not enough ink, or the last drawing was
+  less than a moment ago, the stroke stays as paint and a short note (No ink, Too soon) appears
+  where it was drawn.
 
 ## The cursor builds the field
 

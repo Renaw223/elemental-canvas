@@ -1,10 +1,11 @@
 import type { AttackKind } from "./attacks";
+import type { Aura } from "./reactions";
 
 /**
  * The kinds of enemy. Each moves its own way and throws its own mix of shapes, so no two waves
  * feel the same. A level lists which kinds appear, wave by wave (see levels.ts).
  */
-export type EnemyKind = "herald" | "wisp" | "brute" | "phantom";
+export type EnemyKind = "herald" | "wisp" | "brute" | "phantom" | "slime";
 
 export type MovePattern =
   /** Floats in place and lunges as it fires. */
@@ -14,7 +15,9 @@ export type MovePattern =
   /** Walks toward the shrine on the ground and stomps. */
   | "march"
   /** Vanishes and reappears somewhere else. */
-  | "blink";
+  | "blink"
+  /** Hops toward the shrine in small arcs. */
+  | "hop";
 
 export interface EnemyDef {
   kind: EnemyKind;
@@ -31,6 +34,8 @@ export interface EnemyDef {
   attacks: readonly AttackKind[];
   /** One short line shown when it first appears. */
   tagline: string;
+  /** An element it is made of: it always carries this aura, and it comes back after a reaction. */
+  innate?: Aura;
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -77,6 +82,18 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     intervalScale: 0.9,
     attacks: ["star", "triangle", "cube", "pyramid", "bolt"],
     tagline: "Slips through space",
+  },
+  slime: {
+    kind: "slime",
+    name: "Tide Slime",
+    w: 14,
+    h: 11,
+    move: "hop",
+    hpScale: 0.55,
+    intervalScale: 0.95,
+    attacks: ["bolt", "star", "triangle"],
+    tagline: "Rises from the water as Hydro",
+    innate: "water",
   },
 };
 

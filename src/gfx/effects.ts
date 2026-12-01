@@ -123,6 +123,27 @@ function fusionOutline(f: Fusion, s: number): [number, number][] {
       kind === "line" || !f.vertex ? [f.ends[0], f.ends[1]] : [f.ends[0], f.vertex, f.ends[1]];
     return pts.map((p): [number, number] => [f.cx + (p.x - f.cx) * s, f.cy + (p.y - f.cy) * s]);
   }
+  if (kind === "star") {
+    // Five points and five notches in polar coordinates, alternating.
+    const r = (Math.max(f.w, f.h) / 2) * s;
+    return Array.from({ length: 10 }, (_, k) => {
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      const d = k % 2 ? r * 0.45 : r;
+      return [f.cx + Math.cos(a) * d, f.cy + Math.sin(a) * d] as [number, number];
+    });
+  }
+  if (kind === "sword") {
+    // A blade along its axis: the point, the two edges, and the base.
+    const L = (f.w / 2) * s;
+    const W = Math.max(1.5, f.h / 2) * s;
+    const c = Math.cos(f.angle);
+    const n = Math.sin(f.angle);
+    const at = (u: number, v: number): [number, number] => [
+      f.cx + u * c - v * n,
+      f.cy + u * n + v * c,
+    ];
+    return [at(L, 0), at(L * 0.7, -W), at(-L, -W), at(-L, W), at(L * 0.7, W)];
+  }
   if (kind === "triangle") {
     // Three corners round a circle, one of them where the tip points.
     const r = (Math.max(f.w, f.h) / 2) * s;
@@ -238,10 +259,13 @@ export class Effects {
 
   private pendingDamage = 0;
   private pendingColor: string = COLOR.white;
+  /** Where the next damage number shows: over the enemy that was hit last. */
+  private pendingAt: { x: number; y: number; w: number; h: number } | null = null;
   private damageCooldown = 0;
   /** Steps before a hit may freeze the game again, so a stream of hits never stutters. */
   private stopCooldown = 0;
-  private readonly reduced: boolean;
+  /** Reduce motion is on: no shake, flashes, or freezes. */
+  readonly reduced: boolean;
   private cutIn: { character: Character; age: number } | null = null;
   private banner: { title: string; sub: string; age: number } | null = null;
   private sigils: Sigil[] = [];
@@ -373,11 +397,16 @@ export class Effects {
   }
 
   handleBattle(e: BattleEvent, battle: Battle): void {
-    const enemy = battle.enemy.rect;
     switch (e.kind) {
       case "damage": {
+        const enemy = e.rect;
+        // A hit on a different enemy shows its number right away, over that enemy.
+        if (this.pendingAt && Math.abs(this.pendingAt.x - enemy.x) > 8) {
+          this.flushDamage(battle, true);
+        }
         this.pendingDamage += e.amount;
         this.pendingColor = e.aura ? AURA_COLOR[e.aura] : COLOR.white;
+        this.pendingAt = enemy;
         if (e.reaction) this.addText(e.reaction.toUpperCase(), e.x, e.y - 13, COLOR.gold, 55);
         // The juice of a hit (game/impact.ts): sparks bounce off the side that was struck, back
         // toward the hero, then a tiny shake and a freeze of a few frames.
@@ -402,6 +431,7 @@ export class Effects {
       case "warning": {
         // The enemy is charging an attack: a red pulse, and the name of the attack with the
         // graphics technique behind it.
+        const enemy = e.rect;
         this.ring(e.x, e.y, 9, COLOR.red);
         this.burst(e.x, e.y, 5, [COLOR.red, COLOR.white], 0.5, 12, 0);
         const info = ATTACKS[e.attack];
@@ -558,23 +588,46 @@ export class Effects {
           50,
         );
         break;
-      case "enemyDefeated":
+      case "enemyDefeated": {
         // The killing blow freezes a little longer, and the body breaks into chunks that fall.
-        this.addHitStop(6);
+        // The last enemy of a wave (and a boss above all) gets the biggest send-off.
+        const enemy = e;
+        const big = e.boss ? 2 : e.last ? 1 : 0.6;
+        this.addHitStop(e.boss ? 12 : e.last ? 6 : 4);
         this.shatter(enemy.x, enemy.y, enemy.w, enemy.h);
-        this.ring(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, 18, COLOR.white);
+        if (e.boss) this.shatter(enemy.x, enemy.y, enemy.w, enemy.h);
+        this.ring(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, Math.round(18 * big), COLOR.white);
         this.burst(
           enemy.x + enemy.w / 2,
           enemy.y + enemy.h / 2,
-          40,
+          Math.round(40 * big),
           [COLOR.electro, COLOR.white, COLOR.fireHi],
           1.8,
           36,
           0.01,
         );
-        this.addShake(2);
-        this.addFlash(COLOR.white, 0.35);
+        this.addShake(2 * Math.min(1.5, big));
+        this.addFlash(COLOR.white, e.boss ? 0.6 : 0.35 * Math.min(1, big));
         break;
+      }
+      case "shock": {
+        // One Electro-Charged shock: a crackle of sparks over the enemy and a quick arc of light.
+        this.burst(e.x, e.y, 8, [COLOR.electro, COLOR.electroHi, COLOR.white], 0.9, 12, 0);
+        this.ring(e.x, e.y, Math.round(Math.max(e.w, e.h) * 0.55), COLOR.electroHi);
+        this.addShake(0.4);
+        break;
+      }
+      case "blast": {
+        // A sphere bursts: a ring as wide as the blast, debris in its element, a shake and a freeze.
+        const hi = e.element === "geo" ? COLOR.stoneHi : AURA_COLOR[e.element];
+        this.ring(e.x, e.y, e.r, COLOR.white);
+        this.ring(e.x, e.y, Math.round(e.r * 0.6), hi);
+        this.burst(e.x, e.y, 30, [hi, COLOR.white, COLOR.gold], 1.7, 26, 0.03);
+        this.addShake(1.6);
+        this.addHitStop(3);
+        this.addFlash(hi, 0.18);
+        break;
+      }
       default:
         break;
     }
@@ -916,6 +969,18 @@ export class Effects {
     this.size[i] = size;
   }
 
+  /**
+   * What a clean drawing did to the ink, under the drawing: "INK +2" in gold when it gave ink back,
+   * "INK -20" when it cost some (still far less than painting it would have).
+   */
+  inkChange(amount: number, x: number, y: number): void {
+    const text = `INK ${amount >= 0 ? "+" : ""}${amount}`;
+    const left = Math.round(x - textWidth(text) / 2);
+    const clamped = Math.max(2, Math.min(CONFIG.grid.width - textWidth(text) - 2, left));
+    const top = Math.max(4, Math.min(CONFIG.grid.height - 7, Math.round(y)));
+    this.addText(text, clamped, top, amount >= 0 ? COLOR.gold : COLOR.waterHi, 45);
+  }
+
   /** A short note where a drawing failed to become a solid (no ink, or drawn too soon). */
   refuse(text: string, x: number, y: number): void {
     const left = Math.round(x - textWidth(text) / 2);
@@ -1071,10 +1136,10 @@ export class Effects {
   }
 
   /** Damage arrives every step while the enemy is being hit. Show one number per short window. */
-  private flushDamage(battle: Battle): void {
-    if (this.damageCooldown > 0) this.damageCooldown--;
-    if (this.pendingDamage <= 0 || this.damageCooldown > 0) return;
-    const r = battle.enemy.rect;
+  private flushDamage(battle: Battle, now = false): void {
+    if (this.damageCooldown > 0 && !now) this.damageCooldown--;
+    if (this.pendingDamage <= 0 || (this.damageCooldown > 0 && !now)) return;
+    const r = this.pendingAt ?? battle.enemy.rect;
     const shown = Math.max(1, Math.round(this.pendingDamage));
     this.addText(
       String(shown),

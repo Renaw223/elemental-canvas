@@ -98,8 +98,25 @@ export const CONFIG = {
     reactionMultiplier: { vaporize: 2, vaporizeReverse: 1.5, overloaded: 1.6, electroCharged: 1.3 },
     /** Overloaded pushes the enemy's next attack back by this many seconds. */
     overloadedStaggerSec: 0.6,
-    /** Electro-Charged: shock damage every tick for this long after the reaction. */
-    electroCharged: { tickDamage: 4, everySec: 0.5, forSec: 3 },
+    /**
+     * Electro-Charged hurts over time instead of all at once: the first shock comes `firstSec`
+     * after the reaction, then one every `everySec` while the charge lasts (`forSec`). Charging an
+     * enemy again only makes it last longer. A field reaction adds `poolBonus` damage per cell of
+     * charged water to each shock, at most `poolBonusMax`.
+     */
+    electroCharged: {
+      tickDamage: 6,
+      everySec: 1,
+      forSec: 4,
+      firstSec: 0.3,
+      poolBonus: 0.03,
+      poolBonusMax: 6,
+    },
+    /**
+     * A field reaction near an enemy hurts it at most once per this many seconds, for each kind,
+     * however many painted cells react (like the internal cooldown of action RPGs).
+     */
+    gridReactionGapSec: { steamBurst: 0.4, chainShock: 0.5, overblast: 0.6 },
     /** Crystallize: shrine health mended, and the size of the crystal shard that rises. */
     crystallize: { heal: 2, shardHeight: 9, shardHalfWidth: 2 },
     /** Reaction side effects (stagger, shocks, shards) wait this long before they can repeat. */

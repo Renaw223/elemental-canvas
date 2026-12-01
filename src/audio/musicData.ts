@@ -9,6 +9,8 @@
  *   "rapiers". Three layers fade in with tension: calm = cello and harp (oom-pah in the refrain);
  *   mid = adds the violin tune and snare; intense = adds flute flourishes, bounced string chords,
  *   and timpani. Two chords per bar, dynamics that follow the form, and fills into each section.
+ * - Boss (C minor, 150 BPM, 8 bars): a galloping string ostinato, timpani, and a heroic theme
+ *   (see bossNotes).
  */
 
 export type Voice =
@@ -369,6 +371,130 @@ export function battleNotes(layer: Layer, step: number): NoteEvent[] {
     } else if (section === "rapiers" && inBar === 8) {
       add("timpani", 0, 1, 0.6);
     }
+  }
+  return out;
+}
+
+// Boss theme: C minor, 150 BPM, 8 bars. Darker and heavier than the battle rondo, and it never
+// lets up: a galloping low string ostinato in a 3-3-2 pulse, timpani on every bar, and a heroic
+// theme in long notes that climbs to the top of the phrase. Three layers again: calm = the
+// ostinato, bounced strings, and timpani; mid = the theme on violins and a marching snare (always
+// on during a boss); intense = the theme doubled by flute above and brass below, a choir pad, and
+// big drums.
+
+export const BOSS_BPM = 150;
+export const BOSS_BARS = 8;
+export const BOSS_LOOP_STEPS = BOSS_BARS * STEPS_PER_BAR;
+
+const Cm: Chord = { root: 36, triad: [60, 63, 67] };
+const Ab: Chord = { root: 44, triad: [60, 63, 68] };
+const Fm: Chord = { root: 41, triad: [60, 65, 68] };
+const G7: Chord = { root: 43, triad: [59, 62, 67] };
+const BbM: Chord = { root: 46, triad: [58, 62, 65] };
+
+/** One chord per bar: i - VI - iv - V, then i - VI - VII - V, the last bar pulling back to C. */
+const BOSS_HARMONY: Chord[] = [Cm, Ab, Fm, G7, Cm, Ab, BbM, G7];
+
+/** The theme: long heroic notes, a leap of a fourth, and a climb to A flat in the second phrase. */
+const BOSS_THEME: Phrase[] = [
+  [
+    [0, 67, 4],
+    [4, 72, 6],
+    [10, 75, 2],
+    [12, 74, 4],
+  ],
+  [
+    [0, 72, 8],
+    [8, 68, 4],
+    [12, 70, 4],
+  ],
+  [
+    [0, 68, 4],
+    [4, 72, 4],
+    [8, 77, 6],
+    [14, 75, 2],
+  ],
+  [
+    [0, 74, 8],
+    [8, 71, 4],
+    [12, 67, 4],
+  ],
+  [
+    [0, 67, 4],
+    [4, 72, 6],
+    [10, 75, 2],
+    [12, 79, 4],
+  ],
+  [
+    [0, 80, 8],
+    [8, 79, 4],
+    [12, 77, 4],
+  ],
+  [
+    [0, 77, 4],
+    [4, 75, 2],
+    [6, 74, 2],
+    [8, 70, 4],
+    [12, 74, 4],
+  ],
+  [
+    [0, 74, 6],
+    [6, 71, 2],
+    [8, 67, 8],
+  ],
+];
+
+/** The 3-3-2 pulse in eighth notes: accents on steps 0, 6, and 12 of every bar. */
+const PULSE_ACCENT = new Set([0, 6, 12]);
+
+/** Notes that start on this step of the boss loop, for one layer. */
+export function bossNotes(layer: Layer, step: number): NoteEvent[] {
+  const s = ((step % BOSS_LOOP_STEPS) + BOSS_LOOP_STEPS) % BOSS_LOOP_STEPS;
+  const bar = Math.floor(s / STEPS_PER_BAR);
+  const inBar = s % STEPS_PER_BAR;
+  const chord = BOSS_HARMONY[bar]!;
+  const phraseEnd = bar % 4 === 3;
+  // The second phrase is louder: the music climbs with the fight.
+  const d = Math.min(1, 0.86 + (bar >= 4 ? 0.08 : 0) + (bar % 4) * 0.02);
+  const out: NoteEvent[] = [];
+  const add = (voice: Voice, midi: number, steps: number, velocity: number) =>
+    out.push({ voice, midi, steps, velocity: Math.min(1, velocity * d) });
+
+  if (layer === "calm") {
+    // Low strings gallop in eighth notes, the octave jumping on the accents of the 3-3-2 pulse.
+    if (inBar % 2 === 0) {
+      const accent = PULSE_ACCENT.has(inBar);
+      add("cello", accent && inBar !== 0 ? chord.root + 12 : chord.root, 2, accent ? 0.95 : 0.6);
+    }
+    // Bounced violins: a sixteenth-note ostinato on the chord, an octave up.
+    const ost = [0, 1, 2, 1];
+    add("violin", chord.triad[ost[inBar % 4]!]! + 12, 1, inBar % 4 === 0 ? 0.42 : 0.28);
+    // Timpani on the downbeat and the middle of the bar, and a roll into each new phrase.
+    if (phraseEnd && inBar >= 12) add("timpani", 0, 1, 0.45 + (inBar - 12) * 0.12);
+    else if (inBar === 0) add("timpani", 0, 1, 0.95);
+    else if (inBar === 8) add("timpani", 0, 1, 0.6);
+  }
+
+  if (layer === "mid") {
+    for (const [at, midi, steps] of BOSS_THEME[bar]!) {
+      if (at === inBar) add("violin", midi, steps, 0.85);
+    }
+    // A marching snare on the 3-3-2 accents, with a roll at the end of each phrase.
+    if (phraseEnd && inBar >= 8) add("snare", 0, 1, 0.3 + (inBar - 8) * 0.07);
+    else if (PULSE_ACCENT.has(inBar)) add("snare", 0, 1, 0.62);
+    else if (inBar % 4 === 2) add("snare", 0, 1, 0.22);
+  }
+
+  if (layer === "intense") {
+    for (const [at, midi, steps] of BOSS_THEME[bar]!) {
+      if (at !== inBar) continue;
+      add("flute", midi + 12, steps, 0.5);
+      add("brass", midi - 12, steps, 0.75);
+    }
+    // A wordless choir holds the chord through the bar.
+    if (inBar === 0) for (const tone of chord.triad) add("choir", tone, 16, 0.5);
+    // Big drums on the accents.
+    if (PULSE_ACCENT.has(inBar)) add("taiko", 0, 1, inBar === 0 ? 0.9 : 0.65);
   }
   return out;
 }

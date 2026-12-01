@@ -196,7 +196,8 @@ export class Abilities {
     switch (id) {
       case "pyro":
         this.scatter(r.x - 6, Math.max(0, r.y - 24), r.x + r.w + 6, r.y - 3, Element.Fire, 0.5);
-        this.battle.strikeEnemy("fire", 60);
+        // The firestorm falls on every enemy on the field.
+        this.battle.strikeAll("fire", 60);
         return this.enemyCenter();
       case "hydro":
         this.timed.push({
@@ -211,7 +212,7 @@ export class Abilities {
         this.timed.push({
           stepsLeft: 150,
           every: 30,
-          act: () => this.battle.strikeEnemy("water", 6),
+          act: () => this.battle.strikeAll("water", 6),
         });
         return { x: this.grid.width / 2, y: 4 };
       case "geo": {

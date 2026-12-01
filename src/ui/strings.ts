@@ -5,7 +5,10 @@ export const T = {
   /** The start screen's how to play: a label and one short line each. */
   howTo: [
     ["Move", "WASD or the joystick. Your weapon attacks by itself."],
-    ["Draw", "Drag on the field. Square, triangle, circle, line, or V each make an attack."],
+    [
+      "Draw",
+      "Drag on the field. Square, triangle, circle, line, V, star, or a long blade each make an attack.",
+    ],
     ["Swap", "Keys 1 to 4 switch heroes. E is a skill, Q is a burst."],
   ] as const,
   options: "Options",
@@ -58,6 +61,12 @@ export const T = {
   journeyDone: (stars: string, stats: string, ending: string) => `${ending}  ${stars}\n${stats}`,
   /** The line under the wave banner: who arrives and how it fights (pixel font: no punctuation). */
   foeLine: (name: string, tagline: string) => `${name} - ${tagline}`,
+  /** The line under the wave banner when two enemies come together. */
+  groupLine: (names: readonly string[]) => `${names.join(" and ")} together`,
+  /** Boss intro and boss wave. */
+  bossTag: "Boss",
+  bossSkip: "Tap to skip",
+  bossWave: (title: string) => `Boss: ${title}`,
   /** The wave banner title (the pixel font has no slash). */
   waveBanner: (wave: number, waves: number) => `Wave ${wave} of ${waves}`,
   levelBanner: (id: number) => `Level ${id}`,
@@ -70,7 +79,7 @@ export const T = {
   hintMove: "Move with W A D or the joystick (up jumps). Your weapon attacks by itself.",
   hintWall: "Choose Terra (3) and paint a wall to block the enemy's shots.",
   hintShape:
-    "Draw a shape. A square is a cube, a triangle a pyramid that fires where its tip points, a circle a sphere, a line through the enemy a slash, and a V a boomerang.",
+    "Draw a shape. A square is a cube, a triangle a pyramid, a circle a ball that explodes, a line through the enemy a slash, a V a boomerang, a star bursts, and a long blade is a flying sword. A clean shape costs little ink.",
   hintReact: "Let Marin (2) hit the enemy, then swap to Ember (1) or Volt (4) for a reaction.",
   hintSkill: "Tap the Skill button (E) for a special move.",
   hintBurst: "Reactions charge the ring. When it is full, tap Burst (Q).",

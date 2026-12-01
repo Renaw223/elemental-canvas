@@ -13,7 +13,11 @@ import type { Vec } from "./transform";
  * - a triangle becomes a pyramid that hangs where it was drawn and fires spikes the way its tip
  *   points, so it is aimed by drawing it
  * - a circle becomes a sphere of the same size that bounces at the enemy, hits it, and is
- *   reflected back
+ *   reflected back, then bursts in a blast that hurts every enemy close by
+ * - a star spins up, flies at the enemy, and bursts into five shards set out in polar
+ *   coordinates, one every 72 degrees
+ * - a long thin blade becomes a sword that grows to full size (scaling) and then flies along its
+ *   length, piercing every enemy in its path
  *
  * - a straight line across the enemy is a slash: only the part of the stroke inside the enemy's
  *   window cuts (Cohen-Sutherland clipping), and a cut through the middle is a critical hit
@@ -26,7 +30,8 @@ import type { Vec } from "./transform";
  * pure helpers. How solids move and collide is in battle.ts, and how they are drawn is in
  * gfx/solidfx.ts.
  */
-export type SolidKind = "cube" | "pyramid" | "sphere" | "slash" | "mirror" | "boomerang";
+export type SolidKind =
+  "cube" | "pyramid" | "sphere" | "slash" | "mirror" | "boomerang" | "star" | "sword";
 
 /** What a solid hits with: an aura element, or Geo. */
 export type SolidElement = "fire" | "water" | "electro" | "geo";
@@ -53,7 +58,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     gesture: "Square",
     name: "Cube",
     technique: "3D Projection",
-    ink: 55,
+    ink: 36,
     text: "Draw a square or a rectangle. It becomes a block of the same size that falls from where you drew it and sends a shock wave along the ground at the enemy. In front of the shrine it is a wall, over the enemy a hammer.",
   },
   pyramid: {
@@ -62,7 +67,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     gesture: "Triangle",
     name: "Pyramid",
     technique: "3D Rotation",
-    ink: 70,
+    ink: 46,
     text: "Draw a triangle. It looses three spikes the moment it forms, then keeps firing the way its tip points, so aim it by how you draw it.",
   },
   sphere: {
@@ -71,8 +76,8 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     gesture: "Circle",
     name: "Sphere",
     technique: "Reflection",
-    ink: 45,
-    text: "Draw a circle. A ball of that size sets off at the enemy at once, hits it, and bounces back. Bigger balls hit harder.",
+    ink: 30,
+    text: "Draw a circle. A ball of that size sets off at the enemy at once, hits it, and bounces back. After three hits, or when its time runs out, it explodes and hurts every enemy close by. Bigger balls hit and blast harder.",
   },
   slash: {
     kind: "slash",
@@ -80,7 +85,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     gesture: "Line across the enemy",
     name: "Slash",
     technique: "Window Clipping",
-    ink: 28,
+    ink: 18,
     text: "Draw a straight line through the enemy. Only the part of your line inside the enemy's window cuts, and a line through the middle is a critical hit.",
   },
   mirror: {
@@ -89,7 +94,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     gesture: "Line anywhere else",
     name: "Mirror",
     technique: "Reflect Matrix",
-    ink: 40,
+    ink: 26,
     text: "Draw a straight line away from the enemy. Every shot that touches it is reflected back at the enemy as your own, so tilt it to aim. Terra's line stays a stone wall instead.",
   },
   boomerang: {
@@ -98,10 +103,37 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     gesture: "V",
     name: "Boomerang",
     technique: "Spin and Move",
-    ink: 50,
+    ink: 32,
     text: "Draw a V. It spins out the way its point faces, hits the enemy, and comes back for a second hit.",
   },
+  star: {
+    kind: "star",
+    drawn: "star",
+    gesture: "Star",
+    name: "Star",
+    technique: "Polar Coordinates",
+    ink: 36,
+    text: "Draw a five-pointed star, as an outline or as five crossing lines. It spins up, flies at the enemy, and bursts into five shards that fly out in a ring and hit whatever they meet.",
+  },
+  sword: {
+    kind: "sword",
+    drawn: "sword",
+    gesture: "Long blade",
+    name: "Sword",
+    technique: "Scaling",
+    ink: 40,
+    text: "Draw a long thin blade, pointed at one or both ends. It grows to full size where you drew it, then flies along its length at the enemy and pierces every enemy in its path. A longer blade hits harder.",
+  },
 };
+
+/**
+ * Ink and drawing: a stroke that becomes a solid gives its paint back, costs the solid's price
+ * (solidInk), and then refills this much ink as a reward for a clean drawing. So a neat shape
+ * costs little, a small one about nothing. A stroke that is not a shape keeps its paint and its
+ * normal cost: it is still a wall, or water, or flames on the field, so painting to defend works
+ * exactly as before.
+ */
+export const SHAPE_INK_REWARD = 12;
 
 /** A line is a mirror unless it cuts through the enemy, which makes it a slash (see Battle.conjure). */
 export const SHAPE_TO_SOLID: Record<ShapeKind, SolidKind> = {
@@ -110,6 +142,8 @@ export const SHAPE_TO_SOLID: Record<ShapeKind, SolidKind> = {
   circle: "sphere",
   line: "mirror",
   chevron: "boomerang",
+  star: "star",
+  sword: "sword",
 };
 
 /**
@@ -135,6 +169,8 @@ export const SOLID_LIFE: Record<SolidKind, number> = {
   slash: 18,
   mirror: 420,
   boomerang: 100,
+  star: 200,
+  sword: 120,
 };
 
 /** Steps between the spikes of a pyramid, and how fast a spike flies in cells per step. */
@@ -154,6 +190,13 @@ export const MIRROR_MAX_LENGTH = 70;
 export const CONJURE_COOLDOWN = 40;
 /** Gravity on a falling cube, in cells per step squared. */
 export const CUBE_GRAVITY = 0.09;
+/** A sword grows to full size over this many steps, then flies this many cells per step. */
+export const SWORD_GROW = 22;
+export const SWORD_SPEED = 2.4;
+/** A star spins up for this many steps, then flies at the enemy this fast; it bursts in 5 shards. */
+export const STAR_SPIN_UP = 26;
+export const STAR_SPEED = 1.7;
+export const STAR_SHARDS = 5;
 
 export interface Solid {
   kind: SolidKind;
@@ -188,6 +231,8 @@ export interface Solid {
   line?: { a: Vec; b: Vec; cut?: { a: Vec; b: Vec }; crit?: boolean };
   /** A boomerang: how far from where it started it flies before it turns back. */
   reach?: number;
+  /** A sword: the slots of the enemies it has pierced, so each is hit once. */
+  struck?: number[];
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -209,6 +254,13 @@ export function solidDims(kind: SolidKind, w: number, h: number): { hw: number; 
       const half = clamp(Math.round(Math.max(w, h) / 2), 3, 7);
       return { hw: half, hh: half };
     }
+    case "star": {
+      const r = clamp(Math.round((w + h) / 4), 4, 10);
+      return { hw: r, hh: r };
+    }
+    case "sword":
+      // A sword keeps the length of the blade (w) and is a few cells thick.
+      return { hw: clamp(Math.round(w / 2), 8, 24), hh: clamp(Math.round(h / 2), 1, 3) };
     case "slash":
     case "mirror": {
       const half = clamp(Math.round(Math.hypot(w, h) / 2), 3, MIRROR_MAX_LENGTH / 2);
@@ -225,6 +277,10 @@ export function solidInk(kind: SolidKind, w: number, h: number): number {
   }
   if (kind === "boomerang") {
     return Math.round(SOLIDS[kind].ink * clamp(Math.hypot(w, h) / 14, 0.7, 1.5));
+  }
+  if (kind === "sword") {
+    // A blade is long and thin, so its length sets the price.
+    return Math.round(SOLIDS[kind].ink * clamp(w / 30, 0.7, 1.5));
   }
   return Math.round(SOLIDS[kind].ink * clamp(Math.sqrt(w * h) / 15, 0.7, 1.5));
 }
@@ -269,4 +325,43 @@ export function mirrorDamage(shotDamage: number): number {
 /** Damage of one pass of a boomerang: a bigger one hits harder. */
 export function boomerangDamage(size: number): number {
   return Math.round(6 + size * 2);
+}
+
+/** Damage of a sphere's blast, to every enemy within blastRadius. */
+export function sphereBlastDamage(radius: number): number {
+  return Math.round(8 + radius * 2);
+}
+
+/** How far a sphere's blast reaches, in cells. */
+export function blastRadius(radius: number): number {
+  return Math.round(radius * 2 + 6);
+}
+
+/** Damage when a sword pierces an enemy: a longer blade (half length) hits harder. */
+export function swordDamage(halfLength: number): number {
+  return Math.round(10 + halfLength * 1.6);
+}
+
+/** Damage when a star strikes, and of each of its five shards. */
+export function starDamage(radius: number): number {
+  return Math.round(8 + radius * 1.4);
+}
+export function shardDamage(radius: number): number {
+  return Math.round(3 + radius * 0.5);
+}
+
+/**
+ * Where the five points of a star lie: polar coordinates (r, angle) turned into x and y, one point
+ * every 72 degrees (a fifth of a turn), starting at `turn`.
+ */
+export function starPointsAt(
+  cx: number,
+  cy: number,
+  r: number,
+  turn: number,
+): { x: number; y: number; a: number }[] {
+  return Array.from({ length: STAR_SHARDS }, (_, k) => {
+    const a = turn + (k * Math.PI * 2) / STAR_SHARDS;
+    return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, a };
+  });
 }

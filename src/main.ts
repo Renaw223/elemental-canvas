@@ -14,7 +14,7 @@ import { Battle, type BattleEvent, type Phase } from "./game/battle";
 import { inkCost, paintStroke, releaseStroke, undoStroke, type StrokeLog } from "./game/brush";
 import { PARTY, SOLID_ELEMENT } from "./game/characters";
 import { recognizeShape, type Pt } from "./game/gesture";
-import { drawnSolid, solidInk } from "./game/solids";
+import { SHAPE_INK_REWARD, drawnSolid, solidInk } from "./game/solids";
 import { Ink } from "./game/ink";
 import { LEVELS, levelById, nextLevel } from "./game/levels";
 import { loadProgress, recordWin, saveProgress, starsFor } from "./game/progress";
@@ -22,6 +22,8 @@ import { RunStats } from "./game/stats";
 import { DrawTime } from "./game/drawtime";
 import { EPILOGUE, REWARD, sceneBefore } from "./game/script";
 import { StoryDialog } from "./ui/dialog";
+import { BossIntro } from "./ui/bossintro";
+import { enemySprite } from "./gfx/sprites";
 import { FixedStepper } from "./game/stepper";
 import { Tutorial } from "./game/tutorial";
 import { Effects } from "./gfx/effects";
@@ -97,6 +99,55 @@ function syncScenery(): void {
 
 // Story scenes before each level and after the last one. A line with a sound effect hits harder.
 const story = new StoryDialog(hudRoot.parentElement ?? document.body, () => audio.play("tap"));
+
+// The boss intro: a short 2.5D cutscene before every boss wave. The fight waits while it plays.
+const bossIntro = new BossIntro(hudRoot.parentElement ?? document.body, (beat) => {
+  if (beat === "start") audio.play("warning");
+  else if (beat === "rise") audio.play("projectileFired");
+  else if (beat === "land") audio.play("heavyHit");
+  else audio.play("waveStart");
+});
+
+/** The level's backdrop and floor as a small canvas, for the far layer of the boss intro. */
+function backdropCanvas(): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = width;
+  c.height = height;
+  const ctx = c.getContext("2d");
+  if (!ctx) return c;
+  const image = ctx.createImageData(width, height);
+  const px = new Uint32Array(image.data.buffer);
+  px.set(scenery.background.subarray(0, width * height));
+  px.set(scenery.floor.subarray(0, (height - battle.groundY) * width), battle.groundY * width);
+  ctx.putImageData(image, 0, 0);
+  return c;
+}
+
+/** A packed pixel of the scenery (as the renderer stores it) as a CSS color. */
+function pixelColor(p: number): string {
+  return `rgb(${p & 255}, ${(p >> 8) & 255}, ${(p >> 16) & 255})`;
+}
+
+/** Plays the boss intro for the current level, then shows the boss banner. */
+function playBossIntro(): void {
+  const boss = battle.level.boss;
+  if (!boss) return;
+  bossIntro.play(
+    {
+      title: boss.title,
+      line: boss.line,
+      sprite: enemySprite(boss.kind, battle.wave, null, 0),
+      backdrop: backdropCanvas(),
+      floor: [pixelColor(scenery.floor[0]!), pixelColor(scenery.floor[width * 5]!)],
+      accent: cssColor(THEME.rose),
+      reduced: effects.reduced,
+    },
+    () => {
+      effects.showBanner(T.bossTag, boss.title);
+      lastTime = performance.now();
+    },
+  );
+}
 
 const REWARD_KEY = "ec-prism-heart";
 function rewardWon(): boolean {
@@ -223,11 +274,11 @@ function selectMember(index: number): void {
   if (changed && battle.phase === "fighting") effects.introduce(abilities.active, battle);
 }
 function useSkill(): void {
-  if (paused || !abilities.useSkill()) return;
+  if (paused || bossIntro.open || !abilities.useSkill()) return;
   if (tutorial.onSkill()) audio.play("hint");
 }
 function useBurst(): void {
-  if (paused || !abilities.useBurst()) return;
+  if (paused || bossIntro.open || !abilities.useBurst()) return;
   if (tutorial.onBurst()) {
     audio.play("hint");
     rememberTutorial();
@@ -304,15 +355,20 @@ function finishStroke(): void {
   }
   effects.fuse(shape, points, SOLID_ELEMENT[abilities.active.id]);
   audio.play("hint");
+  // A clean drawing pays off: its paint comes back, the solid costs its price, and the reward
+  // refills a little on top (see SHAPE_INK_REWARD). A scribble that is not a shape keeps its paint.
+  const before = ink.value + log.spent;
   undoStroke(grid, ink, element, log);
   ink.spend(cost);
+  ink.refill(SHAPE_INK_REWARD);
+  effects.inkChange(Math.round(ink.value - before), shape.cx, shape.cy + shape.h / 2 + 4);
   if (tutorial.onShape()) audio.play("hint");
 }
 
 attachStrokeInput(canvas, width, height, {
   onStrokeEnd: finishStroke,
   onStroke: (x0, y0, x1, y1) => {
-    if (paused) return;
+    if (paused || bossIntro.open) return;
     const element = abilities.active.element;
     const perk = abilities.active.perk;
     if (strokePoints.length === 0) {
@@ -373,6 +429,12 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     return;
   }
+  if (bossIntro.open) {
+    // The boss intro: any of these keys skips it.
+    if (key === " " || key === "enter" || key === "escape") bossIntro.skip();
+    e.preventDefault();
+    return;
+  }
   if (key === "p" || key === "escape") {
     setPaused(!paused);
     return;
@@ -404,7 +466,9 @@ function syncPhase(): void {
       ? "menu"
       : battle.phase === "won" || battle.phase === "lost"
         ? "off"
-        : "battle";
+        : battle.isBossWave && battle.phase === "fighting"
+          ? "boss"
+          : "battle";
   music.setScene(scene);
   switch (battle.phase) {
     case "ready":
@@ -512,6 +576,8 @@ const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
   shrineHit: "shrineHit",
   enemyDefeated: "enemyDefeated",
   waveStarted: "waveStart",
+  shock: "chainShock",
+  blast: "overblast",
   won: "levelClear",
   lost: "defeat",
 };
@@ -573,13 +639,17 @@ function simulateStep(): void {
     } else if (e.kind === "waveStarted") {
       const last = e.wave >= battle.waves;
       const foe = ENEMIES[e.enemy];
-      if (e.wave === 1) {
+      const line =
+        e.enemies.length > 1
+          ? T.groupLine(e.enemies.map((k) => ENEMIES[k].name))
+          : T.foeLine(foe.name, foe.tagline);
+      if (e.boss) {
+        // The boss gets its own entrance: a short cutscene, then its banner.
+        playBossIntro();
+      } else if (e.wave === 1) {
         effects.showBanner(T.levelBanner(battle.level.id), battle.level.story);
       } else {
-        effects.showBanner(
-          last ? T.finalWave : T.waveBanner(e.wave, battle.waves),
-          T.foeLine(foe.name, foe.tagline),
-        );
+        effects.showBanner(last ? T.finalWave : T.waveBanner(e.wave, battle.waves), line);
       }
     }
   }
@@ -647,7 +717,7 @@ function tick(now: number): void {
   const drawing = strokePoints.length > 0 && !paused && battle.phase === "fighting";
   const timeScale = drawTime.update(drawing, Math.min(elapsed, 250));
   let steps = stepper.advance(elapsed * timeScale);
-  if (paused) steps = 0;
+  if (paused || bossIntro.open) steps = 0;
   if (effects.hitStop > 0) {
     // Hit stop: freeze the simulation for a moment on big reactions.
     effects.hitStop = Math.max(0, effects.hitStop - steps);
@@ -689,7 +759,12 @@ function tick(now: number): void {
   if (battle.phase === "fighting") {
     music.setIntensity(
       musicIntensity({
-        enemyFraction: battle.enemy.hp / battle.enemy.maxHp,
+        enemyFraction:
+          battle.foes.reduce((a, f) => a + f.hp, 0) /
+          Math.max(
+            1,
+            battle.foes.reduce((a, f) => a + f.maxHp, 0),
+          ),
         shrineFraction: battle.baseHp / CONFIG.base.hp,
         recentReaction: reactionHeat > 0,
       }),
@@ -697,12 +772,20 @@ function tick(now: number): void {
   }
 
   hud.setInk(ink.fraction);
+  let foeHp = 0;
+  let foeMax = 0;
+  for (const f of battle.foes) {
+    foeHp += f.hp;
+    foeMax += f.maxHp;
+  }
   hud.setBattle({
     waveText:
       battle.phase === "intermission"
         ? T.waveIncoming(battle.wave + 1)
-        : T.wave(battle.wave, battle.waves),
-    enemy: battle.enemy.hp / battle.enemy.maxHp,
+        : battle.isBossWave && battle.level.boss
+          ? T.bossWave(battle.level.boss.title)
+          : T.wave(battle.wave, battle.waves),
+    enemy: foeMax > 0 ? foeHp / foeMax : 0,
     shrine: battle.baseHp / CONFIG.base.hp,
     aura: battle.enemy.aura,
   });

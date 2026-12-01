@@ -1,21 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { Grid } from "../src/core/grid";
-import { Battle } from "../src/game/battle";
+import { BOSS_HP, Battle, GROUP_HP_SHARE } from "../src/game/battle";
 import { ENEMIES } from "../src/game/enemies";
-import { LEVELS, levelById, nextLevel } from "../src/game/levels";
+import { LEVELS, levelById, nextLevel, waveKinds } from "../src/game/levels";
 import { NEW_PROGRESS, parseProgress, recordWin, starsFor } from "../src/game/progress";
 
 /** Total enemy health to beat in a level, a rough measure of its length and difficulty. */
 function totalHp(level: (typeof LEVELS)[number]): number {
   let sum = 0;
   for (let w = 0; w < level.waves; w++) {
-    const kind = level.roster[w % level.roster.length]!;
-    sum +=
-      CONFIG.enemy.baseHp *
-      level.hpScale *
-      ENEMIES[kind].hpScale *
-      CONFIG.enemy.hpGrowthPerWave ** w;
+    const boss = level.boss && w === level.waves - 1 ? level.boss : null;
+    const kinds = boss ? [boss.kind] : waveKinds(level.roster[w % level.roster.length]!);
+    for (const kind of kinds) {
+      sum +=
+        CONFIG.enemy.baseHp *
+        level.hpScale *
+        ENEMIES[kind].hpScale *
+        CONFIG.enemy.hpGrowthPerWave ** w *
+        (kinds.length > 1 ? GROUP_HP_SHARE : 1) *
+        (boss ? BOSS_HP : 1);
+    }
   }
   return sum;
 }

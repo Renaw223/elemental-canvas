@@ -31,6 +31,9 @@ export function enterPose(kind: EnemyKind, left: number): Pose {
       return { dx: Math.round(70 * p), dy: Math.floor(p * 14) % 2 ? -1 : 0, rot: 0, alpha: 1 };
     case "phantom":
       return { dx: 0, dy: 0, rot: 0, alpha: 1 - p };
+    case "slime":
+      // It rises out of a puddle: it starts sunk below the ground and wobbles up.
+      return { dx: 0, dy: Math.round(14 * p * p), rot: 0, alpha: Math.min(1, 1.6 - p) };
   }
 }
 
@@ -75,6 +78,9 @@ export function defeatPose(kind: EnemyKind, t: number, gap: number): Pose {
         rot: 0,
         alpha: (Math.floor(p * 40) & 1 ? 0.7 : 0.3) * (1 - p),
       };
+    case "slime":
+      // It melts back into the ground as a puddle.
+      return { dx: 0, dy: Math.round(Math.max(gap, 0) + 10 * p * p), rot: 0, alpha: fade };
   }
 }
 

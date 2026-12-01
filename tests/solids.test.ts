@@ -46,13 +46,15 @@ function enemyCentre(battle: Battle): { x: number; y: number } {
 }
 
 describe("Solids from shapes", () => {
-  it("a square becomes a cube, a triangle a pyramid, a circle a sphere", () => {
+  it("a square becomes a cube, a triangle a pyramid, a circle a sphere, a blade a sword", () => {
     expect(SHAPE_TO_SOLID).toEqual({
       square: "cube",
       triangle: "pyramid",
       circle: "sphere",
       line: "mirror",
       chevron: "boomerang",
+      star: "star",
+      sword: "sword",
     });
     for (const info of Object.values(SOLIDS)) {
       // A line is a mirror, or a slash when it cuts the enemy (see tests/drawing.test.ts).

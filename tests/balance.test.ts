@@ -26,7 +26,8 @@ describe("Balance guardrails", () => {
     expect(casual.winRate).toBeLessThan(1);
     expect(casual.avgWave).toBeGreaterThanOrEqual(3.5);
     expect(casual.avgSeconds).toBeGreaterThanOrEqual(120);
-  }, 240000);
+    // Eight full games of the last level: reactions take their time now, so games run longer.
+  }, 480000);
 
   it("a skilled player can win the last level, but the shrine takes damage", () => {
     const good = summarize("good", seeds, last);

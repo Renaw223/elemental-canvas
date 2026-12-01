@@ -11,7 +11,14 @@
  * 4. Sharp turns are counted as corners: none is a circle, three a triangle, four a square.
  *    A stroke that does not close is a line when it runs straight, or a V (a chevron) when it
  *    runs straight, turns once sharply, and runs straight again.
- *    Anything else (a zigzag, a star, a scribble) is not a shape.
+ * 5. Two more closed shapes are found by measuring instead of counting corners:
+ *    - a star: walking around it, the distance from its middle rises and falls five times, and
+ *      falls deep (to under 0.6 of the points). That is true for a star outline and for the
+ *      five-line star drawn in one go, and false for a pentagon, whose sides stay far out.
+ *    - a sword: a long thin blade. Its main axis (principal component analysis of the points)
+ *      is at least three times longer than it is wide, and it encloses a real area, so a wall
+ *      painted up and down over itself is never taken for a blade.
+ *    Anything else (a zigzag, a scribble) is not a shape.
  *
  * Pure math with no drawing and no game state, so it is easy to test.
  */
@@ -23,7 +30,7 @@ export interface Pt {
   y: number;
 }
 
-export type ShapeKind = "circle" | "triangle" | "square" | "line" | "chevron";
+export type ShapeKind = "circle" | "triangle" | "square" | "line" | "chevron" | "star" | "sword";
 
 export interface Recognized {
   shape: ShapeKind;
@@ -34,6 +41,7 @@ export interface Recognized {
   h: number;
   /**
    * A triangle or a V: which way its tip points. A line: which way it runs from start to end.
+   * A sword: which way its blade runs, toward the end that reaches farther (the point).
    * In radians, 0 is right and y grows downward.
    */
   angle: number;
@@ -55,6 +63,17 @@ const MAX_SPAN = 6;
 const CORNER_DEG = 62;
 /** A circle may be a little squashed, but not a thin ellipse. */
 const MAX_ASPECT = 2.1;
+/** A star rises to near its farthest point and dips under this much of it, five times. */
+const STAR_DIP = 0.6;
+const STAR_PEAK = 0.78;
+/**
+ * A blade is this many times longer than wide, at least this long and wide in cells, and fills
+ * at least this much of its own box (a stroke painted back over itself fills almost none).
+ */
+const BLADE_STRETCH = 3;
+const BLADE_MIN_LONG = 16;
+const BLADE_MIN_WIDE = 3;
+const BLADE_MIN_FILL = 0.3;
 
 function dist(a: Pt, b: Pt): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -290,6 +309,103 @@ function recognizeOpen(path: readonly Pt[]): Recognized | null {
   };
 }
 
+/**
+ * The main axis of a closed path (principal component analysis): the direction in which the points
+ * spread the most, found from their covariance matrix. Returns that angle, how far the path reaches
+ * along it and across it, the middle of that box, and the area the path encloses (the shoelace
+ * formula).
+ */
+export function principalAxis(ring: readonly Pt[]): {
+  angle: number;
+  long: number;
+  wide: number;
+  cx: number;
+  cy: number;
+  area: number;
+  /** Above 0 when the path reaches farther toward +angle than back (a pointed end there). */
+  lean: number;
+} {
+  const n = ring.length;
+  let mx = 0;
+  let my = 0;
+  for (const p of ring) {
+    mx += p.x / n;
+    my += p.y / n;
+  }
+  let sxx = 0;
+  let sxy = 0;
+  let syy = 0;
+  for (const p of ring) {
+    const dx = p.x - mx;
+    const dy = p.y - my;
+    sxx += dx * dx;
+    sxy += dx * dy;
+    syy += dy * dy;
+  }
+  const angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  let lo = Infinity;
+  let hi = -Infinity;
+  let lo2 = Infinity;
+  let hi2 = -Infinity;
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const p = ring[i]!;
+    const q = ring[(i + 1) % n]!;
+    area += p.x * q.y - q.x * p.y;
+    const along = (p.x - mx) * ux + (p.y - my) * uy;
+    const across = -(p.x - mx) * uy + (p.y - my) * ux;
+    lo = Math.min(lo, along);
+    hi = Math.max(hi, along);
+    lo2 = Math.min(lo2, across);
+    hi2 = Math.max(hi2, across);
+  }
+  const mid = (lo + hi) / 2;
+  const mid2 = (lo2 + hi2) / 2;
+  return {
+    angle,
+    long: hi - lo,
+    wide: hi2 - lo2,
+    cx: mx + ux * mid - uy * mid2,
+    cy: my + uy * mid + ux * mid2,
+    area: Math.abs(area) / 2,
+    lean: hi + lo,
+  };
+}
+
+/**
+ * How many points a star drawn along this closed path has: the distance from the middle is
+ * followed all the way round, and every rise to near the farthest point after a deep dip counts
+ * once. A circle has none, a triangle three, a five-pointed star five.
+ */
+export function starPoints(ring: readonly Pt[]): number {
+  const n = ring.length;
+  let cx = 0;
+  let cy = 0;
+  for (const p of ring) {
+    cx += p.x / n;
+    cy += p.y / n;
+  }
+  const radius = ring.map((p) => Math.hypot(p.x - cx, p.y - cy));
+  const far = Math.max(...radius) || 1;
+  const r = radius.map((d) => d / far);
+  // Start in the deepest dip, so a point that spans the start is not counted twice.
+  const start = r.indexOf(Math.min(...r));
+  let high = false;
+  let peaks = 0;
+  for (let k = 0; k < n; k++) {
+    const v = r[(start + k) % n]!;
+    if (!high && v >= STAR_PEAK) {
+      high = true;
+      peaks++;
+    } else if (high && v <= STAR_DIP) {
+      high = false;
+    }
+  }
+  return peaks;
+}
+
 /** Looks at one stroke and says which shape it is, or null when it is not a clear one. */
 export function recognizeShape(points: readonly Pt[]): Recognized | null {
   // Walk the stroke cell by cell. A fast swipe (or a phone browser without coalesced events)
@@ -324,9 +440,40 @@ export function recognizeShape(points: readonly Pt[]): Recognized | null {
   const length = pathLength(path);
   // A stroke that does not come back to its start is a line or a V, or not a shape at all.
   if (dist(path[0]!, path[path.length - 1]!) > length * CLOSE_RATIO) return recognizeOpen(path);
-  if (Math.max(w, h) < MIN_LONG || Math.min(w, h) < MIN_SHORT) return null;
+  if (Math.max(w, h) < MIN_LONG) return null;
 
   const corners = findCorners(path);
+  const ring = resample(smooth(path), SAMPLES);
+  // A blade can be thinner than other shapes, so it is checked before the size rule. A rectangle
+  // (four corners) stays a cube, however thin: thin cubes are the walls that defend the shrine.
+  const axis = principalAxis(ring);
+  if (
+    corners.length !== 4 &&
+    axis.long >= BLADE_MIN_LONG &&
+    axis.wide >= BLADE_MIN_WIDE &&
+    axis.long >= axis.wide * BLADE_STRETCH &&
+    axis.area >= axis.long * axis.wide * BLADE_MIN_FILL
+  ) {
+    return {
+      shape: "sword",
+      cx: axis.cx,
+      cy: axis.cy,
+      w: axis.long,
+      h: axis.wide,
+      angle: axis.lean >= 0 ? axis.angle : axis.angle + Math.PI,
+    };
+  }
+  if (Math.min(w, h) < MIN_SHORT) return null;
+  if (starPoints(ring) === 5) {
+    let cx = 0;
+    let cy = 0;
+    for (const p of ring) {
+      cx += p.x / ring.length;
+      cy += p.y / ring.length;
+    }
+    return { shape: "star", cx, cy, w, h, angle: 0 };
+  }
+
   const aspect = Math.max(w, h) / Math.min(w, h);
   let shape: ShapeKind | null = null;
   if (corners.length === 0 && aspect <= MAX_ASPECT) shape = "circle";

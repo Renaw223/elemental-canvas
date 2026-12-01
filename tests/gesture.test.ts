@@ -104,7 +104,7 @@ describe("Shape recognition", () => {
     expect(r.h).toBeGreaterThan(14);
   });
 
-  it("does not take an open curve, a zigzag, or a star for a shape", () => {
+  it("does not take an open curve or a zigzag for a shape", () => {
     const arc = circle(70, 50, 12, 0, 0.55); // half a circle
     expect(recognizeShape(wobble(arc, 4))).toBeNull();
 
@@ -113,19 +113,71 @@ describe("Shape recognition", () => {
       y: 50 + (Math.floor(i / 5) % 2 ? 8 : 0),
     }));
     expect(recognizeShape(zigzag)).toBeNull();
+  });
 
-    const star: Pt[] = [];
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      const r = i % 2 ? 6 : 14;
-      star.push({ x: 70 + Math.cos(a) * r, y: 50 + Math.sin(a) * r });
+  it("knows a five-pointed star, as an outline or as five lines drawn in one go", () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const turn = seed * 0.7;
+      const outline: Pt[] = [];
+      for (let i = 0; i < 10; i++) {
+        const a = turn + (i / 10) * Math.PI * 2;
+        const r = i % 2 ? 6 : 14;
+        outline.push({ x: 70 + Math.cos(a) * r, y: 50 + Math.sin(a) * r });
+      }
+      const lines: Pt[] = [];
+      for (let i = 0; i < 5; i++) {
+        const a = turn + ((i * 2) / 5) * Math.PI * 2;
+        lines.push({ x: 70 + Math.cos(a) * 15, y: 50 + Math.sin(a) * 15 });
+      }
+      expect(recognizeShape(wobble(polygon(outline, 8), seed, 0.4))?.shape, `outline ${seed}`).toBe(
+        "star",
+      );
+      expect(recognizeShape(wobble(polygon(lines, 18), seed, 0.5))?.shape, `lines ${seed}`).toBe(
+        "star",
+      );
     }
-    expect(recognizeShape(wobble(polygon(star, 10), 5, 0.3))).toBeNull();
+  });
+
+  it("knows a long thin blade as a sword, whichever way it lies", () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const turn = seed * 0.4;
+      const blade = circle(0, 0, 1, 0, 1, 41).map((p) => {
+        const x = p.x * 18;
+        const y = p.y * 3.5;
+        return {
+          x: 70 + x * Math.cos(turn) - y * Math.sin(turn),
+          y: 50 + x * Math.sin(turn) + y * Math.cos(turn),
+        };
+      });
+      const r = recognizeShape(wobble(blade, seed, 0.4));
+      expect(r?.shape, `blade ${seed}`).toBe("sword");
+      expect(r!.w).toBeGreaterThan(r!.h * 3);
+      // It lies along the way it was drawn (either end).
+      const off = Math.abs(Math.sin(r!.angle - turn));
+      expect(off, `angle ${seed}`).toBeLessThan(0.2);
+    }
+    // A thin spike points to its sharp end.
+    const spike = recognizeShape(
+      polygon([
+        { x: 70, y: 20 },
+        { x: 74, y: 60 },
+        { x: 66, y: 60 },
+      ]),
+    );
+    expect(spike?.shape).toBe("sword");
+    expect(Math.sin(spike!.angle)).toBeLessThan(-0.9); // up
+  });
+
+  it("never takes a wall painted up and down over itself for a blade", () => {
+    const wall: Pt[] = [];
+    for (let y = 90; y >= 60; y--) wall.push({ x: 60, y });
+    for (let y = 60; y <= 90; y++) wall.push({ x: 61, y });
+    expect(recognizeShape(wall)).toBeNull();
   });
 
   it("does not take a thin loop for a circle", () => {
     const thin = circle(70, 50, 12).map((p) => ({ x: p.x, y: 50 + (p.y - 50) * 0.2 }));
-    expect(recognizeShape(wobble(thin, 6, 0.2))).toBeNull();
+    expect(recognizeShape(wobble(thin, 6, 0.2))?.shape).not.toBe("circle");
   });
 
   it("counts corners: none for a circle, three, four", () => {
@@ -218,7 +270,7 @@ describe("Thin rectangles", () => {
     }
   });
 
-  it("a thin sliver is still too small to count", () => {
-    expect(recognizeShape(polygon(rect(5, 40)))).toBeNull();
+  it("a thin sliver is too thin for a cube (it is a blade instead)", () => {
+    expect(recognizeShape(polygon(rect(5, 40)))?.shape).not.toBe("square");
   });
 });
