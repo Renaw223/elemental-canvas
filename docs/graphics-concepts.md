@@ -104,6 +104,36 @@ The Tide Slime is made of water: it rises out of a puddle, always carries a Hydr
 comes back 2.5 seconds after a reaction uses it. So Volt on a slime is always Electro-Charged, and
 Ember always Vaporize.
 
+## Enemy bursts
+
+Every enemy charges a burst over time (`burst` in `src/game/enemies.ts`): the first after 11
+seconds, then one every 17 (a boss every 11). The attack before it is held back, the enemy glows red
+and pulses, and "BURST" with the burst's name appears over it 1.4 seconds ahead. Then it throws
+three shapes one after another:
+
+| Enemy   | Burst       | Shapes                   |
+| ------- | ----------- | ------------------------ |
+| Herald  | Shadow Rain | Pyramid, orb, pyramid    |
+| Wisp    | Star Storm  | Star, nova, star         |
+| Brute   | Earthquake  | Wheel, square, wheel     |
+| Phantom | Twin Beam   | Beam, nova, beam         |
+| Slime   | Tidal Burst | Triangle, star, triangle |
+
+The game is also harder: enemies have 1100 health instead of 1000 and attack every 3.3 seconds
+instead of 3.7.
+
+## Boss ultimates, looks, and the world
+
+A boss also has an ultimate (`ultimate` in `src/game/enemies.ts`: Eclipse, Tempest, Cataclysm, Void
+Rift, Tsunami): about every half minute a cut-in banner, the hero's burst cut-in seen from the other
+side (a dark red band from the right, the boss breaking out of it, the name landing with a shake),
+then six shapes in quick succession. Each boss has its own look (`bossSprite` in
+`src/gfx/sprites.ts`): the kind's sprite with horns, a crown or spikes, burning red eyes, and a
+red rim, so it is the same creature grown dangerous. The world reacts too (`Renderer.setMood`): in a
+boss fight the sky is multiplied toward dark crimson, shadow creeps in from the edges, and red ash
+drifts; during an ultimate the red deepens and pulses, and a plain enemy winding up a burst dims it
+a little.
+
 ## Bosses
 
 The last wave of every level is a boss (`boss` in `src/game/levels.ts`): one of the kinds, drawn
@@ -226,9 +256,14 @@ Two more closed drawings, and an explosion for the circle:
 | Long thin blade | Sword  | Scaling           | Grows to full size, then flies along its blade and pierces every enemy in its path  |
 | Circle          | Sphere | Reflection        | Bounces at the enemy and back; after three hits or when its time is up, it explodes |
 
-- **Star.** Recognized by measuring, not by counting corners: walking round the stroke, the distance
+- **Star.** Drawn as an outline or as five crossing lines in one go (a pentagram), and drawn on
+  the field with its crossing lines. Recognized by measuring, not by counting corners: walking round the stroke, the distance
   from its middle rises to near its farthest point and falls under 0.6 of it five times. That holds
-  for a star outline and for five crossing lines drawn in one go, and not for a pentagon. Its points
+  for a star outline and for five crossing lines drawn in one go, and not for a pentagon. The
+  bar for a point sits around the middle of the drawing's own range (hysteresis), so uneven
+  points still count. Five crossing lines are also known by their five corners: at each one the
+  lines to the corners before and after meet at a narrow angle (36 degrees in a perfect star, 108
+  in a pentagon). In a test of 800 shaky hand-drawn stars every one is read. Its points
   and shards are placed in polar coordinates (r, k times 72 degrees).
 - **Sword.** The main axis of the stroke comes from principal component analysis (the covariance
   matrix of the points). A closed stroke at least three times longer than wide, at least 16 cells
@@ -270,7 +305,10 @@ Two more closed drawings, and an explosion for the circle:
   a bigger drawing), and then 12 ink is given back as a reward, so a small neat shape costs about
   nothing. The change shows under the drawing (INK -20, or INK +2 in gold). A stroke that is not a
   shape keeps its paint and its normal cost: it is still a wall, water, or flames on the field, so
-  painting to defend works exactly as before. If there is not enough ink, or the last drawing was
+  painting to defend works exactly as before. A closed stroke meant as a shape that cannot be read
+  (a missed shape) costs its paint and half of it again (at least 6), shown as "Missed shape". A
+  wall painted up and down over itself encloses no area and is never a miss. Each hero draws at
+  their own price: Marin 0.8 times, Ember 0.9, Volt 1, Terra 1.1. If there is not enough ink, or the last drawing was
   less than a moment ago, the stroke stays as paint and a short note (No ink, Too soon) appears
   where it was drawn.
 

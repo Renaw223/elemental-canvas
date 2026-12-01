@@ -284,6 +284,175 @@ function otherEnemySprite(
   return sprite;
 }
 
+// Boss look ---------------------------------------------------------------------------------------
+
+/** Extra room around a boss sprite for horns and crowns: two columns each side, eight rows on top. */
+const BOSS_SIDE = 2;
+const BOSS_TOP = 8;
+
+type Part = [color: string, x: number, y: number, w: number, h: number];
+
+const BONE = "#e2d6c0";
+const BONE_DARK = "#8c7b66";
+const BLOOD = "#c0203a";
+const EMBER = "#ff4a5c";
+const GLARE = "#ffe0e4";
+const CROWN = "#e8c987";
+const INK = "#16081a";
+
+/** Mirrors parts across the middle of a sprite `width` wide (for horns that come in pairs). */
+function pair(width: number, parts: Part[]): Part[] {
+  return parts.flatMap((p) => [p, [p[0], width - p[1] - p[3], p[2], p[3], p[4]] as Part]);
+}
+
+/**
+ * What makes each kind a boss, in the sprite's own pixels (y can go above the top): horns, a crown,
+ * spikes, a burning core, and eyes that glow red. Drawn over the kind's own sprite, so it stays the
+ * same creature, only grown dangerous.
+ */
+function bossParts(kind: EnemyKind, b: number): Part[] {
+  switch (kind) {
+    case "herald":
+      return [
+        // Ram horns curling up and out of the hood.
+        ...pair(16, [
+          [BONE, 4, 0 + b, 1, 2],
+          [BONE, 3, -2 + b, 1, 2],
+          [BONE, 2, -4 + b, 1, 2],
+          [BONE_DARK, 2, -6 + b, 1, 2],
+          [BONE_DARK, 3, -7 + b, 1, 1],
+          // Spiked mantle.
+          [BLOOD, 1, 8 + b, 2, 1],
+          [BLOOD, 0, 7 + b, 1, 1],
+        ]),
+        // Burning eyes and a blood-red sash and gem.
+        [EMBER, 6, 4 + b, 1, 2],
+        [EMBER, 9, 4 + b, 1, 2],
+        [GLARE, 6, 5 + b, 1, 1],
+        [GLARE, 9, 5 + b, 1, 1],
+        [BLOOD, 7, 13 + b, 2, 7 - b],
+        [EMBER, 7, 11 + b, 2, 2],
+      ];
+    case "brute":
+      return [
+        // Great horns, and spikes on the shoulders.
+        ...pair(22, [
+          [BONE, 6, 0 + b, 2, 1],
+          [BONE, 4, -1 + b, 2, 2],
+          [BONE, 3, -3 + b, 2, 2],
+          [BONE_DARK, 3, -5 + b, 1, 2],
+          [BONE_DARK, 2, -6 + b, 1, 1],
+          [BONE, 1, 4 + b, 2, 2],
+          [BONE_DARK, 1, 2 + b, 1, 2],
+        ]),
+        [EMBER, 9, 2 + b, 2, 1],
+        [EMBER, 13, 2 + b, 2, 1],
+        // A molten core and glowing cracks.
+        [BLOOD, 9, 13 + b, 4, 4],
+        [EMBER, 10, 14 + b, 2, 2],
+        [GLARE, 10, 14 + b, 1, 1],
+        [EMBER, 15, 12 + b, 1, 3],
+        [EMBER, 16, 15 + b, 1, 2],
+        [EMBER, 6, 8 + b, 1, 3],
+      ];
+    case "wisp":
+      return [
+        // A crown of flame.
+        [EMBER, 2, -1 + b, 1, 2],
+        [EMBER, 4, -3 + b, 1, 4],
+        [GLARE, 4, -3 + b, 1, 1],
+        [EMBER, 6, -4 + b, 1, 5],
+        [GLARE, 6, -4 + b, 1, 1],
+        [EMBER, 8, -3 + b, 1, 4],
+        [EMBER, 10, -1 + b, 1, 2],
+        // Slit pupils, a scowl, and a mouth of fangs.
+        [INK, 3, 4 + b, 3, 1],
+        [INK, 7, 4 + b, 3, 1],
+        [EMBER, 4, 6 + b, 1, 2],
+        [EMBER, 8, 6 + b, 1, 2],
+        [INK, 3, 9 + b, 6, 1],
+        [GLARE, 4, 9 + b, 1, 1],
+        [GLARE, 7, 9 + b, 1, 1],
+      ];
+    case "phantom":
+      return [
+        // Horns through the hood and a halo of thorns.
+        ...pair(14, [
+          [BONE, 3, 0 + b, 1, 2],
+          [BONE, 2, -2 + b, 1, 2],
+          [BONE_DARK, 1, -3 + b, 1, 1],
+          [EMBER, 0, -6 + b, 1, 1],
+          [EMBER, 3, -7 + b, 1, 1],
+        ]),
+        [EMBER, 6, -7 + b, 2, 1],
+        // Red slits for eyes and a cut of a mouth.
+        [EMBER, 5, 4 + b, 1, 2],
+        [EMBER, 8, 4 + b, 1, 2],
+        [INK, 6, 6 + b, 2, 1],
+        [BLOOD, 6, 9 + b, 2, 9],
+      ];
+    case "slime":
+      return [
+        // A heavy crown, angry brows, and fangs.
+        [CROWN, 4, -1 + b, 7, 1],
+        [CROWN, 4, -3 + b, 1, 2],
+        [CROWN, 7, -4 + b, 1, 3],
+        [CROWN, 10, -3 + b, 1, 2],
+        [EMBER, 7, -2 + b, 1, 1],
+        [INK, 4, 4 + b, 2, 1],
+        [INK, 9, 4 + b, 2, 1],
+        [EMBER, 5, 6 + b, 1, 1],
+        [EMBER, 9, 6 + b, 1, 1],
+        [GLARE, 6, 8, 1, 1],
+        [GLARE, 8, 8, 1, 1],
+      ];
+  }
+}
+
+const bossCache = new Map<string, HTMLCanvasElement>();
+
+/**
+ * A boss: the kind's own sprite with horns, a crown or spikes, and burning eyes added on top, each
+ * extra part with a dark outline. The canvas has room above and to the sides for them, so it is
+ * drawn `ox`, `oy` sprite pixels up and left of where the plain sprite would be.
+ */
+export function bossSprite(
+  kind: EnemyKind,
+  bob: 0 | 1,
+  flash: boolean,
+): { canvas: HTMLCanvasElement; ox: number; oy: number } {
+  const at = { ox: BOSS_SIDE, oy: BOSS_TOP };
+  const key = `${kind}:${bob}`;
+  if (flash) {
+    return {
+      canvas: whiteVersion(`boss:${key}`, () => bossSprite(kind, bob, false).canvas),
+      ...at,
+    };
+  }
+  const cached = bossCache.get(key);
+  if (cached) return { canvas: cached, ...at };
+  const base = enemySprite(kind, 6, THEME.rose, bob);
+  const canvas = document.createElement("canvas");
+  canvas.width = base.width + BOSS_SIDE * 2;
+  canvas.height = base.height + BOSS_TOP;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const parts = bossParts(kind, bob);
+    const ox = BOSS_SIDE + PAD;
+    const oy = BOSS_TOP + PAD;
+    // Outlines first, then the creature, then the parts over it.
+    ctx.fillStyle = INK;
+    for (const [, x, y, w, h] of parts) ctx.fillRect(ox + x - 1, oy + y - 1, w + 2, h + 2);
+    ctx.drawImage(base, BOSS_SIDE, BOSS_TOP);
+    for (const [color, x, y, w, h] of parts) {
+      ctx.fillStyle = color;
+      ctx.fillRect(ox + x, oy + y, w, h);
+    }
+  }
+  bossCache.set(key, canvas);
+  return { canvas, ...at };
+}
+
 // Shrine -----------------------------------------------------------------------------------------
 
 const shrineCache = new Map<number, HTMLCanvasElement>();

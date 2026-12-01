@@ -13,6 +13,8 @@ export interface Perk {
   inkScale: number;
   /** Multiplier on how long painted cells last. */
   lifeScale: number;
+  /** Multiplier on the ink a drawn shape costs. Below 1 is cheaper. */
+  shapeInkScale: number;
   text: string;
 }
 
@@ -37,7 +39,7 @@ export interface Character {
   weapon: Weapon;
 }
 
-const NO_PERK = { radius: 0, inkScale: 1, lifeScale: 1 };
+const NO_PERK = { radius: 0, inkScale: 1, lifeScale: 1, shapeInkScale: 1 };
 
 /** The party in palette order (keys 1 to 4). */
 export const PARTY: readonly Character[] = [
@@ -55,8 +57,9 @@ export const PARTY: readonly Character[] = [
     burstText: "A pillar of fire engulfs the enemy.",
     perk: {
       ...NO_PERK,
-      lifeScale: 1.3,
-      text: "Painted flames burn up enemy shots and last longer.",
+      lifeScale: 1.4,
+      shapeInkScale: 0.9,
+      text: "Flames burn up enemy shots and last 40% longer. Shapes cost 10% less ink.",
     },
     weapon: WEAPONS.pyro,
   },
@@ -72,7 +75,13 @@ export const PARTY: readonly Character[] = [
     technique: "Midpoint Circle",
     skillText: "Rippling rings drench the enemy, ready for a reaction.",
     burstText: "Rain floods the whole field.",
-    perk: { ...NO_PERK, radius: 1, text: "A wider brush." },
+    perk: {
+      ...NO_PERK,
+      radius: 1,
+      inkScale: 0.85,
+      shapeInkScale: 0.8,
+      text: "A wider, cheaper brush, and the cheapest shapes (20% less ink). Water stops shots but dries up after about 10 seconds.",
+    },
     weapon: WEAPONS.hydro,
   },
   {
@@ -87,7 +96,12 @@ export const PARTY: readonly Character[] = [
     technique: "Polygon Fill",
     skillText: "Spikes burst from the ground toward the enemy, and also block shots.",
     burstText: "A crystal dome shields and mends the shrine, then crystals rain on the enemy.",
-    perk: { ...NO_PERK, inkScale: 0.7, text: "Walls cost less ink." },
+    perk: {
+      ...NO_PERK,
+      inkScale: 0.7,
+      shapeInkScale: 1.1,
+      text: "Stone walls cost 30% less ink and never fade, the best defense. Shapes cost 10% more.",
+    },
     weapon: WEAPONS.geo,
   },
   {
@@ -104,8 +118,9 @@ export const PARTY: readonly Character[] = [
     burstText: "A storm of lightning strikes again and again.",
     perk: {
       ...NO_PERK,
-      lifeScale: 1.5,
-      text: "Painted sparks zap enemy shots that pass near and last longer.",
+      lifeScale: 1.7,
+      inkScale: 0.9,
+      text: "Sparks zap enemy shots that pass near and last 70% longer, at 10% less ink.",
     },
     weapon: WEAPONS.electro,
   },

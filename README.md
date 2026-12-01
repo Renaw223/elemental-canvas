@@ -31,7 +31,7 @@ Draw a closed shape on the field and it becomes a solid in the active hero's ele
 A story ties the levels together in manga-style scenes (big sound effects, focus lines, slanted speech panels; tap or Space to go on, Skip to jump ahead): the shrine holds Lumi, the spirit every color flows from, and the Herald wants to erase it. A scene plays before each level, and after the last one Lumi is saved and gives the party the Prism Heart, shown on the final panel and on the title screen afterwards. Six levels are played in order (Meadow Shrine to Night of the Herald); each win unlocks the next, and stars (1 to 3) depend on how healthy the shrine stays. Progress is saved in the browser.
 
 Five kinds of enemy (Herald, Wisp, Brute, Phantom, and the Tide Slime that rises out of the water and always carries Hydro) move differently and attack with shapes only: orbs, triangles, squares, a rolling wheel, 3D cubes and pyramids and a bouncing star,
-announced a moment ahead so the player can react. A wave can bring two enemies at once, and every level ends with a boss: bigger and tougher, with its own theme and a short 2.5D intro cutscene (layers at different depths in a CSS 3D scene, a camera that dollies in, a name card). Reactions take their time like in action RPGs: Electro-Charged shocks once a second instead of all at once. Every party member (Geo included, which also
+announced a moment ahead so the player can react. A wave can bring two enemies at once, and every level ends with a boss: bigger and tougher, with its own theme and a short 2.5D intro cutscene (layers at different depths in a CSS 3D scene, a camera that dollies in, a name card). Reactions take their time like in action RPGs: Electro-Charged shocks once a second instead of all at once. Every enemy also charges a named burst, announced in red before it throws three shapes in a row. Painted water dries up after about 10 seconds (faster when the field floods), and each hero paints and draws at a different price. The Shapes button on the start and pause screens shows how to draw every shape. Every party member (Geo included, which also
 attacks with spikes and crystals) has a skill with its own drawing technique, and the hero and the
 enemy move around the field, and the movement tells a small story: enemies arrive and fall in their
 own ways, the hero braces, cheers and kneels, and each level has a story line. See
@@ -40,8 +40,8 @@ own ways, the hero braces, cheers and kneels, and each level has a story line. S
 ## Balance
 
 Headless bots play whole games with the real rules (`tests/balance-harness.ts`): an idle player
-loses in the first wave, a casual bot wins about a third of the time, and a skilled bot nearly
-always wins with the shrine damaged. `npm test` fails if a change breaks that. To see the table
+loses in the first wave, a casual bot clears the early levels but not the last one, and a skilled bot
+usually wins the last level with the shrine badly damaged. `npm test` fails if a change breaks that. To see the table
 while tuning `src/config.ts`:
 
 ```powershell

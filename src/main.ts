@@ -13,8 +13,8 @@ import { Abilities } from "./game/abilities";
 import { Battle, type BattleEvent, type Phase } from "./game/battle";
 import { inkCost, paintStroke, releaseStroke, undoStroke, type StrokeLog } from "./game/brush";
 import { PARTY, SOLID_ELEMENT } from "./game/characters";
-import { recognizeShape, type Pt } from "./game/gesture";
-import { SHAPE_INK_REWARD, drawnSolid, solidInk } from "./game/solids";
+import { missedShape, recognizeShape, type Pt } from "./game/gesture";
+import { SHAPE_INK_REWARD, drawnSolid, missedShapeInk, solidInk } from "./game/solids";
 import { Ink } from "./game/ink";
 import { LEVELS, levelById, nextLevel } from "./game/levels";
 import { loadProgress, recordWin, saveProgress, starsFor } from "./game/progress";
@@ -23,7 +23,7 @@ import { DrawTime } from "./game/drawtime";
 import { EPILOGUE, REWARD, sceneBefore } from "./game/script";
 import { StoryDialog } from "./ui/dialog";
 import { BossIntro } from "./ui/bossintro";
-import { enemySprite } from "./gfx/sprites";
+import { bossSprite } from "./gfx/sprites";
 import { FixedStepper } from "./game/stepper";
 import { Tutorial } from "./game/tutorial";
 import { Effects } from "./gfx/effects";
@@ -136,7 +136,7 @@ function playBossIntro(): void {
     {
       title: boss.title,
       line: boss.line,
-      sprite: enemySprite(boss.kind, battle.wave, null, 0),
+      sprite: bossSprite(boss.kind, 0, false).canvas,
       backdrop: backdropCanvas(),
       floor: [pixelColor(scenery.floor[0]!), pixelColor(scenery.floor[width * 5]!)],
       accent: cssColor(THEME.rose),
@@ -205,6 +205,7 @@ function showPausePanel(): void {
     { label: T.guide, onClick: () => hud.showGuide(showPausePanel) },
     { label: T.options, onClick: () => showOptions(showPausePanel) },
   ]);
+  hud.addShapesButton(() => hud.showShapes(showPausePanel));
 }
 
 /** The start screen, with a way to read about the heroes before playing. */
@@ -214,6 +215,7 @@ function showTitlePanel(): void {
     openLevels,
     () => hud.showGuide(showTitlePanel),
     () => showOptions(showTitlePanel),
+    () => hud.showShapes(showTitlePanel),
   );
 }
 
@@ -320,7 +322,25 @@ function finishStroke(): void {
   releaseStroke(grid, log);
   if (paused || battle.phase !== "fighting") return;
   const shape = recognizeShape(points);
-  if (!shape) return;
+  if (!shape) {
+    // A closed stroke meant as a shape but not readable wastes extra ink. Walls and open strokes
+    // are plain paint and never cost more.
+    if (missedShape(points)) {
+      const extra = missedShapeInk(log.spent);
+      ink.drain(extra);
+      hud.flash("ink");
+      let x = 0;
+      let y = 0;
+      for (const p of points) {
+        x += p.x / points.length;
+        y += p.y / points.length;
+      }
+      effects.refuse(T.missed, x, y - 6);
+      effects.inkChange(-extra, x, y + 2);
+      audio.play("outOfInk");
+    }
+    return;
+  }
   // A bigger drawing costs more ink. The strokes are refunded, so what counts is the ink the
   // player would have after taking them back.
   // A line is a slash when it cuts the enemy, a mirror when it does not, and a stone wall when
@@ -331,7 +351,8 @@ function finishStroke(): void {
     battle.clipToEnemy(...shape.ends) !== null;
   const kind = drawnSolid(shape.shape, cuts, element === Element.Stone);
   if (kind === null) return;
-  const cost = solidInk(kind, shape.w, shape.h);
+  // Each hero draws at their own price (see Perk.shapeInkScale).
+  const cost = Math.round(solidInk(kind, shape.w, shape.h) * abilities.active.perk.shapeInkScale);
   if (ink.value + log.spent < cost) {
     audio.play("outOfInk");
     hud.flash("ink");
@@ -577,6 +598,7 @@ const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
   enemyDefeated: "enemyDefeated",
   waveStarted: "waveStart",
   shock: "chainShock",
+  enemyBurst: "warning",
   blast: "overblast",
   won: "levelClear",
   lost: "defeat",
@@ -588,6 +610,9 @@ const REACTION_SOUND: Record<ReactionName, Sfx> = {
   "Electro-Charged": "chainShock",
   Crystallize: "crystal",
 };
+
+/** How dark and red the world is (see Renderer.setMood), eased toward its target each frame. */
+let mood = 0;
 
 /** Steps left in which a recent reaction keeps the music energetic. */
 let reactionHeat = 0;
@@ -626,6 +651,11 @@ function simulateStep(): void {
       audio.play(REACTION_SOUND[e.name]);
       reactionHeat = 4 * CONFIG.loop.simHz;
       if (tutorial.onReaction()) audio.play("hint");
+    }
+    if (e.kind === "enemyBurst") audio.play("burst");
+    if (e.kind === "bossUltimate") {
+      audio.play("burst");
+      audio.play("thunder");
     }
     if (e.kind === "damage") {
       if (e.impact.tier === "heavy" || e.impact.tier === "huge") audio.play("heavyHit");
@@ -667,12 +697,13 @@ function simulateStep(): void {
     if (a.kind === "burst") stats.bursts++;
   }
 
-  // Ambience and shot trails
-  if (ambientRng.chance(0.06)) {
+  // Ambience and shot trails. In a boss fight red ash drifts instead.
+  const bossFight = battle.isBossWave && battle.phase === "fighting";
+  if (ambientRng.chance(bossFight ? 0.14 : 0.06)) {
     effects.mote(
       ambientRng.next() * width,
-      battle.groundY - ambientRng.next() * 36,
-      scenery.moteColor,
+      battle.groundY - ambientRng.next() * (bossFight ? 90 : 36),
+      bossFight ? (ambientRng.chance(0.5) ? "#ff5a6a" : "#3a1424") : scenery.moteColor,
     );
   }
   for (const p of battle.projectiles)
@@ -750,6 +781,21 @@ function tick(now: number): void {
     cssColor(abilities.active.tone.hi),
   );
   renderer.setFocus(drawTime.focus);
+
+  // The world reacts: darker and redder in a boss fight, deepest during its ultimate, and a little
+  // while any enemy winds up a burst.
+  const fighting = battle.phase === "fighting";
+  const moodTarget = bossIntro.open
+    ? 0.55
+    : effects.bossCutActive
+      ? 1
+      : battle.isBossWave && fighting
+        ? 0.5
+        : fighting && battle.foes.some((f) => battle.burstWarning(f))
+          ? 0.3
+          : 0;
+  mood += (moodTarget - mood) * 0.04;
+  renderer.setMood(mood);
 
   const s = effects.shake;
   renderer.setShake(s ? (Math.random() * 2 - 1) * s : 0, s ? (Math.random() * 2 - 1) * s : 0);

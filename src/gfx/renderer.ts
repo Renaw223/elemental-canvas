@@ -43,6 +43,8 @@ export class Renderer {
   /** 0 to 1: how far the focus frame (dim, letterbox, viewfinder) is in while drawing. */
   private focus = 0;
   private frame = 0;
+  /** 0 to 1: how much the sky turns dark and red (a boss fight, a burst, an ultimate). */
+  private mood = 0;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -71,6 +73,37 @@ export class Renderer {
   /** The stroke being drawn (grid cells in order), or null when no finger is down. */
   setTrail(points: readonly { x: number; y: number }[] | null, color: string): void {
     this.trail = points ? { points, color } : null;
+  }
+
+  setMood(mood: number): void {
+    this.mood = Math.max(0, Math.min(1, mood));
+  }
+
+  /**
+   * The world reacts to a boss: the sky is multiplied toward a dark crimson (a multiply blend, so
+   * the backdrop stays readable, only darker and redder), the edges of the screen sink into shadow,
+   * and at full strength the red pulses like a heartbeat.
+   */
+  private drawMood(): void {
+    const m = this.mood;
+    if (m < 0.01) return;
+    const ctx = this.ctx;
+    const { width: w } = this;
+    const pulse = m > 0.8 ? 0.85 + Math.sin(this.frame * 0.25) * 0.15 : 1;
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = Math.min(1, m * 0.75 * pulse);
+    ctx.fillStyle = "#7a2440";
+    ctx.fillRect(0, 0, w, this.groundY);
+    ctx.globalCompositeOperation = "source-over";
+    // Shadow creeping in from the edges, one column and one row at a time.
+    ctx.fillStyle = "#0a0410";
+    for (let i = 0; i < 16; i++) {
+      ctx.globalAlpha = m * 0.06 * (1 - i / 16);
+      ctx.fillRect(i, 0, 1, this.height);
+      ctx.fillRect(w - 1 - i, 0, 1, this.height);
+      ctx.fillRect(0, i, w, 1);
+    }
+    ctx.globalAlpha = 1;
   }
 
   setFocus(focus: number): void {
@@ -243,6 +276,7 @@ export class Renderer {
       }
     }
     this.ctx.putImageData(this.image, 0, 0);
+    this.drawMood();
     if (battle) drawBattle(this.ctx, battle, this.frame, hero);
     effects?.draw(this.ctx);
     this.drawFocus();

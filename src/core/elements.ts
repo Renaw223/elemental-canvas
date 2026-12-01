@@ -31,7 +31,7 @@ export const ELEMENTS: Record<ElementId, ElementDef> = {
   [Element.Empty]: { name: "Empty", color: 0x000000, lifetime: 0 },
   [Element.Stone]: { name: "Geo", color: THEME.geo.main, lifetime: 0 },
   [Element.Fire]: { name: "Pyro", color: THEME.pyro.main, lifetime: CONFIG.sim.lifetime.fire },
-  [Element.Water]: { name: "Hydro", color: THEME.hydro.main, lifetime: 0 },
+  [Element.Water]: { name: "Hydro", color: THEME.hydro.main, lifetime: CONFIG.sim.lifetime.water },
   [Element.Electro]: {
     name: "Electro",
     color: THEME.electro.main,

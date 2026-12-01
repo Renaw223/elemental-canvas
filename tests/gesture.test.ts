@@ -57,6 +57,35 @@ const TRIANGLE: Pt[] = [
   { x: 56, y: 58 },
 ];
 
+/** A star of five crossing lines drawn by hand: uneven points, a shaky line, not quite closed. */
+function handPentagram(seed: number, perSide: number, close: number): Pt[] {
+  const rng = new Rng(seed);
+  const turn = rng.next() * Math.PI * 2;
+  const R = 11 + rng.next() * 8;
+  const cx = 80;
+  const cy = 50;
+  const tips: Pt[] = [];
+  for (let i = 0; i < 5; i++) {
+    const a = turn + ((i * 2) / 5) * Math.PI * 2 + (rng.next() - 0.5) * 0.35;
+    const r = R * (0.8 + rng.next() * 0.3);
+    tips.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * (0.85 + rng.next() * 0.3) });
+  }
+  const out: Pt[] = [];
+  for (let i = 0; i < 5; i++) {
+    const a = tips[i]!;
+    const b = tips[(i + 1) % 5]!;
+    const n = i === 4 ? Math.round(perSide * close) : perSide;
+    for (let k = 0; k < n; k++) {
+      const t = k / perSide;
+      out.push({
+        x: Math.round(a.x + (b.x - a.x) * t + (rng.next() - 0.5) * 1.6),
+        y: Math.round(a.y + (b.y - a.y) * t + (rng.next() - 0.5) * 1.6),
+      });
+    }
+  }
+  return out;
+}
+
 describe("Shape recognition", () => {
   it("knows a circle, whatever the wobble and wherever it starts", () => {
     for (let seed = 1; seed <= 12; seed++) {
@@ -135,6 +164,29 @@ describe("Shape recognition", () => {
       expect(recognizeShape(wobble(polygon(lines, 18), seed, 0.5))?.shape, `lines ${seed}`).toBe(
         "star",
       );
+    }
+  });
+
+  it("knows a hand-drawn star of crossing lines, however uneven", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const [perSide, close] of [
+        [20, 1],
+        [6, 0.9],
+      ] as const) {
+        const r = recognizeShape(handPentagram(seed, perSide, close));
+        expect(r?.shape, `seed ${seed}, ${perSide} points a side`).toBe("star");
+      }
+    }
+  });
+
+  it("does not take a pentagon for a star", () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const pent: Pt[] = [];
+      for (let i = 0; i < 5; i++) {
+        const a = seed * 0.7 + (i / 5) * Math.PI * 2;
+        pent.push({ x: 70 + Math.cos(a) * 14, y: 50 + Math.sin(a) * 14 });
+      }
+      expect(recognizeShape(wobble(polygon(pent, 14), seed, 0.4))?.shape).not.toBe("star");
     }
   });
 

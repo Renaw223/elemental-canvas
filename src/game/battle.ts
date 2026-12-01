@@ -119,6 +119,15 @@ export interface Enemy {
   /** Beaten: it falls apart for FALL_STEPS while the others fight on. */
   dead: boolean;
   fallen: number;
+  /** Steps until its burst is charged, whether its next attack is the burst, and the shapes of a
+   * burst still to come with the steps until the next one. */
+  burstIn: number;
+  bursting: boolean;
+  queue: AttackKind[];
+  queueGap: number;
+  /** A boss: steps until its ultimate (-1 for other enemies), and the gap of the barrage. */
+  ultIn: number;
+  queueEvery: number;
   hp: number;
   maxHp: number;
   aura: Aura | null;
@@ -223,6 +232,10 @@ export type BattleEvent =
       enemies: EnemyKind[];
       boss: boolean;
     }
+  /** A boss unleashes its ultimate: a cut-in banner, then a long barrage. */
+  | { kind: "bossUltimate"; name: string; enemy: EnemyKind; x: number; y: number }
+  /** An enemy announces its burst: a named barrage is about to come. */
+  | { kind: "enemyBurst"; name: string; x: number; y: number; rect: Rect; boss: boolean }
   /** One Electro-Charged shock on an enemy (x, y is its middle). */
   | { kind: "shock"; x: number; y: number; w: number; h: number; amount: number }
   /** A sphere burst at the end of its run: everything within `r` cells was hit. */
@@ -267,8 +280,8 @@ export const GROUP_INTERVAL = 1.55;
 const GROUP_GAP = 26;
 /** A boss is drawn this much bigger, has this much more health, and attacks this much faster. */
 export const BOSS_SCALE = 1.5;
-export const BOSS_HP = 1.3;
-export const BOSS_INTERVAL = 0.92;
+export const BOSS_HP = 1.15;
+export const BOSS_INTERVAL = 1;
 /** Steps before a slime's Hydro aura comes back after a reaction used it. */
 const INNATE_BACK_STEPS = 150;
 
@@ -362,8 +375,14 @@ export class Battle {
       e.enter === 0 &&
       e.vanish === 0 &&
       e.attackSteps > 0 &&
-      e.attackSteps <= CONFIG.battle.warningSec * STEPS_PER_SECOND
+      e.attackSteps <=
+        (e.bursting ? CONFIG.enemy.burst.warnSec : CONFIG.battle.warningSec) * STEPS_PER_SECOND
     );
+  }
+
+  /** True while this enemy winds up its burst (for drawing). */
+  burstWarning(e: Enemy): boolean {
+    return e.bursting && this.warningOf(e);
   }
 
   /** True while any enemy is about to fire. */
@@ -547,14 +566,74 @@ export class Battle {
     this.moveSolids();
     this.moveShots();
     const warnAt = Math.round(CONFIG.battle.warningSec * STEPS_PER_SECOND);
+    const b = CONFIG.enemy.burst;
+    const burstWarnAt = Math.round(b.warnSec * STEPS_PER_SECOND);
     for (const e of this.foes) {
       if (e.dead || e.vanish > 0 || e.enter > 0) {
         // A phantom that is gone, or an enemy still arriving, holds its fire.
-      } else if (--e.attackSteps <= 0) {
-        this.fire(e);
+        continue;
+      }
+      if (e.queue.length > 0) {
+        // The rest of a burst: one shape after another.
+        if (--e.queueGap <= 0) {
+          this.pickTarget(e);
+          this.fire(e, e.queue.shift()!);
+          e.queueGap = e.queueEvery;
+        }
+        continue;
+      }
+      if (e.ultIn > 0 && --e.ultIn === 0 && !e.bursting) {
+        // A boss's ultimate: the cut-in plays, then the barrage comes shape after shape.
+        const u = CONFIG.enemy.ultimate;
+        const r = e.rect;
+        this.events.push({
+          kind: "bossUltimate",
+          name: ENEMIES[e.kind].ultimate.name,
+          enemy: e.kind,
+          x: r.x + r.w / 2,
+          y: r.y + r.h / 2,
+        });
+        e.queue = [...ENEMIES[e.kind].ultimate.attacks];
+        e.queueGap = Math.round(u.cutInSec * STEPS_PER_SECOND);
+        e.queueEvery = Math.round(u.gapSec * STEPS_PER_SECOND);
+        e.ultIn = Math.round(u.everySec * STEPS_PER_SECOND);
+        e.attackSteps = Math.max(e.attackSteps, e.attackInterval);
+        continue;
+      }
+      if (e.ultIn === 0) e.ultIn = 1; // waits for the burst to finish first
+      if (e.burstIn > 0) e.burstIn--;
+      if (--e.attackSteps <= 0) {
+        if (e.bursting) {
+          // The burst lets go: its first shape now, the others right after.
+          const [first, ...rest] = ENEMIES[e.kind].burst.attacks;
+          this.pickTarget(e);
+          this.fire(e, first!);
+          e.queue = [...rest];
+          e.queueGap = Math.round(b.gapSec * STEPS_PER_SECOND);
+          e.queueEvery = e.queueGap;
+          e.bursting = false;
+          e.burstIn = Math.round((e.boss ? b.bossEverySec : b.everySec) * STEPS_PER_SECOND);
+        } else {
+          this.fire(e);
+        }
         e.attackSteps = e.attackInterval;
         this.pickNextAttack(e);
-      } else if (e.attackSteps === warnAt) {
+        if (e.burstIn <= 0 && !e.bursting) {
+          // Charged: the next attack is the burst, with a longer warning.
+          e.bursting = true;
+          e.attackSteps = Math.max(e.attackSteps, burstWarnAt + 20);
+        }
+      } else if (e.bursting && e.attackSteps === burstWarnAt) {
+        const r = e.rect;
+        this.events.push({
+          kind: "enemyBurst",
+          name: ENEMIES[e.kind].burst.name,
+          x: r.x + r.w / 2,
+          y: r.y + r.h / 2,
+          rect: { ...r },
+          boss: e.boss,
+        });
+      } else if (!e.bursting && e.attackSteps === warnAt) {
         const m = this.muzzleOf(e);
         this.events.push({
           kind: "warning",
@@ -659,6 +738,12 @@ export class Battle {
       recoil: 0,
       dead: false,
       fallen: 0,
+      burstIn: Math.round(CONFIG.enemy.burst.firstSec * STEPS_PER_SECOND) + slot * 200,
+      bursting: false,
+      queue: [],
+      queueGap: 0,
+      ultIn: boss ? Math.round(CONFIG.enemy.ultimate.firstSec * STEPS_PER_SECOND) : -1,
+      queueEvery: 0,
       hp: maxHp,
       maxHp,
       aura: innate,
@@ -814,6 +899,11 @@ export class Battle {
       first && this.wave === 1 && e.pool.includes("bolt")
         ? "bolt"
         : chooseAttack(e.pool, first ? null : e.nextAttack, this.rng);
+    this.pickTarget(e);
+  }
+
+  /** Where the next shape that falls from above will land. */
+  private pickTarget(e: Enemy): void {
     const from = this.shrine.x + 2;
     const to = this.shrine.x + this.shrine.w + 34;
     e.nextTargetX = Math.round(from + this.rng.next() * (to - from));
@@ -1091,9 +1181,8 @@ export class Battle {
   }
 
   /** Throws the attack the enemy has been charging. */
-  private fire(e: Enemy): void {
+  private fire(e: Enemy, kind: AttackKind = e.nextAttack): void {
     const m = this.muzzleOf(e);
-    const kind = e.nextAttack;
     const speed = CONFIG.battle.projectile.speedCellsPerSec / STEPS_PER_SECOND;
     const sx = this.shrine.x + this.shrine.w / 2;
     const sy = this.shrine.y + this.shrine.h / 2;

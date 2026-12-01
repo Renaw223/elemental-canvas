@@ -6,6 +6,8 @@ import type { Battle, BattleEvent, Aura } from "../game/battle";
 import type { Character, CharacterId } from "../game/characters";
 import { drawText, textWidth } from "./font";
 import { drawPortrait } from "./heroes";
+import { bossSprite } from "./sprites";
+import type { EnemyKind } from "../game/enemies";
 import { ATTACKS } from "../game/attacks";
 import { HIT_STOP_COOLDOWN } from "../game/impact";
 import type { Recognized, ShapeKind } from "../game/gesture";
@@ -124,12 +126,11 @@ function fusionOutline(f: Fusion, s: number): [number, number][] {
     return pts.map((p): [number, number] => [f.cx + (p.x - f.cx) * s, f.cy + (p.y - f.cy) * s]);
   }
   if (kind === "star") {
-    // Five points and five notches in polar coordinates, alternating.
+    // Five crossing lines: each point joined to the point two along (polar coordinates).
     const r = (Math.max(f.w, f.h) / 2) * s;
-    return Array.from({ length: 10 }, (_, k) => {
-      const a = -Math.PI / 2 + (k * Math.PI) / 5;
-      const d = k % 2 ? r * 0.45 : r;
-      return [f.cx + Math.cos(a) * d, f.cy + Math.sin(a) * d] as [number, number];
+    return Array.from({ length: 5 }, (_, k) => {
+      const a = -Math.PI / 2 + (k * 2 * Math.PI * 2) / 5;
+      return [f.cx + Math.cos(a) * r, f.cy + Math.sin(a) * r] as [number, number];
     });
   }
   if (kind === "sword") {
@@ -267,6 +268,8 @@ export class Effects {
   /** Reduce motion is on: no shake, flashes, or freezes. */
   readonly reduced: boolean;
   private cutIn: { character: Character; age: number } | null = null;
+  /** A boss's ultimate cut-in: which boss, the name, and its age in steps. */
+  private bossCut: { enemy: EnemyKind; name: string; age: number } | null = null;
   private banner: { title: string; sub: string; age: number } | null = null;
   private sigils: Sigil[] = [];
   /** Drawings that are just now fusing into solids: the clean shape snapping in. */
@@ -304,6 +307,7 @@ export class Effects {
     this.damageCooldown = 0;
     this.stopCooldown = 0;
     this.cutIn = null;
+    this.bossCut = null;
     this.banner = null;
     this.sigils = [];
     this.fusions = [];
@@ -346,6 +350,11 @@ export class Effects {
   /** A title across the middle of the screen, for example at the start of a wave. */
   showBanner(title: string, sub = ""): void {
     this.banner = { title, sub, age: 0 };
+  }
+
+  /** True while a boss's ultimate cut-in is on screen. */
+  get bossCutActive(): boolean {
+    return this.bossCut !== null;
   }
 
   /** True while the burst cut-in is on screen. */
@@ -608,6 +617,45 @@ export class Effects {
         );
         this.addShake(2 * Math.min(1.5, big));
         this.addFlash(COLOR.white, e.boss ? 0.6 : 0.35 * Math.min(1, big));
+        break;
+      }
+      case "bossUltimate": {
+        // The boss's ultimate: its own cut-in (or a big label with reduced motion).
+        if (this.reduced) {
+          const t = `ULTIMATE ${e.name.toUpperCase()}`;
+          this.addText(t, Math.max(4, Math.round(e.x - textWidth(t) / 2)), 6, COLOR.red, 80);
+        } else {
+          this.bossCut = { enemy: e.enemy, name: e.name, age: 0 };
+        }
+        this.ring(e.x, e.y, 30, COLOR.red);
+        this.addShake(2.5);
+        this.addFlash(COLOR.red, 0.3);
+        break;
+      }
+      case "enemyBurst": {
+        // The enemy announces its burst: a red ring, its name big over it, and a rumble.
+        const r = e.rect;
+        this.ring(e.x, e.y, Math.round(Math.max(r.w, r.h) * 0.9), COLOR.red);
+        this.ring(e.x, e.y, Math.round(Math.max(r.w, r.h) * 0.5), COLOR.white);
+        this.burst(e.x, e.y, 24, [COLOR.red, COLOR.white, COLOR.gold], 1.4, 30, 0);
+        const title = `${e.boss ? "BOSS " : ""}BURST`;
+        const tx = Math.max(
+          4,
+          Math.min(CONFIG.grid.width - textWidth(e.name) - 4, e.x - textWidth(e.name) / 2),
+        );
+        this.addText(
+          title,
+          Math.max(
+            4,
+            Math.min(CONFIG.grid.width - textWidth(title) - 4, e.x - textWidth(title) / 2),
+          ),
+          Math.max(4, r.y - 18),
+          COLOR.red,
+          80,
+        );
+        this.addText(e.name.toUpperCase(), tx, Math.max(11, r.y - 11), COLOR.gold, 80);
+        this.addShake(1.4);
+        this.addFlash(COLOR.red, 0.15);
         break;
       }
       case "shock": {
@@ -1118,6 +1166,7 @@ export class Effects {
     this.flash *= 0.85;
     if (this.castSteps > 0) this.castSteps--;
     if (this.cutIn && ++this.cutIn.age >= CUT_IN_STEPS) this.cutIn = null;
+    if (this.bossCut && ++this.bossCut.age >= CUT_IN_STEPS) this.bossCut = null;
     if (this.banner && ++this.banner.age >= BANNER_STEPS) this.banner = null;
     if (this.skillBanner && ++this.skillBanner.age >= SKILL_BANNER_STEPS) this.skillBanner = null;
     for (const s of this.sigils) s.age++;
@@ -1205,6 +1254,7 @@ export class Effects {
     }
 
     if (this.cutIn) this.drawCutIn(ctx, this.cutIn.character, this.cutIn.age);
+    else if (this.bossCut) this.drawBossCutIn(ctx, this.bossCut);
     else if (this.banner) this.drawBanner(ctx, this.banner.title, this.banner.sub, this.banner.age);
     if (this.skillBanner && !this.cutIn) {
       this.drawSkillBanner(ctx, this.skillBanner.character, this.skillBanner.age);
@@ -1317,6 +1367,95 @@ export class Effects {
     if (sub) {
       drawText(ctx, sub, Math.round((w - textWidth(sub)) / 2) + slide, top + 20, COLOR.gold);
     }
+    ctx.globalAlpha = 1;
+  }
+
+  /**
+   * A boss's ultimate cut-in: the hero's burst cut-in seen from the other side. The screen goes
+   * dark, focus lines close in on the boss, a dark red band slams in from the right with the boss
+   * itself breaking out of it (its sprite scaled up with nearest neighbour), and the name of the
+   * ultimate lands with a shake. Then it whips away to the left.
+   */
+  private drawBossCutIn(
+    ctx: CanvasRenderingContext2D,
+    cut: { enemy: EnemyKind; name: string; age: number },
+  ): void {
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+    const { age } = cut;
+    const inT = Math.min(1, age / 9);
+    const outT = Math.max(0, (age - (CUT_IN_STEPS - 11)) / 11);
+    const strength = Math.min(1, age / 3) * (1 - outT);
+    const back = 1 + 2.7 * (inT - 1) ** 3 + 1.7 * (inT - 1) ** 2;
+    const away = Math.round(outT * outT * 260);
+    const red = COLOR.red;
+
+    ctx.globalAlpha = 0.75 * strength;
+    ctx.fillStyle = "#07030a";
+    ctx.fillRect(0, 0, w, h);
+
+    const cx = w - 52;
+    const cy = 50;
+    const seed = age >> 1;
+    ctx.globalAlpha = 0.6 * strength;
+    for (let k = 0; k < 40; k++) {
+      const a = (k / 40) * Math.PI * 2 + (((seed * 29 + k * 19) % 13) / 13) * 0.12;
+      const near = 36 + ((seed * 5 + k * 23) % 30);
+      plotLine(
+        ctx,
+        cx + Math.cos(a) * 160,
+        cy + Math.sin(a) * 160,
+        cx + Math.cos(a) * near,
+        cy + Math.sin(a) * near,
+        k % 3 === 0 ? red : "#ffffff",
+      );
+    }
+
+    const top = 32;
+    const bandH = 42;
+    const tilt = 10;
+    const dx = -Math.round((back - 1) * 260) - away;
+    const band: [number, number][] = [
+      [-30 + dx, top - tilt],
+      [w + 30 + dx, top + tilt],
+      [w + 30 + dx, top + bandH + tilt],
+      [-30 + dx, top + bandH - tilt],
+    ];
+    ctx.globalAlpha = strength;
+    fillPolygon(ctx, band, age < 4 ? "#ffffff" : "#3a0c18");
+    plotLine(ctx, band[0]![0], band[0]![1], band[1]![0], band[1]![1], red);
+    plotLine(ctx, band[3]![0], band[3]![1], band[2]![0], band[2]![1], red);
+    ctx.globalAlpha = 0.5 * strength;
+    for (let k = 0; k < 16; k++) {
+      const y = top + 4 + ((k * 7) % (bandH - 8));
+      const x = ((((k * 61 + age * 13) % (w + 60)) + w + 60) % (w + 60)) - 30 + dx;
+      ctx.fillStyle = k % 3 === 0 ? "#ffffff" : red;
+      ctx.fillRect(x, y, 8 + ((k * 5) % 16), 1);
+    }
+
+    // The boss breaks out of the band on the right, scaled up.
+    const sprite = bossSprite(cut.enemy, 0, false).canvas;
+    const scale = 68 / sprite.height;
+    const sw = Math.round(sprite.width * scale);
+    const sh = Math.round(sprite.height * scale);
+    ctx.globalAlpha = strength;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sprite, w - sw - 12 + Math.round(dx * 1.1), top + bandH - sh + 10, sw, sh);
+
+    const shake = age < 14 ? ((age & 1) * 2 - 1) * Math.max(0, 3 - (age - 9) * 0.6) : 0;
+    const title = cut.name.toUpperCase();
+    const tw = textWidth(title, 2);
+    const room = w - sw - 16;
+    const tx = Math.max(4, Math.round((room - tw) / 2)) + dx + Math.round(shake);
+    drawText(ctx, title, tx, top + 12, "#ffffff", "#14121f", 2);
+    const sub = "BOSS ULTIMATE";
+    drawText(
+      ctx,
+      sub,
+      Math.max(4, Math.round((room - textWidth(sub)) / 2)) + dx,
+      top + 27,
+      COLOR.gold,
+    );
     ctx.globalAlpha = 1;
   }
 

@@ -395,6 +395,14 @@ function drawStar(ctx: CanvasRenderingContext2D, s: Solid, tone: Tone): void {
     OUTLINE,
     true,
   );
+  // The five crossing lines of the star, point to every second point, drawn over it.
+  const tips = [0, 4, 8, 2, 6].map((k) => {
+    const p = outer[k]!;
+    return [Math.round(p[0]), Math.round(p[1])] as Point;
+  });
+  ctx.globalAlpha = 0.85;
+  plotPolyline(ctx, tips, "#ffffff", true);
+  ctx.globalAlpha = 1;
   plot(ctx, [[cx, cy]], "#ffffff");
 }
 

@@ -49,6 +49,8 @@ export interface SolidInfo {
   ink: number;
   /** What it does, for the guide. */
   text: string;
+  /** The same in a few words, for the shape guide. */
+  short: string;
 }
 
 export const SOLIDS: Record<SolidKind, SolidInfo> = {
@@ -59,6 +61,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     name: "Cube",
     technique: "3D Projection",
     ink: 36,
+    short: "Falls and blocks shots: a wall, or a hammer on the enemy.",
     text: "Draw a square or a rectangle. It becomes a block of the same size that falls from where you drew it and sends a shock wave along the ground at the enemy. In front of the shrine it is a wall, over the enemy a hammer.",
   },
   pyramid: {
@@ -68,6 +71,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     name: "Pyramid",
     technique: "3D Rotation",
     ink: 46,
+    short: "Fires spikes where its tip points.",
     text: "Draw a triangle. It looses three spikes the moment it forms, then keeps firing the way its tip points, so aim it by how you draw it.",
   },
   sphere: {
@@ -77,6 +81,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     name: "Sphere",
     technique: "Reflection",
     ink: 30,
+    short: "Bounces at the enemy, then explodes.",
     text: "Draw a circle. A ball of that size sets off at the enemy at once, hits it, and bounces back. After three hits, or when its time runs out, it explodes and hurts every enemy close by. Bigger balls hit and blast harder.",
   },
   slash: {
@@ -86,6 +91,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     name: "Slash",
     technique: "Window Clipping",
     ink: 18,
+    short: "Cuts the enemy. Through the middle is a critical hit.",
     text: "Draw a straight line through the enemy. Only the part of your line inside the enemy's window cuts, and a line through the middle is a critical hit.",
   },
   mirror: {
@@ -95,6 +101,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     name: "Mirror",
     technique: "Reflect Matrix",
     ink: 26,
+    short: "Sends enemy shots back at it.",
     text: "Draw a straight line away from the enemy. Every shot that touches it is reflected back at the enemy as your own, so tilt it to aim. Terra's line stays a stone wall instead.",
   },
   boomerang: {
@@ -104,6 +111,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     name: "Boomerang",
     technique: "Spin and Move",
     ink: 32,
+    short: "Flies out and back, hits twice.",
     text: "Draw a V. It spins out the way its point faces, hits the enemy, and comes back for a second hit.",
   },
   star: {
@@ -113,6 +121,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     name: "Star",
     technique: "Polar Coordinates",
     ink: 36,
+    short: "Outline or crossing lines. Bursts into five shards.",
     text: "Draw a five-pointed star, as an outline or as five crossing lines. It spins up, flies at the enemy, and bursts into five shards that fly out in a ring and hit whatever they meet.",
   },
   sword: {
@@ -122,6 +131,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     name: "Sword",
     technique: "Scaling",
     ink: 40,
+    short: "A long thin blade. Flies through every enemy.",
     text: "Draw a long thin blade, pointed at one or both ends. It grows to full size where you drew it, then flies along its length at the enemy and pierces every enemy in its path. A longer blade hits harder.",
   },
 };
@@ -133,7 +143,19 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
  * normal cost: it is still a wall, or water, or flames on the field, so painting to defend works
  * exactly as before.
  */
-export const SHAPE_INK_REWARD = 12;
+export const SHAPE_INK_REWARD = 15;
+
+/**
+ * A closed stroke that was meant as a shape but could not be read costs its paint and half of it
+ * again (at least this much), so careless scribbles are wasteful. Open strokes and walls painted
+ * over themselves never count as a miss (see gesture.ts missedShape).
+ */
+export const MISSED_SHAPE_MIN = 6;
+
+/** The extra ink a missed shape costs, on top of its paint. */
+export function missedShapeInk(spent: number): number {
+  return Math.max(MISSED_SHAPE_MIN, Math.round(spent * 0.5));
+}
 
 /** A line is a mirror unless it cuts through the enemy, which makes it a slash (see Battle.conjure). */
 export const SHAPE_TO_SOLID: Record<ShapeKind, SolidKind> = {

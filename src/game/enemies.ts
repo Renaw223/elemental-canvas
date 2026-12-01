@@ -36,6 +36,13 @@ export interface EnemyDef {
   tagline: string;
   /** An element it is made of: it always carries this aura, and it comes back after a reaction. */
   innate?: Aura;
+  /**
+   * Its burst: a named barrage it charges up over time and announces before it lets go, the
+   * shapes thrown one after another. Names use letters and spaces only (the pixel font).
+   */
+  burst: { name: string; attacks: readonly AttackKind[] };
+  /** As a boss, its ultimate: a cut-in banner, then a long barrage. */
+  ultimate: { name: string; attacks: readonly AttackKind[] };
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -49,6 +56,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     intervalScale: 1,
     attacks: ["bolt", "triangle", "square", "cube", "pyramid"],
     tagline: "Throws shapes from afar",
+    burst: { name: "Shadow Rain", attacks: ["pyramid", "bolt", "pyramid"] },
+    ultimate: {
+      name: "Eclipse",
+      attacks: ["cube", "pyramid", "bolt", "pyramid", "square", "nova"],
+    },
   },
   wisp: {
     kind: "wisp",
@@ -60,6 +72,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     intervalScale: 0.75,
     attacks: ["bolt", "triangle", "star"],
     tagline: "Fast and hard to pin down",
+    burst: { name: "Star Storm", attacks: ["star", "nova", "star"] },
+    ultimate: { name: "Tempest", attacks: ["nova", "star", "triangle", "star", "nova", "star"] },
   },
   brute: {
     kind: "brute",
@@ -71,6 +85,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     intervalScale: 1.3,
     attacks: ["square", "wheel", "cube", "pyramid", "bolt"],
     tagline: "Marches on the shrine",
+    burst: { name: "Earthquake", attacks: ["wheel", "square", "wheel"] },
+    ultimate: {
+      name: "Cataclysm",
+      attacks: ["square", "wheel", "cube", "square", "wheel", "cube"],
+    },
   },
   phantom: {
     kind: "phantom",
@@ -82,6 +101,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     intervalScale: 0.9,
     attacks: ["star", "triangle", "cube", "pyramid", "bolt"],
     tagline: "Slips through space",
+    burst: { name: "Twin Beam", attacks: ["beam", "nova", "beam"] },
+    ultimate: { name: "Void Rift", attacks: ["beam", "star", "nova", "beam", "triangle", "nova"] },
   },
   slime: {
     kind: "slime",
@@ -94,6 +115,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     attacks: ["bolt", "star", "triangle"],
     tagline: "Rises from the water as Hydro",
     innate: "water",
+    burst: { name: "Tidal Burst", attacks: ["triangle", "star", "triangle"] },
+    ultimate: {
+      name: "Tsunami",
+      attacks: ["star", "triangle", "star", "wheel", "triangle", "star"],
+    },
   },
 };
 

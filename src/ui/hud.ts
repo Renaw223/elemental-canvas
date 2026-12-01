@@ -1,7 +1,7 @@
 import { Element, type ElementId } from "../core/elements";
 import type { Aura } from "../game/battle";
 import { PARTY, type Character } from "../game/characters";
-import { SOLIDS } from "../game/solids";
+import { SOLIDS, type SolidKind } from "../game/solids";
 import { drawPortrait } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
 import { Joystick } from "./joystick";
@@ -189,6 +189,77 @@ function prismGem(): HTMLCanvasElement {
 }
 
 /** One labelled line of the guide: a small gold label, then the text. */
+/**
+ * How to draw a shape, as a small picture: the stroke in gold with a dot where it starts and an
+ * arrow head where it ends. The slash also shows the enemy's box it cuts through.
+ */
+function gestureIcon(kind: SolidKind): HTMLCanvasElement {
+  const canvas = el("canvas", "shape-icon");
+  const S = 56;
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  ctx.fillStyle = cssColor(THEME.ui.navy);
+  ctx.fillRect(0, 0, S, S);
+  const c = S / 2;
+  const ring = (n: number, r: number, turn: number, step = 1): [number, number][] =>
+    Array.from({ length: n + 1 }, (_, k) => {
+      const a = turn + ((k * step) / n) * Math.PI * 2;
+      return [c + Math.cos(a) * r, c + Math.sin(a) * r];
+    });
+  let path: [number, number][] = [];
+  if (kind === "cube") {
+    path = [
+      [14, 14],
+      [42, 14],
+      [42, 42],
+      [14, 42],
+      [14, 15],
+    ];
+  } else if (kind === "pyramid") path = ring(3, 19, -Math.PI / 2);
+  else if (kind === "sphere") path = ring(28, 18, -Math.PI / 2);
+  else if (kind === "star") path = ring(5, 21, -Math.PI / 2, 2);
+  else if (kind === "boomerang") {
+    path = [
+      [12, 14],
+      [40, 28],
+      [12, 42],
+    ];
+  } else if (kind === "sword") {
+    const blade = ring(24, 1, 0).map(([x, y]): [number, number] => {
+      const u = (x - c) * 22;
+      const v = (y - c) * 4;
+      return [c + (u - v) * 0.7071, c + (u + v) * 0.7071];
+    });
+    path = blade;
+  } else {
+    path = [
+      [10, 44],
+      [46, 12],
+    ];
+  }
+  if (kind === "slash") {
+    ctx.strokeStyle = "rgba(224, 96, 126, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(22, 16, 13, 24);
+  }
+  ctx.strokeStyle = cssColor(THEME.ui.gold);
+  ctx.lineWidth = 3;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  path.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.stroke();
+  // Where the stroke starts.
+  const [sx, sy] = path[0]!;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  return canvas;
+}
+
 function guideLine(label: string, text: string): HTMLElement {
   const line = el("p", "guide-line");
   line.append(el("span", "guide-label", label), document.createTextNode(` ${text}`));
@@ -504,14 +575,52 @@ export class Hud {
   }
 
   /** The start screen: one line of purpose and the three things a new player must know. */
-  showTitle(intro: string, onPlay: () => void, onGuide: () => void, onOptions: () => void): void {
+  showTitle(
+    intro: string,
+    onPlay: () => void,
+    onGuide: () => void,
+    onOptions: () => void,
+    onShapes: () => void,
+  ): void {
     this.showPanel(T.title, intro, T.play, onPlay, [
       { label: T.guide, onClick: onGuide },
       { label: T.options, onClick: onOptions },
     ]);
+    this.addShapesButton(onShapes);
     const steps = el("div", "guide-shapes");
     for (const [label, text] of T.howTo) steps.append(guideLine(label, text));
     this.panelExtra.append(steps);
+  }
+
+  /** A button under the panel's own buttons that opens the shape guide. */
+  addShapesButton(onShapes: () => void): void {
+    const b = el("button", "panel-secondary shapes-btn", T.shapes);
+    b.type = "button";
+    b.addEventListener("click", onShapes);
+    this.panelExtra.prepend(b);
+  }
+
+  /**
+   * The shape guide: one card for every shape that can be drawn, with a picture of the stroke
+   * (a dot where it starts), what it becomes, the graphics technique behind it, what it does, and
+   * its ink. Then the ink rule, so a player knows a clean drawing pays off.
+   */
+  showShapes(onBack: () => void): void {
+    this.showPanel(T.shapesTitle, T.shapesBody, T.back, onBack);
+    this.panel.classList.add("wide", "guide");
+    const list = el("div", "shape-list");
+    for (const s of Object.values(SOLIDS)) {
+      const card = el("div", "shape-card");
+      const text = el("div", "guide-text");
+      text.append(
+        el("div", "guide-name", `${s.gesture}: ${s.name}`),
+        el("p", "guide-role", s.short),
+        el("div", "shape-tech", `${s.ink} ink`),
+      );
+      card.append(gestureIcon(s.kind), text);
+      list.append(card);
+    }
+    this.panelExtra.append(list);
   }
 
   /** Volume sliders, full screen, and the list of keys. Every change applies at once. */

@@ -12,6 +12,10 @@ export const T = {
     ["Swap", "Keys 1 to 4 switch heroes. E is a skill, Q is a burst."],
   ] as const,
   options: "Options",
+  shapes: "Shapes",
+  shapesTitle: "Shapes to draw",
+  shapesBody:
+    "One stroke, starting at the white dot. A clean shape saves ink; a missed one wastes it.",
   optionsTitle: "Options",
   music: "Music",
   effects: "Effects",
@@ -85,6 +89,7 @@ export const T = {
   hintBurst: "Reactions charge the ring. When it is full, tap Burst (Q).",
   /** Notes over a drawing that did not become a solid (pixel font: letters only). */
   noInk: "No ink",
+  missed: "Missed shape",
   tooSoon: "Too soon",
   /** Story scenes (DOM text, so any punctuation is fine here). */
   storyNext: "Tap to continue",

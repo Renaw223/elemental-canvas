@@ -63,9 +63,12 @@ const MAX_SPAN = 6;
 const CORNER_DEG = 62;
 /** A circle may be a little squashed, but not a thin ellipse. */
 const MAX_ASPECT = 2.1;
-/** A star rises to near its farthest point and dips under this much of it, five times. */
+/**
+ * A star's notches come in under this fraction of its farthest point, and a point or a notch
+ * must clear the middle of the drawing's range by this fraction of the range.
+ */
 const STAR_DIP = 0.6;
-const STAR_PEAK = 0.78;
+const STAR_BAND = 0.12;
 /**
  * A blade is this many times longer than wide, at least this long and wide in cells, and fills
  * at least this much of its own box (a stroke painted back over itself fills almost none).
@@ -389,29 +392,69 @@ export function starPoints(ring: readonly Pt[]): number {
   }
   const radius = ring.map((p) => Math.hypot(p.x - cx, p.y - cy));
   const far = Math.max(...radius) || 1;
-  const r = radius.map((d) => d / far);
+  const near = Math.min(...radius);
+  // Points and notches must differ clearly (a pentagon's sides stay far out, so it has none).
+  if (near / far > STAR_DIP) return 0;
+  // A hand-drawn star has points of uneven length, so the bar for "a point" and "a notch" sits
+  // around the middle of this drawing's own range, with a gap between them (hysteresis).
+  const mid = (far + near) / 2;
+  const gap = (far - near) * STAR_BAND;
   // Start in the deepest dip, so a point that spans the start is not counted twice.
-  const start = r.indexOf(Math.min(...r));
+  const start = radius.indexOf(near);
   let high = false;
   let peaks = 0;
   for (let k = 0; k < n; k++) {
-    const v = r[(start + k) % n]!;
-    if (!high && v >= STAR_PEAK) {
+    const v = radius[(start + k) % n]!;
+    if (!high && v >= mid + gap) {
       high = true;
       peaks++;
-    } else if (high && v <= STAR_DIP) {
+    } else if (high && v <= mid - gap) {
       high = false;
     }
   }
   return peaks;
 }
 
+/**
+ * Five crossing lines drawn in one go: five sharp corners, and at each one the lines to the corners
+ * before and after it meet at a narrow angle (36 degrees in a perfect star, 108 in a pentagon).
+ */
+function isPentagram(corners: readonly { p: Pt }[]): boolean {
+  if (corners.length !== 5) return false;
+  let sum = 0;
+  for (let i = 0; i < 5; i++) {
+    sum += angleAt(corners[i]!.p, corners[(i + 4) % 5]!.p, corners[(i + 1) % 5]!.p);
+  }
+  return sum / 5 < 70;
+}
+
 /** Looks at one stroke and says which shape it is, or null when it is not a clear one. */
 export function recognizeShape(points: readonly Pt[]): Recognized | null {
-  // Walk the stroke cell by cell. A fast swipe (or a phone browser without coalesced events)
-  // reports points several cells apart; filling the gaps with Bresenham lines gives every stroke
-  // the same dense path. Repeats of the same cell are dropped: a stroke that stands still tells
-  // nothing.
+  const path = strokePath(points);
+  if (path.length < 8) return null;
+  return recognizePath(path);
+}
+
+/**
+ * Was this stroke an attempt at a closed shape that the game could not read? It comes back to its
+ * start, is big enough, and encloses a real area. A wall painted up and down over itself encloses
+ * none, and an open stroke is never an attempt, so painting to defend never counts as a miss.
+ */
+export function missedShape(points: readonly Pt[]): boolean {
+  const path = strokePath(points);
+  if (path.length < 16 || recognizePath(path)) return false;
+  const length = pathLength(path);
+  if (dist(path[0]!, path[path.length - 1]!) > length * CLOSE_RATIO) return false;
+  const axis = principalAxis(resample(smooth(path), SAMPLES));
+  return axis.long >= MIN_LONG && axis.wide >= 5 && axis.area >= axis.long * axis.wide * 0.25;
+}
+
+/**
+ * Walk the stroke cell by cell. A fast swipe (or a phone browser without coalesced events)
+ * reports points several cells apart; filling the gaps with Bresenham lines gives every stroke the
+ * same dense path. Repeats of the same cell are dropped: a stroke that stands still tells nothing.
+ */
+function strokePath(points: readonly Pt[]): Pt[] {
   const path: Pt[] = [];
   const add = (x: number, y: number): void => {
     const last = path[path.length - 1];
@@ -422,8 +465,10 @@ export function recognizeShape(points: readonly Pt[]): Recognized | null {
     if (last) bresenham(last.x, last.y, p.x, p.y, add);
     else add(Math.round(p.x), Math.round(p.y));
   }
-  if (path.length < 8) return null;
+  return path;
+}
 
+function recognizePath(path: Pt[]): Recognized | null {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -464,7 +509,7 @@ export function recognizeShape(points: readonly Pt[]): Recognized | null {
     };
   }
   if (Math.min(w, h) < MIN_SHORT) return null;
-  if (starPoints(ring) === 5) {
+  if (starPoints(ring) === 5 || isPentagram(corners)) {
     let cx = 0;
     let cy = 0;
     for (const p of ring) {

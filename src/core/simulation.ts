@@ -33,6 +33,9 @@ export class Simulation {
   private readonly visited: Uint32Array;
   private visitMark = 0;
   private tick = 0;
+  /** Water cells counted in the last step (for the flood guard). */
+  private water = 0;
+  private waterNow = 0;
   private readonly stack: number[] = [];
 
   constructor(
@@ -51,6 +54,8 @@ export class Simulation {
 
   step(): void {
     this.tick++;
+    this.water = this.waterNow;
+    this.waterNow = 0;
     const { width, height } = this.grid;
     // Bottom to top so falling cells do not fall twice. Direction alternates to avoid drift.
     for (let y = height - 1; y >= 0; y--) {
@@ -73,6 +78,13 @@ export class Simulation {
       case Element.Water:
       case Element.Charged:
         if (id === Element.Charged && this.age(i, id)) return;
+        // Water dries up slowly: it ages once every few steps (see CONFIG.sim.waterAgeEvery),
+        // and every step while the field is flooded.
+        if (id === Element.Water) {
+          this.waterNow++;
+          const flooded = this.water > CONFIG.sim.floodCells;
+          if ((flooded || this.tick % CONFIG.sim.waterAgeEvery === 0) && this.age(i, id)) return;
+        }
         this.flow(x, y);
         break;
       case Element.Fire:
@@ -101,7 +113,10 @@ export class Simulation {
     }
     const x = i % this.grid.width;
     const y = (i / this.grid.width) | 0;
-    this.put(x, y, id === Element.Charged ? Element.Water : Element.Empty);
+    if (id === Element.Charged) this.put(x, y, Element.Water);
+    // Drying water leaves a wisp of steam now and then.
+    else if (id === Element.Water && this.rng.chance(0.3)) this.put(x, y, Element.Steam);
+    else this.put(x, y, Element.Empty);
     return true;
   }
 

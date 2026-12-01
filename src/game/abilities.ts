@@ -6,6 +6,9 @@ import type { ReactionEvent } from "../core/simulation";
 import type { Battle, BattleEvent } from "./battle";
 import { PARTY, type Character } from "./characters";
 
+/** Life of a rain drop from Marin's burst (water ages every few steps): about 4 seconds. */
+const RAIN_LIFE = 60;
+
 /** Something the effects and sound should react to. */
 export interface AbilityEvent {
   /** "strike" is one bolt of a burst that hits several times. */
@@ -204,8 +207,14 @@ export class Abilities {
           stepsLeft: 150,
           every: 3,
           act: () => {
-            for (let i = 0; i < 10; i++) {
-              this.putIfEmpty(this.rng.int(this.grid.width), this.rng.int(2), Element.Water);
+            // Rain: fewer drops than a flood, and they dry up quickly once they land.
+            for (let i = 0; i < 5; i++) {
+              this.putIfEmpty(
+                this.rng.int(this.grid.width),
+                this.rng.int(2),
+                Element.Water,
+                RAIN_LIFE,
+              );
             }
           },
         });
@@ -254,9 +263,9 @@ export class Abilities {
 
   // Building blocks ---------------------------------------------------------------------------
 
-  private putIfEmpty(x: number, y: number, element: ElementId): boolean {
+  private putIfEmpty(x: number, y: number, element: ElementId, life?: number): boolean {
     if (!this.grid.inBounds(x, y) || this.grid.get(x, y) !== Element.Empty) return false;
-    return this.grid.set(x, y, element);
+    return this.grid.set(x, y, element, life);
   }
 
   /** Fills a box with the element. Only empty cells, each with the given chance. */

@@ -362,6 +362,8 @@ describe("Bouncing star", () => {
     }
     battle.enemy.nextAttack = "star";
     battle.enemy.attackSteps = 1;
+    run(battle, 2);
+    battle.enemy.attackSteps = 1_000_000; // only this one star
     run(battle, 500);
     expect(battle.baseHp).toBe(CONFIG.base.hp);
     expect(battle.projectiles.filter((p) => p.kind === "star")).toHaveLength(0);

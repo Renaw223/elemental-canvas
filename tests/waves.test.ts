@@ -6,8 +6,19 @@ import { BOSS_HP, BOSS_SCALE, Battle, GROUP_HP_SHARE, type BattleEvent } from ".
 import { ENEMIES, type EnemyKind } from "../src/game/enemies";
 import { Ink } from "../src/game/ink";
 import { DEFAULT_LEVEL, LEVELS, type LevelDef, type WaveEntry } from "../src/game/levels";
-import { SHAPE_INK_REWARD, SOLIDS, blastRadius, solidInk, starPointsAt } from "../src/game/solids";
+import {
+  SHAPE_INK_REWARD,
+  SOLIDS,
+  blastRadius,
+  missedShapeInk,
+  solidInk,
+  starPointsAt,
+} from "../src/game/solids";
 import { BOSS_INTRO } from "../src/ui/bossintro";
+import { Element } from "../src/core/elements";
+import { Simulation } from "../src/core/simulation";
+import { PARTY } from "../src/game/characters";
+import { missedShape } from "../src/game/gesture";
 
 function fight(roster: WaveEntry[], extra: Partial<LevelDef> = {}): Battle {
   const level: LevelDef = {
@@ -250,5 +261,101 @@ describe("Ink for clean drawings", () => {
     expect(ink.value).toBe(70 + SHAPE_INK_REWARD);
     ink.refill(1000);
     expect(ink.value).toBe(100);
+  });
+});
+
+describe("Enemy bursts", () => {
+  it("every enemy has a named burst of a few shapes", () => {
+    for (const def of Object.values(ENEMIES)) {
+      expect(def.burst.name).toMatch(/^[A-Za-z ]+$/);
+      expect(def.burst.attacks.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("charges up, is announced with a longer warning, then throws its shapes one after another", () => {
+    const battle = fight(["brute"]);
+    const e = battle.enemy;
+    e.burstIn = 1;
+    e.attackSteps = 2;
+    const events = run(battle, 400);
+    const announced = events.findIndex((x) => x.kind === "enemyBurst");
+    expect(announced).toBeGreaterThanOrEqual(0);
+    const burst = events[announced];
+    expect(burst?.kind === "enemyBurst" && burst.name).toBe(ENEMIES.brute.burst.name);
+    const fired = events
+      .slice(announced)
+      .filter((x) => x.kind === "projectileFired")
+      .map((x) => (x.kind === "projectileFired" ? x.attack : null));
+    expect(fired.slice(0, 3)).toEqual([...ENEMIES.brute.burst.attacks]);
+  });
+});
+
+describe("Missed shapes and drying water", () => {
+  it("a closed stroke that is no shape is a miss, but walls and open strokes never are", () => {
+    const blob: { x: number; y: number }[] = [];
+    // A seven-pointed star: closed and drawn with care, but not one of the shapes.
+    for (let i = 0; i <= 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const r = i % 2 ? 7 : 16;
+      blob.push({ x: 70 + Math.cos(a) * r, y: 50 + Math.sin(a) * r });
+    }
+    expect(missedShape(blob)).toBe(true);
+    const wall: { x: number; y: number }[] = [];
+    for (let y = 90; y >= 60; y--) wall.push({ x: 60, y });
+    for (let y = 60; y <= 90; y++) wall.push({ x: 61, y });
+    expect(missedShape(wall)).toBe(false);
+    expect(
+      missedShape([
+        { x: 40, y: 80 },
+        { x: 90, y: 80 },
+      ]),
+    ).toBe(false);
+    expect(missedShapeInk(40)).toBe(20);
+    expect(missedShapeInk(2)).toBe(6);
+  });
+
+  it("each hero paints and draws at its own price", () => {
+    const stats = PARTY.map((c) => JSON.stringify(c.perk));
+    expect(new Set(stats).size).toBe(PARTY.length);
+    const best = PARTY.reduce((a, c) => (c.perk.shapeInkScale < a.perk.shapeInkScale ? c : a));
+    expect(best.id).toBe("hydro");
+  });
+
+  it("water dries up instead of flooding the field for good", () => {
+    const grid = new Grid(CONFIG.grid.width, CONFIG.grid.height);
+    const sim = new Simulation(grid, 3);
+    for (let x = 0; x < grid.width; x++) grid.set(x, grid.height - 1, Element.Stone);
+    for (let x = 40; x < 80; x++) for (let y = 60; y < 70; y++) grid.set(x, y, Element.Water);
+    const before = grid.count(Element.Water);
+    const life = CONFIG.sim.lifetime.water * CONFIG.sim.waterAgeEvery;
+    for (let i = 0; i < life + 10; i++) sim.step();
+    expect(before).toBe(400);
+    expect(grid.count(Element.Water)).toBe(0);
+  });
+});
+
+describe("Boss ultimates", () => {
+  it("every kind has a named ultimate, longer than its burst", () => {
+    for (const def of Object.values(ENEMIES)) {
+      expect(def.ultimate.name).toMatch(/^[A-Za-z ]+$/);
+      expect(def.ultimate.attacks.length).toBeGreaterThan(def.burst.attacks.length);
+    }
+  });
+
+  it("a boss unleashes its ultimate after the cut-in, and plain enemies never do", () => {
+    const boss = { kind: "herald" as EnemyKind, title: "Test", line: "Big" };
+    const battle = fight(["wisp", "herald"], { boss });
+    expect(battle.enemy.ultIn).toBe(-1);
+    for (const f of battle.foes) f.hp = 0;
+    run(battle, Math.round(CONFIG.battle.intermissionSec * HZ) + 5);
+    battle.skipEntrance();
+    const b = battle.enemy;
+    b.ultIn = 1;
+    b.burstIn = 100_000;
+    const events = run(battle, 240);
+    const ult = events.findIndex((e) => e.kind === "bossUltimate");
+    expect(ult).toBeGreaterThanOrEqual(0);
+    const fired = events.slice(ult).filter((e) => e.kind === "projectileFired");
+    expect(fired.length).toBeGreaterThanOrEqual(ENEMIES.herald.ultimate.attacks.length);
   });
 });

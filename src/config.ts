@@ -23,8 +23,17 @@ export const CONFIG = {
   sim: {
     /** Seed for the simulation random numbers. Same seed and same input give the same result. */
     seed: 1337,
-    /** Cell lifetimes in simulation steps. */
-    lifetime: { fire: 60, electro: 70, steam: 140, charged: 5 },
+    /**
+     * Cell lifetimes in simulation steps. Water ages once every `waterAgeEvery` steps, so its 150
+     * is about 10 seconds: a pool held by a wall dries up instead of staying forever.
+     */
+    lifetime: { fire: 60, electro: 70, steam: 140, charged: 5, water: 150 },
+    waterAgeEvery: 4,
+    /**
+     * A flood guard: when more cells than this hold water, all water dries every step instead,
+     * so the field never stays flooded (about a ninth of the field).
+     */
+    floodCells: 2200,
     /** Chain Shock: max connected water cells that get charged by one spark. */
     chainShockLimit: 400,
     /** Overblast: radius in cells of the cleared area. */
@@ -128,10 +137,19 @@ export const CONFIG = {
   },
 
   enemy: {
-    baseHp: 1000,
+    /**
+     * Every enemy charges a burst (see enemies.ts): the first after `firstSec`, then one every
+     * `everySec` (a boss every `bossEverySec`). It is announced `warnSec` ahead, and its shapes
+     * come `gapSec` apart.
+     */
+    burst: { firstSec: 12, everySec: 21, bossEverySec: 20, warnSec: 1.4, gapSec: 0.45 },
+    /** A boss's ultimate: first after `firstSec`, then every `everySec`; the cut-in holds it
+     * back `cutInSec`, and its shapes come `gapSec` apart. */
+    ultimate: { firstSec: 25, everySec: 40, cutInSec: 0.85, gapSec: 0.35 },
+    baseHp: 1050,
     /** HP multiplier applied each wave. */
     hpGrowthPerWave: 1.25,
-    attackIntervalSec: 3.7,
+    attackIntervalSec: 3.5,
     /** Attack interval multiplier applied each wave (smaller = faster). */
     attackIntervalFactorPerWave: 0.93,
   },

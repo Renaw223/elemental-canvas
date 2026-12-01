@@ -1795,3 +1795,47 @@ body {
     opacity: 1;
   }
 }
+
+/* Shape guide ------------------------------------------------------------------------------------ */
+
+.shapes-btn {
+  justify-self: center;
+  margin: -4px 0 2px;
+  height: 38px;
+}
+
+.shape-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+
+.shape-card {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 8px;
+  border-radius: 8px;
+  background: linear-gradient(160deg, rgba(232, 201, 135, 0.1), rgba(14, 20, 36, 0.6));
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+
+.shape-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+}
+
+.shape-tech {
+  font: italic 400 11px/1.2 var(--serif);
+  color: rgba(246, 240, 226, 0.65);
+}
+
+@media (max-width: 560px), (max-height: 480px) {
+  .shape-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

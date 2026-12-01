@@ -29,7 +29,7 @@ import {
   translate2d,
 } from "./shapes";
 import { drawSolids } from "./solidfx";
-import { enemySprite, shrineSprite } from "./sprites";
+import { bossSprite, enemySprite, shrineSprite } from "./sprites";
 import { drawComboPips, drawHeroShots, drawHeroWeapon } from "./weaponfx";
 
 const AURA_ELEMENT = {
@@ -196,6 +196,18 @@ function drawFoe(
     ctx.fillStyle = cssColor(THEME.hydro.hi);
     ctx.fillRect(r.x + ((tick >> 2) % r.w), battle.groundY - 1, 2, 1);
   }
+  // Winding up a burst: a red glow that pulses fast around it.
+  if (battle.burstWarning(enemy) && !gone) {
+    ctx.globalAlpha = 0.22 + ((tick >> 2) & 1) * 0.18;
+    fillDisc(
+      ctx,
+      Math.round(r.x + r.w / 2 + move.dx),
+      Math.round(r.y + r.h / 2 + move.dy),
+      Math.round(Math.max(r.w, r.h) * 0.75),
+      ROSE,
+    );
+    ctx.globalAlpha = 1;
+  }
   // A boss stands in a dark red glow that breathes slowly.
   if (enemy.boss && !gone && !arriving) {
     ctx.globalAlpha = 0.14 + Math.sin(tick * 0.08) * 0.05;
@@ -209,13 +221,25 @@ function drawFoe(
     ctx.globalAlpha = 1;
   }
   ctx.globalAlpha = gone ? 0.12 : (arriving?.alpha ?? 1);
-  drawScaled(
-    ctx,
-    enemySprite(enemy.kind, battle.wave, glow, bob, flash),
-    r.x + move.dx + (arriving?.dx ?? 0),
-    r.y + move.dy + (arriving?.dy ?? 0),
-    enemy.scale,
-  );
+  if (enemy.boss) {
+    // A boss has its own look: horns or a crown, spikes, and burning eyes (see bossSprite).
+    const b = bossSprite(enemy.kind, bob, flash);
+    drawScaled(
+      ctx,
+      b.canvas,
+      r.x + move.dx + (arriving?.dx ?? 0) - b.ox * enemy.scale,
+      r.y + move.dy + (arriving?.dy ?? 0) - b.oy * enemy.scale,
+      enemy.scale,
+    );
+  } else {
+    drawScaled(
+      ctx,
+      enemySprite(enemy.kind, battle.wave, glow, bob, flash),
+      r.x + move.dx + (arriving?.dx ?? 0),
+      r.y + move.dy + (arriving?.dy ?? 0),
+      enemy.scale,
+    );
+  }
   ctx.globalAlpha = 1;
   if (enemy.aura && !gone && !arriving) {
     drawAuraMark(
@@ -354,11 +378,12 @@ function drawFallingEnemy(
   const t = enemy.fallen / FALL_STEPS;
   const gap = Math.max(0, battle.groundY - (enemy.rect.y + enemy.rect.h));
   const pose = defeatPose(enemy.kind, t, gap);
-  const sprite = enemySprite(enemy.kind, battle.wave, null, bob, t < 0.12);
+  const boss = enemy.boss ? bossSprite(enemy.kind, bob, t < 0.12) : null;
+  const sprite = boss?.canvas ?? enemySprite(enemy.kind, battle.wave, null, bob, t < 0.12);
   const w = sprite.width * enemy.scale;
   const h = sprite.height * enemy.scale;
-  const cx = enemy.rect.x - enemy.scale + pose.dx + w / 2;
-  const cy = enemy.rect.y - enemy.scale + pose.dy + h / 2;
+  const cx = enemy.rect.x - enemy.scale * (1 + (boss?.ox ?? 0)) + pose.dx + w / 2;
+  const cy = enemy.rect.y - enemy.scale * (1 + (boss?.oy ?? 0)) + pose.dy + h / 2;
   ctx.globalAlpha = Math.max(0, Math.min(1, pose.alpha));
   ctx.save();
   ctx.translate(Math.round(cx), Math.round(cy));
