@@ -838,6 +838,200 @@ body {
   padding: 6px 4px;
 }
 
+/* A tutorial card over the dimmed field: the game is paused while it is open. */
+.lesson-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  background: rgba(4, 7, 16, 0.5);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.lesson-veil[hidden] {
+  display: none;
+}
+
+.lesson-card {
+  box-sizing: border-box;
+  width: min(88vw, 430px);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px 22px 10px;
+  text-align: center;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(20, 28, 50, 0.97), rgba(11, 16, 32, 0.98));
+  box-shadow:
+    0 0 0 1px var(--gold),
+    0 18px 50px rgba(0, 0, 0, 0.55);
+}
+
+.lesson-tag {
+  font: 600 10px/1 var(--serif);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.lesson-title {
+  margin: 0;
+  font: 600 21px/1.15 var(--serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cream);
+}
+
+.lesson-line {
+  margin: 0;
+  font: 400 14px/1.45 var(--serif);
+  color: rgba(246, 240, 226, 0.92);
+}
+
+.lesson-tap {
+  font: 400 11px/1.3 var(--serif);
+  color: rgba(246, 240, 226, 0.6);
+}
+
+.lesson-art {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.lesson-art.shapes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px 14px;
+}
+
+.lesson-art.shapes .shape-icon {
+  width: 44px;
+  height: 44px;
+}
+
+.lesson-item {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+.lesson-portrait,
+.lesson-tower {
+  image-rendering: pixelated;
+}
+
+.lesson-portrait {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #121a30;
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+
+.lesson-tower {
+  height: 84px;
+}
+
+.lesson-label {
+  font: 600 10px/1 var(--serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cream);
+}
+
+.lesson-key {
+  min-width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: #1c2744;
+  box-shadow:
+    0 0 0 1px var(--gold),
+    0 3px 0 #000;
+  font: 600 15px/1 var(--serif);
+  color: var(--cream);
+}
+
+.lesson-sign {
+  font: 400 12px/1 var(--serif);
+  color: rgba(246, 240, 226, 0.7);
+}
+
+/* Landscape phones are short: a tighter card with smaller pictures. */
+@media (max-height: 480px) {
+  .lesson-card {
+    width: min(80vw, 440px);
+    gap: 4px;
+    padding: 8px 14px 4px;
+  }
+
+  .lesson-title {
+    font-size: 15px;
+  }
+
+  .lesson-line {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .lesson-card .panel-button {
+    height: 30px;
+    margin-top: 0;
+  }
+
+  .lesson-art.shapes {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+  }
+
+  .lesson-art.shapes .shape-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .lesson-art.shapes .lesson-label {
+    font-size: 7px;
+    letter-spacing: 0;
+  }
+
+  .lesson-portrait {
+    width: 36px;
+    height: 36px;
+  }
+
+  .lesson-tower {
+    height: 46px;
+  }
+
+  .lesson-key {
+    height: 26px;
+    min-width: 26px;
+    font-size: 12px;
+  }
+}
+
+/* The control a card talks about shines through the dimmed field. A tap on it still closes the
+   card, like a tap anywhere else. */
+.lesson-open .pulse {
+  z-index: 21;
+  pointer-events: none;
+}
+
+.lesson-open .swatch.pulse {
+  position: relative;
+}
+
 .pulse {
   animation: pulse-ring 1s ease-in-out infinite;
 }

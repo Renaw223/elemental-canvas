@@ -80,13 +80,66 @@ export const T = {
   pause: "Pause",
   finalWave: "Final wave",
   skipTutorial: "Skip",
-  hintMove: "Move with W A D or the joystick (up jumps). Your weapon attacks by itself.",
-  hintWall: "Choose Terra (3) and paint a wall to block the enemy's shots.",
-  hintShape:
-    "Draw a shape. A square is a cube, a triangle a pyramid, a circle a ball that explodes, a line through the enemy a slash, a V a boomerang, a star bursts, and a long blade is a flying sword. A clean shape costs little ink.",
-  hintReact: "Let Marin (2) hit the enemy, then swap to Ember (1) or Volt (4) for a reaction.",
-  hintSkill: "Tap the Skill button (E) for a special move.",
-  hintBurst: "Reactions charge the ring. When it is full, tap Burst (Q).",
+  /** Tutorial cards. The game holds still while one is open. */
+  tutorialTag: (step: number, total: number) => `Tutorial ${step} of ${total}`,
+  tutorialNext: "Got it",
+  tutorialTap: "The game is paused. Tap anywhere to go on.",
+  tutorialSkipAll: "Skip tutorial",
+  tutorialReplay: "Tutorial",
+  lessons: {
+    goal: {
+      title: "Protect the shrine",
+      lines: [
+        "Enemy shots that reach your shrine tower drain the SHRINE bar. At zero, you lose.",
+        "Your hero attacks by itself. You move, draw, and swap heroes.",
+      ],
+    },
+    move: {
+      title: "Move your hero",
+      lines: [
+        "A and D walk. W or Space jumps.",
+        "Dodge shots, and step closer to reach the enemy.",
+      ],
+    },
+    wall: {
+      title: "Build a wall",
+      lines: [
+        "Pick Terra (3), then drag on the field between your tower and the enemy.",
+        "Stone blocks shots. Only so much can stand: the oldest crumbles first.",
+        "Painting uses ink, the top bar. It refills by itself.",
+      ],
+    },
+    shape: {
+      title: "Draw a shape",
+      lines: [
+        "Draw one of these in a single stroke. A clean shape attacks and costs little ink.",
+        "A closed scribble that is no shape wastes extra ink. Try a square first.",
+      ],
+    },
+    react: {
+      title: "Mix two elements",
+      lines: [
+        "Let Marin (2) soak the enemy. Then swap to Ember (1) or Volt (4) and hit it.",
+        "A reaction deals bonus damage and charges your burst.",
+      ],
+    },
+    skill: {
+      title: "Use a skill",
+      lines: ["Press E or the small round button. It recharges after a few seconds."],
+    },
+    burst: {
+      title: "Burst is ready!",
+      lines: ["Press Q or the big round button to unleash your strongest attack."],
+    },
+  },
+  /** On a touch screen there are no keys. */
+  moveTouch: "Use the joystick to walk. Push it up to jump.",
+  hintMove: "Walk left or right.",
+  hintWall: "Pick Terra (3) and paint a wall.",
+  hintShape: "Draw a shape, for example a square.",
+  hintReact: "Hit with Marin (2), then swap to Ember (1) or Volt (4).",
+  hintSkill: "Tap the Skill button (E).",
+  hintBurst: "Tap the Burst button (Q).",
   /** Notes over a drawing that did not become a solid (pixel font: letters only). */
   noInk: "No ink",
   missed: "Missed shape",

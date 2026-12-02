@@ -24,6 +24,8 @@ import {
   BOOMERANG_REACH,
   CONJURE_COOLDOWN,
   MAX_SOLIDS,
+  MIRROR_HITS,
+  maxOfKind,
   MIRROR_MAX_LENGTH,
   SLASH_CRIT_REACH,
   boomerangDamage,
@@ -55,6 +57,7 @@ import {
   type SolidElement,
   type SolidKind,
 } from "./solids";
+import { PaintedStone } from "./walls";
 import { COMBO_RESET_STEPS, WEAPONS, type Weapon, type WeaponElement } from "./weapons";
 
 export type Phase = "ready" | "fighting" | "intermission" | "won" | "lost";
@@ -348,6 +351,7 @@ export class Battle {
   /** The next hit of the combo, and steps since the last attack. */
   private comboStep = 0;
   private comboIdle = 0;
+  private readonly paintedStone = new PaintedStone(CONFIG.battle.maxPaintedStone);
   /** Steps left of the white flash on the shrine after a hit (for drawing). */
   shrineFlash = 0;
   private events: BattleEvent[] = [];
@@ -498,8 +502,17 @@ export class Battle {
     return { x: this.hero.x + HERO_WIDTH - 1, y: this.groundY - 9 - this.hero.lift };
   }
 
+  /**
+   * A stroke of stone stayed on the field as a wall. Only so much painted stone can stand, so the
+   * oldest may crumble (see walls.ts). Returns the crumbled cells as x, y pairs.
+   */
+  keepStone(painted: readonly number[]): number[] {
+    return this.paintedStone.add(this.grid, painted);
+  }
+
   /** Removes every element and rebuilds the floor. */
   clearField(): void {
+    this.paintedStone.clear();
     this.grid.clear();
     for (let y = this.groundY; y < this.grid.height; y++) {
       for (let x = 0; x < this.grid.width; x++) this.grid.set(x, y, Element.Stone);
@@ -1873,11 +1886,11 @@ export class Battle {
       ...(line ? { line } : {}),
       ...(reach !== undefined ? { reach } : {}),
     };
-    // Two of a kind at most, and four in all: the oldest gives way. A slash is over in a blink
-    // and takes no room.
+    // A limit for each kind (see maxOfKind), and four in all: the oldest gives way. A slash is
+    // over in a blink and takes no room.
     if (kind !== "slash") {
       const same = this.solids.filter((o) => o.kind === kind);
-      if (same.length >= 2) this.removeSolid(same[0]!);
+      if (same.length >= maxOfKind(kind)) this.removeSolid(same[0]!);
       const staying = this.solids.filter((o) => o.kind !== "slash");
       if (staying.length >= MAX_SOLIDS) this.removeSolid(staying[0]!);
     }
@@ -2309,6 +2322,11 @@ export class Battle {
         age: 0,
       });
       this.events.push({ kind: "solidHit", solid: "mirror", x: now.x, y: now.y });
+      // Each shot cracks it; after a few it shatters.
+      if (++s.hits >= MIRROR_HITS) {
+        this.events.push({ kind: "solidBroke", solid: "mirror", x: s.x, y: s.y });
+        this.removeSolid(s);
+      }
       return true;
     }
     return false;

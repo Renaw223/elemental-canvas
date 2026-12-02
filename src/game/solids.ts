@@ -61,7 +61,7 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     name: "Cube",
     technique: "3D Projection",
     ink: 36,
-    short: "Falls and blocks shots: a wall, or a hammer on the enemy.",
+    short: "Falls and blocks shots: a wall, or a hammer. One at a time.",
     text: "Draw a square or a rectangle. It becomes a block of the same size that falls from where you drew it and sends a shock wave along the ground at the enemy. In front of the shrine it is a wall, over the enemy a hammer.",
   },
   pyramid: {
@@ -101,8 +101,8 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
     name: "Mirror",
     technique: "Reflect Matrix",
     ink: 26,
-    short: "Sends enemy shots back at it.",
-    text: "Draw a straight line away from the enemy. Every shot that touches it is reflected back at the enemy as your own, so tilt it to aim. Terra's line stays a stone wall instead.",
+    short: "Sends shots back. Breaks after 3. One at a time.",
+    text: "Draw a straight line away from the enemy. A shot that touches it is reflected back at the enemy as your own, so tilt it to aim. It shatters after three shots. Terra's line stays a stone wall instead.",
   },
   boomerang: {
     kind: "boomerang",
@@ -185,11 +185,11 @@ export function drawnSolid(
 
 /** How long each solid lasts, in steps (60 a second). */
 export const SOLID_LIFE: Record<SolidKind, number> = {
-  cube: 1500,
+  cube: 720,
   pyramid: 300,
   sphere: 300,
   slash: 18,
-  mirror: 420,
+  mirror: 300,
   boomerang: 100,
   star: 200,
   sword: 120,
@@ -202,13 +202,22 @@ export const SPIKE_SPEED = 1.9;
 export const AIM_ASSIST = 0.28;
 /** The most solids on the field at once, and the wait between two drawings. */
 export const MAX_SOLIDS = 4;
+/**
+ * How many of one kind may stand at once: two, except the cube and the mirror, which guard the
+ * tower and so get only one. A new one replaces the old.
+ */
+export function maxOfKind(kind: SolidKind): number {
+  return kind === "cube" || kind === "mirror" ? 1 : 2;
+}
+/** A mirror cracks with every shot it turns back, and shatters after this many. */
+export const MIRROR_HITS = 3;
 /** The boomerang may reach this far, and lands each hit this many steps apart. */
 export const BOOMERANG_REACH = { min: 46, max: 110, unaimed: 62 };
 export const BOOMERANG_HIT_GAP = 30;
 /** A slash through the enemy this close to its middle (in cells) is a critical hit. */
 export const SLASH_CRIT_REACH = 3;
-/** How much of the field a mirror can span at most, in cells. */
-export const MIRROR_MAX_LENGTH = 70;
+/** The longest a mirror can be, in cells: about as long as the tower is tall. */
+export const MIRROR_MAX_LENGTH = 32;
 export const CONJURE_COOLDOWN = 40;
 /** Gravity on a falling cube, in cells per step squared. */
 export const CUBE_GRAVITY = 0.09;
@@ -263,7 +272,8 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 export function solidDims(kind: SolidKind, w: number, h: number): { hw: number; hh: number } {
   switch (kind) {
     case "cube":
-      return { hw: clamp(Math.round(w / 2), 3, 14), hh: clamp(Math.round(h / 2), 3, 16) };
+      // At most 16 by 20 cells: smaller than the tower, so a cube is a shield, not a fortress.
+      return { hw: clamp(Math.round(w / 2), 3, 8), hh: clamp(Math.round(h / 2), 3, 10) };
     case "pyramid": {
       const half = clamp(Math.round(Math.max(w, h) / 2), 5, 12);
       return { hw: half, hh: half };
@@ -285,7 +295,9 @@ export function solidDims(kind: SolidKind, w: number, h: number): { hw: number; 
       return { hw: clamp(Math.round(w / 2), 8, 24), hh: clamp(Math.round(h / 2), 1, 3) };
     case "slash":
     case "mirror": {
-      const half = clamp(Math.round(Math.hypot(w, h) / 2), 3, MIRROR_MAX_LENGTH / 2);
+      // A slash may be long; a mirror is held to its limit.
+      const most = kind === "mirror" ? MIRROR_MAX_LENGTH / 2 : 35;
+      const half = clamp(Math.round(Math.hypot(w, h) / 2), 3, most);
       return { hw: half, hh: half };
     }
   }
@@ -315,7 +327,7 @@ export function cubeHp(element: SolidElement, hw: number, hh: number): number {
 
 /** Damage when a cube lands on the enemy: its weight, which is its area. */
 export function dropDamage(hw: number, hh: number): number {
-  return Math.round(6 + hw * hh * 0.16);
+  return Math.round(6 + hw * hh * 0.2);
 }
 
 /** Damage of one spike: a bigger pyramid fires harder spikes. */
@@ -339,9 +351,9 @@ export function slashDamage(cutLength: number, crit: boolean): number {
   return Math.round((5 + cutLength * 0.6) * (crit ? 1.5 : 1));
 }
 
-/** Damage of a shot the mirror sent back: the shot's own damage, hit harder. */
+/** Damage of a shot the mirror sent back: the shot's own damage and a little more. */
 export function mirrorDamage(shotDamage: number): number {
-  return Math.round(6 + shotDamage * 1.5);
+  return Math.round(5 + shotDamage);
 }
 
 /** Damage of one pass of a boomerang: a bigger one hits harder. */

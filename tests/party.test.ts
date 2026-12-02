@@ -181,10 +181,10 @@ describe("Energy and bursts", () => {
     const stone = grid.count(Element.Stone);
     abilities.addEnergy(100);
     abilities.useBurst();
-    expect(battle.baseHp).toBe(70);
+    expect(battle.baseHp).toBe(90);
     expect(grid.count(Element.Stone)).toBeGreaterThan(stone + 30);
-    battle.baseHp = 95;
-    battle.healShrine(20);
+    battle.baseHp = CONFIG.base.hp - 5;
+    battle.healShrine(40);
     expect(battle.baseHp).toBe(CONFIG.base.hp);
   });
 
@@ -270,36 +270,53 @@ describe("Brush perks", () => {
 });
 
 describe("Tutorial", () => {
-  it("walks through move, wall, shape, reaction, skill, burst in order", () => {
+  it("walks through its lessons in order, one card then one try each", () => {
     const t = new Tutorial();
+    // The goal is only a card: closing it moves straight to the next lesson.
+    expect(t.card).toBe("goal");
+    expect(t.hint).toBeNull();
+    t.readCard();
+    expect(t.card).toBe("move");
+    expect(t.onMove()).toBe(false); // the card is still open: nothing counts yet
+    t.readCard();
+    expect(t.card).toBeNull();
     expect(t.hint).toMatchObject({ step: "move", highlight: null });
     t.onSkill(); // out of order: ignored
     expect(t.step).toBe("move");
     expect(t.onMove()).toBe(true);
+    expect(t.card).toBe("wall");
+    t.readCard();
     expect(t.hint).toMatchObject({ step: "wall", highlight: "geo" });
-    t.onSkill(); // out of order: ignored
-    expect(t.step).toBe("wall");
     expect(t.onPaint(Element.Fire, 100)).toBe(false);
     expect(t.onPaint(Element.Stone, 20)).toBe(false);
     expect(t.onPaint(Element.Stone, 25)).toBe(true);
     expect(t.step).toBe("shape");
+    t.readCard();
     expect(t.onReaction()).toBe(false); // out of order: ignored
     expect(t.onShape()).toBe(true);
     expect(t.step).toBe("react");
+    expect(t.onReaction()).toBe(false); // a reaction before its card was read does not count
+    t.readCard();
     expect(t.onReaction()).toBe(true);
+    t.readCard();
     expect(t.hint?.highlight).toBe("skill");
     expect(t.onSkill()).toBe(true);
+    t.readCard();
     expect(t.hint?.highlight).toBe("burst");
     expect(t.onBurst()).toBe(true);
     expect(t.active).toBe(false);
+    expect(t.card).toBeNull();
     expect(t.hint).toBeNull();
   });
 
-  it("can start finished or be skipped", () => {
+  it("can start finished, be skipped, and be replayed from the start", () => {
     expect(new Tutorial(true).active).toBe(false);
     const t = new Tutorial();
     t.skip();
     expect(t.active).toBe(false);
+    expect(t.card).toBeNull();
     expect(t.onReaction()).toBe(false);
+    t.restart();
+    expect(t.card).toBe("goal");
   });
 });

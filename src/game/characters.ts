@@ -100,7 +100,7 @@ export const PARTY: readonly Character[] = [
       ...NO_PERK,
       inkScale: 0.7,
       shapeInkScale: 1.1,
-      text: "Stone walls cost 30% less ink and never fade, the best defense. Shapes cost 10% more.",
+      text: "Stone walls cost 30% less ink and never fade, but only so much can stand: the oldest crumbles. Shapes cost 10% more.",
     },
     weapon: WEAPONS.geo,
   },

@@ -116,7 +116,7 @@ function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number)
   // The finial glows softly while the shrine still stands.
   if (battle.baseHp > 0) {
     ctx.fillStyle = (tick >> 5) & 1 ? "#fff8e0" : GOLD;
-    ctx.fillRect(x + 5, y - 2, 2, 2);
+    ctx.fillRect(x + battle.shrine.w / 2 - 1, y - 2, 2, 2);
   }
 }
 

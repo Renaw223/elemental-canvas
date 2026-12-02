@@ -230,7 +230,8 @@ shape** and it becomes a **solid** of the active hero's element (`src/game/gestu
   circle equation). A broken cube falls into a pile of stone cells as wide as the cube was.
 - **Element.** The hero's element decides the color and what the solid does to the enemy: spikes,
   sphere hits and a dropped cube apply Pyro, Hydro, Electro or Geo, so every solid can start a
-  reaction. A Geo cube is sturdier. At most two of a kind and four in all stand at once.
+  reaction. A Geo cube is sturdier. At most two of a kind and four in all stand at once (only one cube
+  and one mirror, see the section on the tower below).
 - **Drawing the solids.** The cube uses an oblique projection (front face square, depth carried up
   and to the right) that fills the box that was drawn. The pyramid is a real 3D rotation with
   perspective, back faces skipped, each face lit by the angle of its normal, then turned in the
@@ -288,7 +289,8 @@ Two more closed drawings, and an explosion for the circle:
   back, translate back (`reflectionAcross`). The same matrix moves the shot's position and, without
   the translation, its velocity, so the shot leaves at the angle it arrived. A vertical mirror turns
   a shot back the way it came, a tilted one sends it up or down. A shot leaving nearly toward the
-  enemy is nudged to fly right at it. A mirror lasts seven seconds and a long one is cut to 70 cells.
+  enemy is nudged to fly right at it. A mirror lasts five seconds, a long one is cut to 32 cells, and
+  it shatters after turning back three shots.
 - **Translation and rotation (Boomerang).** The V's point sets the direction (a V pointing nearly at
   the enemy turns to fly at it). Its distance from where it started is a parabola in time, zero at
   both ends and farthest in the middle, so it flies out and comes back to the same spot. It is drawn
@@ -335,3 +337,27 @@ an attack, lunges forward when it fires, shudders when hit, and has a ground sha
 how high it floats (`src/game/motion.ts`). The hero walks and jumps under the player's control
 (`src/game/hero.ts`) with alternating legs, a shadow, a small hop when the party member is swapped,
 and a knock-back when it is hit.
+
+## Tutorial, the shrine tower, and limits on defense
+
+These came from a friend's play test: the tutorial was hard to follow, and the cube, the mirror, and
+endless stone walls were big enough to hide the shrine completely.
+
+- **Tutorial cards.** Each lesson (goal, move, wall, shape, reaction, skill, burst) opens a card with
+  a picture and two or three lines. The game loop runs no simulation steps while a card is open, so
+  the fight holds still. A tap anywhere, the Got it button, Space, Enter, or Esc closes it. A short
+  hint then stays while the player tries the lesson. The control the card talks about glows through
+  the dimmed field. A lesson only counts after its card was read, and the Tutorial button on the
+  title screen plays it again (`src/game/tutorial.ts`, `src/ui/tutorialcard.ts`).
+- **A tower in proportion.** The shrine is now an 18 by 34 cell tower (it was 12 by 18). A cube is at
+  most 16 by 20 cells and a mirror at most 32 cells long, so neither can cover it. The Geo burst
+  dome is an ellipse, (x/a)^2 + (y/b)^2 = 1, sized to fit over the tower.
+- **Health to match.** A tower with nearly three times the area is hit far more often, so the
+  shrine has 200 health (it had 100), and the Geo burst and Crystallize mend twice as much. The
+  balance bots show the last level back where it was: a skilled bot wins it with about a quarter of
+  the shrine left, and a casual one still loses.
+- **One guard of each kind.** Only one cube (12 seconds) and one mirror (5 seconds, three shots) can
+  stand at once. A cracked line on the mirror shows each shot it has taken.
+- **Painted stone is a queue.** At most 340 painted stone cells stand at once. They are kept in the
+  order they were painted, and when a new wall goes over the limit, the oldest cells crumble first
+  (first in, first out; `src/game/walls.ts`).

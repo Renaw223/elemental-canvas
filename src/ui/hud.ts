@@ -2,8 +2,11 @@ import { Element, type ElementId } from "../core/elements";
 import type { Aura } from "../game/battle";
 import { PARTY, type Character } from "../game/characters";
 import { SOLIDS, type SolidKind } from "../game/solids";
+import { LESSONS, type Lesson } from "../game/tutorial";
 import { drawPortrait } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
+import { shrineSprite } from "../gfx/sprites";
+import { TutorialCard } from "./tutorialcard";
 import { Joystick } from "./joystick";
 import { T } from "./strings";
 
@@ -188,6 +191,60 @@ function prismGem(): HTMLCanvasElement {
   return canvas;
 }
 
+/** The picture on a tutorial card. */
+function lessonArt(lesson: Lesson, touch: boolean): HTMLElement | null {
+  const row = el("div", "lesson-art");
+  const portrait = (index: number): HTMLElement => {
+    const box = el("div", "lesson-item");
+    const canvas = el("canvas", "lesson-portrait");
+    canvas.width = 48;
+    canvas.height = 48;
+    const ctx = canvas.getContext("2d");
+    const who = PARTY[index]!;
+    if (ctx) drawPortrait(ctx, who.id, 0, 0, 48);
+    box.append(canvas, el("span", "lesson-label", `${who.name} (${index + 1})`));
+    return box;
+  };
+  const key = (label: string): HTMLElement => el("span", "lesson-key", label);
+  const sign = (text: string): HTMLElement => el("span", "lesson-sign", text);
+  switch (lesson) {
+    case "goal": {
+      const tower = shrineSprite(0);
+      const canvas = el("canvas", "lesson-tower");
+      canvas.width = tower.width;
+      canvas.height = tower.height;
+      canvas.getContext("2d")?.drawImage(tower, 0, 0);
+      row.append(canvas);
+      break;
+    }
+    case "move":
+      if (touch) return null;
+      row.append(key("A"), key("D"), sign("walk"), key("W"), sign("jump"));
+      break;
+    case "wall":
+      row.append(portrait(2));
+      break;
+    case "shape":
+      row.classList.add("shapes");
+      for (const s of Object.values(SOLIDS)) {
+        const box = el("div", "lesson-item");
+        box.append(gestureIcon(s.kind), el("span", "lesson-label", s.name));
+        row.append(box);
+      }
+      break;
+    case "react":
+      row.append(portrait(1), sign("then"), portrait(0), sign("or"), portrait(3));
+      break;
+    case "skill":
+      row.append(key("E"));
+      break;
+    case "burst":
+      row.append(key("Q"));
+      break;
+  }
+  return row;
+}
+
 /** One labelled line of the guide: a small gold label, then the text. */
 /**
  * How to draw a shape, as a small picture: the stroke in gold with a dot where it starts and an
@@ -311,6 +368,7 @@ export class Hud {
   private readonly inkBar: HTMLElement;
   private readonly shrineBar: HTMLElement;
   private readonly panel: HTMLElement;
+  private readonly tutorialCard = new TutorialCard();
   private readonly panelTitle: HTMLElement;
   private readonly panelBody: HTMLElement;
   private readonly panelButton: HTMLButtonElement;
@@ -324,7 +382,10 @@ export class Hud {
   /** The thumb stick for walking and jumping on phones. */
   readonly joystick = new Joystick();
 
+  private readonly root: HTMLElement;
+
   constructor(root: HTMLElement, handlers: HudHandlers) {
+    this.root = root;
     applyTheme();
     root.replaceChildren();
 
@@ -463,6 +524,7 @@ export class Hud {
       this.fpsLabel,
       this.soundButton,
       this.pauseButton,
+      this.tutorialCard.element,
     );
   }
 
@@ -581,23 +643,66 @@ export class Hud {
     onGuide: () => void,
     onOptions: () => void,
     onShapes: () => void,
+    onTutorial: () => void,
   ): void {
     this.showPanel(T.title, intro, T.play, onPlay, [
       { label: T.guide, onClick: onGuide },
       { label: T.options, onClick: onOptions },
     ]);
-    this.addShapesButton(onShapes);
+    this.addShapesButton(onShapes, onTutorial);
     const steps = el("div", "guide-shapes");
     for (const [label, text] of T.howTo) steps.append(guideLine(label, text));
     this.panelExtra.append(steps);
   }
 
-  /** A button under the panel's own buttons that opens the shape guide. */
-  addShapesButton(onShapes: () => void): void {
-    const b = el("button", "panel-secondary shapes-btn", T.shapes);
-    b.type = "button";
-    b.addEventListener("click", onShapes);
-    this.panelExtra.prepend(b);
+  /**
+   * A row under the panel's own buttons: the shape guide, and on the title screen the tutorial.
+   */
+  addShapesButton(onShapes: () => void, onTutorial?: () => void): void {
+    const row = el("div", "panel-buttons");
+    const add = (label: string, onClick: () => void): void => {
+      const b = el("button", "panel-secondary shapes-btn", label);
+      b.type = "button";
+      b.addEventListener("click", onClick);
+      row.append(b);
+    };
+    add(T.shapes, onShapes);
+    if (onTutorial) add(T.tutorialReplay, onTutorial);
+    this.panelExtra.prepend(row);
+  }
+
+  /** True while a tutorial card is open: the game holds still. */
+  get tutorialOpen(): boolean {
+    return this.tutorialCard.open;
+  }
+
+  /** Opens the card of a lesson. A tap anywhere, or its button, closes it. */
+  showTutorialCard(lesson: Lesson, onNext: () => void, onSkip: () => void): void {
+    const card = T.lessons[lesson];
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const lines: string[] = [...card.lines];
+    if (lesson === "move" && touch) lines[0] = T.moveTouch;
+    this.tutorialCard.show(
+      {
+        tag: T.tutorialTag(LESSONS.indexOf(lesson) + 1, LESSONS.length),
+        title: card.title,
+        lines,
+        art: lessonArt(lesson, touch),
+      },
+      onNext,
+      onSkip,
+    );
+    this.root.classList.add("lesson-open");
+  }
+
+  /** Closes the open card as if its button was pressed (for the keyboard). */
+  nextTutorialCard(): void {
+    this.tutorialCard.next();
+  }
+
+  hideTutorialCard(): void {
+    this.tutorialCard.hide();
+    this.root.classList.remove("lesson-open");
   }
 
   /**

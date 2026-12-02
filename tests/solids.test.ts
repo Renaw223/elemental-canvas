@@ -72,14 +72,14 @@ describe("Solids from shapes", () => {
 describe("The solid is the drawing", () => {
   it("a cube has the width and height of the rectangle that was drawn", () => {
     const tall = solidDims("cube", 8, 30);
-    const wide = solidDims("cube", 30, 8);
+    const wide = solidDims("cube", 30, 6);
     expect(tall.hh).toBeGreaterThan(tall.hw * 2);
     expect(wide.hw).toBeGreaterThan(wide.hh * 2);
-    expect(solidDims("cube", 20, 20)).toEqual({ hw: 10, hh: 10 });
+    expect(solidDims("cube", 14, 14)).toEqual({ hw: 7, hh: 7 });
   });
 
   it("sizes stay within limits, and a bigger drawing gives a bigger solid", () => {
-    expect(solidDims("cube", 200, 200)).toEqual({ hw: 14, hh: 16 });
+    expect(solidDims("cube", 200, 200)).toEqual({ hw: 8, hh: 10 });
     expect(solidDims("sphere", 3, 3).hw).toBeGreaterThanOrEqual(3);
     expect(solidDims("sphere", 100, 100).hw).toBeLessThanOrEqual(9);
     expect(solidDims("sphere", 30, 30).hw).toBeGreaterThan(solidDims("sphere", 12, 12).hw);
@@ -124,13 +124,13 @@ describe("The solid is the drawing", () => {
     expect(battle.conjure("square", "water", 60, 50, 14, 14)).not.toBeNull();
   });
 
-  it("keeps two of a kind and four in all, the oldest giving way", () => {
+  it("keeps one cube, two of other kinds, and four in all, the oldest giving way", () => {
     const battle = arena();
     for (let i = 0; i < 3; i++) {
       battle.conjure("square", "geo", 40 + i * 10, 50, 14, 14);
       run(battle, CONJURE_COOLDOWN + 1);
     }
-    expect(battle.solids.filter((s) => s.kind === "cube")).toHaveLength(2);
+    expect(battle.solids.filter((s) => s.kind === "cube")).toHaveLength(1);
     for (const shape of ["triangle", "triangle", "circle", "circle"] as const) {
       battle.conjure(shape, "geo", 70, 50, 14, 14);
       run(battle, CONJURE_COOLDOWN + 1);

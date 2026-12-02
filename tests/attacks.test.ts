@@ -204,7 +204,10 @@ describe("Cube cannon", () => {
 
   it("is stopped by a tall wall in its way", () => {
     const battle = battleWith("cube");
-    for (let y = 0; y < battle.groundY; y++) battle.grid.set(80, y, Element.Stone);
+    // As wide as a brush stroke: a fast shot could hop over a wall one cell thin.
+    for (let y = 0; y < battle.groundY; y++) {
+      for (let x = 78; x <= 82; x++) battle.grid.set(x, y, Element.Stone);
+    }
     fireOnce(battle);
     runSteps(battle, 250);
     expect(battle.baseHp).toBe(CONFIG.base.hp);

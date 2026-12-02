@@ -8,7 +8,7 @@ an anime-fantasy style), and you defend your shrine.
 **Version 1.0.** Six levels played in order, from a sunny meadow to a night siege, with a party of
 four (Ember, Marin, Terra, Volt): paint Pyro, Hydro, Geo, and Electro, trigger reactions, use
 skills and bursts, wall off the enemy's shots, and protect the shrine. Effects, generated sound
-and voice lines, an orchestral synthesized score, pixel art, a tutorial, pause, and saved progress
+and voice lines, an orchestral synthesized score, pixel art, a tutorial that pauses the game for each lesson, pause, and saved progress
 with stars are in. Not yet published; see [docs/release.md](docs/release.md).
 
 | Title                                       | Level select                                       |

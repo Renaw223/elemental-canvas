@@ -457,33 +457,65 @@ export function bossSprite(
 
 const shrineCache = new Map<number, HTMLCanvasElement>();
 
-/** A small marble shrine with a teal roof, 12x18 plus outline. damage is 0, 1, or 2. */
+/**
+ * The shrine tower: two teal roofs, a lantern window, marble walls, and a stepped base, 18x34
+ * plus outline. damage is 0, 1, or 2.
+ */
 export function shrineSprite(damage: 0 | 1 | 2, flash = false): HTMLCanvasElement {
   if (flash) return whiteVersion(`shrine:${damage}`, () => shrineSprite(damage));
   const cached = shrineCache.get(damage);
   if (cached) return cached;
   const marble = ["#f1ece1", "#d9d2c2", "#bdb5a4"][damage]!;
   const shade = "#c4bcab";
+  const stone = "#a79e8c";
+  const roof = "#3f7c85";
+  const roofDark = "#2e5f6a";
+  const dark = "#24323a";
+  const crack = "#7a7262";
   const gold = css(THEME.ui.gold);
-  const sprite = bake(12, 18, "#1c2a30", (r) => {
-    // Roof in three tiers
-    r("#3f7c85", 4, 0, 4, 2);
-    r("#3f7c85", 2, 2, 8, 2);
-    r("#2e5f6a", 0, 4, 12, 2);
-    r(gold, 0, 6, 12, 1); // trim under the roof
-    // Walls with gold-capped pillars
-    r(marble, 1, 7, 10, 11);
-    r(shade, 1, 7, 1, 11);
-    r(shade, 10, 7, 1, 11);
-    r(gold, 1, 7, 1, 1);
-    r(gold, 10, 7, 1, 1);
-    // Door with a glowing seal
-    r("#24323a", 4, 11, 4, 7);
-    r(gold, 5, 12, 2, 2);
-    if (damage >= 1) r("#8a8270", 8, 9, 1, 3);
+  const sprite = bake(18, 34, "#1c2a30", (r) => {
+    // Top roof: a pointed cap in tiers
+    r(gold, 8, 0, 2, 1);
+    r(roof, 7, 1, 4, 2);
+    r(roof, 5, 3, 8, 2);
+    r(roofDark, 3, 5, 12, 2);
+    r(gold, 3, 7, 12, 1);
+    // Upper room with an arched lantern window
+    r(marble, 5, 8, 8, 6);
+    r(shade, 5, 8, 1, 6);
+    r(shade, 12, 8, 1, 6);
+    r(dark, 8, 9, 2, 1);
+    r(dark, 7, 10, 4, 4);
+    r(gold, 8, 11, 2, 2);
+    // Middle roof, wider than the top one
+    r(roof, 3, 14, 12, 2);
+    r(roofDark, 0, 16, 18, 2);
+    r(gold, 1, 18, 16, 1);
+    // Main walls with gold-capped pillars, two slit windows, and the door
+    r(marble, 2, 19, 14, 12);
+    r(shade, 2, 19, 2, 12);
+    r(shade, 14, 19, 2, 12);
+    r(gold, 2, 19, 2, 1);
+    r(gold, 14, 19, 2, 1);
+    r(dark, 5, 21, 2, 3);
+    r(dark, 11, 21, 2, 3);
+    r(dark, 7, 25, 4, 6);
+    r(dark, 8, 24, 2, 1);
+    r(gold, 8, 26, 2, 2);
+    // Stepped base
+    r(shade, 1, 31, 16, 1);
+    r(stone, 0, 32, 18, 2);
+    if (damage >= 1) {
+      r(crack, 12, 21, 1, 3);
+      r(crack, 13, 24, 1, 3);
+      r(crack, 6, 11, 1, 2);
+    }
     if (damage >= 2) {
-      r("#8a8270", 3, 8, 1, 2);
-      r("#8a8270", 7, 14, 2, 1);
+      r(crack, 4, 24, 1, 4);
+      r(crack, 5, 28, 2, 1);
+      r(crack, 9, 19, 1, 3);
+      r(crack, 11, 8, 1, 3);
+      r(dark, 3, 16, 2, 2);
     }
   });
   shrineCache.set(damage, sprite);

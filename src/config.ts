@@ -55,8 +55,11 @@ export const CONFIG = {
   },
 
   base: {
-    /** Health of the shrine the player defends. */
-    hp: 100,
+    /**
+     * Health of the shrine the player defends. The tower is big (18 by 34 cells), so nearly every
+     * shot connects: this is about twice what the old, small shrine needed.
+     */
+    hp: 200,
   },
 
   battle: {
@@ -81,7 +84,12 @@ export const CONFIG = {
     warningSec: 0.7,
     intermissionSec: 2.5,
     /** Shrine position (cells from the left edge) and size. */
-    shrine: { x: 10, w: 12, h: 18 },
+    shrine: { x: 8, w: 18, h: 34 },
+    /**
+     * The most painted stone that can stand at once, in cells (about two tall walls). Painting
+     * more makes the oldest crumble.
+     */
+    maxPaintedStone: 340,
     /** Enemy distance from the right edge and size. */
     enemy: { rightMargin: 24, w: 16, h: 24 },
     projectile: {
@@ -127,7 +135,7 @@ export const CONFIG = {
      */
     gridReactionGapSec: { steamBurst: 0.4, chainShock: 0.5, overblast: 0.6 },
     /** Crystallize: shrine health mended, and the size of the crystal shard that rises. */
-    crystallize: { heal: 2, shardHeight: 9, shardHalfWidth: 2 },
+    crystallize: { heal: 4, shardHeight: 9, shardHalfWidth: 2 },
     /** Reaction side effects (stagger, shocks, shards) wait this long before they can repeat. */
     reactionCooldownSec: 0.5,
     /** Damage of a grid reaction that happens close to the enemy. */

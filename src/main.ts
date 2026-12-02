@@ -25,7 +25,7 @@ import { StoryDialog } from "./ui/dialog";
 import { BossIntro } from "./ui/bossintro";
 import { bossSprite } from "./gfx/sprites";
 import { FixedStepper } from "./game/stepper";
-import { Tutorial } from "./game/tutorial";
+import { Tutorial, type Lesson } from "./game/tutorial";
 import { Effects } from "./gfx/effects";
 import { THEME, cssColor } from "./gfx/palette";
 import { Renderer } from "./gfx/renderer";
@@ -174,17 +174,64 @@ const hud = new Hud(hudRoot, {
     audio.play("tap");
   },
   onToggleSound: toggleSound,
-  onSkipTutorial: () => {
-    tutorial.skip();
-    rememberTutorial();
-  },
+  onSkipTutorial: skipTutorial,
   onTogglePause: () => setPaused(!paused),
 });
+
+function skipTutorial(): void {
+  tutorial.skip();
+  hud.hideTutorialCard();
+  rememberTutorial();
+}
+
+// A tutorial card freezes the game until the player closes it. It waits a moment first, so the
+// level banner can finish, or so the player sees what their last action did.
+const CARD_WAIT = { first: 150, next: 90 };
+let waitingLesson: Lesson | null = null;
+let cardWait = 0;
+
+/** Called once per simulation step: opens the next lesson's card when its moment has come. */
+function updateTutorialCard(): void {
+  const lesson = battle.level.id === 1 && battle.phase === "fighting" ? tutorial.card : null;
+  if (lesson !== waitingLesson) {
+    waitingLesson = lesson;
+    cardWait = lesson === "goal" ? CARD_WAIT.first : CARD_WAIT.next;
+  }
+  if (!lesson || hud.tutorialOpen) return;
+  if (cardWait > 0) cardWait--;
+  // Never in the middle of a drawing, and the skill and burst cards wait until they can be used.
+  if (cardWait > 0 || strokePoints.length > 0 || bossIntro.open) return;
+  if (lesson === "skill" && !abilities.skillReady) return;
+  if (lesson === "burst" && !abilities.burstReady) return;
+  held.clear();
+  keyJump = false;
+  battle.hero.dir = 0;
+  hud.joystick.reset();
+  audio.play("hint");
+  hud.showTutorialCard(
+    lesson,
+    () => {
+      audio.play("tap");
+      hud.hideTutorialCard();
+      tutorial.readCard();
+    },
+    skipTutorial,
+  );
+}
+
+/** Starts the tutorial over, on the first level, where it lives. */
+function replayTutorial(): void {
+  tutorial.restart();
+  waitingLesson = null;
+  playLevel(1);
+}
 
 // Pause ----------------------------------------------------------------------------------------
 
 let paused = false;
-const canPause = (): boolean => battle.phase === "fighting" || battle.phase === "intermission";
+// A tutorial card already holds the game still, so there is no pausing on top of one.
+const canPause = (): boolean =>
+  !hud.tutorialOpen && (battle.phase === "fighting" || battle.phase === "intermission");
 
 function setPaused(value: boolean): void {
   if (value === paused || (value && !canPause())) return;
@@ -216,6 +263,7 @@ function showTitlePanel(): void {
     () => hud.showGuide(showTitlePanel),
     () => showOptions(showTitlePanel),
     () => hud.showShapes(showTitlePanel),
+    replayTutorial,
   );
 }
 
@@ -276,11 +324,11 @@ function selectMember(index: number): void {
   if (changed && battle.phase === "fighting") effects.introduce(abilities.active, battle);
 }
 function useSkill(): void {
-  if (paused || bossIntro.open || !abilities.useSkill()) return;
+  if (paused || bossIntro.open || hud.tutorialOpen || !abilities.useSkill()) return;
   if (tutorial.onSkill()) audio.play("hint");
 }
 function useBurst(): void {
-  if (paused || bossIntro.open || !abilities.useBurst()) return;
+  if (paused || bossIntro.open || hud.tutorialOpen || !abilities.useBurst()) return;
   if (tutorial.onBurst()) {
     audio.play("hint");
     rememberTutorial();
@@ -310,8 +358,19 @@ let strokePoints: Pt[] = [];
 let strokeLog: StrokeLog = { cells: [], spent: 0 };
 let strokeElement: ElementId = abilities.active.element;
 
-/** The stroke is done: if it drew a shape, take the paint back and raise the solid instead. */
+/** The stroke is done: it becomes a shape or stays paint. Stone that stays is counted. */
 function finishStroke(): void {
+  const log = strokeLog;
+  const element = strokeElement;
+  settleStroke();
+  // A stroke that became a solid was taken back, which empties its list of cells.
+  if (element !== Element.Stone || log.cells.length === 0) return;
+  const crumbled = battle.keepStone(log.cells);
+  if (crumbled.length > 0) effects.crumble(crumbled);
+}
+
+/** If the stroke drew a shape, takes the paint back and raises the solid instead. */
+function settleStroke(): void {
   const points = strokePoints;
   const log = strokeLog;
   const element = strokeElement;
@@ -389,7 +448,7 @@ function finishStroke(): void {
 attachStrokeInput(canvas, width, height, {
   onStrokeEnd: finishStroke,
   onStroke: (x0, y0, x1, y1) => {
-    if (paused || bossIntro.open) return;
+    if (paused || bossIntro.open || hud.tutorialOpen) return;
     const element = abilities.active.element;
     const perk = abilities.active.perk;
     if (strokePoints.length === 0) {
@@ -397,7 +456,13 @@ attachStrokeInput(canvas, width, height, {
       strokeElement = element;
     }
     strokePoints.push({ x: x1, y: y1 });
-    const placed = paintStroke(grid, brushRng, element, x0, y0, x1, y1, ink, perk, strokeLog);
+    // One endless stroke cannot hold more stone than can stand at all. Its path is still read,
+    // so a big shape drawn with stone is still recognized.
+    const full =
+      element === Element.Stone && strokeLog.cells.length / 2 >= CONFIG.battle.maxPaintedStone;
+    const placed = full
+      ? 0
+      : paintStroke(grid, brushRng, element, x0, y0, x1, y1, ink, perk, strokeLog);
     const sound = PAINT_SOUND[element];
     if (placed > 0) {
       effects.paintSparkle(x1, y1, abilities.active.id);
@@ -456,6 +521,12 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     return;
   }
+  if (hud.tutorialOpen) {
+    // These keys close a tutorial card too (a key held down from before does not count).
+    if (!e.repeat && (key === " " || key === "enter" || key === "escape")) hud.nextTutorialCard();
+    e.preventDefault();
+    return;
+  }
   if (key === "p" || key === "escape") {
     setPaused(!paused);
     return;
@@ -482,6 +553,7 @@ let shownPhase: Phase | null = null;
 function syncPhase(): void {
   if (battle.phase === shownPhase) return;
   shownPhase = battle.phase;
+  if (battle.phase !== "fighting") hud.hideTutorialCard();
   const scene: Scene =
     battle.phase === "ready"
       ? "menu"
@@ -711,6 +783,7 @@ function simulateStep(): void {
 
   effects.step(battle);
   if (reactionHeat > 0) reactionHeat--;
+  updateTutorialCard();
 }
 
 // Main loop -------------------------------------------------------------------------------------
@@ -719,7 +792,9 @@ function simulateStep(): void {
 const showFps = CONFIG.debug.showFps || new URLSearchParams(location.search).has("debug");
 // With ?debug the game objects are reachable from the browser console as `ec`, for example
 // `ec.abilities.addEnergy(100)` to test a burst.
-if (showFps) Object.assign(window, { ec: { abilities, battle, effects, grid, hero: battle.hero } });
+if (showFps) {
+  Object.assign(window, { ec: { abilities, battle, effects, grid, tutorial, hero: battle.hero } });
+}
 let fps = 60;
 let lastTime = performance.now();
 
@@ -729,6 +804,7 @@ function hintFor(): { text: string; highlight: "geo" | "skill" | "burst" | null 
   const h = tutorial.hint;
   if (!h) return null;
   const text = {
+    goal: "", // only a card: it never has a hint
     move: T.hintMove,
     wall: T.hintWall,
     shape: T.hintShape,
@@ -748,15 +824,16 @@ function tick(now: number): void {
   const drawing = strokePoints.length > 0 && !paused && battle.phase === "fighting";
   const timeScale = drawTime.update(drawing, Math.min(elapsed, 250));
   let steps = stepper.advance(elapsed * timeScale);
-  if (paused || bossIntro.open) steps = 0;
+  if (paused || bossIntro.open || hud.tutorialOpen) steps = 0;
   if (effects.hitStop > 0) {
     // Hit stop: freeze the simulation for a moment on big reactions.
     effects.hitStop = Math.max(0, effects.hitStop - steps);
     steps = 0;
   }
-  for (let i = 0; i < steps; i++) simulateStep();
+  // A tutorial card that opens in the middle of a frame stops the rest of its steps.
+  for (let i = 0; i < steps && !hud.tutorialOpen; i++) simulateStep();
 
-  if (!paused) ink.update((Math.min(elapsed, 250) * timeScale) / 1000);
+  if (!paused && !hud.tutorialOpen) ink.update((Math.min(elapsed, 250) * timeScale) / 1000);
   syncScenery();
   syncPhase();
   if (paused && !canPause()) setPaused(false);
@@ -850,8 +927,10 @@ function tick(now: number): void {
   if (abilities.burstReady && !wasBurstReady) audio.play("energyFull");
   wasBurstReady = abilities.burstReady;
 
+  // While a card is open its control already glows; the hint bar comes once it is closed.
   const hint = hintFor();
-  hud.setHint(hint?.text ?? null, hint?.highlight ?? null);
+  const glow = hud.tutorialOpen && tutorial.card ? Tutorial.highlightOf(tutorial.card) : null;
+  hud.setHint(hint?.text ?? null, hint?.highlight ?? glow);
 
   if (showFps && elapsed > 0) {
     fps += (1000 / elapsed - fps) * 0.1;
@@ -870,7 +949,7 @@ requestAnimationFrame(frame);
 if (showFps) {
   Object.assign((window as unknown as { ec: object }).ec, {
     advance: (steps: number): void => {
-      for (let i = 0; i < steps; i++) simulateStep();
+      for (let i = 0; i < steps && !hud.tutorialOpen; i++) simulateStep();
       tick(performance.now());
     },
   });

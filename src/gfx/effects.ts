@@ -579,8 +579,8 @@ export class Effects {
         break;
       case "shrineHit":
         this.burst(
-          battle.shrine.x + 6,
-          battle.shrine.y + 8,
+          battle.shrine.x + battle.shrine.w / 2,
+          battle.shrine.y + battle.shrine.h / 2,
           14,
           [COLOR.red, COLOR.white],
           1,
@@ -591,7 +591,7 @@ export class Effects {
         this.addFlash(COLOR.red, 0.25);
         this.addText(
           `-${Math.round(e.amount)}`,
-          battle.shrine.x + 3,
+          battle.shrine.x + 6,
           battle.shrine.y - 6,
           COLOR.red,
           50,
@@ -857,10 +857,15 @@ export class Effects {
         }
         break;
       case "geo": // a golden ring around the shrine and floating shards
-        this.ring(battle.shrine.x + battle.shrine.w / 2, battle.groundY - 8, 24, COLOR.stoneHi);
+        this.ring(
+          battle.shrine.x + battle.shrine.w / 2,
+          battle.groundY - battle.shrine.h / 2,
+          28,
+          COLOR.stoneHi,
+        );
         this.burst(
-          battle.shrine.x + 6,
-          battle.groundY - 14,
+          battle.shrine.x + battle.shrine.w / 2,
+          battle.groundY - battle.shrine.h / 2,
           30,
           [COLOR.stone, COLOR.stoneHi, COLOR.white],
           1,
@@ -913,7 +918,7 @@ export class Effects {
         this.addSigil(
           "orbit",
           battle.shrine.x + battle.shrine.w / 2,
-          battle.groundY - 14,
+          battle.groundY - battle.shrine.h / 2,
           70,
           1,
           true,
@@ -1030,6 +1035,14 @@ export class Effects {
   }
 
   /** A short note where a drawing failed to become a solid (no ink, or drawn too soon). */
+  crumble(cells: readonly number[]): void {
+    // Old stone falling apart: dust from every few cells (x, y pairs).
+    for (let k = 0; k < cells.length; k += 12) {
+      this.burst(cells[k]!, cells[k + 1]!, 2, [COLOR.stone, COLOR.stoneHi], 0.35, 22, 0.06);
+    }
+  }
+
+  /** A short note over a drawing that did not work. */
   refuse(text: string, x: number, y: number): void {
     const left = Math.round(x - textWidth(text) / 2);
     const clamped = Math.max(2, Math.min(CONFIG.grid.width - textWidth(text) - 2, left));

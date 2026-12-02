@@ -1,5 +1,6 @@
 import type { Battle } from "../game/battle";
 import {
+  MIRROR_HITS,
   BOOMERANG_REACH,
   STAR_SPIN_UP,
   SWORD_GROW,
@@ -329,6 +330,23 @@ function drawMirror(ctx: CanvasRenderingContext2D, s: Solid, tone: Tone): void {
     ],
     "#ffffff",
   );
+  // A crack for every shot it has turned back, spread along the bar.
+  for (let k = 1; k <= s.hits; k++) {
+    const u = k / (MIRROR_HITS + 1);
+    const px = Math.round(x0 + (x1 - x0) * u);
+    const py = Math.round(y0 + (y1 - y0) * u);
+    plot(
+      ctx,
+      [
+        [px, py],
+        [px + 1, py + 1],
+        [px - 1, py - 1],
+        [px + 1, py - 2],
+        [px - 1, py + 2],
+      ],
+      "#1c2440",
+    );
+  }
   // Little caps at both ends.
   plot(
     ctx,

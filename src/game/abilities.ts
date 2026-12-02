@@ -227,13 +227,18 @@ export class Abilities {
       case "geo": {
         const cx = shrine.x + shrine.w / 2;
         const cy = groundY - 1;
-        for (let dy = -22; dy <= 0; dy++) {
-          for (let dx = -22; dx <= 22; dx++) {
-            const d = Math.hypot(dx, dy);
-            if (d >= 18 && d <= 20.5) this.putIfEmpty(Math.round(cx + dx), cy + dy, Element.Stone);
+        // A dome that fits over the tower: a thin ring on the ellipse (x/a)^2 + (y/b)^2 = 1.
+        const a = shrine.w / 2 + 11;
+        const b = shrine.h + 9;
+        for (let dy = -b; dy <= 0; dy++) {
+          for (let dx = -a; dx <= a; dx++) {
+            const d = Math.hypot(dx / a, dy / b);
+            if (d >= 0.91 && d <= 1.02) {
+              this.putIfEmpty(Math.round(cx + dx), cy + dy, Element.Stone);
+            }
           }
         }
-        this.battle.healShrine(20);
+        this.battle.healShrine(40);
         // Then crystals fall on the enemy one after another.
         this.timed.push({
           stepsLeft: 100,

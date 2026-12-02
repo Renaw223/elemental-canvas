@@ -330,6 +330,8 @@ describe("Nova fan", () => {
     const battle = arena("wisp", ["nova"]);
     battle.enemy.nextAttack = "nova";
     battle.enemy.attackSteps = 1;
+    run(battle, 1);
+    battle.enemy.attackSteps = 1_000_000; // one fan only
     run(battle, 400);
     expect(battle.baseHp).toBeLessThan(CONFIG.base.hp);
     expect(battle.baseHp).toBeGreaterThan(CONFIG.base.hp - ATTACKS.nova.damage * 9);
