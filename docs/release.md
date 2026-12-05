@@ -55,8 +55,9 @@ Suggested page text:
 >
 > Four companions bring Pyro, Hydro, Electro, and Geo. Their paint falls, flows, burns, and
 > sparks on the field: mix Hydro and Pyro into a Vaporize, send lightning through a pool for an
-> Electro-Charged, or paint a stone wall in front of the shrine. Charge your burst with reactions
-> and protect the shrine through six levels, from a sunny meadow to the Night of the Herald.
+> Electro-Charged, or paint a stone wall in front of the shrine. Each hero charges their own
+> burst their own way. Protect the shrine through eight levels, each ending with a boss that
+> changes the rules, up to the Ice Dragon on the Frozen Peak.
 >
 > Controls: drag to draw, A and D walk, W or Space jump, 1 to 4 choose a companion, E skill,
 > Q burst, C clear, P pause, M sound, F full screen. Works on desktop and on phones (landscape is

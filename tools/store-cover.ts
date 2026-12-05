@@ -1,7 +1,7 @@
 // The itch.io cover image (630 x 500), drawn as pixel art with the game's own graphics code: a
 // 126 x 100 picture scaled 5 times. tools/store-shots.mjs loads this module from the dev server.
 
-import { PARTY } from "../src/game/characters";
+import { PARTY } from "../src/game/party/characters";
 import { drawText, textWidth } from "../src/gfx/font";
 import { drawPortrait } from "../src/gfx/heroes";
 import { THEME, cssColor } from "../src/gfx/palette";

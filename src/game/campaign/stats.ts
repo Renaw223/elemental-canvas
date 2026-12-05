@@ -1,4 +1,4 @@
-import { CONFIG } from "../config";
+import { CONFIG } from "../../config";
 
 /** What the player did in one run, shown on the victory and defeat screens. */
 export class RunStats {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enemyOffset } from "../src/game/motion";
+import { enemyOffset } from "../src/game/battle/motion";
 
 describe("Boss movement", () => {
   it("hovers: it is never on the ground and it moves over time", () => {

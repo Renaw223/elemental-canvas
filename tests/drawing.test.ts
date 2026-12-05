@@ -3,12 +3,12 @@ import { CONFIG } from "../src/config";
 import { Grid } from "../src/core/grid";
 import { Element } from "../src/core/elements";
 import { Rng } from "../src/core/rng";
-import { paintStroke } from "../src/game/brush";
-import { PARTY } from "../src/game/characters";
-import { Ink } from "../src/game/ink";
-import { Battle, type BattleEvent, type Projectile } from "../src/game/battle";
-import { recognizeShape, type Pt } from "../src/game/gesture";
-import { DEFAULT_LEVEL, type LevelDef } from "../src/game/levels";
+import { paintStroke } from "../src/game/drawing/brush";
+import { PARTY } from "../src/game/party/characters";
+import { Ink } from "../src/game/drawing/ink";
+import { Battle, type BattleEvent, type Projectile } from "../src/game/battle/battle";
+import { recognizeShape, type Pt } from "../src/game/drawing/gesture";
+import { DEFAULT_LEVEL, type LevelDef } from "../src/game/campaign/levels";
 import {
   SOLIDS,
   SOLID_LIFE,
@@ -18,7 +18,7 @@ import {
   slashDamage,
   solidInk,
   drawnSolid,
-} from "../src/game/solids";
+} from "../src/game/drawing/solids";
 import {
   IDENTITY,
   applyPoint,
@@ -32,7 +32,7 @@ import {
   segmentsCross,
   translation,
   turnAbout,
-} from "../src/game/transform";
+} from "../src/game/drawing/transform";
 
 const WINDOW = { left: 10, top: 10, right: 50, bottom: 40 };
 

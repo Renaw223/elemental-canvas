@@ -1,4 +1,4 @@
-import type { Rng } from "../core/rng";
+import type { Rng } from "../../core/rng";
 
 /**
  * The shapes the enemy attacks with. Each one is also a small lesson in computer graphics, and the

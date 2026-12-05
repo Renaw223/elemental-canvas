@@ -1,5 +1,5 @@
-import { Element } from "../core/elements";
-import type { Grid } from "../core/grid";
+import { Element } from "../../core/elements";
+import type { Grid } from "../../core/grid";
 
 /**
  * How much painted stone can stand at once. Stone never fades, so without a limit a player could

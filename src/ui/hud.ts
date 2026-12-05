@@ -1,13 +1,17 @@
+// The heads-up display in plain DOM over the canvas: party portraits with energy rings, skill and
+// burst buttons, health bars, hints, and the menus (title, levels, pause, options, guides).
+
 import { Element, type ElementId } from "../core/elements";
-import type { Aura } from "../game/battle";
-import { PARTY, type Character } from "../game/characters";
-import { SOLIDS, type SolidKind } from "../game/solids";
-import { LESSONS, type Lesson } from "../game/tutorial";
+import type { Aura } from "../game/battle/battle";
+import { PARTY, type Character } from "../game/party/characters";
+import { STAR_SHRINE } from "../game/campaign/progress";
+import { SOLIDS, type SolidKind } from "../game/drawing/solids";
+import { LESSONS, type Lesson } from "../game/campaign/tutorial";
 import { drawPortrait } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
 import { shrineSprite } from "../gfx/sprites";
 import { TutorialCard } from "./tutorialcard";
-import { Joystick } from "./joystick";
+import { Joystick } from "../input/joystick";
 import { T } from "./strings";
 
 export interface HudHandlers {
@@ -46,7 +50,17 @@ export interface BattleView {
   aura: Aura | null;
 }
 
+/** One party member's bar under the portrait. */
+export interface MemberView {
+  /** Energy toward their own burst, 0 to 1. */
+  energy: number;
+  /** Locked by a hex. */
+  sealed: boolean;
+}
+
 export interface ActionView {
+  /** The member on the field is locked by a hex. */
+  sealed: boolean;
   /** Cooldown left, 0 (ready) to 1 (just used). */
   skillCooldown: number;
   skillSeconds: number;
@@ -355,6 +369,8 @@ export class Hud {
   private readonly auraDot: HTMLElement;
   private readonly waveLabel: HTMLElement;
   private readonly members: HTMLButtonElement[] = [];
+  private readonly memberEnergy: HTMLElement[] = [];
+  private lastMembers = "";
   private readonly clearButton: HTMLButtonElement;
   private readonly skillButton: HTMLButtonElement;
   private readonly burstButton: HTMLButtonElement;
@@ -408,8 +424,11 @@ export class Hud {
 
       const badge = el("span", "badge");
       badge.append(icon(ICONS[c.element] ?? ""));
+      const energy = el("span", "member-energy");
+      this.memberEnergy.push(energy);
       button.append(
         canvas,
+        energy,
         badge,
         el("span", "swatch-key", String(index + 1)),
         el("span", "swatch-name", c.name),
@@ -574,14 +593,30 @@ export class Hud {
   }
 
   setActions(view: ActionView): void {
-    const key = `${view.skillCooldown.toFixed(3)}|${view.skillSeconds.toFixed(1)}|${view.skillReady}|${view.energy.toFixed(3)}|${view.burstReady}`;
+    const key = `${view.skillCooldown.toFixed(3)}|${view.skillSeconds.toFixed(1)}|${view.skillReady}|${view.energy.toFixed(3)}|${view.burstReady}|${view.sealed}`;
     if (key === this.lastAction) return;
     this.lastAction = key;
+    this.skillButton.classList.toggle("sealed", view.sealed);
+    this.burstButton.classList.toggle("sealed", view.sealed);
     this.skillButton.style.setProperty("--cd", view.skillCooldown.toFixed(3));
     this.skillSecs.textContent = view.skillCooldown > 0 ? String(Math.ceil(view.skillSeconds)) : "";
     this.skillButton.classList.toggle("ready", view.skillReady);
     this.burstButton.style.setProperty("--en", view.energy.toFixed(3));
     this.burstButton.classList.toggle("ready", view.burstReady);
+  }
+
+  /** Each member's energy bar and hex seal. */
+  setMembers(views: readonly MemberView[]): void {
+    const key = views.map((v) => `${v.energy.toFixed(2)}${v.sealed ? "s" : ""}`).join("|");
+    if (key === this.lastMembers) return;
+    this.lastMembers = key;
+    views.forEach((v, i) => {
+      const bar = this.memberEnergy[i];
+      if (!bar) return;
+      bar.style.setProperty("--en", v.energy.toFixed(2));
+      bar.classList.toggle("full", v.energy >= 1);
+      this.members[i]?.classList.toggle("sealed", v.sealed);
+    });
   }
 
   /** Shows a tutorial hint, or hides it when text is null. */
@@ -767,10 +802,7 @@ export class Hud {
     this.panelExtra.append(box, keys);
   }
 
-  /**
-   * The guide for new players: one card for each hero (element, weapon, skill, burst, brush) and
-   * a short list of the shapes that can be drawn into solids.
-   */
+  /** The hero guide: one card per hero with their role, skill, burst, and what charges it. */
   showGuide(onBack: () => void): void {
     this.showPanel(T.guideTitle, T.guideBody, T.back, onBack);
     this.panel.classList.add("wide", "guide");
@@ -782,29 +814,25 @@ export class Hud {
       text.append(
         el("div", "guide-name", `${c.name}, ${c.elementName}`),
         el("p", "guide-role", c.role),
-        guideLine(
-          "Weapon",
-          `${c.weapon.name} (${c.weapon.melee ? "close range" : "ranged"}). Finisher: ${c.weapon.finisher}.`,
-        ),
-        guideLine("Skill E", `${c.skillName}. ${c.skillText}`),
-        guideLine("Burst Q", `${c.burstName}. ${c.burstText}`),
-        guideLine("Brush", c.perk.text),
+        guideLine(T.guideSkill(c.skillCooldownSec), `${c.skillName}. ${c.skillText}`),
+        guideLine(T.guideBurst(c.burstCost), `${c.burstName}. ${c.burstText}`),
+        guideLine(T.guideCharge, c.chargeText),
       );
       card.append(portraitCanvas(c, "guide-portrait"), text);
       list.append(card);
     }
-    const shapes = el("div", "guide-shapes");
-    shapes.append(el("div", "guide-name", T.guideShapes));
-    for (const s of Object.values(SOLIDS)) {
-      shapes.append(guideLine(`${s.gesture} = ${s.name}`, s.text));
-    }
-    this.panelExtra.append(list, shapes);
+    this.panelExtra.append(list);
   }
 
   /** The level select screen: one card per level, locked ones greyed out. */
   showLevels(levels: LevelCard[], onPick: (id: number) => void, onBack: () => void): void {
     this.showPanel(T.levelsTitle, T.levelsBody, T.back, onBack);
     this.panel.classList.add("wide");
+    const rules = el(
+      "p",
+      "star-rules",
+      T.starRules(Math.round(STAR_SHRINE.two * 100), Math.round(STAR_SHRINE.three * 100)),
+    );
     const grid = el("div", "level-grid");
     for (const level of levels) {
       const card = el("button", "level-card");
@@ -820,7 +848,7 @@ export class Hud {
       if (!level.locked) card.addEventListener("click", () => onPick(level.id));
       grid.append(card);
     }
-    this.panelExtra.append(grid);
+    this.panelExtra.append(rules, grid);
   }
 
   hidePanel(): void {

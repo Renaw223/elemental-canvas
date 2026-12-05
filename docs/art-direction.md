@@ -4,8 +4,6 @@ Notes taken from the reference images the author collected (character turnaround
 fantasy landscape paintings). They describe _traits_ to aim for. The game must use original art:
 do not trace, copy, or import the reference images, and do not use any character from them.
 
-Apply this when milestone M4 (effects, sprites, scenery) and M5 (characters) start.
-
 ## Characters
 
 Reference sheets show each character as a turnaround: front, back, and both sides, on a dark
@@ -45,15 +43,8 @@ How to build it with a 192x108 grid:
 4. **Frame the view**: a dark tree or rock on one edge to add depth.
 5. **Lights**: warm orange points (lanterns, fireflies) as 1 to 2 pixel sprites that drift slowly,
    used mostly for the night stage.
-6. **Per-wave moods**: day meadow, golden hour, then night, by swapping the gradient and the
-   background layers.
+6. **Per-level stages**: day, dusk, night, and frost, by swapping the gradient and the background
+   layers (`src/gfx/scenery.ts`).
 
 The simulation draws on top of the background, so background colors must stay muted enough that
 the element colors (see `docs/effects.md`) still stand out.
-
-## Open decisions
-
-- Which art tool: hand-pixeled (Aseprite, Piskel, LibreSprite) or generated then cleaned up.
-  Anything generated must be logged in `ASSETS.md` and disclosed on itch.io.
-- Final character list and their elements.
-- Number of stages (day, golden hour, night is the current idea).

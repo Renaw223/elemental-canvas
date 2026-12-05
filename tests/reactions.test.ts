@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { Element } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
-import { Battle, type BattleEvent } from "../src/game/battle";
-import { DEFAULT_LEVEL, type LevelDef } from "../src/game/levels";
-import { REACTIONS, resolveReaction } from "../src/game/reactions";
-import { WEAPONS } from "../src/game/weapons";
+import { Battle, type BattleEvent } from "../src/game/battle/battle";
+import { DEFAULT_LEVEL, type LevelDef } from "../src/game/campaign/levels";
+import { REACTIONS, resolveReaction } from "../src/game/battle/reactions";
+import { WEAPONS } from "../src/game/battle/weapons";
 
 const m = CONFIG.battle.reactionMultiplier;
 

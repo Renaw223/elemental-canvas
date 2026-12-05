@@ -8,7 +8,7 @@
 //
 // Lines live in tools/voice-lines.json. Results go to public/audio/sfx next to the sound effects
 // and are listed in public/audio/manifest.json. The game plays a line only when its file exists.
-// Free-plan output needs attribution to ElevenLabs; see docs/audio-generation.md.
+// Free-plan output needs attribution to ElevenLabs; see docs/audio.md.
 
 import { mkdir, readFile, writeFile, access } from "node:fs/promises";
 import { dirname, join } from "node:path";

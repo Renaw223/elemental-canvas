@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { Element, type ElementId } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
-import { Battle } from "../src/game/battle";
+import { Battle } from "../src/game/battle/battle";
 
 function newBattle(): Battle {
   const battle = new Battle(new Grid(CONFIG.grid.width, CONFIG.grid.height), 5);

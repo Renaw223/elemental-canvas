@@ -1,5 +1,5 @@
 import { Rng } from "../core/rng";
-import type { CharacterId } from "../game/characters";
+import type { CharacterId } from "../game/party/characters";
 import {
   fillPolygon,
   lightningPath,

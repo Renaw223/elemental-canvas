@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { Grid } from "../src/core/grid";
-import { ENTER_STEPS, FALL_STEPS, Battle, type BattleEvent } from "../src/game/battle";
-import type { EnemyKind } from "../src/game/enemies";
-import { DEFAULT_LEVEL, LEVELS, type LevelDef } from "../src/game/levels";
-import { defeatPose, enterPose } from "../src/game/motion";
+import { ENTER_STEPS, FALL_STEPS, Battle, type BattleEvent } from "../src/game/battle/battle";
+import type { EnemyKind } from "../src/game/battle/enemies";
+import { DEFAULT_LEVEL, LEVELS, type LevelDef } from "../src/game/campaign/levels";
+import { defeatPose, enterPose } from "../src/game/battle/motion";
 
 const KINDS: EnemyKind[] = ["herald", "wisp", "brute", "phantom"];
 
@@ -144,9 +144,21 @@ describe("Level stories", () => {
     }
   });
 
-  it("the stories follow each other and the herald comes back at the end", () => {
+  it("the stories follow each other and the ice dragon waits at the end", () => {
     expect(new Set(LEVELS.map((l) => l.story)).size).toBe(LEVELS.length);
-    expect(LEVELS[LEVELS.length - 1]!.story.toLowerCase()).toContain("herald");
+    expect(LEVELS[LEVELS.length - 1]!.story.toLowerCase()).toContain("dragon");
+  });
+
+  it("every level has its own boss, and the last one is the Ice Dragon", () => {
+    const bosses = LEVELS.map((l) => l.boss!.kind);
+    expect(new Set(bosses).size).toBe(LEVELS.length);
+    expect(bosses[bosses.length - 1]).toBe("dragon");
+  });
+
+  it("a level's mini bosses are the boss of the level before", () => {
+    LEVELS.forEach((l, i) => {
+      for (const kind of l.minis ?? []) expect(LEVELS[i - 1]!.boss!.kind).toBe(kind);
+    });
   });
 
   it("no story or ending uses an em dash", () => {

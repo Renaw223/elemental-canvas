@@ -3,13 +3,13 @@ import { CONFIG } from "../src/config";
 import { Element } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
 import { Rng } from "../src/core/rng";
-import { Abilities } from "../src/game/abilities";
-import { Battle } from "../src/game/battle";
-import { impactOf } from "../src/game/impact";
-import { paintStroke } from "../src/game/brush";
-import { PARTY } from "../src/game/characters";
-import { Ink } from "../src/game/ink";
-import { Tutorial } from "../src/game/tutorial";
+import { Abilities } from "../src/game/party/abilities";
+import { Battle } from "../src/game/battle/battle";
+import { impactOf } from "../src/game/battle/impact";
+import { paintStroke } from "../src/game/drawing/brush";
+import { PARTY } from "../src/game/party/characters";
+import { Ink } from "../src/game/drawing/ink";
+import { Tutorial } from "../src/game/campaign/tutorial";
 
 function setup(start = true) {
   const grid = new Grid(CONFIG.grid.width, CONFIG.grid.height);
@@ -56,7 +56,7 @@ describe("Skills", () => {
     expect(battle.enemy.aura).toBe("fire");
     expect(abilities.skillReady).toBe(false);
     expect(abilities.useSkill()).toBe(false);
-    run(abilities, CONFIG.party.skillCooldownSec.pyro * CONFIG.loop.simHz);
+    run(abilities, PARTY[0]!.skillCooldownSec * CONFIG.loop.simHz);
     expect(abilities.skillReady).toBe(true);
   });
 
@@ -129,29 +129,52 @@ describe("Skills", () => {
 });
 
 describe("Energy and bursts", () => {
-  it("is charged by reactions, damage, and skills, never above the maximum", () => {
+  it("gives each member a bar of their own: full energy on the field, a share off it", () => {
     const { abilities } = setup();
-    abilities.observe([{ kind: "overblast", x: 0, y: 0, size: 4 }], []);
-    expect(abilities.energy).toBe(CONFIG.party.energyPerReaction);
-    abilities.observe(
-      [],
-      [
-        {
-          kind: "damage",
-          amount: 50,
-          x: 0,
-          y: 0,
-          aura: null,
-          impact: impactOf(50),
-          rect: { x: 0, y: 0, w: 16, h: 24 },
-        },
-      ],
-    );
+    const p = CONFIG.party;
+    abilities.observe([{ kind: "reaction", name: "Overloaded", x: 0, y: 0 }]);
+    expect(abilities.energy).toBe(p.energyPerReaction);
+    // Marin charges from every reaction even off the field; Terra only gets the share.
+    selectById(abilities, "hydro");
+    expect(abilities.energy).toBeCloseTo(p.energyPerReaction * p.benchShare + p.specialty.reaction);
+    selectById(abilities, "geo");
+    expect(abilities.energy).toBeCloseTo(p.energyPerReaction * p.benchShare);
+    // Ember charges twice as fast from hits.
+    selectById(abilities, "pyro");
+    abilities.observe([
+      {
+        kind: "damage",
+        amount: 50,
+        x: 0,
+        y: 0,
+        aura: null,
+        impact: impactOf(50),
+        rect: { x: 0, y: 0, w: 16, h: 24 },
+      },
+    ]);
     expect(abilities.energy).toBeCloseTo(
-      CONFIG.party.energyPerReaction + 50 * CONFIG.party.energyPerDamage,
+      p.energyPerReaction + 50 * p.energyPerDamage * p.specialty.hitScale,
     );
     abilities.addEnergy(1000);
-    expect(abilities.energy).toBe(CONFIG.party.energyMax);
+    expect(abilities.energy).toBe(p.energyMax);
+  });
+
+  it("charges Terra from blocked shots and Volt from shocks, wherever they are", () => {
+    const { abilities } = setup();
+    const s = CONFIG.party.specialty;
+    abilities.observe([
+      { kind: "projectileBlocked", x: 0, y: 0, on: "stone" },
+      { kind: "shock", x: 0, y: 0, w: 4, h: 4, amount: 3 },
+    ]);
+    selectById(abilities, "geo");
+    expect(abilities.energy).toBe(s.block);
+    selectById(abilities, "electro");
+    expect(abilities.energy).toBe(s.shock);
+  });
+
+  it("has a cooldown and a burst cost of its own for each member", () => {
+    expect(new Set(PARTY.map((c) => c.skillCooldownSec)).size).toBe(PARTY.length);
+    expect(new Set(PARTY.map((c) => c.burstCost)).size).toBe(PARTY.length);
   });
 
   it("needs enough energy, spends it, and has a short lockout", () => {
@@ -160,18 +183,21 @@ describe("Energy and bursts", () => {
     abilities.addEnergy(CONFIG.party.energyMax);
     expect(abilities.burstReady).toBe(true);
     expect(abilities.useBurst()).toBe(true);
-    expect(abilities.energy).toBe(CONFIG.party.energyMax - CONFIG.party.burstCost);
+    expect(abilities.energy).toBe(CONFIG.party.energyMax - PARTY[0]!.burstCost);
     abilities.addEnergy(CONFIG.party.energyMax);
     expect(abilities.useBurst()).toBe(false);
     run(abilities, CONFIG.party.burstLockoutSec * CONFIG.loop.simHz);
     expect(abilities.useBurst()).toBe(true);
   });
 
-  it("Pyro burst hits hard", () => {
+  it("Pyro burst hits hard, throws the enemy back, and sets the sword ablaze", () => {
     const { battle, abilities } = setup();
+    const before = battle.enemy.attackSteps;
     abilities.addEnergy(100);
     abilities.useBurst();
-    expect(battle.enemy.maxHp - battle.enemy.hp).toBeGreaterThanOrEqual(60);
+    expect(battle.enemy.maxHp - battle.enemy.hp).toBeGreaterThanOrEqual(110);
+    expect(battle.enemy.attackSteps).toBeGreaterThan(before);
+    expect(battle.blazing).toBe(true);
   });
 
   it("Geo burst builds a dome and mends the shrine without going above full health", () => {
@@ -181,7 +207,7 @@ describe("Energy and bursts", () => {
     const stone = grid.count(Element.Stone);
     abilities.addEnergy(100);
     abilities.useBurst();
-    expect(battle.baseHp).toBe(90);
+    expect(battle.baseHp).toBe(50 + CONFIG.party.domeHeal);
     expect(grid.count(Element.Stone)).toBeGreaterThan(stone + 30);
     battle.baseHp = CONFIG.base.hp - 5;
     battle.healShrine(40);
@@ -214,9 +240,9 @@ describe("Energy and bursts", () => {
     selectById(abilities, "electro");
     abilities.addEnergy(100);
     abilities.useBurst();
-    run(abilities, 200);
+    run(abilities, 8 * CONFIG.loop.simHz + 5);
     const total = battle.enemy.maxHp - battle.enemy.hp;
-    expect(total).toBeGreaterThanOrEqual(14 * 5);
+    expect(total).toBeGreaterThanOrEqual(12 * 10);
     const after = battle.enemy.hp;
     run(abilities, 200);
     expect(battle.enemy.hp).toBe(after);

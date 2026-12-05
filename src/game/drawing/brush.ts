@@ -1,7 +1,7 @@
-import { CONFIG } from "../config";
-import { ELEMENTS, Element, type ElementId } from "../core/elements";
-import type { Grid } from "../core/grid";
-import type { Rng } from "../core/rng";
+import { CONFIG } from "../../config";
+import { ELEMENTS, Element, type ElementId } from "../../core/elements";
+import type { Grid } from "../../core/grid";
+import type { Rng } from "../../core/rng";
 import type { Ink } from "./ink";
 import { bresenham } from "./line";
 

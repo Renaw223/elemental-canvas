@@ -1,6 +1,9 @@
+// Draws the battle actors on top of the grid from the state in Battle: the shrine, the hero, the
+// enemies with their aura marks, attack warnings, every shot in flight, and the Absolute Zero frost.
+
 import { CONFIG } from "../config";
-import { ENEMIES } from "../game/enemies";
-import { defeatPose, enemyOffset, enterPose } from "../game/motion";
+import { ENEMIES } from "../game/battle/enemies";
+import { defeatPose, enemyOffset, enterPose } from "../game/battle/motion";
 import { ELEMENTS, Element } from "../core/elements";
 import {
   ENTER_STEPS,
@@ -9,8 +12,8 @@ import {
   type Aura,
   type Battle,
   type Enemy,
-} from "../game/battle";
-import type { CharacterId } from "../game/characters";
+} from "../game/battle/battle";
+import type { CharacterId } from "../game/party/characters";
 import { heroSprite, type HeroPose } from "./heroes";
 import { cssColor, THEME } from "./palette";
 import {
@@ -64,6 +67,61 @@ export function drawBattle(
   }
   drawHeroShots(ctx, battle, tick);
   drawProjectiles(ctx, battle, tick);
+  drawFrostShots(ctx, battle, tick);
+  drawAbsoluteZero(ctx, battle, tick);
+}
+
+const ICE = "#bfeeff";
+const ICE_EDGE = "#f2fdff";
+
+/** The Ice Dragon's shots glitter with frost, and its breath is an icy line. */
+function drawFrostShots(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
+  for (const p of battle.projectiles) {
+    if (!p.frost) continue;
+    ctx.globalAlpha = 0.85;
+    if (p.kind === "beam") {
+      plotLine(ctx, p.x, p.y, p.endX, p.endY, ICE);
+    } else {
+      const s = Math.max(2, Math.round(p.size)) + 1;
+      ctx.strokeStyle = ICE;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(p.x) - s + 0.5, Math.round(p.y) - s + 0.5, s * 2, s * 2);
+      ctx.fillStyle = ICE_EDGE;
+      if ((tick >> 2) & 1) ctx.fillRect(Math.round(p.x), Math.round(p.y) - s - 1, 1, 1);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Absolute Zero: the field turns pale, frost creeps in from the edges, and snow falls. It fades
+ * in its last moments.
+ */
+function drawAbsoluteZero(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
+  if (!battle.chilled) return;
+  const w = battle.grid.width;
+  const h = battle.grid.height;
+  const fade = Math.min(1, battle.chill / 40);
+  ctx.fillStyle = "#cfefff";
+  ctx.globalAlpha = 0.18 * fade;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = ICE_EDGE;
+  for (let i = 0; i < 6; i++) {
+    ctx.globalAlpha = (0.34 - i * 0.055) * fade;
+    ctx.fillRect(0, i, w, 1);
+    ctx.fillRect(0, h - 1 - i, w, 1);
+    ctx.fillRect(i, 0, 1, h);
+    ctx.fillRect(w - 1 - i, 0, 1, h);
+  }
+  // Snowflakes: each falls at its own speed and sways on a sine wave.
+  ctx.globalAlpha = 0.9 * fade;
+  ctx.fillStyle = "#ffffff";
+  for (let k = 0; k < 46; k++) {
+    const y = (k * 29 + tick * (0.12 + (k % 3) * 0.07)) % battle.groundY;
+    const x = (k * 47 + Math.sin(tick * 0.02 + k) * 3 + w) % w;
+    ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** The active party member. Where it stands and how it moves come from `battle.hero`. */
@@ -104,6 +162,35 @@ function drawHero(
   const shrink = Math.min(4, Math.round(hero.lift / 2));
   ctx.fillRect(Math.round(hero.x) + 2 + shrink, battle.groundY - 1, 10 - shrink * 2, 1);
   ctx.drawImage(sprite, Math.round(hero.x) - 1, battle.groundY - 22 - 1 - Math.round(hero.lift));
+  if (battle.blazing) {
+    // Blazing Blade: flames lick up from Ember's sword hand.
+    const hand = battle.heroHand;
+    for (let k = 0; k < 4; k++) {
+      ctx.fillStyle = k & 1 ? cssColor(THEME.pyro.hi) : cssColor(THEME.pyro.main);
+      ctx.fillRect(
+        Math.round(hand.x) + k * 2 - 2,
+        Math.round(hand.y) - 2 - (((tick + k * 5) >> 2) % 4),
+        1,
+        2,
+      );
+    }
+  }
+  if (hero.frozen > 0) {
+    // Frozen: a block of ice with bright edges and a crack, that blinks as it is about to break.
+    if (hero.frozen < 30 && (tick >> 2) & 1) return;
+    const x = Math.round(hero.x) - 2;
+    const y = battle.groundY - 25 - Math.round(hero.lift);
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = ICE;
+    ctx.fillRect(x, y, 17, 25);
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = ICE_EDGE;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, 16, 24);
+    plotLine(ctx, x + 4, y + 3, x + 9, y + 11, ICE_EDGE);
+    plotLine(ctx, x + 9, y + 11, x + 6, y + 18, ICE_EDGE);
+    ctx.globalAlpha = 1;
+  }
 }
 
 function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
@@ -167,7 +254,7 @@ function drawFoe(
   const glow = enemy.aura ? auraColor(enemy.aura) : null;
   const def = ENEMIES[enemy.kind];
   const r = enemy.rect;
-  // A hit turns it solid white for a few frames (see game/impact.ts).
+  // A hit turns it solid white for a few frames (see game/battle/impact.ts).
   const flash = enemy.flash > 0;
   const arriving =
     enemy.enter > 0 ? enterPose(enemy.kind, Math.min(1, enemy.enter / ENTER_STEPS)) : null;
@@ -208,7 +295,7 @@ function drawFoe(
     );
     ctx.globalAlpha = 1;
   }
-  // A boss stands in a dark red glow that breathes slowly.
+  // A boss stands in a glow that breathes slowly: dark red, or frost for the dragon.
   if (enemy.boss && !gone && !arriving) {
     ctx.globalAlpha = 0.14 + Math.sin(tick * 0.08) * 0.05;
     fillDisc(
@@ -216,12 +303,12 @@ function drawFoe(
       Math.round(r.x + r.w / 2 + move.dx),
       Math.round(r.y + r.h / 2 + move.dy),
       Math.round(r.w * 0.75),
-      ROSE,
+      enemy.kind === "dragon" ? ICE : ROSE,
     );
     ctx.globalAlpha = 1;
   }
   ctx.globalAlpha = gone ? 0.12 : (arriving?.alpha ?? 1);
-  if (enemy.boss) {
+  if (enemy.boss || enemy.mini) {
     // A boss has its own look: horns or a crown, spikes, and burning eyes (see bossSprite).
     const b = bossSprite(enemy.kind, bob, flash);
     drawScaled(
@@ -241,6 +328,16 @@ function drawFoe(
     );
   }
   ctx.globalAlpha = 1;
+  if (enemy.armor > 0 && !gone && !arriving) {
+    // Rock armor: a stone-colored bar over the foe that shrinks as it cracks.
+    const bw = Math.max(8, r.w);
+    const bx = Math.round(r.x + r.w / 2 - bw / 2 + move.dx);
+    const by = Math.round(r.y - 11 + move.dy);
+    ctx.fillStyle = "rgba(8, 12, 24, 0.7)";
+    ctx.fillRect(bx - 1, by - 1, bw + 2, 3);
+    ctx.fillStyle = "#d8cfb8";
+    ctx.fillRect(bx, by, Math.max(1, Math.round((bw * enemy.armor) / enemy.armorMax)), 1);
+  }
   if (enemy.aura && !gone && !arriving) {
     drawAuraMark(
       ctx,
@@ -378,7 +475,7 @@ function drawFallingEnemy(
   const t = enemy.fallen / FALL_STEPS;
   const gap = Math.max(0, battle.groundY - (enemy.rect.y + enemy.rect.h));
   const pose = defeatPose(enemy.kind, t, gap);
-  const boss = enemy.boss ? bossSprite(enemy.kind, bob, t < 0.12) : null;
+  const boss = enemy.boss || enemy.mini ? bossSprite(enemy.kind, bob, t < 0.12) : null;
   const sprite = boss?.canvas ?? enemySprite(enemy.kind, battle.wave, null, bob, t < 0.12);
   const w = sprite.width * enemy.scale;
   const h = sprite.height * enemy.scale;

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PARTY } from "../src/game/characters";
+import { PARTY } from "../src/game/party/characters";
 
 interface VoiceConfig {
   model: string;

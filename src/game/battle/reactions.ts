@@ -1,4 +1,4 @@
-import { CONFIG } from "../config";
+import { CONFIG } from "../../config";
 
 /**
  * Elemental reactions. An element that hits the enemy stays on it as an aura for a few seconds;

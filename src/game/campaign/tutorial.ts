@@ -1,4 +1,4 @@
-import { Element, type ElementId } from "../core/elements";
+import { Element, type ElementId } from "../../core/elements";
 
 export type TutorialStep =
   "goal" | "move" | "wall" | "shape" | "react" | "skill" | "burst" | "done";

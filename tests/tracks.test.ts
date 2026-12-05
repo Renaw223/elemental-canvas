@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseManifest } from "../src/audio/samples";
 import { chooseTrack, groupOf, type TrackName } from "../src/audio/tracks";
@@ -46,25 +45,5 @@ describe("Music manifest", () => {
     });
     expect(m.music).toEqual({ menu: { file: "menu.mp3", gain: 0.8 } });
     expect(parseManifest({}).music).toEqual({});
-  });
-});
-
-describe("Music prompts", () => {
-  const config = JSON.parse(readFileSync("tools/music-prompts.json", "utf8")) as {
-    style: string;
-    tracks: { name: string; seconds: number; prompt: string }[];
-  };
-
-  it("names every track the game can play, with lengths in the API range", () => {
-    expect(config.tracks.map((t) => t.name).sort()).toEqual([...all].sort());
-    for (const t of config.tracks) {
-      expect(t.seconds).toBeGreaterThanOrEqual(3);
-      expect(t.seconds).toBeLessThanOrEqual(600);
-    }
-  });
-
-  it("never names a game, a composer, or a character", () => {
-    const text = JSON.stringify(config);
-    expect(text).not.toMatch(/genshin|undertale|hoyo|mihoyo|yu-peng|chen|zelda|nintendo/i);
   });
 });

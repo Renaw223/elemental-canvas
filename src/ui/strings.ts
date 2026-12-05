@@ -5,11 +5,8 @@ export const T = {
   /** The start screen's how to play: a label and one short line each. */
   howTo: [
     ["Move", "WASD or the joystick. Your weapon attacks by itself."],
-    [
-      "Draw",
-      "Drag on the field. Square, triangle, circle, line, V, star, or a long blade each make an attack.",
-    ],
-    ["Swap", "Keys 1 to 4 switch heroes. E is a skill, Q is a burst."],
+    ["Draw", "Drag on the field to paint walls or draw shapes."],
+    ["Heroes", "1 to 4 to swap, E skill, Q burst."],
   ] as const,
   options: "Options",
   shapes: "Shapes",
@@ -24,22 +21,19 @@ export const T = {
   controlsTitle: "Controls",
   /** The keyboard list on the options screen: a label and the keys. */
   controls: [
-    ["Walk", "A and D, or the arrow keys"],
-    ["Jump", "W, Up, or Space"],
-    ["Draw", "Drag on the field"],
+    ["Walk, jump", "A D, W or Space"],
     ["Heroes", "1 to 4"],
     ["Skill, burst", "E, Q"],
-    ["Clear drawings", "C"],
     ["Pause", "P or Esc"],
-    ["Sound, full screen", "M, F"],
   ] as const,
   start: "Start",
   guide: "Heroes",
   guideTitle: "Heroes",
-  guideBody:
-    "Swap heroes with keys 1 to 4 or the portraits. Each one has a weapon that attacks by itself, " +
-    "a skill, a burst, and an element for painting.",
-  guideShapes: "Draw to attack",
+  guideBody: "Each hero has their own skill cooldown and burst energy. Swap with 1 to 4.",
+  /** Hero guide lines: skill cooldown, burst cost, and what charges the burst. */
+  guideSkill: (secs: number) => `Skill E, ${secs}s`,
+  guideBurst: (cost: number) => `Burst Q, ${cost}`,
+  guideCharge: "Charge",
   wonTitle: "Victory!",
   wonBody: (waves: number, stats: string) =>
     `The shrine still stands. All ${waves} waves cleared.\n${stats}`,
@@ -54,14 +48,19 @@ export const T = {
   credit: "Sound effects and voices generated with elevenlabs.io",
   play: "Play",
   levelsTitle: "Choose a level",
-  levelsBody: "Clear a level to open the next one. Keep the shrine healthy for more stars.",
+  levelsBody: "Win to open the next level.",
+  /** What each star asks for (see progress.ts). */
+  starRules: (two: number, three: number) => `★ Win   ★★ Shrine ${two}%+   ★★★ Shrine ${three}%+`,
+  /** Under the stars on the clear panel: what the next star needs. */
+  nextStar: (stars: number, percent: number) =>
+    stars >= 3 ? "All three stars!" : `Next star: finish with the shrine at ${percent}% or more.`,
   locked: "Locked",
   back: "Back",
   levels: "Levels",
   nextLevel: "Next level",
   levelClearTitle: "Level clear!",
-  levelClearBody: (name: string, stars: string, stats: string, ending: string) =>
-    `${name}  ${stars}\n${ending}\n${stats}`,
+  levelClearBody: (name: string, stars: string, next: string, stats: string, ending: string) =>
+    `${name}  ${stars}\n${next}\n${ending}\n${stats}`,
   journeyDone: (stars: string, stats: string, ending: string) => `${ending}  ${stars}\n${stats}`,
   /** The line under the wave banner: who arrives and how it fights (pixel font: no punctuation). */
   foeLine: (name: string, tagline: string) => `${name} - ${tagline}`,
@@ -81,6 +80,7 @@ export const T = {
   finalWave: "Final wave",
   skipTutorial: "Skip",
   /** Tutorial cards. The game holds still while one is open. */
+  miniLine: (title: string) => `A mini ${title} returns`,
   tutorialTag: (step: number, total: number) => `Tutorial ${step} of ${total}`,
   tutorialNext: "Got it",
   tutorialTap: "The game is paused. Tap anywhere to go on.",

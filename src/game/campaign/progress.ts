@@ -11,10 +11,13 @@ export interface Progress {
 export const NEW_PROGRESS: Progress = { unlocked: 1, stars: {} };
 
 /** 1 star for a win, 2 if the shrine kept half its health, 3 if it kept most of it. */
+/** Shrine health left (as a share) needed for two and for three stars. One star is a win. */
+export const STAR_SHRINE = { two: 0.5, three: 0.8 } as const;
+
 export function starsFor(shrineHp: number, maxHp: number): 1 | 2 | 3 {
   const f = shrineHp / maxHp;
-  if (f >= 0.8) return 3;
-  if (f >= 0.5) return 2;
+  if (f >= STAR_SHRINE.three) return 3;
+  if (f >= STAR_SHRINE.two) return 2;
   return 1;
 }
 

@@ -1,4 +1,4 @@
-import { CONFIG } from "../config";
+import { CONFIG } from "../../config";
 
 /**
  * Slow motion while the player draws, the way drawing games such as Okami give the brush a calm

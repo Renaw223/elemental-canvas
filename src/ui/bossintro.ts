@@ -34,6 +34,8 @@ export type BossBeat = "start" | "rise" | "land" | "name";
 export interface BossIntroView {
   title: string;
   line: string;
+  /** The rule this boss adds and what to do about it (traits.ts). */
+  trait: { name: string; tip: string };
   /** The boss sprite (it is copied, so a cached sprite stays untouched). */
   sprite: HTMLCanvasElement;
   /** The level's backdrop, drawn far behind. */
@@ -133,6 +135,7 @@ export class BossIntro {
       el("h2", "bi-name", view.title),
       el("span", "bi-rule"),
       el("p", "bi-line", view.line),
+      el("p", "bi-trait", `${view.trait.name}: ${view.trait.tip}`),
     );
     const skip = el("div", "bi-skip", T.bossSkip);
     root.append(camera, bars, flash, card, skip);

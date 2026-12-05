@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LEVELS } from "../src/game/levels";
+import { LEVELS } from "../src/game/campaign/levels";
 import { summarize } from "./balance-harness";
 
 // Headless bots play whole games with the real rules. These guardrails fail when a change makes the

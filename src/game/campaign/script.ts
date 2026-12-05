@@ -1,4 +1,4 @@
-import type { CharacterId } from "./characters";
+import type { CharacterId } from "../party/characters";
 
 /**
  * The story told between fights, in short lines like a manga page: who speaks and what they say.
@@ -7,7 +7,8 @@ import type { CharacterId } from "./characters";
  *
  * The plot: the shrine holds Lumi, the last light that every color in the world is woven from.
  * The Herald wants to erase the shrine and leave the world a silent gray. The four heroes hold
- * the line one level at a time. When the Herald falls, Lumi is saved and gives them the Prism Heart.
+ * the line one level at a time against the Herald's monsters. When its last one, the Ice Dragon,
+ * falls, Lumi is saved and gives them the Prism Heart.
  */
 
 /** Who speaks a line: a party member, the villain, or the shrine's spirit. */
@@ -81,28 +82,44 @@ const BEFORE_LEVEL: Record<number, readonly StoryLine[]> = {
     { who: "pyro", text: "The sun is going down. Good. Fire burns brightest in the dark." },
   ],
   4: [
+    { who: "herald", text: "Wake, drake. Feed on their fire until nothing is left but ash." },
     {
       who: "pyro",
-      text: "They set the fields ablaze with stolen fire. That flame was never theirs to hold.",
+      text: "It eats flame? Then my sword stays sheathed for once. Marin, this one is yours.",
     },
-    { who: "lumi", text: "The host is closing in. I cannot keep the colors together much longer." },
-    { who: "electro", text: "Then we stop holding back. Full voltage. No second chances." },
+    { who: "hydro", text: "Water puts out any fire. Leave it to me." },
   ],
   5: [
     {
       who: "herald",
-      text: "In the dark, my phantoms have no shape. Your walls will be dust before you see them.",
+      text: "In the dark, my phantom has no shape. Strike it, and it is already gone.",
     },
-    { who: "hydro", text: "Darkness blinds the eye, not the current. I know where they move." },
-    { who: "geo", text: "Let them crumble my walls. Then I will be the wall." },
+    { who: "electro", text: "Then every hit has to count. No more tickling it." },
+    { who: "geo", text: "Let it run. I will hold the shrine until it stops." },
   ],
   6: [
+    { who: "lumi", text: "The tide is rising... and something with a crown rises with it." },
+    { who: "hydro", text: "A king of water. Hurt it, and it will break into pieces." },
+    { who: "electro", text: "Pieces? Good. My lightning loves a crowd." },
+  ],
+  7: [
     {
       who: "herald",
-      text: "Enough. Tonight my entire host descends. The last light dies here, with you.",
+      text: "My witch curses whoever stands against her. Let us see your bonds break.",
     },
-    { who: "lumi", text: "Heroes... this is everything I have left. If you fall, so do I." },
-    { who: "pyro", text: "Then we do not fall. Not tonight. Not ever." },
+    {
+      who: "lumi",
+      text: "When the hex falls on one of you, let another step in. That is your strength.",
+    },
+    { who: "geo", text: "Then we trade places as often as it takes." },
+  ],
+  8: [
+    {
+      who: "herald",
+      text: "Color, warmth, noise. My dragon will freeze it all to absolute zero. Perfect. Silent.",
+    },
+    { who: "lumi", text: "Its cold can stop time itself... but fire still answers to Ember." },
+    { who: "pyro", text: "Then I am the last spark in this winter. Stay close to me." },
     { who: "hydro", text: "Tide." },
     { who: "geo", text: "Stone." },
     { who: "electro", text: "Lightning." },
@@ -110,11 +127,11 @@ const BEFORE_LEVEL: Record<number, readonly StoryLine[]> = {
   ],
 };
 
-/** After the last fight: the Herald falls, Lumi is saved, and the party gets the Prism Heart. */
+/** After the last fight: the dragon falls, Lumi is saved, and the party gets the Prism Heart. */
 export const EPILOGUE: readonly StoryLine[] = [
   {
     who: "herald",
-    text: "No... my perfect gray world... undone by a handful of brushstrokes?",
+    text: "My dragon... my perfect frozen world... undone by a handful of brushstrokes?",
   },
   {
     who: "herald",

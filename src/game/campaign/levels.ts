@@ -1,7 +1,7 @@
-﻿import { CONFIG } from "../config";
-import type { Stage } from "../gfx/scenery";
-import type { AttackKind } from "./attacks";
-import type { EnemyKind } from "./enemies";
+import { CONFIG } from "../../config";
+import type { Stage } from "../../gfx/scenery";
+import type { AttackKind } from "../battle/attacks";
+import type { EnemyKind } from "../battle/enemies";
 
 /** One enemy, or a group that comes together. */
 export type WaveEntry = EnemyKind | readonly EnemyKind[];
@@ -43,6 +43,8 @@ export interface LevelDef {
   roster: readonly WaveEntry[];
   /** The boss that ends the level: it takes the last wave, with its own intro and music. */
   boss?: BossDef;
+  /** Kinds in the roster that come as mini bosses: the last level's boss, with a lighter trait. */
+  minis?: readonly EnemyKind[];
   /** The story of the level in one line, shown when it starts. Letters, digits, - and ! only. */
   story: string;
   /** What happens after the last wave, shown on the level clear panel. */
@@ -76,7 +78,7 @@ export const LEVELS: readonly LevelDef[] = [
     subtitle: "Learn to paint, mix, and block",
     stage: "day",
     waves: 2,
-    hpScale: 0.55,
+    hpScale: 0.6,
     attackScale: 1.3,
     maxVolley: 1,
     attacks: ["bolt"],
@@ -88,79 +90,132 @@ export const LEVELS: readonly LevelDef[] = [
   {
     id: 2,
     name: "Spire Falls",
-    subtitle: "The herald grows bolder",
+    subtitle: "Reactions break the storm shield",
     stage: "day",
     waves: 3,
-    hpScale: 0.75,
-    attackScale: 1.15,
+    hpScale: 0.9,
+    attackScale: 1.1,
     maxVolley: 1,
     attacks: ["bolt", "triangle", "star"],
-    roster: ["wisp", ["slime", "wisp"]],
+    roster: ["wisp", ["slime", "herald"]],
+    minis: ["herald"],
     boss: { kind: "wisp", title: "Storm Wisp", line: "Queen of the swarm at the falls" },
     story: "Wisps swarm the falls to snuff out the light",
-    ending: "The falls run clear again. The herald's trail leads toward the setting sun.",
+    ending: "The falls run clear again. At sunset, heavy footsteps shake the road.",
   },
   {
     id: 3,
     name: "Golden Hour",
-    subtitle: "Two shots at once from the second wave",
+    subtitle: "Geo cracks rock armor",
     stage: "dusk",
     waves: 3,
-    hpScale: 0.9,
-    attackScale: 1.05,
+    hpScale: 1.15,
+    attackScale: 0.95,
     maxVolley: 2,
     attacks: ["bolt", "triangle", "square", "star"],
-    roster: ["herald", ["brute", "slime"]],
-    boss: { kind: "brute", title: "Dusk Brute", line: "It marches to crush the walls" },
-    story: "At dusk a brute marches to crush the walls",
-    ending: "The brute falls and the dusk goes quiet. Smoke rises from the fields beyond.",
+    roster: [
+      ["herald", "slime"],
+      ["wisp", "slime"],
+    ],
+    minis: ["wisp"],
+    boss: { kind: "brute", title: "Dusk Brute", line: "Its rock armor shrugs off blows" },
+    story: "At dusk an armored brute marches on the shrine",
+    ending: "The brute's armor lies in pieces. Smoke rises from the fields beyond.",
   },
   {
     id: 4,
     name: "Ember Fields",
-    subtitle: "Faster attacks, sturdier foes",
+    subtitle: "Pyro only feeds the drake",
     stage: "dusk",
-    waves: 4,
-    hpScale: 1.0,
-    attackScale: 0.9,
+    waves: 3,
+    hpScale: 1.35,
+    attackScale: 0.85,
     maxVolley: 2,
     attacks: ["bolt", "triangle", "square", "wheel", "cube", "star"],
-    roster: [["brute", "wisp"], "herald", ["slime", "slime"]],
-    boss: { kind: "brute", title: "Ember Colossus", line: "The burning fields walk with it" },
-    story: "The fields burn as the host closes in",
-    ending: "The fires die down. Something pale is slipping through the moonlit vale.",
+    roster: [
+      ["brute", "wisp"],
+      ["slime", "herald"],
+    ],
+    minis: ["brute"],
+    boss: { kind: "drake", title: "Ember Drake", line: "Fire only makes it stronger" },
+    story: "The fields burn as a fire drake wakes",
+    ending: "The drake's flames gutter out. Something pale slips through the moonlit vale.",
   },
   {
     id: 5,
     name: "Moonlit Vale",
-    subtitle: "Walls crumble quickly in the dark",
+    subtitle: "Big hits before it slips away",
     stage: "night",
     waves: 4,
-    hpScale: 1.06,
-    attackScale: 0.9,
+    hpScale: 1.4,
+    attackScale: 0.8,
     maxVolley: 2,
     attacks: ["bolt", "square", "wheel", "cube", "pyramid", "star"],
-    roster: ["phantom", ["brute", "phantom"], ["slime", "herald"]],
+    roster: ["drake", ["brute", "phantom"], ["slime", "herald"]],
+    minis: ["drake"],
     boss: { kind: "phantom", title: "Pale Phantom", line: "Now you see it - now you do not" },
     story: "Phantoms slip through the dark vale",
-    ending: "The phantoms scatter. Far off, the herald raises its banner for one last night.",
+    ending:
+      "The phantoms scatter. Below the falls the tide rises, and something big rises with it.",
   },
   {
     id: 6,
-    name: "Night of the Herald",
-    subtitle: "Five waves and a final stand",
+    name: "Tidal Shrine",
+    subtitle: "One king, many slimes",
     stage: "night",
-    waves: 5,
-    hpScale: 1.0,
-    attackScale: 0.9,
+    waves: 4,
+    hpScale: 1.75,
+    attackScale: 0.75,
+    maxVolley: 2,
+    attacks: ["bolt", "triangle", "square", "wheel", "pyramid", "star"],
+    roster: ["phantom", ["slime", "wisp"], ["brute", "phantom"]],
+    minis: ["phantom"],
+    boss: { kind: "slime", title: "Tide King", line: "One king - and a sea of slimes" },
+    story: "The tide rises and a slime king with it",
+    ending: "The tide falls back. Under the new moon, a witch is weaving hexes.",
+  },
+  {
+    id: 7,
+    name: "Witching Night",
+    subtitle: "Hexes lock whoever fights",
+    stage: "night",
+    waves: 4,
+    hpScale: 1.6,
+    attackScale: 0.7,
     maxVolley: 2,
     attacks: ["bolt", "triangle", "square", "wheel", "cube", "pyramid", "star"],
-    roster: [["wisp", "slime"], "brute", ["phantom", "phantom"], ["herald", "brute"]],
-    boss: { kind: "herald", title: "The Herald", line: "Its whole host stands behind it" },
-    story: "The herald returns with its whole host",
-    ending: "The herald is gone. Dawn touches the shrine, and the four elements rest at last.",
+    roster: [
+      ["slime", "slime"],
+      ["drake", "phantom"],
+      ["herald", "brute"],
+    ],
+    minis: ["slime"],
+    boss: { kind: "witch", title: "Hex Witch", line: "Her curse falls on whoever fights" },
+    story: "A witch weaves hexes under the new moon",
+    ending: "The hex breaks. A cold wind howls down from the frozen peak.",
+  },
+  {
+    id: 8,
+    name: "Frozen Peak",
+    subtitle: "The final battle in the cold",
+    stage: "frost",
+    waves: 5,
+    hpScale: 2,
+    attackScale: 0.7,
+    maxVolley: 2,
+    attacks: ["bolt", "triangle", "square", "wheel", "cube", "pyramid", "star"],
+    roster: [["wisp", "witch"], "brute", ["phantom", "drake"], ["witch", "slime"]],
+    minis: ["witch"],
+    boss: { kind: "dragon", title: "Ice Dragon", line: "Winter itself takes wing" },
+    story: "On the frozen peak the ice dragon wakes",
+    ending: "The dragon falls and the long winter breaks. The four elements rest at last.",
   },
 ];
+
+/** The title a kind wears as the boss of some level (for its mini boss banner). */
+export function bossTitleOf(kind: EnemyKind): string | null {
+  return LEVELS.find((l) => l.boss?.kind === kind)?.boss?.title ?? null;
+}
 
 export function levelById(id: number): LevelDef {
   return LEVELS.find((l) => l.id === id) ?? LEVELS[0]!;

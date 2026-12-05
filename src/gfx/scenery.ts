@@ -1,7 +1,7 @@
 import { Rng } from "../core/rng";
 import { mix, pack } from "./color";
 
-export type Stage = "day" | "dusk" | "night";
+export type Stage = "day" | "dusk" | "night" | "frost";
 
 /** Day for the first waves, then golden hour, then night for the last ones. */
 export function stageForWave(wave: number, waves: number): Stage {
@@ -19,6 +19,8 @@ export interface Scenery {
   floor: Uint32Array;
   /** Color for small drifting lights, matching the stage. */
   moteColor: string;
+  /** The color the sky sinks into during a boss fight (see Renderer.setMood). */
+  moodColor: string;
 }
 
 interface Palette {
@@ -37,6 +39,7 @@ interface Palette {
   dirt: number;
   dirtDark: number;
   moteColor: string;
+  moodColor: string;
 }
 
 // Colors follow docs/art-direction.md: bright painterly day, warm golden hour, navy and teal night.
@@ -57,6 +60,7 @@ const PALETTES: Record<Stage, Palette> = {
     dirt: 0xa08060,
     dirtDark: 0x806548,
     moteColor: "#fff59d",
+    moodColor: "#7a2440",
   },
   dusk: {
     skyTop: 0x4a3a8c,
@@ -74,6 +78,7 @@ const PALETTES: Record<Stage, Palette> = {
     dirt: 0x7a5236,
     dirtDark: 0x5a3b2a,
     moteColor: "#ffd166",
+    moodColor: "#7a2440",
   },
   night: {
     skyTop: 0x0a1030,
@@ -91,6 +96,26 @@ const PALETTES: Record<Stage, Palette> = {
     dirt: 0x3f3047,
     dirtDark: 0x2c2234,
     moteColor: "#ffab40",
+    moodColor: "#7a2440",
+  },
+  // The last level: a pale winter sky over snow, ice-blue rock, frosted trees.
+  frost: {
+    skyTop: 0x7d9cc4,
+    skyBottom: 0xe8f1fa,
+    cloud: 0xf4f8ff,
+    cloudShade: 0xc8d6e8,
+    rock: 0x8fa6c4,
+    rockLit: 0xe6eef8,
+    hillFar: 0xc9d8ea,
+    hillNear: 0xa9bfd8,
+    treeDark: 0x3d5a6e,
+    treeLight: 0xdfeaf5,
+    grass: 0xf2f7fc,
+    grassDark: 0xd3e1ef,
+    dirt: 0x8796ad,
+    dirtDark: 0x66748a,
+    moteColor: "#ffffff",
+    moodColor: "#2c4f86", // the dragon's cold, not a red dusk
   },
 };
 
@@ -132,6 +157,10 @@ export function buildScenery(
   } else if (stage === "dusk") {
     disc(put, 112, groundY - 18, 9, 0xffe2a0);
     disc(put, 112, groundY - 18, 6, 0xfff1c9);
+  } else if (stage === "frost") {
+    // A pale winter sun and snow hanging in the air.
+    disc(put, 140, 22, 8, 0xf7fbff);
+    for (let i = 0; i < 90; i++) put(rng.int(width), rng.int(groundY - 6), 0xffffff);
   }
 
   // Clouds: a few chunky puffs, lit on top and shaded underneath.
@@ -151,7 +180,7 @@ export function buildScenery(
   ];
   const horizon = groundY - 8;
   for (const [cx, w, h] of spires) spire(put, cx, w, h, horizon, p.rock, p.rockLit);
-  if (stage !== "night")
+  if (stage === "day" || stage === "dusk")
     waterfall(put, 88 - 5, horizon - 54 + 10, horizon, stage === "day" ? 0xe9f7ff : 0xffe3c8);
 
   // Hills: two soft rolling layers.
@@ -192,7 +221,7 @@ export function buildScenery(
     }
   }
 
-  return { stage, background: px, floor, moteColor: p.moteColor };
+  return { stage, background: px, floor, moteColor: p.moteColor, moodColor: p.moodColor };
 }
 
 type Put = (x: number, y: number, rgb: number) => void;

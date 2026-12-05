@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
-import { DrawTime } from "../src/game/drawtime";
+import { DrawTime } from "../src/game/drawing/drawtime";
 
 /** Runs frames of 16 ms and returns the last time scale. */
 function frames(t: DrawTime, drawing: boolean, ms: number): number {

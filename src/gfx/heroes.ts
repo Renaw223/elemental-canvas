@@ -1,4 +1,4 @@
-import type { CharacterId } from "../game/characters";
+import type { CharacterId } from "../game/party/characters";
 import { css } from "./color";
 import { THEME } from "./palette";
 import { bake, type Draw } from "./sprites";

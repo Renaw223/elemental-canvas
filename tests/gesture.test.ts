@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Rng } from "../src/core/rng";
-import { countCorners, recognizeShape, type Pt } from "../src/game/gesture";
+import { countCorners, recognizeShape, type Pt } from "../src/game/drawing/gesture";
 
 /**
  * Hand-drawn strokes, imitated: points along the shape, a little wobble, then rounded to whole

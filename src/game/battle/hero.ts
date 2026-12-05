@@ -22,6 +22,8 @@ export class Hero {
   lift = 0;
   /** Steps left of being stunned after a hit. The hero cannot move or attack meanwhile. */
   stagger = 0;
+  /** Steps left locked in ice (the Ice Dragon). Like a stun, only longer. */
+  frozen = 0;
   /** True while moving on the ground, for the walking animation. */
   walking = false;
   /** Player input: -1 left, 0 none, 1 right; and whether a jump is wanted. */
@@ -44,7 +46,7 @@ export class Hero {
   }
 
   jump(speed = JUMP_SPEED): void {
-    if (!this.grounded || this.stagger > 0) return;
+    if (!this.grounded || this.stagger > 0 || this.frozen > 0) return;
     this.rise = speed;
   }
 
@@ -61,14 +63,15 @@ export class Hero {
     this.rise = Math.max(this.rise, 0.45);
   }
 
-  /** One simulation step. The hero stays inside [min, max]. */
-  update(min: number, max: number): void {
+  /** One simulation step. The hero stays inside [min, max]; `pace` below 1 slows walking. */
+  update(min: number, max: number, pace = 1): void {
     if (this.stagger > 0) this.stagger--;
-    const free = this.stagger === 0;
+    if (this.frozen > 0) this.frozen--;
+    const free = this.stagger === 0 && this.frozen === 0;
     if (free && this.wantJump) this.jump();
     this.wantJump = false;
 
-    const move = free ? this.dir * SPEED : 0;
+    const move = free ? this.dir * SPEED * pace : 0;
     this.x = Math.min(Math.max(max, min), Math.max(min, this.x + move));
     this.walking = free && this.dir !== 0 && this.grounded;
     if (this.walking) this.walkClock++;
@@ -94,6 +97,7 @@ export class Hero {
     this.lift = 0;
     this.rise = 0;
     this.stagger = 0;
+    this.frozen = 0;
     this.walking = false;
     this.dir = 0;
     this.wantJump = false;

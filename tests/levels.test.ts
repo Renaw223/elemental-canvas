@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { Grid } from "../src/core/grid";
-import { BOSS_HP, Battle, GROUP_HP_SHARE } from "../src/game/battle";
-import { ENEMIES } from "../src/game/enemies";
-import { LEVELS, levelById, nextLevel, waveKinds } from "../src/game/levels";
-import { NEW_PROGRESS, parseProgress, recordWin, starsFor } from "../src/game/progress";
+import { BOSS_HP, Battle, GROUP_HP_SHARE } from "../src/game/battle/battle";
+import { ENEMIES } from "../src/game/battle/enemies";
+import { LEVELS, levelById, nextLevel, waveKinds } from "../src/game/campaign/levels";
+import { NEW_PROGRESS, parseProgress, recordWin, starsFor } from "../src/game/campaign/progress";
 
 /** Total enemy health to beat in a level, a rough measure of its length and difficulty. */
 function totalHp(level: (typeof LEVELS)[number]): number {
@@ -48,11 +48,12 @@ describe("Levels", () => {
     const battle = new Battle(new Grid(CONFIG.grid.width, CONFIG.grid.height), 1, LEVELS[0]);
     expect(battle.waves).toBe(LEVELS[0]!.waves);
     expect(battle.enemy.maxHp).toBe(Math.round(CONFIG.enemy.baseHp * LEVELS[0]!.hpScale));
-    battle.setLevel(LEVELS[5]!);
+    const last = LEVELS[LEVELS.length - 1]!;
+    battle.setLevel(last);
     battle.start();
-    battle.wave = 5;
-    expect(battle.volleySize).toBeLessThanOrEqual(LEVELS[5]!.maxVolley);
-    expect(battle.waves).toBe(5);
+    battle.wave = last.waves;
+    expect(battle.volleySize).toBeLessThanOrEqual(last.maxVolley);
+    expect(battle.waves).toBe(last.waves);
   });
 
   it("win after the level's own number of waves", () => {
@@ -87,7 +88,7 @@ describe("Progress", () => {
 
   it("reads saved data defensively", () => {
     expect(parseProgress(null)).toEqual({ unlocked: 1, stars: {} });
-    expect(parseProgress({ unlocked: 99, stars: { 1: 3, 2: 9, 7: 2, x: 1 } })).toEqual({
+    expect(parseProgress({ unlocked: 99, stars: { 1: 3, 2: 9, 12: 2, x: 1 } })).toEqual({
       unlocked: LEVELS.length,
       stars: { 1: 3 },
     });

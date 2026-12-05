@@ -3,11 +3,11 @@ import { CONFIG } from "../src/config";
 import { Element } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
 import { Rng } from "../src/core/rng";
-import { Battle, type BattleEvent } from "../src/game/battle";
-import { paintStroke, undoStroke, type StrokeLog } from "../src/game/brush";
-import { PARTY, SOLID_ELEMENT } from "../src/game/characters";
-import { Ink } from "../src/game/ink";
-import { DEFAULT_LEVEL, type LevelDef } from "../src/game/levels";
+import { Battle, type BattleEvent } from "../src/game/battle/battle";
+import { paintStroke, undoStroke, type StrokeLog } from "../src/game/drawing/brush";
+import { PARTY, SOLID_ELEMENT } from "../src/game/party/characters";
+import { Ink } from "../src/game/drawing/ink";
+import { DEFAULT_LEVEL, type LevelDef } from "../src/game/campaign/levels";
 import {
   CONJURE_COOLDOWN,
   MAX_SOLIDS,
@@ -19,7 +19,7 @@ import {
   solidInk,
   sphereDamage,
   spikeDamage,
-} from "../src/game/solids";
+} from "../src/game/drawing/solids";
 
 function arena(kind: "herald" | "wisp" = "herald"): Battle {
   const level: LevelDef = { ...DEFAULT_LEVEL, roster: [kind], attacks: ["bolt"] };

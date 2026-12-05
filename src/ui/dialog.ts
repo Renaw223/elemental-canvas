@@ -1,5 +1,5 @@
-import { PARTY } from "../game/characters";
-import type { Speaker, StoryLine } from "../game/script";
+import { PARTY } from "../game/party/characters";
+import type { Speaker, StoryLine } from "../game/campaign/script";
 import { drawPortrait } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
 import { enemySprite } from "../gfx/sprites";

@@ -13,8 +13,8 @@ import {
 } from "../src/audio/musicData";
 import { CONFIG } from "../src/config";
 import { Grid } from "../src/core/grid";
-import { Battle } from "../src/game/battle";
-import { impactOf } from "../src/game/impact";
+import { Battle } from "../src/game/battle/battle";
+import { impactOf } from "../src/game/battle/impact";
 import { Effects } from "../src/gfx/effects";
 import { textWidth } from "../src/gfx/font";
 import { buildScenery, stageForWave } from "../src/gfx/scenery";

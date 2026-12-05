@@ -1,4 +1,4 @@
-import type { Battle } from "../game/battle";
+import type { Battle } from "../game/battle/battle";
 import { THEME, cssColor } from "./palette";
 import { fillPolygon, plot, plotCircle, plotLine, rotate2d, translate2d } from "./shapes";
 

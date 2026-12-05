@@ -1,4 +1,4 @@
-import { CONFIG } from "../config";
+import { CONFIG } from "../../config";
 
 /** The resource spent by painting. Refills over time. */
 export class Ink {

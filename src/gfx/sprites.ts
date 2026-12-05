@@ -1,4 +1,4 @@
-import type { EnemyKind } from "../game/enemies";
+import type { EnemyKind } from "../game/battle/enemies";
 import { css, mix } from "./color";
 import { THEME } from "./palette";
 
@@ -159,7 +159,7 @@ export function enemySprite(
   return sprite;
 }
 
-/** The wisp, the brute, the phantom, and the slime, drawn like the herald from a few rectangles. */
+/** Every other kind, drawn like the herald from a few rectangles. */
 function otherEnemySprite(
   kind: Exclude<EnemyKind, "herald">,
   wave: number,
@@ -253,6 +253,115 @@ function otherEnemySprite(
       r(eye, 9, 6 + t, 1, 1);
       r(deep, 6, 8, 2, 1); // a small mouth
       r(lining, 6, 0 + t, 2, 1); // a crest of the wave's color
+    });
+  } else if (kind === "drake") {
+    // A lizard of living flame walking toward the shrine (head on the left), flames on its back.
+    const body = "#b8432c";
+    const light = "#e87a3a";
+    const dark = "#6e2418";
+    const belly = "#f3c26b";
+    const flame = css(THEME.pyro.main);
+    const flameHi = css(THEME.pyro.hi);
+    sprite = bake(24, 15, outline, (r) => {
+      // Head and jaw
+      r(body, 1, 3 + b, 7, 5);
+      r(light, 1, 3 + b, 7, 1);
+      r(dark, 0, 7 + b, 6, 1);
+      r(body, 0, 5 + b, 1, 2);
+      r("#ffffff", 3, 4 + b, 2, 2);
+      r(eye, 3, 5 + b, 1, 1);
+      r(dark, 1, 5 + b, 1, 1);
+      r(light, 6, 1 + b, 1, 2); // a horn
+      // Neck, body, belly
+      r(body, 7, 5 + b, 3, 4);
+      r(body, 9, 5 + b, 12, 6);
+      r(light, 9, 5 + b, 12, 1);
+      r(belly, 10, 10 + b, 10, 1);
+      r(dark, 9, 8 + b, 1, 2);
+      // Flames along the back, and a burning tail
+      r(flame, 10, 3 + b, 1, 2);
+      r(flame, 13, 2 + b, 1, 3);
+      r(flameHi, 13, 2 + b, 1, 1);
+      r(flame, 16, 3 + b, 1, 2);
+      r(flame, 19, 3 + b, 1, 2);
+      r(lining, 11, 6 + b, 8, 1);
+      r(body, 21, 6 + b, 2, 3);
+      r(body, 22, 5 + b, 2, 2);
+      r(flame, 23, 2 + b, 1, 3);
+      r(flameHi, 23, 2 + b, 1, 1);
+      // Legs: the pairs take turns on the bob
+      r(dark, 9, 11, 2, 3 + b);
+      r(dark, 12, 11, 2, 4 - b);
+      r(dark, 16, 11, 2, 3 + b);
+      r(dark, 19, 11, 2, 4 - b);
+    });
+  } else if (kind === "witch") {
+    // A witch in a tall hat with a staff tipped by a glowing orb.
+    const hat = "#2b1d40";
+    const robe = "#3a2552";
+    const robeLight = "#563878";
+    const skin = "#e9dcf0";
+    const hair = "#c7b8ff";
+    sprite = bake(14, 22, outline, (r) => {
+      r(hat, 6, 0 + b, 2, 2);
+      r(hat, 5, 2 + b, 4, 2);
+      r(hat, 4, 4 + b, 6, 2);
+      r(lining, 4, 5 + b, 6, 1);
+      r(hat, 2, 6 + b, 10, 1);
+      r(hair, 4, 7 + b, 1, 4);
+      r(hair, 9, 7 + b, 1, 4);
+      r(skin, 5, 7 + b, 4, 3);
+      r(eye, 5, 8 + b, 1, 1);
+      r(eye, 8, 8 + b, 1, 1);
+      r(robe, 4, 10 + b, 6, 4);
+      r(robeLight, 4, 10 + b, 1, 4);
+      r(lining, 6, 11 + b, 2, 7);
+      r(robeLight, 10, 11 + b, 2, 2); // the arm that holds the staff
+      r(robe, 3, 14, 8, 6);
+      r(robeLight, 3, 14, 1, 6);
+      for (let x = 3; x < 11; x++) r(robe, x, 20, 1, 1 + ((x + b) % 2));
+      r("#7a5a3a", 12, 6 + b, 1, 15);
+      r(lining, 11, 3 + b, 3, 3);
+      r("#ffffff", 12, 4 + b, 1, 1);
+    });
+  } else if (kind === "dragon") {
+    // An ice dragon in flight, head on the left, wings raised (they beat with the bob).
+    const ice = "#bfe6ff";
+    const mid = "#7fc4ec";
+    const dark = "#3f7fb0";
+    const belly = "#e6f6ff";
+    sprite = bake(30, 20, glow === null ? "#13304d" : outline, (r) => {
+      // Wings: rows that step up and to the right, a bone along the front edge
+      r(dark, 12, 8 + b, 10, 2);
+      r(dark, 13, 6 + b, 10, 2);
+      r(dark, 15, 4 + b, 9, 2);
+      r(dark, 18, 2 + b, 7, 2);
+      r(dark, 21, 0 + b * 2, 4, 2);
+      for (let k = 0; k < 10; k++) r(ice, 13 + k, 9 - k + (k > 8 ? b : b), 1, 1);
+      // Head, horns, jaw
+      r(mid, 0, 7 + b, 7, 4);
+      r(ice, 1, 7 + b, 6, 1);
+      r(dark, 1, 11 + b, 5, 1);
+      r(eye, 3, 8 + b, 1, 1);
+      r(ice, 5, 5 + b, 1, 2);
+      r(ice, 6, 4 + b, 1, 1);
+      r(belly, 7, 2 + b, 1, 3);
+      // Neck and body
+      r(mid, 6, 9 + b, 4, 3);
+      r(mid, 9, 10 + b, 13, 6);
+      r(ice, 9, 10 + b, 13, 1);
+      r(belly, 10, 15 + b, 11, 1);
+      r(lining, 12, 12 + b, 7, 1);
+      // Tail
+      r(mid, 22, 12 + b, 4, 3);
+      r(mid, 25, 13 + b, 3, 2);
+      r(dark, 27, 14 + b, 2, 1);
+      r(ice, 29, 13 + b, 1, 2);
+      // Legs and claws
+      r(dark, 11, 16, 2, 3);
+      r(dark, 18, 16, 2, 3);
+      r(belly, 10, 19, 3, 1);
+      r(belly, 17, 19, 3, 1);
     });
   } else {
     const cloak = "#241f3d";
@@ -391,6 +500,41 @@ function bossParts(kind: EnemyKind, b: number): Part[] {
         [INK, 6, 6 + b, 2, 1],
         [BLOOD, 6, 9 + b, 2, 9],
       ];
+    case "drake":
+      return [
+        // A crown of fire over the head, curved horns, and molten eyes.
+        [EMBER, 2, 0 + b, 1, 3],
+        [GLARE, 4, -2 + b, 1, 4],
+        [EMBER, 6, -3 + b, 1, 4],
+        [BONE, 7, 0 + b, 2, 1],
+        [BONE_DARK, 8, -1 + b, 1, 1],
+        [EMBER, 3, 4 + b, 2, 1],
+        [GLARE, 3, 5 + b, 1, 1],
+        [BLOOD, 11, 6 + b, 8, 1],
+      ];
+    case "witch":
+      return [
+        // A crooked hat tip, a blood-red band, burning eyes, and a skull orb.
+        [INK, 7, -2 + b, 2, 2],
+        [INK, 8, -4 + b, 2, 2],
+        [BLOOD, 4, 5 + b, 6, 1],
+        [EMBER, 5, 8 + b, 1, 1],
+        [EMBER, 8, 8 + b, 1, 1],
+        [BONE, 11, 3 + b, 3, 3],
+        [INK, 12, 4 + b, 1, 1],
+      ];
+    case "dragon":
+      return [
+        // A crown of ice spikes along the head and back, and frost-bright eyes.
+        ["#e9fbff", 4, 3 + b, 1, 3],
+        ["#e9fbff", 6, 1 + b, 1, 4],
+        ["#e9fbff", 8, -1 + b, 1, 4],
+        ["#9fe8ff", 11, 8 + b, 1, 2],
+        ["#9fe8ff", 14, 8 + b, 1, 2],
+        ["#9fe8ff", 17, 8 + b, 1, 2],
+        ["#7ff6ff", 2, 8 + b, 2, 1],
+        ["#ffffff", 3, 8 + b, 1, 1],
+      ];
     case "slime":
       return [
         // A heavy crown, angry brows, and fangs.
@@ -431,7 +575,7 @@ export function bossSprite(
   }
   const cached = bossCache.get(key);
   if (cached) return { canvas: cached, ...at };
-  const base = enemySprite(kind, 6, THEME.rose, bob);
+  const base = enemySprite(kind, 6, kind === "dragon" ? 0x9fe8ff : THEME.rose, bob);
   const canvas = document.createElement("canvas");
   canvas.width = base.width + BOSS_SIDE * 2;
   canvas.height = base.height + BOSS_TOP;

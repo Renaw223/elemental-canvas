@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Hero } from "../src/game/hero";
+import { Hero } from "../src/game/battle/hero";
 
 const run = (hero: Hero, steps: number, min = 20, max = 100): void => {
   for (let i = 0; i < steps; i++) hero.update(min, max);

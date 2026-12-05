@@ -71,7 +71,7 @@ export const CONFIG = {
     heroReach: 44,
     /** Damage multiplier when Geo hits an enemy that carries an aura (it uses the aura up). */
     crystallizeMultiplier: 1.4,
-    /** Tuning for the shape attacks (see src/game/attacks.ts). */
+    /** Tuning for the shape attacks (see src/game/battle/attacks.ts). */
     attacks: {
       /** How many cells a rolling wheel can chew through before it shatters. */
       wheelPower: 150,
@@ -110,7 +110,7 @@ export const CONFIG = {
     auraSec: 4,
     /**
      * Damage multiplier when an element hits an enemy carrying a different aura (see
-     * src/game/reactions.ts). Vaporize is stronger when Hydro lands on a Pyro aura.
+     * src/game/battle/reactions.ts). Vaporize is stronger when Hydro lands on a Pyro aura.
      */
     reactionMultiplier: { vaporize: 2, vaporizeReverse: 1.5, overloaded: 1.6, electroCharged: 1.3 },
     /** Overloaded pushes the enemy's next attack back by this many seconds. */
@@ -135,7 +135,7 @@ export const CONFIG = {
      */
     gridReactionGapSec: { steamBurst: 0.4, chainShock: 0.5, overblast: 0.6 },
     /** Crystallize: shrine health mended, and the size of the crystal shard that rises. */
-    crystallize: { heal: 4, shardHeight: 9, shardHalfWidth: 2 },
+    crystallize: { heal: 2, shardHeight: 9, shardHalfWidth: 2 },
     /** Reaction side effects (stagger, shocks, shards) wait this long before they can repeat. */
     reactionCooldownSec: 0.5,
     /** Damage of a grid reaction that happens close to the enemy. */
@@ -150,10 +150,10 @@ export const CONFIG = {
      * `everySec` (a boss every `bossEverySec`). It is announced `warnSec` ahead, and its shapes
      * come `gapSec` apart.
      */
-    burst: { firstSec: 12, everySec: 21, bossEverySec: 20, warnSec: 1.4, gapSec: 0.45 },
+    burst: { firstSec: 12, everySec: 21, bossEverySec: 14, warnSec: 1.4, gapSec: 0.45 },
     /** A boss's ultimate: first after `firstSec`, then every `everySec`; the cut-in holds it
      * back `cutInSec`, and its shapes come `gapSec` apart. */
-    ultimate: { firstSec: 25, everySec: 40, cutInSec: 0.85, gapSec: 0.35 },
+    ultimate: { firstSec: 12, everySec: 26, cutInSec: 0.85, gapSec: 0.35 },
     baseHp: 1050,
     /** HP multiplier applied each wave. */
     hpGrowthPerWave: 1.25,
@@ -162,20 +162,24 @@ export const CONFIG = {
     attackIntervalFactorPerWave: 0.93,
   },
 
+  /** Energy rules. Each character has a bar of their own; costs and cooldowns are in characters.ts. */
   party: {
     energyMax: 100,
-    /** Energy needed for a burst. */
-    burstCost: 60,
     energyPerReaction: 6,
-    /** Energy gained for each point of damage dealt to the enemy. */
+    /** Energy for each point of damage dealt to an enemy. */
     energyPerDamage: 0.12,
     energyPerSkill: 10,
+    /** Share of reaction and damage energy that the members off the field also get. */
+    benchShare: 0.3,
+    /** Extra energy from each character's specialty (Character.charge). */
+    specialty: { hitScale: 2, reaction: 3, block: 2, spark: 2, shock: 3 },
     /** Seconds before another burst can start after one. */
     burstLockoutSec: 3,
-    skillCooldownSec: { pyro: 4.5, hydro: 5, geo: 8, electro: 5 },
+    /** Shrine health Terra's Crystal Ring mends. */
+    domeHeal: 20,
   },
 
-  /** Slow motion while a stroke is being drawn (see game/drawtime.ts). */
+  /** Slow motion while a stroke is being drawn (see game/drawing/drawtime.ts). */
   draw: {
     /** Game speed while drawing: 0.35 is about a third of normal speed. */
     slowScale: 0.35,

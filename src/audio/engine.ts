@@ -58,7 +58,8 @@ interface NoiseOptions {
 /**
  * Owns the AudioContext and the volume buses. Browsers only allow sound after a tap or key press,
  * so the context is created in unlock(), which main.ts calls on the first user input.
- * Every sound effect is synthesized here: no audio files, no download, no license to track.
+ * Every sound effect has a synthesized version here; a recorded take from the manifest
+ * (samples.ts) plays instead when one is loaded.
  */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -264,7 +265,7 @@ const MIN_GAP: Partial<Record<Sfx, number>> = {
 
 const r = (a: number, b: number): number => a + Math.random() * (b - a);
 
-/** Sound descriptions. They follow the table in docs/audio-brief.md. */
+/** Sound descriptions. They follow the table in docs/audio.md. */
 const SOUNDS: Record<Sfx, (e: AudioEngine) => void> = {
   tap: (e) => e.tone({ freq: 880, endFreq: 660, duration: 0.05, type: "square", volume: 0.08 }),
 

@@ -3,14 +3,14 @@ import { Element } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
 import { Rng } from "../src/core/rng";
 import { Simulation } from "../src/core/simulation";
-import { Abilities } from "../src/game/abilities";
-import { Battle } from "../src/game/battle";
-import { paintStroke } from "../src/game/brush";
-import { PARTY, SOLID_ELEMENT } from "../src/game/characters";
-import type { ShapeKind } from "../src/game/gesture";
-import { Ink } from "../src/game/ink";
-import { DEFAULT_LEVEL, type LevelDef } from "../src/game/levels";
-import { SHAPE_INK_REWARD, SHAPE_TO_SOLID, solidInk } from "../src/game/solids";
+import { Abilities } from "../src/game/party/abilities";
+import { Battle } from "../src/game/battle/battle";
+import { paintStroke } from "../src/game/drawing/brush";
+import { PARTY, SOLID_ELEMENT } from "../src/game/party/characters";
+import type { ShapeKind } from "../src/game/drawing/gesture";
+import { Ink } from "../src/game/drawing/ink";
+import { DEFAULT_LEVEL, type LevelDef } from "../src/game/campaign/levels";
+import { SHAPE_INK_REWARD, SHAPE_TO_SOLID, solidInk } from "../src/game/drawing/solids";
 
 /** A headless game used to check balance: the same rules as the browser, driven by a simple bot. */
 export interface Result {
@@ -37,7 +37,8 @@ function indexOfCharacter(id: string): number {
  *   the enemy.
  * - good: the same, but alternates Hydro then Pyro for reactions, rebuilds walls, and draws its
  *   shapes with care: pyramids aimed at the enemy, cubes dropped on it, spheres of a good size.
- *   It also walks Pyro and Terra up to the enemy and jumps when it is high up.
+ *   It also walks Pyro and Terra up to the enemy, jumps when it is high up, and calls Terra's
+ *   dome when the shrine drops under half and her burst is ready.
  *
  * Weapons attack by themselves, so even the idle bot's active hero fires if it can reach.
  */
@@ -148,6 +149,14 @@ export function play(
         }
         abilities.useSkill();
       }
+      if (
+        skill === "good" &&
+        steps % 30 === 15 &&
+        battle.baseHp < CONFIG.base.hp / 2 &&
+        abilities.energyFractionOf(indexOfCharacter("geo")) >= 1
+      ) {
+        abilities.select(indexOfCharacter("geo"));
+      }
       if (steps % 30 === 15) abilities.useBurst();
       // Rebuild the wall when it is gone (good players only).
       if (skill === "good" && steps % 600 === 0) buildWall();
@@ -156,9 +165,9 @@ export function play(
     sim.step();
     const reactions = sim.drainEvents();
     battle.update(reactions);
-    abilities.observe(reactions, battle.drainEvents());
+    abilities.observe(battle.drainEvents());
     abilities.update();
-    ink.update(STEP_SECONDS);
+    ink.update(STEP_SECONDS * battle.pace);
   }
 
   return {

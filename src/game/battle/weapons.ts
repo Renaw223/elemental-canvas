@@ -1,4 +1,4 @@
-import type { CharacterId } from "./characters";
+import type { CharacterId } from "../party/characters";
 
 /**
  * Each party member fights with a weapon that attacks by itself while an enemy is in range, so the

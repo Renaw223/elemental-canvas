@@ -1,6 +1,6 @@
 import { ELEMENTS, Element } from "../core/elements";
 import type { Grid } from "../core/grid";
-import type { Battle } from "../game/battle";
+import type { Battle } from "../game/battle/battle";
 import { mix, pack } from "./color";
 import type { Effects } from "./effects";
 import { drawBattle, type HeroView } from "./overlay";
@@ -80,9 +80,9 @@ export class Renderer {
   }
 
   /**
-   * The world reacts to a boss: the sky is multiplied toward a dark crimson (a multiply blend, so
-   * the backdrop stays readable, only darker and redder), the edges of the screen sink into shadow,
-   * and at full strength the red pulses like a heartbeat.
+   * The world reacts to a boss: the sky is multiplied toward the stage's mood color (dark crimson,
+   * or ice blue on the frozen peak). A multiply blend keeps the backdrop readable. The edges sink
+   * into shadow, and at full strength the color pulses like a heartbeat.
    */
   private drawMood(): void {
     const m = this.mood;
@@ -92,7 +92,7 @@ export class Renderer {
     const pulse = m > 0.8 ? 0.85 + Math.sin(this.frame * 0.25) * 0.15 : 1;
     ctx.globalCompositeOperation = "multiply";
     ctx.globalAlpha = Math.min(1, m * 0.75 * pulse);
-    ctx.fillStyle = "#7a2440";
+    ctx.fillStyle = this.scenery?.moodColor ?? "#7a2440";
     ctx.fillRect(0, 0, w, this.groundY);
     ctx.globalCompositeOperation = "source-over";
     // Shadow creeping in from the edges, one column and one row at a time.

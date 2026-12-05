@@ -1,7 +1,7 @@
-import { Element, type ElementId } from "../core/elements";
-import { THEME, type Tone } from "../gfx/palette";
-import type { SolidElement } from "./solids";
-import { WEAPONS, type Weapon } from "./weapons";
+import { Element, type ElementId } from "../../core/elements";
+import { THEME, type Tone } from "../../gfx/palette";
+import type { SolidElement } from "../drawing/solids";
+import { WEAPONS, type Weapon } from "../battle/weapons";
 
 export type CharacterId = "pyro" | "hydro" | "geo" | "electro";
 
@@ -17,6 +17,9 @@ export interface Perk {
   shapeInkScale: number;
   text: string;
 }
+
+/** What fills a character's own energy bar fastest (see Abilities.observe). */
+export type ChargeStyle = "hits" | "reactions" | "walls" | "sparks";
 
 export interface Character {
   id: CharacterId;
@@ -37,6 +40,13 @@ export interface Character {
   perk: Perk;
   /** The weapon that attacks by itself while this character is on the field. */
   weapon: Weapon;
+  /** Seconds before the skill is ready again. */
+  skillCooldownSec: number;
+  /** Energy this character's burst needs. Each character fills a bar of their own. */
+  burstCost: number;
+  charge: ChargeStyle;
+  /** One line on what charges the burst, shown in the guide. */
+  chargeText: string;
 }
 
 const NO_PERK = { radius: 0, inkScale: 1, lifeScale: 1, shapeInkScale: 1 };
@@ -48,13 +58,14 @@ export const PARTY: readonly Character[] = [
     name: "Ember",
     element: Element.Fire,
     elementName: "Pyro",
-    role: "A swordfighter who fights up close. Sword hits set the enemy ablaze, ready for Vaporize or Overloaded.",
+    role: "Close-range damage. The strongest burst, and Pyro melts ice.",
     tone: THEME.pyro,
     skillName: "Flame Arc",
     burstName: "Inferno",
     technique: "2D Rotation",
-    skillText: "A spinning star of flame scorches the enemy.",
-    burstText: "A pillar of fire engulfs the enemy.",
+    skillText: "A flaming spin: a heavy hit, and it burns away enemy shots near her.",
+    burstText:
+      "A pillar of fire hits every enemy and throws them back. Her sword then blazes for 8 seconds.",
     perk: {
       ...NO_PERK,
       lifeScale: 1.4,
@@ -62,19 +73,23 @@ export const PARTY: readonly Character[] = [
       text: "Flames burn up enemy shots and last 40% longer. Shapes cost 10% less ink.",
     },
     weapon: WEAPONS.pyro,
+    skillCooldownSec: 6,
+    burstCost: 70,
+    charge: "hits",
+    chargeText: "Charges twice as fast from her own hits.",
   },
   {
     id: "hydro",
     name: "Marin",
     element: Element.Water,
     elementName: "Hydro",
-    role: "An archer who shoots from afar. Arrows soak the enemy so Pyro or Electro can react.",
+    role: "Support from afar. Soaks every enemy and slows their attacks.",
     tone: THEME.hydro,
     skillName: "Downpour",
     burstName: "Deluge",
     technique: "Midpoint Circle",
-    skillText: "Rippling rings drench the enemy, ready for a reaction.",
-    burstText: "Rain floods the whole field.",
+    skillText: "Soaks every enemy: they attack slower for a while.",
+    burstText: "Six seconds of rain: every enemy stays soaked and attacks much slower.",
     perk: {
       ...NO_PERK,
       radius: 1,
@@ -83,13 +98,17 @@ export const PARTY: readonly Character[] = [
       text: "A wider, cheaper brush, and the cheapest shapes (20% less ink). Water stops shots but dries up after about 10 seconds.",
     },
     weapon: WEAPONS.hydro,
+    skillCooldownSec: 4,
+    burstCost: 50,
+    charge: "reactions",
+    chargeText: "Charges from every reaction, even off the field.",
   },
   {
     id: "geo",
     name: "Terra",
     element: Element.Stone,
     elementName: "Geo",
-    role: "A hammer bearer who defends. Builds cheap walls and crystallizes any element on the enemy.",
+    role: "Defense. Cheap walls, a shield for the shrine, and Geo breaks armor.",
     tone: THEME.geo,
     skillName: "Geo Spikes",
     burstName: "Crystal Ring",
@@ -103,19 +122,23 @@ export const PARTY: readonly Character[] = [
       text: "Stone walls cost 30% less ink and never fade, but only so much can stand: the oldest crumbles. Shapes cost 10% more.",
     },
     weapon: WEAPONS.geo,
+    skillCooldownSec: 9,
+    burstCost: 60,
+    charge: "walls",
+    chargeText: "Charges when her walls block enemy shots.",
   },
   {
     id: "electro",
     name: "Volt",
     element: Element.Electro,
     elementName: "Electro",
-    role: "A caster who throws homing orbs. Sparks last longer and shock enemies soaked by Hydro.",
+    role: "Crowd control. Homing orbs and lightning that chains to every enemy.",
     tone: THEME.electro,
     skillName: "Thunderfall",
     burstName: "Storm Surge",
     technique: "Fractal Line",
-    skillText: "A forking bolt of lightning strikes the enemy.",
-    burstText: "A storm of lightning strikes again and again.",
+    skillText: "A bolt strikes the enemy and chains to every other one.",
+    burstText: "An 8 second storm: bolts strike the enemies and zap their shots out of the air.",
     perk: {
       ...NO_PERK,
       lifeScale: 1.7,
@@ -123,6 +146,10 @@ export const PARTY: readonly Character[] = [
       text: "Sparks zap enemy shots that pass near and last 70% longer, at 10% less ink.",
     },
     weapon: WEAPONS.electro,
+    skillCooldownSec: 7,
+    burstCost: 80,
+    charge: "sparks",
+    chargeText: "Charges from Electro-Charged shocks and from sparks that stop shots.",
   },
 ];
 

@@ -63,7 +63,7 @@ once the enemy system exists).
 ## Hit impact
 
 Every hit on the enemy is made to feel solid with the same five things at once, scaled by how hard
-the hit is (`src/game/impact.ts`):
+the hit is (`src/game/battle/impact.ts`):
 
 1. **Flash**: the enemy turns solid white for a few frames.
 2. **Sound**: a sharp whack (a bright noise click over a quick knock); heavy hits add a low thump.
@@ -106,7 +106,7 @@ When a character uses their burst:
 - Buttons ease in with a 120 ms overshoot; ink bar fills with a subtle shimmer.
 - Victory and defeat panels slide in with the matching sting.
 
-## Config hooks (to add in `src/config.ts` when implemented)
+## Config hooks
 
-`effects.maxParticles`, `effects.screenShake`, `effects.hitStopMs`, `effects.reducedMotion`.
-`reducedMotion` must disable shake and flashes for accessibility.
+`effects` in `src/config.ts`: `maxParticles`, `maxShake`, `hitStopSteps`, and `reducedMotion`, which
+turns off shake, flashes, and freezes (it also follows the system "reduce motion" setting).

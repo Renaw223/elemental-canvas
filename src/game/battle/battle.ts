@@ -1,11 +1,15 @@
-import { CONFIG } from "../config";
-import { ELEMENTS, Element, type ElementId } from "../core/elements";
-import type { Grid } from "../core/grid";
-import { Rng } from "../core/rng";
-import type { ReactionEvent, ReactionKind } from "../core/simulation";
+// The rules of the fight: waves, how enemies move and attack, boss traits, damage, reactions on
+// the enemy, solids, and the shrine. Pure logic: it reads the grid but never draws, so the tests
+// and balance bots run it headless.
+
+import { CONFIG } from "../../config";
+import { ELEMENTS, Element, type ElementId } from "../../core/elements";
+import type { Grid } from "../../core/grid";
+import { Rng } from "../../core/rng";
+import type { ReactionEvent, ReactionKind } from "../../core/simulation";
 import { ATTACKS, chooseAttack, type AttackKind } from "./attacks";
 import { ENEMIES, attackPool, type EnemyKind } from "./enemies";
-import type { ShapeKind } from "./gesture";
+import type { ShapeKind } from "../drawing/gesture";
 import {
   applyPoint,
   applyVector,
@@ -14,10 +18,10 @@ import {
   reflectionAcross,
   segmentsCross,
   type Vec,
-} from "./transform";
+} from "../drawing/transform";
 import { HERO_HEIGHT, HERO_WIDTH, Hero } from "./hero";
-import { impactOf, type Impact } from "./impact";
-import { DEFAULT_LEVEL, waveKinds, type LevelDef } from "./levels";
+import { impactOf } from "./impact";
+import { DEFAULT_LEVEL, waveKinds, type LevelDef } from "../campaign/levels";
 import { resolveReaction, type Aura, type ReactionName, type Resolved } from "./reactions";
 import {
   BOOMERANG_HIT_GAP,
@@ -55,211 +59,13 @@ import {
   sphereDamage,
   type Solid,
   type SolidElement,
-  type SolidKind,
-} from "./solids";
-import { PaintedStone } from "./walls";
-import { COMBO_RESET_STEPS, WEAPONS, type Weapon, type WeaponElement } from "./weapons";
+} from "../drawing/solids";
+import { TRAIT_POWER, type Tier } from "./traits";
+import { PaintedStone } from "../drawing/walls";
+import { COMBO_RESET_STEPS, WEAPONS, type Weapon } from "./weapons";
+import type { BattleEvent, Enemy, HeroShot, Phase, Projectile, Rect } from "./types";
 
-export type Phase = "ready" | "fighting" | "intermission" | "won" | "lost";
-
-/** Elements that can sit on the enemy as an aura. */
-export type { Aura };
-
-export interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-export interface Enemy {
-  kind: EnemyKind;
-  /** The attacks this enemy throws in this level. */
-  pool: readonly AttackKind[];
-  rect: Rect;
-  /** Where its movement is centered, and a clock that drives the movement. */
-  anchorX: number;
-  anchorY: number;
-  clock: number;
-  /** Exact x while marching (the hitbox uses the rounded value). */
-  px: number;
-  /** Phantom: steps left while it is gone, and steps until it vanishes again. */
-  vanish: number;
-  blinkIn: number;
-  /** Brute: steps until its next stomp can hurt the hero. */
-  stompCool: number;
-  /** Steps left of its entrance. It is drawn arriving and holds its fire until it ends. */
-  enter: number;
-  /** Electro-Charged: steps the shocks last, steps until the next shock, and its damage. */
-  charged: number;
-  chargeNext: number;
-  chargeDamage: number;
-  /** Steps until a reaction's side effect can happen again. */
-  reactCool: number;
-  /**
-   * Steps before a field reaction of each kind can hurt it again. Like an internal cooldown in an
-   * action RPG: a pool of paint reacting every step still lands one hit per short window.
-   */
-  gridCool: Record<ReactionKind, number>;
-  /** A boss: drawn bigger, with its own name, intro, and music. */
-  boss: boolean;
-  /** How much bigger than its sprite it is drawn (a boss is 1.5). */
-  scale: number;
-  /** Its place in a group wave (0 is the front one). */
-  slot: number;
-  /** An aura it is made of and that comes back after a reaction uses it (a slime is Hydro). */
-  innate: Aura | null;
-  /** Steps until the innate aura returns. */
-  innateBack: number;
-  /** Hop: height above the ground, vertical speed, and steps until the next hop. */
-  lift: number;
-  vy: number;
-  hopWait: number;
-  /** Steps of the white flash, of the knockback, and of the lunge after it fires (drawing). */
-  flash: number;
-  knock: number;
-  recoil: number;
-  /** Beaten: it falls apart for FALL_STEPS while the others fight on. */
-  dead: boolean;
-  fallen: number;
-  /** Steps until its burst is charged, whether its next attack is the burst, and the shapes of a
-   * burst still to come with the steps until the next one. */
-  burstIn: number;
-  bursting: boolean;
-  queue: AttackKind[];
-  queueGap: number;
-  /** A boss: steps until its ultimate (-1 for other enemies), and the gap of the barrage. */
-  ultIn: number;
-  queueEvery: number;
-  hp: number;
-  maxHp: number;
-  aura: Aura | null;
-  auraSteps: number;
-  attackSteps: number;
-  attackInterval: number;
-  /** The attack it is charging now, so the screen can announce it before it lands. */
-  nextAttack: AttackKind;
-  /** Where a falling shape will land (x), for the warning marker. */
-  nextTargetX: number;
-}
-
-/** Something the enemy threw. Each kind moves and hits differently (see moveProjectiles). */
-export interface Projectile {
-  kind: AttackKind;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  /** Half the width of the shape, or the radius of a wheel, in cells. */
-  size: number;
-  /** 2D spin angle in radians (the triangle points along its flight, the wheel rolls). */
-  angle: number;
-  /** 3D rotation about the x and y axes, for the cube and the pyramid. */
-  rotX: number;
-  rotY: number;
-  /** Damage to the shrine if it connects. */
-  damage: number;
-  /** How many more cells a rolling wheel can chew through before it shatters. */
-  power: number;
-  /** Gravity pulling a thrown cube or star down, in cells per step squared. */
-  gravity: number;
-  /** Beam: turning speed and steps left, and where the beam ends this step. */
-  spin: number;
-  life: number;
-  endX: number;
-  endY: number;
-  /** True once it has hurt the hero, so one shape hurts only once. */
-  hitHero: boolean;
-  /** The enemy that threw it (a beam stays on its muzzle). */
-  owner?: Enemy;
-}
-
-/** Something the hero's weapon sends flying: an arrow, an orb, a flame crescent, or a quake. */
-export interface HeroShot {
-  /** Arrow and orb from bows and orbs; crescent and quake from melee finishers. */
-  style: "arrow" | "orb" | "crescent" | "quake" | "spike";
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  damage: number;
-  element: Weapon["element"];
-  age: number;
-}
-
-/** What happened in the battle. Effects, sound, and the HUD listen to these. */
-export type BattleEvent =
-  | {
-      kind: "damage";
-      amount: number;
-      x: number;
-      y: number;
-      aura: Aura | null;
-      reaction?: string;
-      /** How hard the hit feels: flash, knockback, sparks, shake, and freeze (game/impact.ts). */
-      impact: Impact;
-      /** The body of the enemy that was hit, where the sparks fly from. */
-      rect: Rect;
-    }
-  | { kind: "warning"; x: number; y: number; attack: AttackKind; rect: Rect }
-  | { kind: "projectileFired"; x: number; y: number; attack: AttackKind }
-  | { kind: "projectileBlocked"; x: number; y: number; on: "stone" | "water" }
-  /** Painted Pyro burned a shot, or a painted Electro spark at (fromX, fromY) zapped it. */
-  | {
-      kind: "shotStopped";
-      x: number;
-      y: number;
-      by: "fire" | "electro";
-      fromX: number;
-      fromY: number;
-    }
-  /** One of the hero's shots reached the enemy. */
-  | { kind: "shotLanded"; x: number; y: number; style: HeroShot["style"]; element: WeaponElement }
-  | { kind: "shrineHit"; amount: number }
-  /** One enemy is beaten. `last` is true when it was the last one of the wave. */
-  | {
-      kind: "enemyDefeated";
-      wave: number;
-      x: number;
-      y: number;
-      w: number;
-      h: number;
-      boss: boolean;
-      last: boolean;
-    }
-  /** A wave begins. `enemies` lists every kind in it; `boss` is set on a boss wave. */
-  | {
-      kind: "waveStarted";
-      wave: number;
-      enemy: EnemyKind;
-      enemies: EnemyKind[];
-      boss: boolean;
-    }
-  /** A boss unleashes its ultimate: a cut-in banner, then a long barrage. */
-  | { kind: "bossUltimate"; name: string; enemy: EnemyKind; x: number; y: number }
-  /** An enemy announces its burst: a named barrage is about to come. */
-  | { kind: "enemyBurst"; name: string; x: number; y: number; rect: Rect; boss: boolean }
-  /** One Electro-Charged shock on an enemy (x, y is its middle). */
-  | { kind: "shock"; x: number; y: number; w: number; h: number; amount: number }
-  /** A sphere burst at the end of its run: everything within `r` cells was hit. */
-  | { kind: "blast"; x: number; y: number; r: number; element: SolidElement }
-  | {
-      kind: "heroAttack";
-      weapon: Weapon;
-      x: number;
-      y: number;
-      /** Which hit of the combo (0 first), and whether it is the finisher. */
-      combo: number;
-      finisher: boolean;
-    }
-  | { kind: "reaction"; name: ReactionName; x: number; y: number }
-  | { kind: "heroHurt"; x: number; y: number }
-  | { kind: "enemyBlink"; x: number; y: number; appear: boolean }
-  | { kind: "solidMade"; solid: SolidKind; element: SolidElement; x: number; y: number }
-  | { kind: "solidHit"; solid: SolidKind; x: number; y: number }
-  | { kind: "solidBroke"; solid: SolidKind; x: number; y: number }
-  | { kind: "won" }
-  | { kind: "lost" };
+export * from "./types";
 
 const STEPS_PER_SECOND = CONFIG.loop.simHz;
 /** How long a sweeping beam lasts, in steps. */
@@ -285,6 +91,18 @@ const GROUP_GAP = 26;
 export const BOSS_SCALE = 1.5;
 export const BOSS_HP = 1.15;
 export const BOSS_INTERVAL = 1;
+/** A mini boss is a little bigger and sturdier than its kind. */
+export const MINI_SCALE = 1.2;
+export const MINI_HP = 1.3;
+/** Ember's Blazing Blade after her burst: sword damage up, and swings come faster. */
+const BLAZE = { damage: 1.6, haste: 0.65 };
+
+const sec = (s: number): number => Math.round(s * CONFIG.loop.simHz);
+
+/** How strong a foe's trait is: full on a boss, lighter on a mini boss, none on a regular foe. */
+export function tierOf(e: Enemy): Tier {
+  return e.boss ? "boss" : e.mini ? "mini" : "mob";
+}
 /** Steps before a slime's Hydro aura comes back after a reaction used it. */
 const INNATE_BACK_STEPS = 150;
 
@@ -354,6 +172,11 @@ export class Battle {
   private readonly paintedStone = new PaintedStone(CONFIG.battle.maxPaintedStone);
   /** Steps left of the white flash on the shrine after a hit (for drawing). */
   shrineFlash = 0;
+  /** Steps left of Ember's Blazing Blade. */
+  blaze = 0;
+  /** Steps left of Absolute Zero (the Ice Dragon's ultimate). */
+  chill = 0;
+  private chillTick = 0;
   private events: BattleEvent[] = [];
   private intermissionSteps = 0;
   private readonly rng: Rng;
@@ -446,6 +269,8 @@ export class Battle {
   /** Back to the start screen: empty field, full shrine, wave 1. */
   reset(): void {
     this.shrineFlash = 0;
+    this.blaze = 0;
+    this.chill = 0;
     this.clearField();
     this.phase = "ready";
     this.wave = 1;
@@ -556,7 +381,7 @@ export class Battle {
     if (this.shrineFlash > 0) this.shrineFlash--;
     if (this.phase === "fighting" || this.phase === "intermission") {
       const b = this.heroBounds;
-      this.hero.update(b.min, b.max);
+      this.hero.update(b.min, b.max, this.pace);
     }
     if (this.phase === "intermission") {
       this.shots.length = 0;
@@ -568,6 +393,10 @@ export class Battle {
     for (const e of this.foes) if (!e.dead) this.moveEnemy(e);
     for (const r of reactions) this.applyGridReaction(r);
     for (const e of this.foes) if (!e.dead) this.tickStatus(e);
+    for (const e of [...this.foes]) if (!e.dead) this.tickTrait(e);
+    if (this.blaze > 0) this.blaze--;
+    if (this.chill > 0) this.tickChill();
+    this.chillTick++;
     for (const e of this.foes) if (!e.dead && e.hp <= 0) this.foeDefeated(e);
     if (this.foes.every((e) => e.dead)) {
       this.waveCleared();
@@ -595,6 +424,8 @@ export class Battle {
         }
         continue;
       }
+      // Soaked by Marin: some steps its attack timer stands still.
+      if (this.soakHolds(e)) continue;
       if (e.ultIn > 0 && --e.ultIn === 0 && !e.bursting) {
         // A boss's ultimate: the cut-in plays, then the barrage comes shape after shape.
         const u = CONFIG.enemy.ultimate;
@@ -611,6 +442,7 @@ export class Battle {
         e.queueEvery = Math.round(u.gapSec * STEPS_PER_SECOND);
         e.ultIn = Math.round(u.everySec * STEPS_PER_SECOND);
         e.attackSteps = Math.max(e.attackSteps, e.attackInterval);
+        if (ENEMIES[e.kind].trait === "frost") this.absoluteZero();
         continue;
       }
       if (e.ultIn === 0) e.ultIn = 1; // waits for the burst to finish first
@@ -679,18 +511,27 @@ export class Battle {
     const boss = this.isBossWave;
     const entry = boss && lv.boss ? lv.boss.kind : (lv.roster[w % lv.roster.length] ?? "herald");
     const kinds = waveKinds(entry);
-    this.foes = kinds.map((kind, slot) => this.makeFoe(kind, slot, kinds.length, boss));
+    const minis = lv.minis ?? [];
+    this.foes = kinds.map((kind, slot) =>
+      this.makeFoe(kind, slot, kinds.length, boss, !boss && minis.includes(kind)),
+    );
     this.enemy = this.foes[0]!;
     this.refocus();
   }
 
-  private makeFoe(kind: EnemyKind, slot: number, count: number, boss: boolean): Enemy {
+  private makeFoe(
+    kind: EnemyKind,
+    slot: number,
+    count: number,
+    boss: boolean,
+    mini = false,
+  ): Enemy {
     const e = CONFIG.battle.enemy;
     const w = this.wave - 1;
     const lv = this.levelDef;
     const def = ENEMIES[kind];
     const group = count > 1;
-    const scale = boss ? BOSS_SCALE : 1;
+    const scale = boss ? BOSS_SCALE : mini ? MINI_SCALE : 1;
     const bw = Math.round(def.w * scale);
     const bh = Math.round(def.h * scale);
     const maxHp = Math.round(
@@ -699,7 +540,7 @@ export class Battle {
         CONFIG.enemy.hpGrowthPerWave ** w *
         def.hpScale *
         (group ? GROUP_HP_SHARE : 1) *
-        (boss ? BOSS_HP : 1),
+        (boss ? BOSS_HP : mini ? MINI_HP : 1),
     );
     const interval = Math.round(
       CONFIG.enemy.attackIntervalSec *
@@ -712,19 +553,32 @@ export class Battle {
     );
     // The wisp flies a wide loop, so its center sits further from the edge. In a group the front
     // enemy (slot 0) stands a few steps nearer the shrine, and a second flyer flies higher.
-    const fly = def.move === "fly";
+    const fly = def.move === "fly" || def.move === "soar";
     const forward = group ? (count - 1 - slot) * GROUP_GAP : 0;
     const x = this.grid.width - e.rightMargin - bw - (fly ? 8 : 0) - forward;
-    const y = fly ? this.groundY - bh - 24 - slot * 12 : this.groundY - bh;
+    const y =
+      def.move === "soar"
+        ? this.groundY - bh - 30
+        : def.move === "fly"
+          ? this.groundY - bh - 24 - slot * 12
+          : def.move === "drift"
+            ? this.groundY - bh - 14
+            : this.groundY - bh;
     // The herald waits a few cells closer than its limit and backs away when the hero comes near.
-    const startX = def.move === "hover" ? x - HERALD_RETREAT : x;
-    const innate = def.innate ?? null;
+    // A soaring dragon loops around a point well inside the field.
+    const startX = def.move === "hover" ? x - HERALD_RETREAT : def.move === "soar" ? x - 26 : x;
+    const tier: Tier = boss ? "boss" : mini ? "mini" : "mob";
+    const storm = def.trait === "storm" && tier !== "mob";
+    const innate = def.innate ?? (storm ? "electro" : null);
+    const armor =
+      def.trait === "armor" && tier !== "mob" ? Math.round(maxHp * TRAIT_POWER.armor[tier]) : 0;
+    const hex = TRAIT_POWER.hex;
     const foe: Enemy = {
       kind,
       // A boss knows every shape the level has unlocked.
       pool: boss ? lv.attacks : attackPool(def, lv.attacks),
       rect: { x: startX, y, w: bw, h: bh },
-      anchorX: x,
+      anchorX: def.move === "soar" ? startX : x,
       anchorY: y,
       clock: slot * 140,
       px: startX,
@@ -739,6 +593,16 @@ export class Battle {
       reactCool: 0,
       gridCool: { steamBurst: 0, chainShock: 0, overblast: 0 },
       boss,
+      mini,
+      armor,
+      armorMax: armor,
+      armorBack: 0,
+      hits: 0,
+      splits: 0,
+      hexIn: sec(tier === "boss" ? hex.bossEverySec * 0.6 : hex.miniEverySec * 0.6),
+      soaked: 0,
+      soakSlow: 0,
+      slowAcc: 0,
       scale,
       slot,
       innate,
@@ -800,6 +664,14 @@ export class Battle {
       case "fly":
         r.x = Math.round(e.anchorX + Math.sin(e.clock * 0.021) * 18);
         r.y = Math.round(e.anchorY + Math.sin(e.clock * 0.043) * 9);
+        break;
+      case "soar":
+        // A wide figure eight: x and y follow sine waves, y twice as fast.
+        r.x = Math.round(e.anchorX + Math.sin(e.clock * 0.011) * 26);
+        r.y = Math.round(e.anchorY + Math.sin(e.clock * 0.022) * 9);
+        break;
+      case "drift":
+        r.y = Math.round(e.anchorY + Math.sin(e.clock * 0.02) * 8);
         break;
       case "march": {
         const stopAt = this.shrine.x + this.shrine.w + 50 + e.slot * 18;
@@ -990,7 +862,7 @@ export class Battle {
         this.afterReaction(e, name, c.tickDamage + Math.min(c.poolBonusMax, r.size * c.poolBonus));
         continue;
       }
-      this.damageEnemy(e, CONFIG.battle.reactionBurst[r.kind], e.aura, name);
+      this.damageEnemy(e, CONFIG.battle.reactionBurst[r.kind], e.aura, name, e.aura ?? undefined);
       this.afterReaction(e, name);
     }
   }
@@ -1097,8 +969,15 @@ export class Battle {
     }
   }
 
-  private damageEnemy(e: Enemy, amount: number, aura: Aura | null, reaction?: string): void {
+  private damageEnemy(
+    e: Enemy,
+    amount: number,
+    aura: Aura | null,
+    reaction?: string,
+    element?: Aura | "geo",
+  ): void {
     if (!this.canHit(e)) return;
+    amount = this.traitDamage(e, amount, element, reaction);
     e.hp = Math.max(0, e.hp - amount);
     const impact = impactOf(amount, reaction !== undefined);
     // Turn it white for a few frames and knock it back. The knockback is only drawn, so hits
@@ -1117,6 +996,7 @@ export class Battle {
       impact,
       rect: { ...rect },
     });
+    this.countPhaseHit(e);
   }
 
   /**
@@ -1127,11 +1007,13 @@ export class Battle {
   strikeEnemy(element: Aura | "geo", amount: number, foe: Enemy = this.enemy): void {
     if (this.phase !== "fighting" || !this.canHit(foe)) return;
     const r = this.applyAura(foe, element);
+    if (element === "fire" && !r.reaction && this.feedsOnFire(foe, amount)) return;
     this.damageEnemy(
       foe,
       amount * r.multiplier,
       element === "geo" ? null : element,
       r.reaction ?? undefined,
+      element,
     );
     if (r.reaction) this.afterReaction(foe, r.reaction);
   }
@@ -1195,6 +1077,7 @@ export class Battle {
 
   /** Throws the attack the enemy has been charging. */
   private fire(e: Enemy, kind: AttackKind = e.nextAttack): void {
+    const first = this.projectiles.length;
     const m = this.muzzleOf(e);
     const speed = CONFIG.battle.projectile.speedCellsPerSec / STEPS_PER_SECOND;
     const sx = this.shrine.x + this.shrine.w / 2;
@@ -1315,6 +1198,9 @@ export class Battle {
         break;
       }
     }
+    if (ENEMIES[e.kind].trait === "frost" && tierOf(e) !== "mob") {
+      for (let i = first; i < this.projectiles.length; i++) this.projectiles[i]!.frost = true;
+    }
     e.recoil = 12;
     this.events.push({ kind: "projectileFired", x: m.x, y: m.y, attack: kind });
   }
@@ -1328,7 +1214,8 @@ export class Battle {
       if (!gone && p.kind !== "beam" && this.paintStops(p)) gone = true;
       if (!p.hitHero && p.kind !== "beam" && this.touchesHero(p)) {
         p.hitHero = true;
-        this.hurtHero();
+        if (p.frost) this.freezeHero(sec(TRAIT_POWER.frost.shotSec));
+        else this.hurtHero();
       }
       if (gone) this.projectiles.splice(i, 1);
     }
@@ -1545,7 +1432,8 @@ export class Battle {
       if (y < 0) continue;
       if (!p.hitHero && this.pointHitsHero(x, y)) {
         p.hitHero = true;
-        this.hurtHero();
+        if (p.frost) this.freezeHero(sec(TRAIT_POWER.frost.breathSec));
+        else this.hurtHero();
       }
       if (this.inside(this.shrine, x, y)) {
         if (p.life % 5 === 0) this.hitShrine(p.damage);
@@ -1574,6 +1462,249 @@ export class Battle {
     return --p.life <= 0;
   }
 
+  // Helpers for skills and bursts (abilities.ts) ----------------------------------------------
+
+  /** Ember's Flame Arc: enemy shots within `radius` cells of (x, y) burn up. */
+  burnShotsNear(x: number, y: number, radius: number): void {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i]!;
+      if (p.kind === "beam" || Math.hypot(p.x - x, p.y - y) > radius) continue;
+      this.projectiles.splice(i, 1);
+      this.events.push({ kind: "shotStopped", x: p.x, y: p.y, by: "fire", fromX: x, fromY: y });
+    }
+  }
+
+  /** Volt's storm: lightning strikes the enemy shot nearest the shrine. */
+  zapShot(): void {
+    const sx = this.shrine.x + this.shrine.w / 2;
+    let best = -1;
+    for (let i = 0; i < this.projectiles.length; i++) {
+      const p = this.projectiles[i]!;
+      if (p.kind === "beam") continue;
+      if (best < 0 || Math.abs(p.x - sx) < Math.abs(this.projectiles[best]!.x - sx)) best = i;
+    }
+    if (best < 0) return;
+    const p = this.projectiles.splice(best, 1)[0]!;
+    this.events.push({ kind: "shotStopped", x: p.x, y: p.y, by: "electro", fromX: p.x, fromY: 0 });
+  }
+
+  /** Ember's Inferno: every enemy is thrown back and its next attack comes later. */
+  staggerAll(steps: number): void {
+    for (const e of this.alive) {
+      e.attackSteps = Math.min(e.attackInterval + steps, e.attackSteps + steps);
+      e.recoil = -14;
+    }
+  }
+
+  /** Marin: every enemy is soaked; `slow` is the share of its attack timer that stands still. */
+  soakAll(steps: number, slow: number): void {
+    for (const e of this.alive) {
+      e.soaked = Math.max(e.soaked, steps);
+      e.soakSlow = Math.max(e.soaked > steps ? e.soakSlow : 0, slow);
+    }
+  }
+
+  /** Ember's Blazing Blade: stronger, faster sword swings for a while. */
+  blazeBlade(steps: number): void {
+    this.blaze = Math.max(this.blaze, steps);
+  }
+
+  /** True while Ember's sword is ablaze. */
+  get blazing(): boolean {
+    return this.blaze > 0 && this.weapon.style === "sword";
+  }
+
+  /** True during Absolute Zero. */
+  get chilled(): boolean {
+    return this.chill > 0;
+  }
+
+  /** How fast the hero, weapons, cooldowns, and ink run: slower in Absolute Zero. */
+  get pace(): number {
+    return this.chilled ? TRAIT_POWER.frost.pace : 1;
+  }
+
+  /** Locks the hero in ice. Ember on the field shrugs most of it off. */
+  freezeHero(steps: number): void {
+    if (this.phase !== "fighting") return;
+    const F = TRAIT_POWER.frost;
+    const n = Math.round(steps * (this.weapon === WEAPONS.pyro ? F.pyroResist : 1));
+    if (n <= this.hero.frozen) return;
+    const was = this.hero.frozen > 0;
+    this.hero.frozen = n;
+    this.swingLeft = 0;
+    this.swingHitAt = -1;
+    this.comboStep = 0;
+    if (!was) this.events.push({ kind: "heroFrozen", x: this.hero.centerX, y: this.groundY - 12 });
+  }
+
+  /** Pyro melts the hero free. */
+  thawHero(): void {
+    if (this.hero.frozen <= 0) return;
+    this.hero.frozen = 0;
+    this.events.push({ kind: "heroThawed", x: this.hero.centerX, y: this.groundY - 12 });
+  }
+
+  /** Ember's Inferno ends Absolute Zero at once. */
+  thaw(): void {
+    if (this.chill <= 0) return;
+    this.chill = 0;
+    this.events.push({ kind: "absoluteZero", on: false });
+  }
+
+  // Boss traits (traits.ts) ------------------------------------------------------------------
+
+  /** A trait changes how much a hit hurts: the storm shield, rock armor, and melting ice. */
+  private traitDamage(
+    e: Enemy,
+    amount: number,
+    element: Aura | "geo" | undefined,
+    reaction?: string,
+  ): number {
+    const tier = tierOf(e);
+    if (tier === "mob") return amount;
+    const P = TRAIT_POWER;
+    switch (ENEMIES[e.kind].trait) {
+      case "storm":
+        return e.aura === "electro" ? amount * P.storm[tier] : amount;
+      case "frost":
+        return element === "fire" ? amount * P.frost.melt : amount;
+      case "armor": {
+        if (e.armor <= 0) return amount;
+        const wear =
+          element === "geo" ? P.armor.geo : reaction === "Overloaded" ? P.armor.overloaded : 1;
+        e.armor = Math.max(0, e.armor - amount * wear);
+        if (e.armor === 0) this.breakArmor(e);
+        return amount * P.armor.through;
+      }
+      default:
+        return amount;
+    }
+  }
+
+  /** The armor shatters: the foe reels, and a boss grows it back later. */
+  private breakArmor(e: Enemy): void {
+    const P = TRAIT_POWER.armor;
+    e.attackSteps = Math.min(e.attackInterval + sec(P.stunSec), e.attackSteps + sec(P.stunSec));
+    e.recoil = -14;
+    e.armorBack = e.boss ? sec(P.regrowSec) : 0;
+    const r = e.rect;
+    this.events.push({ kind: "armorBroke", x: r.x + r.w / 2, y: r.y + r.h / 2, w: r.w, h: r.h });
+  }
+
+  /** The drake feeds on fire: a Pyro hit heals a boss and does nothing to a mini boss. */
+  private feedsOnFire(e: Enemy, amount: number): boolean {
+    const tier = tierOf(e);
+    if (tier === "mob" || ENEMIES[e.kind].trait !== "feeds") return false;
+    const heal = Math.round(amount * TRAIT_POWER.feeds[tier]);
+    e.hp = Math.min(e.maxHp, e.hp + heal);
+    const r = e.rect;
+    this.events.push({ kind: "healed", x: r.x + r.w / 2, y: r.y, amount: heal });
+    return true;
+  }
+
+  /** The phantom slips away after a few hits. */
+  private countPhaseHit(e: Enemy): void {
+    const tier = tierOf(e);
+    if (tier === "mob" || ENEMIES[e.kind].trait !== "phase" || e.vanish > 0 || e.dead) return;
+    if (++e.hits < TRAIT_POWER.phase[tier]) return;
+    e.hits = 0;
+    e.vanish = 30;
+    const r = e.rect;
+    this.events.push({ kind: "enemyBlink", x: r.x + r.w / 2, y: r.y + r.h / 2, appear: false });
+  }
+
+  /** Per-step trait timers: soak, armor regrowth, splitting, and the hex. */
+  private tickTrait(e: Enemy): void {
+    if (e.soaked > 0) e.soaked--;
+    const tier = tierOf(e);
+    if (tier === "mob") return;
+    const P = TRAIT_POWER;
+    switch (ENEMIES[e.kind].trait) {
+      case "armor":
+        if (e.armor === 0 && e.armorBack > 0 && --e.armorBack === 0) e.armor = e.armorMax;
+        break;
+      case "split": {
+        const at = P.split[tier];
+        while (e.splits < at.length && e.hp > 0 && e.hp / e.maxHp <= at[e.splits]!) {
+          e.splits++;
+          this.split(e, P.split.children[tier]);
+        }
+        break;
+      }
+      case "hex": {
+        if (e.enter > 0) break;
+        const h = this.hero;
+        if (--e.hexIn === sec(P.hex.warnSec)) {
+          this.events.push({ kind: "hexWarn", x: h.centerX, y: this.groundY - 12 });
+        }
+        if (e.hexIn <= 0) {
+          e.hexIn = sec(tier === "boss" ? P.hex.bossEverySec : P.hex.miniEverySec);
+          const steps = sec(tier === "boss" ? P.hex.bossSec : P.hex.miniSec);
+          this.events.push({ kind: "hex", steps, x: h.centerX, y: this.groundY - 12 });
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  /** The Tide King sheds small slimes in front of it. */
+  private split(parent: Enemy, count: number): void {
+    const r = parent.rect;
+    const lo = this.shrine.x + this.shrine.w + 40;
+    for (let k = 0; k < count; k++) {
+      const child = this.makeFoe("slime", this.foes.length, 2, false);
+      child.maxHp = child.hp = Math.max(1, Math.round(parent.maxHp * TRAIT_POWER.split.share));
+      child.enter = 0;
+      const x = Math.max(lo, Math.round(r.x - 6 - k * 16));
+      child.rect.x = child.px = child.anchorX = x;
+      child.vy = -1.3;
+      child.lift = 0.01;
+      this.foes.push(child);
+    }
+    this.events.push({ kind: "split", x: r.x + r.w / 2, y: r.y + r.h / 2 });
+  }
+
+  /** Soaked: some steps the attack timer stands still (an accumulator spreads them evenly). */
+  private soakHolds(e: Enemy): boolean {
+    if (e.soaked <= 0) return false;
+    e.slowAcc += e.soakSlow;
+    if (e.slowAcc < 1) return false;
+    e.slowAcc -= 1;
+    return true;
+  }
+
+  /** The Ice Dragon's ultimate: the hero freezes, water shatters, and time slows. */
+  private absoluteZero(): void {
+    const F = TRAIT_POWER.frost;
+    this.chill = sec(F.chillSec);
+    this.freezeHero(sec(F.zeroSec));
+    this.freezeWater();
+    this.events.push({ kind: "absoluteZero", on: true });
+  }
+
+  private tickChill(): void {
+    if (--this.chill === 0) this.events.push({ kind: "absoluteZero", on: false });
+    else if (this.chill % 20 === 0) this.freezeWater();
+  }
+
+  /** In Absolute Zero painted water freezes and shatters, so Hydro walls cannot stand. */
+  private freezeWater(): void {
+    const points: number[] = [];
+    const g = this.grid;
+    for (let y = 0; y < this.groundY; y++) {
+      for (let x = 0; x < g.width; x++) {
+        const c = g.get(x, y);
+        if (c !== Element.Water && c !== Element.Charged) continue;
+        g.set(x, y, Element.Empty);
+        if (points.length < 120 && (x + y) % 3 === 0) points.push(x, y);
+      }
+    }
+    if (points.length > 0) this.events.push({ kind: "waterFroze", points });
+  }
+
   // The hero -----------------------------------------------------------------------------------
 
   /**
@@ -1589,10 +1720,10 @@ export class Battle {
     }
     if (++this.comboIdle > COMBO_RESET_STEPS) this.comboStep = 0;
     if (this.heroCooldown > 0) {
-      this.heroCooldown--;
+      if (!this.chilled || (this.chillTick & 1) === 0) this.heroCooldown--;
       return;
     }
-    if (h.stagger > 0 || !this.targetable) return;
+    if (h.stagger > 0 || h.frozen > 0 || !this.targetable) return;
     const index = Math.min(this.comboStep, w.combo.length - 1);
     const step = w.combo[index]!;
     const finisher = index === w.combo.length - 1;
@@ -1604,7 +1735,7 @@ export class Battle {
       this.swingLeft = this.swingLen;
       this.swingHitAt = Math.floor(this.swingLen * (w.style === "hammer" ? 0.4 : 0.55));
       this.swingIndex = index;
-      this.swingPower = step.power;
+      this.swingPower = step.power * (this.blazing ? BLAZE.damage : 1);
       this.swingFinisher = finisher;
     } else {
       const style = w.style === "bow" ? "arrow" : "orb";
@@ -1618,7 +1749,9 @@ export class Battle {
         }
       }
     }
-    this.heroCooldown = Math.round(step.recoverSec * STEPS_PER_SECOND);
+    this.heroCooldown = Math.round(
+      step.recoverSec * STEPS_PER_SECOND * (this.blazing ? BLAZE.haste : 1),
+    );
     this.comboIdle = 0;
     this.comboStep = finisher ? 0 : index + 1;
     this.events.push({

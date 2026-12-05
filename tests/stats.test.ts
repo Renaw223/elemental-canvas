@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
-import { RunStats } from "../src/game/stats";
+import { RunStats } from "../src/game/campaign/stats";
 
 describe("RunStats", () => {
   it("formats a run as one short line", () => {

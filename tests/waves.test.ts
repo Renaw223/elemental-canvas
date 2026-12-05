@@ -2,10 +2,16 @@ import { describe, expect, it } from "vitest";
 import { BOSS_LOOP_STEPS, STEPS_PER_BAR, bossNotes } from "../src/audio/musicData";
 import { CONFIG } from "../src/config";
 import { Grid } from "../src/core/grid";
-import { BOSS_HP, BOSS_SCALE, Battle, GROUP_HP_SHARE, type BattleEvent } from "../src/game/battle";
-import { ENEMIES, type EnemyKind } from "../src/game/enemies";
-import { Ink } from "../src/game/ink";
-import { DEFAULT_LEVEL, LEVELS, type LevelDef, type WaveEntry } from "../src/game/levels";
+import {
+  BOSS_HP,
+  BOSS_SCALE,
+  Battle,
+  GROUP_HP_SHARE,
+  type BattleEvent,
+} from "../src/game/battle/battle";
+import { ENEMIES, type EnemyKind } from "../src/game/battle/enemies";
+import { Ink } from "../src/game/drawing/ink";
+import { DEFAULT_LEVEL, LEVELS, type LevelDef, type WaveEntry } from "../src/game/campaign/levels";
 import {
   SHAPE_INK_REWARD,
   SOLIDS,
@@ -13,12 +19,12 @@ import {
   missedShapeInk,
   solidInk,
   starPointsAt,
-} from "../src/game/solids";
+} from "../src/game/drawing/solids";
 import { BOSS_INTRO } from "../src/ui/bossintro";
 import { Element } from "../src/core/elements";
 import { Simulation } from "../src/core/simulation";
-import { PARTY } from "../src/game/characters";
-import { missedShape } from "../src/game/gesture";
+import { PARTY } from "../src/game/party/characters";
+import { missedShape } from "../src/game/drawing/gesture";
 
 function fight(roster: WaveEntry[], extra: Partial<LevelDef> = {}): Battle {
   const level: LevelDef = {

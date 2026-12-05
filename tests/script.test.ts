@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { PARTY } from "../src/game/characters";
-import { LEVELS } from "../src/game/levels";
-import { EPILOGUE, REWARD, sceneBefore, type StoryLine } from "../src/game/script";
+import { PARTY } from "../src/game/party/characters";
+import { LEVELS } from "../src/game/campaign/levels";
+import { EPILOGUE, REWARD, sceneBefore, type StoryLine } from "../src/game/campaign/script";
 
 const SPEAKERS = new Set<string>([...PARTY.map((c) => c.id), "herald", "lumi"]);
 const all = (): StoryLine[] => [...LEVELS.flatMap((l) => sceneBefore(l.id)), ...EPILOGUE];

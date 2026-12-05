@@ -1,17 +1,21 @@
+// Visual feedback drawn over the field: particles in fixed-size typed arrays (no allocation per
+// frame), damage numbers, reaction words, rings, sigils, screen shake, flashes, and hit stop.
+// It reacts to battle and ability events and never changes the game state.
+
 import { CONFIG } from "../config";
 import { Rng } from "../core/rng";
 import type { ReactionEvent } from "../core/simulation";
-import type { AbilityEvent } from "../game/abilities";
-import type { Battle, BattleEvent, Aura } from "../game/battle";
-import type { Character, CharacterId } from "../game/characters";
+import type { AbilityEvent } from "../game/party/abilities";
+import type { Battle, BattleEvent, Aura } from "../game/battle/battle";
+import type { Character, CharacterId } from "../game/party/characters";
 import { drawText, textWidth } from "./font";
 import { drawPortrait } from "./heroes";
 import { bossSprite } from "./sprites";
-import type { EnemyKind } from "../game/enemies";
-import { ATTACKS } from "../game/attacks";
-import { HIT_STOP_COOLDOWN } from "../game/impact";
-import type { Recognized, ShapeKind } from "../game/gesture";
-import { SOLIDS, type SolidElement } from "../game/solids";
+import type { EnemyKind } from "../game/battle/enemies";
+import { ATTACKS } from "../game/battle/attacks";
+import { HIT_STOP_COOLDOWN } from "../game/battle/impact";
+import type { Recognized, ShapeKind } from "../game/drawing/gesture";
+import { SOLIDS, type SolidElement } from "../game/drawing/solids";
 import {
   fillPolygon,
   lightningPath,
@@ -37,6 +41,8 @@ const COLOR = {
   red: cssColor(THEME.rose),
   white: cssColor(THEME.white),
   gold: cssColor(THEME.ui.gold),
+  ice: "#bfeeff",
+  hex: "#b77cff",
 } as const;
 
 /** Main and highlight color of each character's element. */
@@ -417,7 +423,7 @@ export class Effects {
         this.pendingColor = e.aura ? AURA_COLOR[e.aura] : COLOR.white;
         this.pendingAt = enemy;
         if (e.reaction) this.addText(e.reaction.toUpperCase(), e.x, e.y - 13, COLOR.gold, 55);
-        // The juice of a hit (game/impact.ts): sparks bounce off the side that was struck, back
+        // The juice of a hit (game/battle/impact.ts): sparks bounce off the side that was struck, back
         // toward the hero, then a tiny shake and a freeze of a few frames.
         const { impact } = e;
         const hi = e.aura ? AURA_COLOR[e.aura] : COLOR.gold;
@@ -500,6 +506,71 @@ export class Effects {
         this.burst(e.x, e.y, 12, [COLOR.red, COLOR.white], 1.1, 18, 0.03);
         this.ring(e.x, e.y, 9, COLOR.white);
         this.addShake(1.2);
+        break;
+      case "hexWarn":
+        // The witch takes aim: a purple ring tightens around the hero.
+        this.ring(e.x, e.y, 14, COLOR.hex);
+        this.burst(e.x, e.y, 8, [COLOR.hex, COLOR.white], 0.6, 16, 0);
+        break;
+      case "hex":
+        this.ring(e.x, e.y, 18, COLOR.hex);
+        this.burst(e.x, e.y, 22, [COLOR.hex, COLOR.electroHi, COLOR.white], 1.2, 26, 0);
+        this.addText("SEALED", e.x - textWidth("SEALED") / 2, e.y - 24, COLOR.hex, 70);
+        this.addFlash(COLOR.hex, 0.18);
+        this.addShake(1.2);
+        break;
+      case "armorBroke":
+        this.shatter(e.x - e.w / 2, e.y - e.h / 2, e.w, e.h);
+        this.burst(e.x, e.y, 26, [COLOR.stone, COLOR.stoneHi, COLOR.white], 1.6, 28, 0.05);
+        this.ring(e.x, e.y, Math.round(Math.max(e.w, e.h) * 0.8), COLOR.stoneHi);
+        this.addText(
+          "ARMOR BROKEN",
+          e.x - textWidth("ARMOR BROKEN") / 2,
+          e.y - e.h / 2 - 14,
+          COLOR.gold,
+          70,
+        );
+        this.addShake(2);
+        this.addHitStop(4);
+        break;
+      case "healed": {
+        // Fire feeds the drake: a green-gold plus instead of a damage number.
+        const label = e.amount > 0 ? `+${e.amount}` : "IMMUNE";
+        this.addText(label, e.x - textWidth(label) / 2, e.y - 8, COLOR.fireHi, 40);
+        this.burst(e.x, e.y + 4, 6, [COLOR.fire, COLOR.fireHi], 0.6, 16, -0.03);
+        break;
+      }
+      case "split":
+        this.burst(e.x, e.y, 24, [COLOR.water, COLOR.waterHi, COLOR.white], 1.4, 26, 0.05);
+        this.ring(e.x, e.y, 16, COLOR.waterHi);
+        this.addShake(1);
+        break;
+      case "heroFrozen":
+        this.burst(e.x, e.y, 18, [COLOR.ice, COLOR.white, COLOR.waterHi], 1, 22, 0.02);
+        this.ring(e.x, e.y, 12, COLOR.ice);
+        this.addText("FROZEN", e.x - textWidth("FROZEN") / 2, e.y - 22, COLOR.ice, 55);
+        this.addShake(1.2);
+        break;
+      case "heroThawed":
+        this.burst(e.x, e.y, 16, [COLOR.fire, COLOR.fireHi, COLOR.ice], 1, 20, -0.02);
+        this.addText("MELT", e.x - textWidth("MELT") / 2, e.y - 22, COLOR.fireHi, 45);
+        break;
+      case "absoluteZero":
+        if (e.on) {
+          const w = CONFIG.grid.width;
+          this.addText("ABSOLUTE ZERO", w / 2 - textWidth("ABSOLUTE ZERO") / 2, 30, COLOR.ice, 90);
+          this.addFlash(COLOR.white, 0.55);
+          this.addShake(CONFIG.effects.maxShake);
+          this.addHitStop(6);
+        } else {
+          this.addFlash(COLOR.fireHi, 0.2);
+        }
+        break;
+      case "waterFroze":
+        // Painted water freezes and shatters into glittering shards.
+        for (let k = 0; k < e.points.length; k += 2) {
+          this.burst(e.points[k]!, e.points[k + 1]!, 1, [COLOR.ice, COLOR.white], 0.5, 16, 0.04);
+        }
         break;
       case "enemyBlink":
         // A purple puff where the phantom vanishes or appears.
@@ -760,7 +831,7 @@ export class Effects {
     }
   }
 
-  /** Each character's skill has its own shape, following docs/skills-ui.md. */
+  /** Each character's skill has its own shape and color. */
   private skillLook(id: CharacterId, x: number, y: number, battle: Battle): void {
     switch (id) {
       case "pyro": // a sweeping flame arc: sparks shoot sideways with a little lift
@@ -827,7 +898,22 @@ export class Effects {
   private burstLook(id: CharacterId, x: number, y: number, battle: Battle): void {
     const w = this.width;
     switch (id) {
-      case "pyro": // embers rising all around the enemy
+      case "pyro": // a pillar of fire from the ground up through the enemy, then embers all around
+        for (let i = 0; i < 90; i++) {
+          this.spawn(
+            x + (this.rng.next() - 0.5) * 18,
+            battle.groundY - this.rng.next() * battle.groundY,
+            (this.rng.next() - 0.5) * 0.2,
+            -0.9 - this.rng.next() * 1.4,
+            50,
+            this.rng.chance(0.4) ? COLOR.white : this.rng.chance(0.5) ? COLOR.fireHi : COLOR.fire,
+            -0.01,
+            this.rng.chance(0.4) ? 2 : 1,
+          );
+        }
+        this.ring(x, battle.groundY - 2, 34, COLOR.fire);
+        this.addFlash(COLOR.fireHi, 0.45);
+        this.addHitStop(6);
         for (let i = 0; i < 40; i++) {
           this.spawn(
             x + (this.rng.next() - 0.5) * 40,

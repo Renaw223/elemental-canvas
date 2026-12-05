@@ -3,10 +3,10 @@ import { CONFIG } from "../src/config";
 import { Element } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
 import { Rng } from "../src/core/rng";
-import { ATTACKS, chooseAttack, type AttackKind } from "../src/game/attacks";
-import { Battle, type Projectile } from "../src/game/battle";
-import { ENEMIES } from "../src/game/enemies";
-import { DEFAULT_LEVEL, LEVELS, type LevelDef } from "../src/game/levels";
+import { ATTACKS, chooseAttack, type AttackKind } from "../src/game/battle/attacks";
+import { Battle, type Projectile } from "../src/game/battle/battle";
+import { ENEMIES } from "../src/game/battle/enemies";
+import { DEFAULT_LEVEL, LEVELS, type LevelDef } from "../src/game/campaign/levels";
 
 const ALL: AttackKind[] = [
   "bolt",

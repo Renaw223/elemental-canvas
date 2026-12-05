@@ -1,3 +1,6 @@
+// Entry point. Builds the grid, battle, party, renderer, audio, and HUD, then runs a fixed-step
+// game loop: input, simulation steps, battle rules, effects, and one render per frame.
+
 import "./style.css";
 import { AudioEngine, type Sfx } from "./audio/engine";
 import { musicIntensity } from "./audio/intensity";
@@ -7,25 +10,38 @@ import { Element, type ElementId } from "./core/elements";
 import { Grid } from "./core/grid";
 import { Rng } from "./core/rng";
 import { Simulation } from "./core/simulation";
-import { ENEMIES } from "./game/enemies";
-import { REACTIONS, type ReactionName } from "./game/reactions";
-import { Abilities } from "./game/abilities";
-import { Battle, type BattleEvent, type Phase } from "./game/battle";
-import { inkCost, paintStroke, releaseStroke, undoStroke, type StrokeLog } from "./game/brush";
-import { PARTY, SOLID_ELEMENT } from "./game/characters";
-import { missedShape, recognizeShape, type Pt } from "./game/gesture";
-import { SHAPE_INK_REWARD, drawnSolid, missedShapeInk, solidInk } from "./game/solids";
-import { Ink } from "./game/ink";
-import { LEVELS, levelById, nextLevel } from "./game/levels";
-import { loadProgress, recordWin, saveProgress, starsFor } from "./game/progress";
-import { RunStats } from "./game/stats";
-import { DrawTime } from "./game/drawtime";
-import { EPILOGUE, REWARD, sceneBefore } from "./game/script";
+import { ENEMIES } from "./game/battle/enemies";
+import { REACTIONS, type ReactionName } from "./game/battle/reactions";
+import { Abilities } from "./game/party/abilities";
+import { Battle, type BattleEvent, type Phase } from "./game/battle/battle";
+import {
+  inkCost,
+  paintStroke,
+  releaseStroke,
+  undoStroke,
+  type StrokeLog,
+} from "./game/drawing/brush";
+import { PARTY, SOLID_ELEMENT } from "./game/party/characters";
+import { missedShape, recognizeShape, type Pt } from "./game/drawing/gesture";
+import { SHAPE_INK_REWARD, drawnSolid, missedShapeInk, solidInk } from "./game/drawing/solids";
+import { Ink } from "./game/drawing/ink";
+import { LEVELS, bossTitleOf, levelById, nextLevel } from "./game/campaign/levels";
+import { TRAITS } from "./game/battle/traits";
+import {
+  STAR_SHRINE,
+  loadProgress,
+  recordWin,
+  saveProgress,
+  starsFor,
+} from "./game/campaign/progress";
+import { RunStats } from "./game/campaign/stats";
+import { DrawTime } from "./game/drawing/drawtime";
+import { EPILOGUE, REWARD, sceneBefore } from "./game/campaign/script";
 import { StoryDialog } from "./ui/dialog";
 import { BossIntro } from "./ui/bossintro";
 import { bossSprite } from "./gfx/sprites";
-import { FixedStepper } from "./game/stepper";
-import { Tutorial, type Lesson } from "./game/tutorial";
+import { FixedStepper } from "./core/stepper";
+import { Tutorial, type Lesson } from "./game/campaign/tutorial";
 import { Effects } from "./gfx/effects";
 import { THEME, cssColor } from "./gfx/palette";
 import { Renderer } from "./gfx/renderer";
@@ -80,9 +96,10 @@ const tutorial = new Tutorial(
 
 // Scenery ---------------------------------------------------------------------------------------
 
-// Add ?stage=day, ?stage=dusk, or ?stage=night to the address to preview a backdrop.
+// Add ?stage=day, dusk, night, or frost to the address to preview a backdrop.
 const forced = new URLSearchParams(location.search).get("stage");
-const forcedStage = forced === "day" || forced === "dusk" || forced === "night" ? forced : null;
+const STAGES: readonly Stage[] = ["day", "dusk", "night", "frost"];
+const forcedStage = STAGES.find((s) => s === forced) ?? null;
 const currentStage = (): Stage => forcedStage ?? battle.level.stage;
 
 let scenery: Scenery = buildScenery(currentStage(), width, height, battle.groundY);
@@ -136,6 +153,7 @@ function playBossIntro(): void {
     {
       title: boss.title,
       line: boss.line,
+      trait: TRAITS[ENEMIES[boss.kind].trait],
       sprite: bossSprite(boss.kind, 0, false).canvas,
       backdrop: backdropCanvas(),
       floor: [pixelColor(scenery.floor[0]!), pixelColor(scenery.floor[width * 5]!)],
@@ -143,7 +161,7 @@ function playBossIntro(): void {
       reduced: effects.reduced,
     },
     () => {
-      effects.showBanner(T.bossTag, boss.title);
+      effects.showBanner(boss.title, TRAITS[ENEMIES[boss.kind].trait].tip);
       lastTime = performance.now();
     },
   );
@@ -353,7 +371,7 @@ const PAINT_SOUND: Partial<Record<ElementId, Sfx>> = {
 let hover: { x: number; y: number } | null = null;
 
 // The path of the stroke being drawn, and what it painted, so a closed shape can be turned into a
-// solid when the finger lifts (see game/gesture.ts and game/solids.ts).
+// solid when the finger lifts (see game/drawing/gesture.ts and game/drawing/solids.ts).
 let strokePoints: Pt[] = [];
 let strokeLog: StrokeLog = { cells: [], spent: 0 };
 let strokeElement: ElementId = abilities.active.element;
@@ -622,7 +640,13 @@ function showLevelClear(): void {
   if (next) {
     hud.showPanel(
       T.levelClearTitle,
-      T.levelClearBody(level.name, starText(stars), stats.summary(), level.ending),
+      T.levelClearBody(
+        level.name,
+        starText(stars),
+        T.nextStar(stars, Math.round((stars === 1 ? STAR_SHRINE.two : STAR_SHRINE.three) * 100)),
+        stats.summary(),
+        level.ending,
+      ),
       T.nextLevel,
       () => playLevel(next.id),
       { label: T.levels, onClick: openLevels },
@@ -672,6 +696,14 @@ const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
   shock: "chainShock",
   enemyBurst: "warning",
   blast: "overblast",
+  hexWarn: "warning",
+  hex: "thunder",
+  armorBroke: "solidBreak",
+  healed: "paintFire",
+  split: "steamBurst",
+  heroFrozen: "crystal",
+  heroThawed: "paintFire",
+  absoluteZero: "thunder",
   won: "levelClear",
   lost: "defeat",
 };
@@ -702,7 +734,7 @@ function simulateStep(): void {
   const reactions = sim.drainEvents();
   battle.update(reactions);
   const battleEvents = battle.drainEvents();
-  abilities.observe(reactions, battleEvents);
+  abilities.observe(battleEvents);
   abilities.update();
 
   for (const r of reactions) {
@@ -741,8 +773,12 @@ function simulateStep(): void {
     } else if (e.kind === "waveStarted") {
       const last = e.wave >= battle.waves;
       const foe = ENEMIES[e.enemy];
-      const line =
-        e.enemies.length > 1
+      // A mini boss (last level's boss come back) is named on the banner.
+      const mini = battle.foes.find((f) => f.mini);
+      const miniTitle = mini ? bossTitleOf(mini.kind) : null;
+      const line = miniTitle
+        ? T.miniLine(miniTitle)
+        : e.enemies.length > 1
           ? T.groupLine(e.enemies.map((k) => ENEMIES[k].name))
           : T.foeLine(foe.name, foe.tagline);
       if (e.boss) {
@@ -820,7 +856,7 @@ function tick(now: number): void {
   const elapsed = now - lastTime;
   lastTime = now;
 
-  // Drawing slows the fight down for a moment (see game/drawtime.ts).
+  // Drawing slows the fight down for a moment (see game/drawing/drawtime.ts).
   const drawing = strokePoints.length > 0 && !paused && battle.phase === "fighting";
   const timeScale = drawTime.update(drawing, Math.min(elapsed, 250));
   let steps = stepper.advance(elapsed * timeScale);
@@ -833,7 +869,8 @@ function tick(now: number): void {
   // A tutorial card that opens in the middle of a frame stops the rest of its steps.
   for (let i = 0; i < steps && !hud.tutorialOpen; i++) simulateStep();
 
-  if (!paused && !hud.tutorialOpen) ink.update((Math.min(elapsed, 250) * timeScale) / 1000);
+  if (!paused && !hud.tutorialOpen)
+    ink.update((Math.min(elapsed, 250) * timeScale * battle.pace) / 1000);
   syncScenery();
   syncPhase();
   if (paused && !canPause()) setPaused(false);
@@ -917,7 +954,11 @@ function tick(now: number): void {
     shownMember = abilities.activeIndex;
     hud.setParty(shownMember);
   }
+  hud.setMembers(
+    PARTY.map((_, i) => ({ energy: abilities.energyFractionOf(i), sealed: abilities.isSealed(i) })),
+  );
   hud.setActions({
+    sealed: abilities.isSealed(abilities.activeIndex),
     skillCooldown: abilities.skillCooldownFraction,
     skillSeconds: abilities.skillSecondsLeft,
     skillReady: abilities.skillReady,
@@ -948,6 +989,7 @@ requestAnimationFrame(frame);
 // the page is in a background tab, where the browser stops calling requestAnimationFrame.
 if (showFps) {
   Object.assign((window as unknown as { ec: object }).ec, {
+    play: playLevel,
     advance: (steps: number): void => {
       for (let i = 0; i < steps && !hud.tutorialOpen; i++) simulateStep();
       tick(performance.now());

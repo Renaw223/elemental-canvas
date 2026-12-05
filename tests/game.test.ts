@@ -3,10 +3,10 @@ import { CONFIG } from "../src/config";
 import { Element } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
 import { Rng } from "../src/core/rng";
-import { paintStroke } from "../src/game/brush";
-import { Ink } from "../src/game/ink";
-import { bresenham } from "../src/game/line";
-import { FixedStepper } from "../src/game/stepper";
+import { paintStroke } from "../src/game/drawing/brush";
+import { Ink } from "../src/game/drawing/ink";
+import { bresenham } from "../src/game/drawing/line";
+import { FixedStepper } from "../src/core/stepper";
 
 function line(x0: number, y0: number, x1: number, y1: number): [number, number][] {
   const cells: [number, number][] = [];

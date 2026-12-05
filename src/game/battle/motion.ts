@@ -28,7 +28,13 @@ export function enterPose(kind: EnemyKind, left: number): Pose {
     case "wisp":
       return { dx: Math.round(80 * p), dy: 0 - Math.round(44 * p * p), rot: 0, alpha: 1 };
     case "brute":
+    case "drake":
       return { dx: Math.round(70 * p), dy: Math.floor(p * 14) % 2 ? -1 : 0, rot: 0, alpha: 1 };
+    case "witch":
+      return { dx: Math.round(40 * p), dy: -Math.round(30 * p * p), rot: 0, alpha: 1 - p * 0.6 };
+    case "dragon":
+      // It dives in from high above the far side.
+      return { dx: Math.round(110 * p), dy: -Math.round(60 * p * p), rot: 0, alpha: 1 };
     case "phantom":
       return { dx: 0, dy: 0, rot: 0, alpha: 1 - p };
     case "slime":
@@ -58,13 +64,15 @@ export function defeatPose(kind: EnemyKind, t: number, gap: number): Pose {
       };
     }
     case "wisp":
+    case "dragon":
       return {
         dx: Math.round(Math.sin(p * 14) * 3),
         dy: Math.round(gap * p * p),
-        rot: p * 9,
+        rot: p * (kind === "dragon" ? 3 : 9),
         alpha: fade,
       };
     case "brute":
+    case "drake":
       return {
         dx: p < 0.4 ? shake : 0,
         dy: Math.round(3 * Math.min(1, p * 3)),
@@ -72,6 +80,7 @@ export function defeatPose(kind: EnemyKind, t: number, gap: number): Pose {
         alpha: fade,
       };
     case "phantom":
+    case "witch":
       return {
         dx: 0,
         dy: Math.round(-8 * p),

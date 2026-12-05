@@ -1,4 +1,4 @@
-import type { Battle } from "../game/battle";
+import type { Battle } from "../game/battle/battle";
 import {
   MIRROR_HITS,
   BOOMERANG_REACH,
@@ -8,8 +8,8 @@ import {
   cubeHp,
   type Solid,
   type SolidElement,
-} from "../game/solids";
-import { applyPoint, compose, rotation, translation } from "../game/transform";
+} from "../game/drawing/solids";
+import { applyPoint, compose, rotation, translation } from "../game/drawing/transform";
 import { THEME, cssColor } from "./palette";
 import {
   PYRAMID_VERTICES,

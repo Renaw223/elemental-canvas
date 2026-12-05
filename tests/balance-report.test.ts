@@ -1,5 +1,5 @@
 import { it } from "vitest";
-import { LEVELS } from "../src/game/levels";
+import { LEVELS } from "../src/game/campaign/levels";
 import { summarize, type Skill } from "./balance-harness";
 
 // Prints a balance table for tuning, for the default fight and for every level. It only runs

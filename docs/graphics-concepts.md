@@ -40,7 +40,7 @@ and strike it, and a Geo hit on an enemy that carries an aura crystallizes it fo
 
 The player walks the active hero with **W A S D** (A and D walk, W or Space jumps) or, on a phone,
 with the on-screen joystick (left and right walk, up jumps). Nobody taps for a basic attack: each
-weapon attacks by itself whenever the enemy is in range (`src/game/weapons.ts`). Painting
+weapon attacks by itself whenever the enemy is in range (`src/game/battle/weapons.ts`). Painting
 elements is still how walls and grid reactions are made, and swapping the party changes the weapon.
 
 | Character | Weapon       | Style  | Combo (two hits, then the finisher)                       | Drawing technique          |
@@ -58,7 +58,7 @@ rolling wheel. The hero never shields the shrine.
 ## Elemental reactions
 
 Every weapon hit, skill, spike, ball, and dropped cube applies its element as an aura for a few
-seconds. The next different element reacts with it (`src/game/reactions.ts`). The element on the enemy is
+seconds. The next different element reacts with it (`src/game/battle/reactions.ts`). The element on the enemy is
 drawn as a mark over its head: a filled triangle for Pyro, a circle under a small triangle for Hydro,
 and a diamond whose width follows a cosine (it seems to turn) for Electro. The mark pops in at twice
 its size (a scale about its middle) and blinks in its last second. Painting on the enemy
@@ -85,7 +85,7 @@ Ember right before it fires to stagger it with Overloaded.
 
 ## Enemy kinds
 
-Each kind moves differently and has its own favorite shapes (`src/game/enemies.ts`). A level lists
+Each kind moves differently and has its own favorite shapes (`src/game/battle/enemies.ts`). A level lists
 which kind comes in each wave, and unlocks the shapes it may use. A wave can bring two enemies at
 once: each has 62% of the health a lone one would have and waits 1.55 times as long between
 attacks, and the second never fires at the same moment as the first. The hero's weapon, skills, and
@@ -95,10 +95,13 @@ enemy they touch (a swing or a slash can hit both). The health bar shows both to
 | Enemy   | Movement                                           | Favorite shapes                       |
 | ------- | -------------------------------------------------- | ------------------------------------- |
 | Herald  | Hovers and lunges as it fires                      | Bolt, triangle, square, cube, pyramid |
-| Wisp    | Flies a wide loop, so shots come from many heights | Bolt, triangle, nova, star            |
+| Wisp    | Flies a wide loop, so shots come from many heights | Bolt, triangle, star                  |
 | Brute   | Marches toward the shrine and stomps nearby heroes | Square, wheel, cube, pyramid, bolt    |
-| Phantom | Vanishes (cannot be hurt) and reappears elsewhere  | Beam, star, nova, bolt, triangle      |
+| Phantom | Vanishes (cannot be hurt) and reappears elsewhere  | Star, triangle, cube, pyramid, bolt   |
 | Slime   | Hops toward the shrine in parabolic arcs           | Bolt, star, triangle                  |
+| Drake   | Marches in, breathing fire                         | Bolt, wheel, triangle, star           |
+| Witch   | Drifts low over the field on a slow sine wave      | Triangle, pyramid, star, bolt, cube   |
+| Dragon  | Soars in a figure of eight high above the field    | Pyramid, triangle, cube, bolt, square |
 
 The Tide Slime is made of water: it rises out of a puddle, always carries a Hydro aura, and the aura
 comes back 2.5 seconds after a reaction uses it. So Volt on a slime is always Electro-Charged, and
@@ -106,26 +109,29 @@ Ember always Vaporize.
 
 ## Enemy bursts
 
-Every enemy charges a burst over time (`burst` in `src/game/enemies.ts`): the first after 11
-seconds, then one every 17 (a boss every 11). The attack before it is held back, the enemy glows red
+Every enemy charges a burst over time (`burst` in `src/game/battle/enemies.ts`): the first after 12
+seconds, then one every 21 (a boss every 14). The attack before it is held back, the enemy glows red
 and pulses, and "BURST" with the burst's name appears over it 1.4 seconds ahead. Then it throws
 three shapes one after another:
 
-| Enemy   | Burst       | Shapes                   |
-| ------- | ----------- | ------------------------ |
-| Herald  | Shadow Rain | Pyramid, orb, pyramid    |
-| Wisp    | Star Storm  | Star, nova, star         |
-| Brute   | Earthquake  | Wheel, square, wheel     |
-| Phantom | Twin Beam   | Beam, nova, beam         |
-| Slime   | Tidal Burst | Triangle, star, triangle |
+| Enemy   | Burst        | Shapes                   |
+| ------- | ------------ | ------------------------ |
+| Herald  | Shadow Rain  | Pyramid, orb, pyramid    |
+| Wisp    | Star Storm   | Star, nova, star         |
+| Brute   | Earthquake   | Wheel, square, wheel     |
+| Phantom | Twin Beam    | Beam, nova, beam         |
+| Slime   | Tidal Burst  | Triangle, star, triangle |
+| Drake   | Fire Breath  | Beam, triangle, wheel    |
+| Witch   | Witch Fire   | Nova, pyramid, nova      |
+| Dragon  | Frost Breath | Beam, pyramid, beam      |
 
-The game is also harder: enemies have 1100 health instead of 1000 and attack every 3.3 seconds
-instead of 3.7.
+Enemies start with 1050 health and attack every 3.5 seconds; each level scales both (`hpScale` and
+`attackScale` in `src/game/campaign/levels.ts`), and each wave adds 25% health and attacks 7% faster.
 
 ## Boss ultimates, looks, and the world
 
-A boss also has an ultimate (`ultimate` in `src/game/enemies.ts`: Eclipse, Tempest, Cataclysm, Void
-Rift, Tsunami): about every half minute a cut-in banner, the hero's burst cut-in seen from the other
+A boss also has an ultimate (`ultimate` in `src/game/battle/enemies.ts`: Eclipse, Tempest, Cataclysm, Void
+Rift, Tsunami, Wildfire, Midnight Hex, Absolute Zero): the first after 12 seconds, then one every 26, a cut-in banner, the hero's burst cut-in seen from the other
 side (a dark red band from the right, the boss breaking out of it, the name landing with a shake),
 then six shapes in quick succession. Each boss has its own look (`bossSprite` in
 `src/gfx/sprites.ts`): the kind's sprite with horns, a crown or spikes, burning red eyes, and a
@@ -136,8 +142,8 @@ a little.
 
 ## Bosses
 
-The last wave of every level is a boss (`boss` in `src/game/levels.ts`): one of the kinds, drawn
-1.5 times bigger (the sprite scaled with nearest neighbour), with 1.3 times the health, a little
+The last wave of every level is a boss (`boss` in `src/game/campaign/levels.ts`): one of the kinds, drawn
+1.5 times bigger (the sprite scaled with nearest neighbour), with 1.15 times the health, a little
 faster attacks, every shape the level unlocks, and a dark red glow that breathes. It is knocked back
 only half as far. Its name stands over the health bar.
 
@@ -149,16 +155,39 @@ dollies in and turns a little, so near layers slide past far ones (parallax). Th
 black silhouette, lands with a shake, a flash, and dust, lights up with a glow, and its name card
 slides in. Then the scene rushes past the camera and the fight goes on. It lasts about 4.5 seconds,
 a tap or a key skips it, and with reduced motion only the boss and its card fade in. The boss has
-its own theme (see `docs/audio-brief.md`).
+its own theme (see `docs/audio.md`).
+
+## Boss traits
+
+Each boss adds one rule the player has to play around (`src/game/battle/traits.ts`). The rule is shown on
+the boss intro card. From level 2 on, the previous level's boss also comes back in the waves as a
+mini boss: a little bigger and sturdier than its kind, with a lighter version of the same rule.
+
+| Boss         | Trait         | The rule                                                           | Counter                      |
+| ------------ | ------------- | ------------------------------------------------------------------ | ---------------------------- |
+| Dark Herald  | Keeps away    | Backs off from blades                                              | Shoot it (Marin, Volt)       |
+| Storm Wisp   | Storm shield  | Takes half damage while it carries Electro                         | A reaction strips the shield |
+| Dusk Brute   | Rock armor    | Armor soaks most of a hit; breaking it stuns, a boss grows it back | Geo cracks armor fast        |
+| Ember Drake  | Feeds on fire | Pyro heals it                                                      | Hydro (Vaporize)             |
+| Pale Phantom | Phase step    | Slips away after a few hits                                        | Fewer, bigger hits           |
+| Tide King    | Splits apart  | Throws off slimes at two thirds and one third of its health        | Chain hits (Volt)            |
+| Hex Witch    | Hex           | Seals the skill and burst of the hero on the field                 | Swap to another hero         |
+| Ice Dragon   | Absolute Zero | Its ultimate freezes the hero, shatters water, and halves time     | Pyro melts it and the cold   |
+
+**Absolute Zero.** The dragon's shots freeze the hero instead of knocking it back. Its ultimate
+turns the field pale (frost creeps in from the edges, snow falls), freezes the hero in a block of
+ice, shatters painted water into ice shards, and for nine seconds slows the hero, cooldowns, and
+ink to half speed. Ember is the answer: she resists the freeze, swapping her in melts the hero
+free, her Inferno ends Absolute Zero at once, and Pyro hits the dragon for 1.5 times the damage.
 
 ## Story told through movement
 
 The game has a small story (a dark herald and its host come to erase the shrine, and the heroes
-hold it for six levels), and the way everyone moves carries it. Each level has a one line `story`
-shown on its banner and an `ending` on the level clear panel (`src/game/levels.ts`).
+hold it for eight levels), and the way everyone moves carries it. Each level has a one line `story`
+shown on its banner and an `ending` on the level clear panel (`src/game/campaign/levels.ts`).
 
 - **Arrival.** A wave starts with an entrance of about 1.2 seconds (`enterPose` in
-  `src/game/motion.ts`): the herald glides in from the right, the wisp swoops down from above, the
+  `src/game/battle/motion.ts`): the herald glides in from the right, the wisp swoops down from above, the
   brute walks in with heavy steps, and the phantom fades in out of a ring of light. The enemy holds
   its fire until it has arrived. The banner names the enemy and how it fights.
 - **Distance.** The herald throws shapes from afar: it backs away about six cells when the hero
@@ -196,8 +225,8 @@ the square, level 4 the wheel and the cube, level 5 the pyramid, and level 6 use
 
 The player's drawing is the core of the game, and the solid is the drawing: it keeps its place, its
 size, and (for a triangle) the way it points. Paint freely to build walls, or draw one **closed
-shape** and it becomes a **solid** of the active hero's element (`src/game/gesture.ts`,
-`src/game/solids.ts`):
+shape** and it becomes a **solid** of the active hero's element (`src/game/drawing/gesture.ts`,
+`src/game/drawing/solids.ts`):
 
 | Draw     | Solid   | Technique     | What it does                                                                        |
 | -------- | ------- | ------------- | ----------------------------------------------------------------------------------- |
@@ -241,7 +270,7 @@ shape** and it becomes a **solid** of the active hero's element (`src/game/gestu
 ## Drawing shapes: window, clipping, and transformations
 
 Three more drawings are made from open strokes. They use the two classic tools of 2D graphics, and
-the math lives in one pure file, `src/game/transform.ts`:
+the math lives in one pure file, `src/game/drawing/transform.ts`:
 
 | Draw                  | Result    | Technique       | What it does                                                                       |
 | --------------------- | --------- | --------------- | ---------------------------------------------------------------------------------- |
@@ -334,8 +363,8 @@ drawn. When a hero is swapped in, their name, element and weapon float over thei
 
 The scene is never still. Beyond what the enemy kinds do, the boss pulls back while it charges
 an attack, lunges forward when it fires, shudders when hit, and has a ground shadow whose size shows
-how high it floats (`src/game/motion.ts`). The hero walks and jumps under the player's control
-(`src/game/hero.ts`) with alternating legs, a shadow, a small hop when the party member is swapped,
+how high it floats (`src/game/battle/motion.ts`). The hero walks and jumps under the player's control
+(`src/game/battle/hero.ts`) with alternating legs, a shadow, a small hop when the party member is swapped,
 and a knock-back when it is hit.
 
 ## Tutorial, the shrine tower, and limits on defense
@@ -348,7 +377,7 @@ endless stone walls were big enough to hide the shrine completely.
   the fight holds still. A tap anywhere, the Got it button, Space, Enter, or Esc closes it. A short
   hint then stays while the player tries the lesson. The control the card talks about glows through
   the dimmed field. A lesson only counts after its card was read, and the Tutorial button on the
-  title screen plays it again (`src/game/tutorial.ts`, `src/ui/tutorialcard.ts`).
+  title screen plays it again (`src/game/campaign/tutorial.ts`, `src/ui/tutorialcard.ts`).
 - **A tower in proportion.** The shrine is now an 18 by 34 cell tower (it was 12 by 18). A cube is at
   most 16 by 20 cells and a mirror at most 32 cells long, so neither can cover it. The Geo burst
   dome is an ellipse, (x/a)^2 + (y/b)^2 = 1, sized to fit over the tower.
@@ -360,4 +389,4 @@ endless stone walls were big enough to hide the shrine completely.
   stand at once. A cracked line on the mirror shows each shot it has taken.
 - **Painted stone is a queue.** At most 340 painted stone cells stand at once. They are kept in the
   order they were painted, and when a new wall goes over the limit, the oldest cells crumble first
-  (first in, first out; `src/game/walls.ts`).
+  (first in, first out; `src/game/drawing/walls.ts`).

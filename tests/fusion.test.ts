@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Effects } from "../src/gfx/effects";
-import { recognizeShape, type Pt } from "../src/game/gesture";
+import { recognizeShape, type Pt } from "../src/game/drawing/gesture";
 
 function square(): Pt[] {
   const out: Pt[] = [];

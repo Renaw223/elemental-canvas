@@ -2,10 +2,15 @@ import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { Element } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
-import { Battle } from "../src/game/battle";
-import { DEFAULT_LEVEL, type LevelDef } from "../src/game/levels";
-import { CONJURE_COOLDOWN, MIRROR_HITS, MIRROR_MAX_LENGTH, solidDims } from "../src/game/solids";
-import { PaintedStone } from "../src/game/walls";
+import { Battle } from "../src/game/battle/battle";
+import { DEFAULT_LEVEL, type LevelDef } from "../src/game/campaign/levels";
+import {
+  CONJURE_COOLDOWN,
+  MIRROR_HITS,
+  MIRROR_MAX_LENGTH,
+  solidDims,
+} from "../src/game/drawing/solids";
+import { PaintedStone } from "../src/game/drawing/walls";
 
 function arena(): Battle {
   const level: LevelDef = { ...DEFAULT_LEVEL, roster: ["herald"], attacks: ["bolt"] };

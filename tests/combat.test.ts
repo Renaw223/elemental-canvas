@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { Element } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
-import { ATTACKS, type AttackKind } from "../src/game/attacks";
-import { BEAM_STEPS, Battle, type BattleEvent } from "../src/game/battle";
-import { ENEMIES, attackPool, type EnemyKind } from "../src/game/enemies";
-import { DEFAULT_LEVEL, LEVELS, waveKinds, type LevelDef } from "../src/game/levels";
-import { PARTY } from "../src/game/characters";
-import { WEAPONS } from "../src/game/weapons";
+import { ATTACKS, type AttackKind } from "../src/game/battle/attacks";
+import { BEAM_STEPS, Battle, type BattleEvent } from "../src/game/battle/battle";
+import { ENEMIES, attackPool, type EnemyKind } from "../src/game/battle/enemies";
+import { DEFAULT_LEVEL, LEVELS, waveKinds, type LevelDef } from "../src/game/campaign/levels";
+import { PARTY } from "../src/game/party/characters";
+import { WEAPONS } from "../src/game/battle/weapons";
 
 /** A started battle with one kind of enemy that never fires on its own. */
 function arena(kind: EnemyKind = "herald", attacks: AttackKind[] = ["bolt"]): Battle {
@@ -194,11 +194,21 @@ describe("Hero hits", () => {
 });
 
 describe("Enemy kinds", () => {
-  it("has five kinds with different sizes, speeds, and favorite attacks", () => {
+  it("has eight kinds with different sizes, moves, and boss traits", () => {
     const kinds = Object.keys(ENEMIES) as EnemyKind[];
-    expect(kinds.sort()).toEqual(["brute", "herald", "phantom", "slime", "wisp"]);
-    expect(new Set(Object.values(ENEMIES).map((d) => d.move)).size).toBe(5);
-    expect(new Set(Object.values(ENEMIES).map((d) => `${d.w}x${d.h}`)).size).toBe(5);
+    expect(kinds.sort()).toEqual([
+      "brute",
+      "dragon",
+      "drake",
+      "herald",
+      "phantom",
+      "slime",
+      "wisp",
+      "witch",
+    ]);
+    expect(new Set(Object.values(ENEMIES).map((d) => d.move)).size).toBe(7);
+    expect(new Set(Object.values(ENEMIES).map((d) => `${d.w}x${d.h}`)).size).toBe(8);
+    expect(new Set(Object.values(ENEMIES).map((d) => d.trait)).size).toBe(8);
     for (const def of Object.values(ENEMIES)) {
       expect(def.name).toMatch(/^[A-Za-z ]+$/);
       expect(def.tagline).toMatch(/^[A-Za-z ]+$/);
@@ -222,7 +232,9 @@ describe("Enemy kinds", () => {
   });
 
   it("shows every kind somewhere in the journey, and mixes them within a level", () => {
-    const seen = new Set(LEVELS.flatMap((l) => l.roster.flatMap(waveKinds)));
+    const seen = new Set(
+      LEVELS.flatMap((l) => [...l.roster.flatMap(waveKinds), ...(l.boss ? [l.boss.kind] : [])]),
+    );
     expect(seen.size).toBe(Object.keys(ENEMIES).length);
     expect(
       LEVELS.filter((l) => new Set(l.roster.flatMap(waveKinds)).size >= 2).length,
