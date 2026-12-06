@@ -3,7 +3,7 @@ import { THEME, type Tone } from "../../gfx/palette";
 import type { SolidElement } from "../drawing/solids";
 import { WEAPONS, type Weapon } from "../battle/weapons";
 
-export type CharacterId = "pyro" | "hydro" | "geo" | "electro";
+export type CharacterId = "pyro" | "hydro" | "geo" | "electro" | "cryo";
 
 /** Small bonus a character gives the brush while active. */
 export interface Perk {
@@ -19,7 +19,7 @@ export interface Perk {
 }
 
 /** What fills a character's own energy bar fastest (see Abilities.observe). */
-export type ChargeStyle = "hits" | "reactions" | "walls" | "sparks";
+export type ChargeStyle = "hits" | "reactions" | "walls" | "sparks" | "parries";
 
 export interface Character {
   id: CharacterId;
@@ -51,7 +51,7 @@ export interface Character {
 
 const NO_PERK = { radius: 0, inkScale: 1, lifeScale: 1, shapeInkScale: 1 };
 
-/** The party in palette order (keys 1 to 4). */
+/** The party in palette order (keys 1 to 5). */
 export const PARTY: readonly Character[] = [
   {
     id: "pyro",
@@ -65,7 +65,7 @@ export const PARTY: readonly Character[] = [
     technique: "2D Rotation",
     skillText: "A flaming spin: a heavy hit, and it burns away enemy shots near her.",
     burstText:
-      "A pillar of fire hits every enemy and throws them back. Her sword then blazes for 8 seconds.",
+      "A sun of fire rises behind her and crashes down on every enemy. Her sword then blazes for 8 seconds.",
     perk: {
       ...NO_PERK,
       lifeScale: 1.4,
@@ -74,7 +74,7 @@ export const PARTY: readonly Character[] = [
     },
     weapon: WEAPONS.pyro,
     skillCooldownSec: 6,
-    burstCost: 70,
+    burstCost: 100,
     charge: "hits",
     chargeText: "Charges twice as fast from her own hits.",
   },
@@ -83,7 +83,7 @@ export const PARTY: readonly Character[] = [
     name: "Marin",
     element: Element.Water,
     elementName: "Hydro",
-    role: "Support from afar. Soaks every enemy and slows their attacks.",
+    role: "A captain who fights from afar. Soaks every enemy and slows their attacks.",
     tone: THEME.hydro,
     skillName: "Downpour",
     burstName: "Deluge",
@@ -99,7 +99,7 @@ export const PARTY: readonly Character[] = [
     },
     weapon: WEAPONS.hydro,
     skillCooldownSec: 4,
-    burstCost: 50,
+    burstCost: 60,
     charge: "reactions",
     chargeText: "Charges from every reaction, even off the field.",
   },
@@ -123,7 +123,7 @@ export const PARTY: readonly Character[] = [
     },
     weapon: WEAPONS.geo,
     skillCooldownSec: 9,
-    burstCost: 60,
+    burstCost: 70,
     charge: "walls",
     chargeText: "Charges when her walls block enemy shots.",
   },
@@ -132,7 +132,7 @@ export const PARTY: readonly Character[] = [
     name: "Volt",
     element: Element.Electro,
     elementName: "Electro",
-    role: "Crowd control. Homing orbs and lightning that chains to every enemy.",
+    role: "A hooded mage. Homing orbs from a storm staff and lightning that chains to every enemy.",
     tone: THEME.electro,
     skillName: "Thunderfall",
     burstName: "Storm Surge",
@@ -147,9 +147,34 @@ export const PARTY: readonly Character[] = [
     },
     weapon: WEAPONS.electro,
     skillCooldownSec: 7,
-    burstCost: 80,
+    burstCost: 90,
     charge: "sparks",
     chargeText: "Charges from Electro-Charged shocks and from sparks that stop shots.",
+  },
+  {
+    id: "cryo",
+    name: "Rime",
+    element: Element.Ice,
+    elementName: "Cryo",
+    role: "Control. Freezes enemies in place, walls the field with ice, and parries best.",
+    tone: THEME.cryo,
+    skillName: "Frost Spire",
+    burstName: "Permafrost",
+    technique: "Flood Fill",
+    skillText: "An ice wall rises in front of her, and every enemy shot nearby freezes and drops.",
+    burstText:
+      "Every enemy freezes solid for a few seconds, and all water on the field turns to ice.",
+    perk: {
+      ...NO_PERK,
+      lifeScale: 1.3,
+      shapeInkScale: 0.95,
+      text: "Ice stops shots like stone and lasts 30% longer, then melts into water. Shapes cost 5% less.",
+    },
+    weapon: WEAPONS.cryo,
+    skillCooldownSec: 8,
+    burstCost: 80,
+    charge: "parries",
+    chargeText: "Charges fastest from parries.",
   },
 ];
 
@@ -159,6 +184,7 @@ export const SOLID_ELEMENT: Record<CharacterId, SolidElement> = {
   hydro: "water",
   geo: "geo",
   electro: "electro",
+  cryo: "ice",
 };
 
 export function characterFor(element: ElementId): Character {

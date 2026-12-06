@@ -193,6 +193,48 @@
       "seconds": 0.6,
       "variants": 2,
       "prompt": "A stone block cracking and crumbling into rubble with a dull rumble"
+    },
+    {
+      "name": "paintIce",
+      "seconds": 0.5,
+      "variants": 3,
+      "prompt": "A tiny crisp frost crackle, like ice crystals forming on glass"
+    },
+    {
+      "name": "melt",
+      "seconds": 0.7,
+      "variants": 2,
+      "prompt": "Ice hissing as it melts in a burst of flame, with a soft drip"
+    },
+    {
+      "name": "freeze",
+      "seconds": 0.8,
+      "variants": 2,
+      "prompt": "Water freezing solid with a glassy rising chime and a sharp crackle"
+    },
+    {
+      "name": "shatter",
+      "seconds": 0.7,
+      "variants": 2,
+      "prompt": "A block of ice shattering into bright shards with an electric snap"
+    },
+    {
+      "name": "parry",
+      "seconds": 0.6,
+      "variants": 2,
+      "prompt": "A clean bright metallic ring of a blade deflecting a magic bolt"
+    },
+    {
+      "name": "guardBreak",
+      "seconds": 0.8,
+      "variants": 2,
+      "prompt": "A heavy parry that knocks a charging beast back, a metal clang over a deep thud"
+    },
+    {
+      "name": "slam",
+      "seconds": 0.8,
+      "variants": 2,
+      "prompt": "A heavy body slamming the ground, a low rumble rolling outward"
     }
   ]
 }

@@ -65,7 +65,13 @@ describe("Solids from shapes", () => {
   });
 
   it("every party member draws solids in their own element", () => {
-    expect(PARTY.map((c) => SOLID_ELEMENT[c.id])).toEqual(["fire", "water", "geo", "electro"]);
+    expect(PARTY.map((c) => SOLID_ELEMENT[c.id])).toEqual([
+      "fire",
+      "water",
+      "geo",
+      "electro",
+      "ice",
+    ]);
   });
 });
 
@@ -435,7 +441,7 @@ describe("Painting is for the field, not for hurting the enemy", () => {
 describe("Guide for new players", () => {
   it("every hero has an element name, a role, a weapon, a skill and a burst to read about", () => {
     for (const c of PARTY) {
-      expect(c.elementName).toMatch(/^(Pyro|Hydro|Geo|Electro)$/);
+      expect(c.elementName).toMatch(/^(Pyro|Hydro|Geo|Electro|Cryo)$/);
       expect(c.role.length).toBeGreaterThan(30);
       expect(c.weapon.name.length).toBeGreaterThan(3);
       expect(c.skillText.length).toBeGreaterThan(10);

@@ -1,3 +1,4 @@
+import type { ElementKey } from "../../core/elements";
 import type { ShapeKind } from "./gesture";
 import type { Vec } from "./transform";
 
@@ -34,7 +35,7 @@ export type SolidKind =
   "cube" | "pyramid" | "sphere" | "slash" | "mirror" | "boomerang" | "star" | "sword";
 
 /** What a solid hits with: an aura element, or Geo. */
-export type SolidElement = "fire" | "water" | "electro" | "geo";
+export type SolidElement = ElementKey;
 
 export interface SolidInfo {
   kind: SolidKind;
@@ -321,7 +322,7 @@ export function solidInk(kind: SolidKind, w: number, h: number): number {
 
 /** A cube's strength: what it can take, more for a bigger block, and more for Geo. */
 export function cubeHp(element: SolidElement, hw: number, hh: number): number {
-  const base = element === "geo" ? 54 : 30;
+  const base = element === "geo" ? 54 : element === "ice" ? 44 : 30;
   return Math.round(base * clamp((hw * hh) / 49, 0.6, 3));
 }
 

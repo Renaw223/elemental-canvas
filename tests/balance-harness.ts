@@ -162,9 +162,12 @@ export function play(
       if (skill === "good" && steps % 600 === 0) buildWall();
     }
 
-    sim.step();
-    const reactions = sim.drainEvents();
-    battle.update(reactions);
+    // As in the game, the world stands still while a burst's cut-in plays.
+    const still = abilities.burstPending;
+    if (!still) {
+      sim.step();
+      battle.update(sim.drainEvents());
+    }
     abilities.observe(battle.drainEvents());
     abilities.update();
     ink.update(STEP_SECONDS * battle.pace);

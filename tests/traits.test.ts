@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { Element } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
-import { Abilities } from "../src/game/party/abilities";
+import { Abilities, BURST_WINDUP_STEPS } from "../src/game/party/abilities";
 import { Battle, type BattleEvent } from "../src/game/battle/battle";
 import { PARTY } from "../src/game/party/characters";
 import type { EnemyKind } from "../src/game/battle/enemies";
@@ -155,6 +155,8 @@ describe("The Ice Dragon", () => {
     expect(battle.hero.frozen).toBe(0);
     abilities.addEnergy(100);
     expect(abilities.useBurst()).toBe(true);
+    // The cut-in, then the sun falls and the ice breaks.
+    for (let i = 0; i < BURST_WINDUP_STEPS + 40; i++) abilities.update();
     expect(battle.chilled).toBe(false);
   });
 

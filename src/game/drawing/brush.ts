@@ -16,6 +16,8 @@ export function inkCost(id: ElementId): number {
       return CONFIG.ink.cost.electro;
     case Element.Stone:
       return CONFIG.ink.cost.stone;
+    case Element.Ice:
+      return CONFIG.ink.cost.ice;
     default:
       return 0;
   }

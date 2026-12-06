@@ -216,7 +216,7 @@ describe("Enemy kinds", () => {
   });
 
   it("an enemy only throws what the level has unlocked, falling back to the level's list", () => {
-    expect(attackPool(ENEMIES.brute, ["bolt", "triangle", "wheel"])).toEqual(["wheel", "bolt"]);
+    expect(attackPool(ENEMIES.brute, ["bolt", "slam", "wheel"])).toEqual(["slam", "wheel"]);
     expect(attackPool(ENEMIES.brute, ["triangle"])).toEqual(["triangle"]);
   });
 

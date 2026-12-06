@@ -11,7 +11,8 @@
     "pyro": { "voiceId": "cgSgspJ2msm6clMCkdW9", "name": "Jessica, playful and bright" },
     "hydro": { "voiceId": "EXAVITQu4vr4xnSDxMaL", "name": "Sarah, calm and confident" },
     "geo": { "voiceId": "pFZP5JQG7iQjIQuC4Bku", "name": "Lily, warm and velvety" },
-    "electro": { "voiceId": "SOYHLrjzK2X1ezoPC6cr", "name": "Harry, fierce and young" }
+    "electro": { "voiceId": "SOYHLrjzK2X1ezoPC6cr", "name": "Harry, fierce and young" },
+    "cryo": { "voiceId": "onwK4e9ZLuTAKqWW03F9", "name": "Daniel, steady and calm" }
   },
   "lines": [
     {
@@ -60,6 +61,19 @@
       "voice": "electro",
       "takes": 2,
       "text": "[shouting] Feel the storm! Storm surge!"
+    },
+    {
+      "id": "voice_cryo_switch",
+      "voice": "cryo",
+      "takes": 2,
+      "text": "[calm] Hold still. I have this."
+    },
+    { "id": "voice_cryo_skill", "voice": "cryo", "takes": 2, "text": "[firm] Frost spire!" },
+    {
+      "id": "voice_cryo_burst",
+      "voice": "cryo",
+      "takes": 2,
+      "text": "[cold, commanding] Everything stops. Permafrost!"
     }
   ]
 }

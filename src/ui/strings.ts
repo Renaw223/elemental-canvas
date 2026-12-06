@@ -6,7 +6,8 @@ export const T = {
   howTo: [
     ["Move", "WASD or the joystick. Your weapon attacks by itself."],
     ["Draw", "Drag on the field to paint walls or draw shapes."],
-    ["Heroes", "1 to 4 to swap, E skill, Q burst."],
+    ["Heroes", "1 to 5 to swap, E skill, Q burst."],
+    ["Parry", "R or Shift as a hit lands: shots fly back, rushes stop."],
   ] as const,
   options: "Options",
   shapes: "Shapes",
@@ -22,14 +23,15 @@ export const T = {
   /** The keyboard list on the options screen: a label and the keys. */
   controls: [
     ["Walk, jump", "A D, W or Space"],
-    ["Heroes", "1 to 4"],
+    ["Heroes", "1 to 5"],
     ["Skill, burst", "E, Q"],
+    ["Parry", "R or Shift"],
     ["Pause", "P or Esc"],
   ] as const,
   start: "Start",
   guide: "Heroes",
   guideTitle: "Heroes",
-  guideBody: "Each hero has their own skill cooldown and burst energy. Swap with 1 to 4.",
+  guideBody: "Each hero has their own skill cooldown and burst energy. Swap with 1 to 5.",
   /** Hero guide lines: skill cooldown, burst cost, and what charges the burst. */
   guideSkill: (secs: number) => `Skill E, ${secs}s`,
   guideBurst: (cost: number) => `Burst Q, ${cost}`,
@@ -140,6 +142,9 @@ export const T = {
   hintReact: "Hit with Marin (2), then swap to Ember (1) or Volt (4).",
   hintSkill: "Tap the Skill button (E).",
   hintBurst: "Tap the Burst button (Q).",
+  /** Floating hint over the hero the first times an attack comes (pixel font: letters only). */
+  parryHintKeys: "PRESS R TO PARRY",
+  parryHintTouch: "TAP SHIELD TO PARRY",
   /** Notes over a drawing that did not become a solid (pixel font: letters only). */
   noInk: "No ink",
   missed: "Missed shape",

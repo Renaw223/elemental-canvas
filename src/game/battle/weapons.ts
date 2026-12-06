@@ -1,17 +1,19 @@
+import type { ElementKey } from "../../core/elements";
 import type { CharacterId } from "../party/characters";
 
 /**
  * Each party member fights with a weapon that attacks by itself while an enemy is in range, so the
  * player never taps for a basic attack. Attacks come as a combo: two normal hits, then a finisher
- * with its own move (a flying crescent, three arrows, a quake that raises rock, three orbs).
+ * with its own move (a flying crescent, three water shots, a quake that raises rock, three orbs,
+ * a line of ice spikes).
  * The combo starts over when the hero stops attacking for a moment, is hit, or swaps.
  * Melee weapons need the hero to walk up to the enemy (and jump for high ones); ranged weapons
  * shoot from a distance.
  */
-export type WeaponStyle = "sword" | "bow" | "hammer" | "orb";
+export type WeaponStyle = "sword" | "bow" | "hammer" | "orb" | "spear";
 
 /** What a weapon hits with: an aura element, or Geo (which leaves no aura). */
-export type WeaponElement = "fire" | "water" | "electro" | "geo";
+export type WeaponElement = ElementKey;
 
 export interface ComboStep {
   /** Damage of this hit as a multiple of the weapon's damage. */
@@ -60,7 +62,7 @@ export const WEAPONS: Record<CharacterId, Weapon> = {
   },
   hydro: {
     id: "hydro",
-    name: "Tide Bow",
+    name: "Tide Pistol",
     style: "bow",
     melee: false,
     element: "water",
@@ -72,7 +74,7 @@ export const WEAPONS: Record<CharacterId, Weapon> = {
       { power: 1, recoverSec: 0.6 },
       { power: 1, recoverSec: 1 },
     ],
-    finisher: "Triple Shot",
+    finisher: "Broadside",
     finisherDamage: 4,
   },
   geo: {
@@ -94,7 +96,7 @@ export const WEAPONS: Record<CharacterId, Weapon> = {
   },
   electro: {
     id: "electro",
-    name: "Spark Orb",
+    name: "Storm Staff",
     style: "orb",
     melee: false,
     element: "electro",
@@ -108,6 +110,23 @@ export const WEAPONS: Record<CharacterId, Weapon> = {
     ],
     finisher: "Orb Burst",
     finisherDamage: 5,
+  },
+  cryo: {
+    id: "cryo",
+    name: "Rime Lance",
+    style: "spear",
+    melee: true,
+    element: "ice",
+    reach: 18,
+    damage: 7,
+    speed: 0,
+    combo: [
+      { power: 1, recoverSec: 0.45 },
+      { power: 1, recoverSec: 0.45 },
+      { power: 1.5, recoverSec: 0.9 },
+    ],
+    finisher: "Glacier Line",
+    finisherDamage: 6,
   },
 };
 

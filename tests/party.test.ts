@@ -3,7 +3,7 @@ import { CONFIG } from "../src/config";
 import { Element } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
 import { Rng } from "../src/core/rng";
-import { Abilities } from "../src/game/party/abilities";
+import { Abilities, BURST_WINDUP_STEPS } from "../src/game/party/abilities";
 import { Battle } from "../src/game/battle/battle";
 import { impactOf } from "../src/game/battle/impact";
 import { paintStroke } from "../src/game/drawing/brush";
@@ -29,12 +29,13 @@ function run(abilities: Abilities, steps: number): void {
 
 describe("Party", () => {
   it("has one character per paintable element, in the palette order", () => {
-    expect(PARTY.map((c) => c.id)).toEqual(["pyro", "hydro", "geo", "electro"]);
+    expect(PARTY.map((c) => c.id)).toEqual(["pyro", "hydro", "geo", "electro", "cryo"]);
     expect(PARTY.map((c) => c.element)).toEqual([
       Element.Fire,
       Element.Water,
       Element.Stone,
       Element.Electro,
+      Element.Ice,
     ]);
   });
 
@@ -195,7 +196,13 @@ describe("Energy and bursts", () => {
     const before = battle.enemy.attackSteps;
     abilities.addEnergy(100);
     abilities.useBurst();
-    expect(battle.enemy.maxHp - battle.enemy.hp).toBeGreaterThanOrEqual(110);
+    // Nothing lands during the cut-in; the sword catches fire when it ends, the sun falls after.
+    run(abilities, BURST_WINDUP_STEPS - 1);
+    expect(battle.enemy.hp).toBe(battle.enemy.maxHp);
+    run(abilities, 1);
+    expect(battle.blazing).toBe(true);
+    run(abilities, 40);
+    expect(battle.enemy.maxHp - battle.enemy.hp).toBeGreaterThanOrEqual(160);
     expect(battle.enemy.attackSteps).toBeGreaterThan(before);
     expect(battle.blazing).toBe(true);
   });
@@ -207,6 +214,7 @@ describe("Energy and bursts", () => {
     const stone = grid.count(Element.Stone);
     abilities.addEnergy(100);
     abilities.useBurst();
+    run(abilities, BURST_WINDUP_STEPS);
     expect(battle.baseHp).toBe(50 + CONFIG.party.domeHeal);
     expect(grid.count(Element.Stone)).toBeGreaterThan(stone + 30);
     battle.baseHp = CONFIG.base.hp - 5;
@@ -219,7 +227,7 @@ describe("Energy and bursts", () => {
     selectById(abilities, "geo");
     abilities.addEnergy(100);
     abilities.useBurst();
-    run(abilities, 150);
+    run(abilities, BURST_WINDUP_STEPS + 150);
     expect(battle.enemy.maxHp - battle.enemy.hp).toBeGreaterThanOrEqual(14 * 4);
     const strikes = abilities.drainEvents().filter((e) => e.kind === "strike");
     expect(strikes.length).toBeGreaterThanOrEqual(4);
@@ -230,7 +238,7 @@ describe("Energy and bursts", () => {
     selectById(abilities, "hydro");
     abilities.addEnergy(100);
     abilities.useBurst();
-    run(abilities, 60);
+    run(abilities, BURST_WINDUP_STEPS + 60);
     expect(grid.count(Element.Water)).toBeGreaterThan(50);
     expect(battle.enemy.aura).toBe("water");
   });
@@ -240,7 +248,7 @@ describe("Energy and bursts", () => {
     selectById(abilities, "electro");
     abilities.addEnergy(100);
     abilities.useBurst();
-    run(abilities, 8 * CONFIG.loop.simHz + 5);
+    run(abilities, BURST_WINDUP_STEPS + 8 * CONFIG.loop.simHz + 5);
     const total = battle.enemy.maxHp - battle.enemy.hp;
     expect(total).toBeGreaterThanOrEqual(12 * 10);
     const after = battle.enemy.hp;

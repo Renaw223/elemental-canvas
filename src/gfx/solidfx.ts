@@ -10,7 +10,7 @@ import {
   type SolidElement,
 } from "../game/drawing/solids";
 import { applyPoint, compose, rotation, translation } from "../game/drawing/transform";
-import { THEME, cssColor } from "./palette";
+import { THEME, TONE_OF, cssColor } from "./palette";
 import {
   PYRAMID_VERTICES,
   fillPolygon,
@@ -41,9 +41,7 @@ interface Tone {
 }
 
 function toneOf(element: SolidElement): Tone {
-  const t = { fire: THEME.pyro, water: THEME.hydro, electro: THEME.electro, geo: THEME.geo }[
-    element
-  ];
+  const t = TONE_OF[element];
   return { main: cssColor(t.main), hi: cssColor(t.hi), deep: cssColor(t.deep) };
 }
 

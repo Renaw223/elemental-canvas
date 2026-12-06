@@ -1,4 +1,5 @@
 import type { ReactionKind } from "../../core/simulation";
+import type { BodyAction } from "./actions";
 import type { SolidElement, SolidKind } from "../drawing/solids";
 import type { AttackKind } from "./attacks";
 import type { EnemyKind } from "./enemies";
@@ -62,6 +63,13 @@ export interface Enemy {
   hits: number;
   splits: number;
   hexIn: number;
+  /** Steps left locked in ice (Freeze), and steps before Freeze can lock it again. */
+  frozen: number;
+  frozenCool: number;
+  /** Steps left reeling from a parry or from rushing into a wall: it cannot move or attack. */
+  stun: number;
+  /** An attack made with its own body (a rush, a dive, a blink strike), while it lasts. */
+  act: BodyAction | null;
   /** Steps left soaked by Marin, how much that slows its attacks (0 to 1), and the carry-over. */
   soaked: number;
   soakSlow: number;
@@ -137,12 +145,14 @@ export interface Projectile {
   owner?: Enemy;
   /** Thrown by the Ice Dragon: it freezes the hero instead of knocking it back. */
   frost?: boolean;
+  /** The kind of enemy that threw it: each kind's shots have their own colors and look. */
+  look?: EnemyKind;
 }
 
 /** Something the hero's weapon sends flying: an arrow, an orb, a flame crescent, or a quake. */
 export interface HeroShot {
   /** Arrow and orb from bows and orbs; crescent and quake from melee finishers. */
-  style: "arrow" | "orb" | "crescent" | "quake" | "spike";
+  style: "arrow" | "orb" | "crescent" | "quake" | "spike" | "deflect";
   x: number;
   y: number;
   vx: number;
@@ -169,15 +179,29 @@ export type BattleEvent =
   | { kind: "warning"; x: number; y: number; attack: AttackKind; rect: Rect }
   | { kind: "projectileFired"; x: number; y: number; attack: AttackKind }
   | { kind: "projectileBlocked"; x: number; y: number; on: "stone" | "water" }
-  /** Painted Pyro burned a shot, or a painted Electro spark at (fromX, fromY) zapped it. */
+  /** Painted Pyro burned a shot, a painted Electro spark at (fromX, fromY) zapped it, or Rime
+   * froze it. */
   | {
       kind: "shotStopped";
       x: number;
       y: number;
-      by: "fire" | "electro";
+      by: "fire" | "electro" | "ice";
       fromX: number;
       fromY: number;
     }
+  /** The hero raised a parry. */
+  | { kind: "parryStart"; x: number; y: number }
+  /**
+   * A parry landed: a shot sent back, or (guardBreak) an enemy's rush, dive, or strike stopped
+   * cold, leaving it stunned.
+   */
+  | { kind: "parried"; x: number; y: number; guardBreak: boolean }
+  /** An enemy starts an attack with its own body (see actions.ts). */
+  | { kind: "bodyAttack"; attack: AttackKind; x: number; y: number; rect: Rect }
+  /** A rush or a dive slammed into a painted wall: the wall breaks and the enemy is stunned. */
+  | { kind: "wallSplat"; x: number; y: number }
+  /** A rune burst out of the ground in a pillar between x0 and x1. */
+  | { kind: "runeErupt"; x0: number; x1: number; y: number }
   /** One of the hero's shots reached the enemy. */
   | { kind: "shotLanded"; x: number; y: number; style: HeroShot["style"]; element: WeaponElement }
   | { kind: "shrineHit"; amount: number }

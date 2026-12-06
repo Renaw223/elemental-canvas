@@ -18,6 +18,7 @@ export const THEME = {
   hydro: { main: 0x62b9e4, hi: 0xe2f5ff, deep: 0x3377b8 } satisfies Tone,
   electro: { main: 0xa97fe0, hi: 0xf2e8ff, deep: 0x6b48ad } satisfies Tone,
   geo: { main: 0xdfae4e, hi: 0xfff1c4, deep: 0x9c7430 } satisfies Tone,
+  cryo: { main: 0x9fe6f2, hi: 0xf2fdff, deep: 0x5aa9c9 } satisfies Tone,
   steam: 0xeef3f8,
   /** Hydro carrying an electric charge. */
   charged: 0xd8ecff,
@@ -31,6 +32,15 @@ export const THEME = {
     navy: 0x0e1424,
   },
 } as const;
+
+/** The tone of each element key (see core/elements.ts). */
+export const TONE_OF = {
+  fire: THEME.pyro,
+  water: THEME.hydro,
+  electro: THEME.electro,
+  ice: THEME.cryo,
+  geo: THEME.geo,
+} as const satisfies Record<string, Tone>;
 
 export function cssColor(rgb: number): string {
   return `#${rgb.toString(16).padStart(6, "0")}`;

@@ -42,7 +42,11 @@ const COLOR = {
   white: cssColor(THEME.white),
   gold: cssColor(THEME.ui.gold),
   ice: "#bfeeff",
+  iceMain: cssColor(THEME.cryo.main),
+  iceHi: cssColor(THEME.cryo.hi),
+  iceDeep: cssColor(THEME.cryo.deep),
   hex: "#b77cff",
+  dust: "#8a7a66",
 } as const;
 
 /** Main and highlight color of each character's element. */
@@ -52,6 +56,7 @@ const SOLID_TONE: Record<SolidElement, CharacterId> = {
   water: "hydro",
   geo: "geo",
   electro: "electro",
+  ice: "cryo",
 };
 
 const TONE_COLORS: Record<CharacterId, readonly [string, string]> = {
@@ -59,6 +64,7 @@ const TONE_COLORS: Record<CharacterId, readonly [string, string]> = {
   hydro: [COLOR.water, COLOR.waterHi],
   geo: [COLOR.stone, COLOR.stoneHi],
   electro: [COLOR.electro, COLOR.electroHi],
+  cryo: [COLOR.iceMain, COLOR.iceHi],
 };
 
 /** Colors of each sigil kind: (main, highlight). */
@@ -69,6 +75,9 @@ const SIGIL_TONES: Record<SigilKind, readonly [string, string]> = {
   orbit: TONE_COLORS.geo,
   bolt: TONE_COLORS.electro,
   crystal: TONE_COLORS.geo,
+  flake: TONE_COLORS.cryo,
+  sun: [COLOR.fire, COLOR.fireHi],
+  guard: [COLOR.gold, COLOR.white],
 };
 
 const CUT_IN_STEPS = 48;
@@ -82,6 +91,7 @@ const AURA_COLOR: Record<Aura, string> = {
   fire: COLOR.fire,
   water: COLOR.water,
   electro: COLOR.electro,
+  ice: COLOR.iceMain,
 };
 
 interface FloatingText {
@@ -380,7 +390,21 @@ export class Effects {
         this.addShake(1);
         break;
       case "strike":
-        // One hit of a multi-hit burst. Volt's is a fractal bolt, Terra's a falling crystal.
+        // One hit of a multi-hit burst. Volt's is a fractal bolt, Terra's a falling crystal,
+        // Ember's the sun landing: a pillar of fire through the enemy.
+        if (e.character.id === "pyro") {
+          this.pillar(e.x, battle.groundY, [COLOR.fire, COLOR.fireHi, COLOR.white]);
+          this.ring(e.x, e.y, 26, COLOR.fireHi);
+          this.ring(e.x, battle.groundY - 2, 40, COLOR.fire);
+          this.burst(e.x, e.y, 40, [COLOR.fire, COLOR.fireHi, COLOR.white], 2, 36, -0.01);
+          this.addFlash(COLOR.white, 0.55);
+          this.addShake(CONFIG.effects.maxShake);
+          this.addHitStop(8);
+          if (!this.texts.some((t) => t.text === "INFERNO")) {
+            this.addText("INFERNO", e.x, Math.max(4, e.y - 30), COLOR.fireHi, 60);
+          }
+          break;
+        }
         if (e.character.id === "geo") {
           this.addSigil("crystal", e.x, e.y + 6, 14, 1, false);
           this.burst(e.x, e.y + 4, 10, [COLOR.stone, COLOR.stoneHi, COLOR.white], 1, 18, 0.02);
@@ -393,14 +417,19 @@ export class Effects {
         this.addShake(1.5);
         break;
       case "burst":
-        this.castSteps = 36;
+        // The press: the cut-in, while the world waits (see Abilities.burstPending).
+        this.castSteps = CUT_IN_STEPS + 30;
         if (!this.reduced) this.cutIn = { character: e.character, age: 0 };
+        // The cut-in shows the name. With reduced motion there is no cut-in, so show it as text.
+        if (this.reduced) this.addText(e.character.burstName, e.x, Math.max(6, e.y - 22), hi, 70);
+        this.addFlash(hi, 0.2);
+        break;
+      case "burstLand":
+        // The burst takes effect on an open field, after the cut-in.
         this.ring(e.x, e.y, 30, main);
         this.burst(e.x, e.y, 36, [main, hi, COLOR.white], 1.8, 40, 0);
         this.burstLook(e.character.id, e.x, e.y, battle);
         this.burstSigils(e.character.id, e.x, e.y, battle);
-        // The cut-in shows the name. With reduced motion there is no cut-in, so show it as text.
-        if (this.reduced) this.addText(e.character.burstName, e.x, Math.max(6, e.y - 22), hi, 70);
         this.addShake(CONFIG.effects.maxShake);
         this.addFlash(hi, 0.3);
         this.addHitStop(3);
@@ -495,7 +524,24 @@ export class Effects {
             ring: COLOR.gold,
             shake: 0.6,
           },
+          Melt: {
+            colors: [COLOR.fire, COLOR.fireHi, COLOR.iceHi],
+            ring: COLOR.fireHi,
+            shake: 1.4,
+          },
+          Freeze: {
+            colors: [COLOR.iceMain, COLOR.iceHi, COLOR.white],
+            ring: COLOR.iceHi,
+            shake: 0.8,
+          },
+          Shatter: {
+            colors: [COLOR.iceHi, COLOR.electroHi, COLOR.white],
+            ring: COLOR.white,
+            shake: 2,
+          },
         }[e.name];
+        if (e.name === "Freeze") this.addSigil("flake", e.x, e.y, 30, 0.8, false);
+        if (e.name === "Shatter") this.shards(e.x, e.y, 16);
         this.ring(e.x, e.y, e.name === "Overloaded" ? 20 : 14, look.ring);
         this.burst(e.x, e.y, e.name === "Overloaded" ? 26 : 16, look.colors, 1.3, 26, 0);
         this.addShake(look.shake);
@@ -615,6 +661,10 @@ export class Effects {
           // Burned up in the flames: embers fly and a small ring of heat.
           this.burst(e.x, e.y, 12, [COLOR.fire, COLOR.fireHi, COLOR.white], 1, 18, -0.03);
           this.ring(e.x, e.y, 5, COLOR.fireHi);
+        } else if (e.by === "ice") {
+          // Frozen in the air: it turns to ice and falls in shards.
+          this.shards(e.x, e.y, 8);
+          this.ring(e.x, e.y, 5, COLOR.iceHi);
         } else {
           // A bolt from the spark to the shot (midpoint displacement), and a pop where it hits.
           this.zaps.push({
@@ -747,8 +797,83 @@ export class Effects {
         this.addFlash(hi, 0.18);
         break;
       }
+      case "parryStart":
+        // The guard goes up: a faint arc in front of the hero.
+        this.addSigil("guard", e.x + 5, e.y, 14, 1, false);
+        break;
+      case "parried":
+        // A clean parry: a bright arc, a burst of gold, a short freeze, and the word.
+        this.addSigil("guard", e.x, e.y, 20, 1.4, true);
+        this.ring(e.x, e.y, e.guardBreak ? 18 : 11, COLOR.white);
+        this.burst(e.x, e.y, e.guardBreak ? 26 : 14, [COLOR.gold, COLOR.white], 1.5, 18, 0);
+        this.addText(
+          e.guardBreak ? "GUARD BREAK" : "PARRY",
+          e.x,
+          Math.max(4, e.y - 16),
+          COLOR.gold,
+          50,
+        );
+        this.addFlash(COLOR.white, e.guardBreak ? 0.35 : 0.2);
+        this.addShake(e.guardBreak ? 2 : 1);
+        this.addHitStop(e.guardBreak ? 7 : 4);
+        break;
+      case "bodyAttack":
+        // A body attack is about to land: dust kicks up where the enemy pushes off.
+        this.burst(e.x, e.rect.y + e.rect.h, 10, [COLOR.dust, COLOR.red], 0.8, 18, 0.03);
+        this.ring(e.x, e.rect.y + e.rect.h / 2, 8, COLOR.red);
+        break;
+      case "wallSplat":
+        // A rush or dive into a wall: the enemy bounces off, dazed.
+        this.burst(e.x, e.y, 18, [COLOR.dust, COLOR.stoneHi, COLOR.white], 1.3, 22, 0.05);
+        this.ring(e.x, e.y, 10, COLOR.white);
+        this.addText("STUNNED", e.x, Math.max(4, e.y - 18), COLOR.white, 45);
+        this.addShake(1.6);
+        this.addHitStop(3);
+        break;
+      case "runeErupt":
+        // A rune breaks open: a column of violet light over its whole width.
+        for (let x = e.x0; x <= e.x1; x += 2) {
+          this.column(x, e.y - 30 - this.rng.int(8), e.y, [COLOR.hex, COLOR.white, COLOR.hex]);
+        }
+        this.ring((e.x0 + e.x1) / 2, e.y - 4, 12, COLOR.hex);
+        this.addShake(1.4);
+        break;
       default:
         break;
+    }
+  }
+
+  /** Ice breaking: small light chunks thrown out, then falling. */
+  private shards(x: number, y: number, amount: number): void {
+    for (let i = 0; i < amount; i++) {
+      const a = this.rng.next() * Math.PI * 2;
+      const sp = 0.5 + this.rng.next() * 1.1;
+      this.spawn(
+        x,
+        y,
+        Math.cos(a) * sp,
+        Math.sin(a) * sp - 0.6,
+        24 + this.rng.int(14),
+        this.rng.chance(0.5) ? COLOR.iceHi : this.rng.chance(0.5) ? COLOR.iceMain : COLOR.white,
+        0.07,
+        this.rng.chance(0.4) ? 2 : 1,
+      );
+    }
+  }
+
+  /** A pillar of fire from the ground up to the top of the field. */
+  private pillar(x: number, ground: number, colors: readonly string[]): void {
+    for (let i = 0; i < 80; i++) {
+      this.spawn(
+        x + (this.rng.next() - 0.5) * 16,
+        ground - this.rng.next() * ground,
+        (this.rng.next() - 0.5) * 0.25,
+        -0.8 - this.rng.next() * 1.4,
+        36 + this.rng.int(20),
+        colors[this.rng.int(colors.length)]!,
+        -0.01,
+        this.rng.chance(0.4) ? 2 : 1,
+      );
     }
   }
 
@@ -891,6 +1016,12 @@ export class Effects {
         this.column(x, 0, y, [COLOR.electroHi, COLOR.white, COLOR.electro]);
         this.addFlash(COLOR.electroHi, 0.18);
         break;
+      case "cryo": // frost bursting up out of the ground where the wall rises
+        this.shards(x, battle.groundY - 2, 16);
+        this.burst(x, y, 12, [COLOR.iceMain, COLOR.iceHi, COLOR.white], 0.8, 24, -0.02);
+        this.ring(x, y, 10, COLOR.iceHi);
+        this.addFlash(COLOR.iceHi, 0.14);
+        break;
     }
   }
 
@@ -898,36 +1029,43 @@ export class Effects {
   private burstLook(id: CharacterId, x: number, y: number, battle: Battle): void {
     const w = this.width;
     switch (id) {
-      case "pyro": // a pillar of fire from the ground up through the enemy, then embers all around
-        for (let i = 0; i < 90; i++) {
+      case "pyro": {
+        // A sun swells over the enemy (the sigil), with a halo of fire around Ember below it.
+        const h = battle.hero;
+        const hx = h.centerX;
+        const hy = battle.groundY - 12;
+        this.addSigil("sun", x, y, 50, 1, true);
+        this.ring(hx, hy, 16, COLOR.fireHi);
+        for (let i = 0; i < 36; i++) {
+          // Embers spaced around a circle behind the hero, drifting up: the halo.
+          const a = (i / 36) * Math.PI * 2;
           this.spawn(
-            x + (this.rng.next() - 0.5) * 18,
-            battle.groundY - this.rng.next() * battle.groundY,
-            (this.rng.next() - 0.5) * 0.2,
-            -0.9 - this.rng.next() * 1.4,
-            50,
-            this.rng.chance(0.4) ? COLOR.white : this.rng.chance(0.5) ? COLOR.fireHi : COLOR.fire,
-            -0.01,
-            this.rng.chance(0.4) ? 2 : 1,
+            hx + Math.cos(a) * 11,
+            hy - 4 + Math.sin(a) * 11,
+            Math.cos(a) * 0.15,
+            -0.3 - this.rng.next() * 0.3,
+            40 + this.rng.int(20),
+            this.rng.chance(0.4) ? COLOR.fireHi : COLOR.fire,
+            -0.004,
+            this.rng.chance(0.3) ? 2 : 1,
           );
         }
-        this.ring(x, battle.groundY - 2, 34, COLOR.fire);
-        this.addFlash(COLOR.fireHi, 0.45);
-        this.addHitStop(6);
-        for (let i = 0; i < 40; i++) {
+        for (let i = 0; i < 30; i++) {
+          // Heat drawn up into the sun.
           this.spawn(
-            x + (this.rng.next() - 0.5) * 40,
-            y + 10 + this.rng.next() * 10,
-            (this.rng.next() - 0.5) * 0.3,
-            -0.4 - this.rng.next() * 0.8,
-            70,
+            x + (this.rng.next() - 0.5) * 50,
+            y + 20 + this.rng.next() * 20,
+            0,
+            -0.5 - this.rng.next() * 0.5,
+            30,
             this.rng.chance(0.5) ? COLOR.fireHi : COLOR.fire,
-            -0.005,
-            this.rng.chance(0.25) ? 2 : 1,
+            -0.01,
+            1,
           );
         }
-        this.ring(x, y, 40, COLOR.fireHi);
+        this.addFlash(COLOR.fireHi, 0.35);
         break;
+      }
       case "hydro": // rain streaks across the whole field for a while
         for (let i = 0; i < 90; i++) {
           this.spawn(
@@ -961,6 +1099,27 @@ export class Effects {
         break;
       case "electro": // sparks crackling over the enemy while the storm builds
         this.burst(x, y - 10, 30, [COLOR.electro, COLOR.electroHi, COLOR.white], 1.4, 30, 0);
+        break;
+      case "cryo": // snow over the whole field, and every enemy turns to ice
+        for (let i = 0; i < 110; i++) {
+          this.spawn(
+            this.rng.next() * w,
+            -this.rng.next() * 100,
+            (this.rng.next() - 0.5) * 0.3,
+            0.4 + this.rng.next() * 0.5,
+            150,
+            this.rng.chance(0.5) ? COLOR.white : COLOR.iceHi,
+            0,
+            this.rng.chance(0.3) ? 2 : 1,
+          );
+        }
+        for (const foe of battle.alive) {
+          const r = foe.rect;
+          this.shards(r.x + r.w / 2, r.y + r.h / 2, 14);
+          this.addSigil("flake", r.x + r.w / 2, r.y + r.h / 2, 50, 1, false);
+        }
+        this.addFlash(COLOR.iceHi, 0.4);
+        this.addHitStop(5);
         break;
     }
   }
@@ -1016,6 +1175,8 @@ export class Effects {
       case "electro":
         for (const dx of [-14, 0, 14]) this.addSigil("bolt", x + dx, y, 22, 1, true);
         break;
+      case "pyro":
+        break; // the sun (see burstLook)
       default:
         this.addSigil(SIGIL_OF[id], x, y, 56, 1.6, true);
     }
@@ -1038,7 +1199,7 @@ export class Effects {
   }
 
   /** Tiny sparkles where the brush just painted. */
-  paintSparkle(x: number, y: number, element: "pyro" | "hydro" | "geo" | "electro"): void {
+  paintSparkle(x: number, y: number, element: CharacterId): void {
     if (!this.rng.chance(0.5)) return;
     const [main, hi] = TONE_COLORS[element];
     this.spawn(
@@ -1177,7 +1338,7 @@ export class Effects {
   introduce(character: Character, battle: Battle): void {
     const [, hi] = TONE_COLORS[character.id];
     const weapon = character.weapon;
-    const line = `${character.elementName} ${weapon.style}`;
+    const line = `${character.elementName} ${weapon.name}`;
     const x = Math.max(
       2,
       Math.min(
@@ -1348,7 +1509,7 @@ export class Effects {
     if (this.flash > 0.02) {
       ctx.globalAlpha = Math.min(0.5, this.flash);
       ctx.fillStyle = this.flashColor;
-      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.fillRect(0, 0, CONFIG.grid.width, CONFIG.grid.height);
       ctx.globalAlpha = 1;
     }
 
@@ -1369,7 +1530,7 @@ export class Effects {
    */
   private drawSkillBanner(ctx: CanvasRenderingContext2D, character: Character, age: number): void {
     const [main, hi] = TONE_COLORS[character.id];
-    const w = ctx.canvas.width;
+    const w = CONFIG.grid.width;
     const inT = Math.min(1, age / 7);
     const outT = Math.max(0, (age - (SKILL_BANNER_STEPS - 9)) / 9);
     // Ease out back: shoots a bit past the end, then comes back to it.
@@ -1382,7 +1543,7 @@ export class Effects {
     // The scene behind darkens a little so the band reads.
     ctx.globalAlpha = 0.25 * (1 - outT);
     ctx.fillStyle = "#070a14";
-    ctx.fillRect(0, 0, w, ctx.canvas.height);
+    ctx.fillRect(0, 0, w, CONFIG.grid.height);
 
     const band = (grow: number): [number, number][] => [
       [-20 + dx, top + tilt - grow],
@@ -1431,8 +1592,8 @@ export class Effects {
   /** A red pulse around the edges of the screen when the shrine is nearly broken. */
   private drawUrgency(ctx: CanvasRenderingContext2D): void {
     if (this.urgency < 0.02) return;
-    const w = ctx.canvas.width;
-    const h = ctx.canvas.height;
+    const w = CONFIG.grid.width;
+    const h = CONFIG.grid.height;
     const beat = 0.55 + 0.45 * Math.sin(this.pulse * 0.24);
     ctx.fillStyle = COLOR.red;
     for (let i = 0; i < 7; i++) {
@@ -1447,7 +1608,7 @@ export class Effects {
 
   /** A soft dark band with the title in large pixel letters; fades in and out. */
   private drawBanner(ctx: CanvasRenderingContext2D, title: string, sub: string, age: number): void {
-    const w = ctx.canvas.width;
+    const w = CONFIG.grid.width;
     const fadeIn = Math.min(1, age / 10);
     const fadeOut = Math.min(1, (BANNER_STEPS - age) / 16);
     const a = Math.min(fadeIn, fadeOut);
@@ -1479,8 +1640,8 @@ export class Effects {
     ctx: CanvasRenderingContext2D,
     cut: { enemy: EnemyKind; name: string; age: number },
   ): void {
-    const w = ctx.canvas.width;
-    const h = ctx.canvas.height;
+    const w = CONFIG.grid.width;
+    const h = CONFIG.grid.height;
     const { age } = cut;
     const inT = Math.min(1, age / 9);
     const outT = Math.max(0, (age - (CUT_IN_STEPS - 11)) / 11);
@@ -1569,8 +1730,8 @@ export class Effects {
    * Then everything whips away to the right.
    */
   private drawCutIn(ctx: CanvasRenderingContext2D, character: Character, age: number): void {
-    const w = ctx.canvas.width;
-    const h = ctx.canvas.height;
+    const w = CONFIG.grid.width;
+    const h = CONFIG.grid.height;
     const [main, hi] = TONE_COLORS[character.id];
     const inT = Math.min(1, age / 9);
     const outT = Math.max(0, (age - (CUT_IN_STEPS - 11)) / 11);

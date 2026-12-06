@@ -18,6 +18,7 @@ export interface HudHandlers {
   onSelect(index: number): void;
   onSkill(): void;
   onBurst(): void;
+  onParry(): void;
   onClear(): void;
   onToggleSound(): void;
   onSkipTutorial(): void;
@@ -95,7 +96,13 @@ const ICONS: Partial<Record<ElementId, string>> = {
   [Element.Electro]: '<path d="M13.5 2 5.5 13.5H11L9.5 22l9-12H13z"/>',
   [Element.Stone]:
     '<path d="M12 2.2 19.6 7v10L12 21.8 4.4 17V7z"/><path d="M12 2.2v19.6M4.4 7l15.2 10M19.6 7 4.4 17" class="facet"/>',
+  [Element.Ice]:
+    '<path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9.2 3.6 12 6l2.8-2.4M9.2 20.4 12 18l2.8 2.4M3.6 11l3.4.9-1-3.5M20.4 11l-3.4.9 1-3.5M3.6 13l3.4-.9-1 3.5M20.4 13l-3.4-.9 1 3.5" class="stroke"/>',
 };
+
+/** A shield with a spark: the parry. */
+const SHIELD =
+  '<path d="M12 2 20 5v6c0 5.2-3.4 9.3-8 11-4.6-1.7-8-5.8-8-11V5z"/><path d="M12 6.5 13.4 10.6 17.5 12l-4.1 1.4L12 17.5l-1.4-4.1L6.5 12l4.1-1.4z" class="facet"/>';
 
 const STAR = '<path d="M12 1.5l2.6 7.9L22.5 12l-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z"/>';
 
@@ -103,6 +110,7 @@ const AURA_VAR: Record<Aura, string> = {
   fire: "var(--pyro)",
   water: "var(--hydro)",
   electro: "var(--electro)",
+  ice: "var(--cryo)",
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -355,6 +363,7 @@ function applyTheme(): void {
   style.setProperty("--hydro", cssColor(THEME.hydro.main));
   style.setProperty("--electro", cssColor(THEME.electro.main));
   style.setProperty("--geo", cssColor(THEME.geo.main));
+  style.setProperty("--cryo", cssColor(THEME.cryo.main));
   style.setProperty("--gold", cssColor(THEME.ui.gold));
   style.setProperty("--cream", cssColor(THEME.ui.cream));
   style.setProperty("--navy", cssColor(THEME.ui.navy));
@@ -374,6 +383,7 @@ export class Hud {
   private readonly clearButton: HTMLButtonElement;
   private readonly skillButton: HTMLButtonElement;
   private readonly burstButton: HTMLButtonElement;
+  private readonly parryButton: HTMLButtonElement;
   private readonly skillSecs: HTMLElement;
   private readonly actions: HTMLElement;
   private readonly hintBox: HTMLElement;
@@ -478,7 +488,18 @@ export class Hud {
       el("span", "ability-key", "E"),
     );
     this.skillButton.addEventListener("click", () => handlers.onSkill());
-    this.actions.append(this.burstButton, this.skillButton);
+
+    // Parry: beside the skill, for the moment a shot or a rush reaches the hero.
+    this.parryButton = el("button", "ability parry-btn");
+    this.parryButton.type = "button";
+    this.parryButton.title = "Parry (R or Shift)";
+    this.parryButton.setAttribute("aria-label", "Parry");
+    this.parryButton.append(icon(SHIELD), el("span", "ability-key", "R"));
+    this.parryButton.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      handlers.onParry();
+    });
+    this.actions.append(this.burstButton, this.skillButton, this.parryButton);
 
     // Tutorial hint
     this.hintBox = el("div", "hint");

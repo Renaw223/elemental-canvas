@@ -9,11 +9,21 @@ import { PARTY, type Character, type CharacterId } from "./characters";
 const RAIN_LIFE = 60;
 /** Steps between two energy gains from blocked shots, so one wall cannot flood Terra's bar. */
 const BLOCK_ENERGY_GAP = 20;
+/**
+ * Steps between pressing burst and the burst landing: the length of the cut-in, during which the
+ * world stands still (see main.ts). The burst's effects then play on an open field.
+ */
+export const BURST_WINDUP_STEPS = 48;
+/** Steps between Ember's sun appearing and it falling on the enemies. */
+const SUN_FALL_STEPS = 34;
 
 /** Something the effects and sound should react to. */
 export interface AbilityEvent {
-  /** "strike" is one hit of a burst that hits several times. */
-  kind: "skill" | "burst" | "switch" | "strike";
+  /**
+   * "burst" is the press (the cut-in starts), "burstLand" the moment the burst takes effect after
+   * the cut-in, and "strike" one hit of a burst that hits several times or later.
+   */
+  kind: "skill" | "burst" | "burstLand" | "switch" | "strike";
   character: Character;
   /** Where the main effect happens, in grid cells. */
   x: number;
@@ -23,6 +33,11 @@ export interface AbilityEvent {
 interface Timed {
   stepsLeft: number;
   every: number;
+  act: () => void;
+}
+
+interface Later {
+  stepsLeft: number;
   act: () => void;
 }
 
@@ -44,6 +59,9 @@ export class Abilities {
   private blockGap = 0;
   private tick = 0;
   private timed: Timed[] = [];
+  private later: Later[] = [];
+  /** A burst between its press and its landing: whose, and steps left. */
+  private pending: { index: number; stepsLeft: number } | null = null;
   private events: AbilityEvent[] = [];
   private readonly rng: Rng;
 
@@ -67,8 +85,15 @@ export class Abilities {
     this.burstLock = 0;
     this.blockGap = 0;
     this.timed = [];
+    this.later = [];
+    this.pending = null;
     this.events = [];
     this.battle.setWeapon(this.active.weapon);
+  }
+
+  /** True from a burst press until it lands: the world waits for the cut-in. */
+  get burstPending(): boolean {
+    return this.pending !== null;
   }
 
   drainEvents(): AbilityEvent[] {
@@ -109,6 +134,7 @@ export class Abilities {
       this.battle.phase === "fighting" &&
       this.energy >= this.active.burstCost &&
       this.burstLock === 0 &&
+      this.pending === null &&
       !this.isSealed(this.activeIndex)
     );
   }
@@ -171,7 +197,12 @@ export class Abilities {
           this.addTo("electro", s.shock);
           break;
         case "shotStopped":
-          this.addTo(e.by === "fire" ? "pyro" : "electro", s.spark);
+          this.addTo(e.by === "fire" ? "pyro" : e.by === "ice" ? "cryo" : "electro", s.spark);
+          break;
+        case "parried":
+          // A parry pays the member on the field, and Rime most of all.
+          this.addEnergy(p.energyPerParry);
+          this.addTo("cryo", s.parry);
           break;
         case "projectileBlocked":
           if (e.on === "stone" && this.blockGap === 0) {
@@ -190,6 +221,17 @@ export class Abilities {
   }
 
   update(): void {
+    if (this.burstLock > 0) this.burstLock--;
+    // A burst waiting for its cut-in: nothing else moves until it lands.
+    if (this.pending) {
+      if (--this.pending.stepsLeft > 0) return;
+      const index = this.pending.index;
+      this.pending = null;
+      const c = PARTY[index]!;
+      const at = this.runBurst(c.id);
+      this.events.push({ kind: "burstLand", character: c, ...at });
+      return;
+    }
     // Absolute Zero slows everything: cooldowns and seals tick at half speed.
     const frozenTick = this.battle.chilled && (this.tick++ & 1) === 1;
     if (!frozenTick) {
@@ -198,13 +240,18 @@ export class Abilities {
         if (this.sealed[i]! > 0) this.sealed[i]!--;
       }
     }
-    if (this.burstLock > 0) this.burstLock--;
     if (this.blockGap > 0) this.blockGap--;
 
     for (let i = this.timed.length - 1; i >= 0; i--) {
       const t = this.timed[i]!;
       if (t.stepsLeft % t.every === 0) t.act();
       if (--t.stepsLeft <= 0) this.timed.splice(i, 1);
+    }
+    for (let i = this.later.length - 1; i >= 0; i--) {
+      const l = this.later[i]!;
+      if (--l.stepsLeft > 0) continue;
+      this.later.splice(i, 1);
+      l.act();
     }
   }
 
@@ -225,8 +272,9 @@ export class Abilities {
     const c = this.active;
     this.energies[this.activeIndex]! -= c.burstCost;
     this.burstLock = sec(CONFIG.party.burstLockoutSec);
-    const at = this.runBurst(c.id);
-    this.events.push({ kind: "burst", character: c, ...at });
+    // The energy is spent now; the burst itself lands when the cut-in ends (see update()).
+    this.pending = { index: this.activeIndex, stepsLeft: BURST_WINDUP_STEPS };
+    this.events.push({ kind: "burst", character: c, ...this.enemyCenter() });
     return true;
   }
 
@@ -276,6 +324,15 @@ export class Abilities {
           if (e !== focus) this.battle.strikeEnemy("electro", 12, e);
         return this.enemyCenter();
       }
+      case "cryo": {
+        // Frost Spire: an ice wall springs up in front of Rime, shots nearby freeze and drop, and
+        // a lance of cold hits the enemy in focus.
+        const x = Math.round(hero.centerX + 14);
+        this.battle.raiseIceWall(x, 12, 2);
+        this.battle.freezeShotsNear(hero.centerX, groundY - 12, 38);
+        this.battle.strikeEnemy("ice", 20);
+        return { x, y: groundY - 8 };
+      }
     }
   }
 
@@ -286,16 +343,40 @@ export class Abilities {
     const { shrine, groundY } = this.battle;
     switch (id) {
       case "pyro": {
-        // Inferno: a pillar of fire on every enemy (the one in focus takes the most), a blast
-        // that throws them back, and a blazing sword. It also thaws Absolute Zero.
-        this.scatter(r.x - 6, Math.max(0, r.y - 24), r.x + r.w + 6, r.y - 3, Element.Fire, 0.5);
-        const focus = this.battle.enemy;
-        for (const e of this.battle.alive)
-          this.battle.strikeEnemy("fire", e === focus ? 110 : 70, e);
-        this.battle.staggerAll(sec(0.8));
+        // Inferno: a sun swells over the enemy in focus (Ember's sword is ablaze at once), then
+        // falls: a pillar of fire on every enemy (the one in focus takes the most), a blast that
+        // throws them back, and the end of Absolute Zero.
         this.battle.blazeBlade(sec(8));
-        this.battle.thaw();
-        return this.enemyCenter();
+        this.battle.thawHero();
+        const sunX = Math.round(r.x + r.w / 2);
+        const sunY = Math.max(14, r.y - 20);
+        this.later.push({
+          stepsLeft: SUN_FALL_STEPS,
+          act: () => {
+            const focus = this.battle.enemy;
+            for (const e of this.battle.alive) {
+              const fr = e.rect;
+              this.scatter(
+                fr.x - 4,
+                Math.max(0, fr.y - 20),
+                fr.x + fr.w + 4,
+                fr.y - 2,
+                Element.Fire,
+                0.45,
+              );
+              this.battle.strikeEnemy("fire", e === focus ? 160 : 100, e);
+              this.events.push({
+                kind: "strike",
+                character: caster,
+                x: Math.round(fr.x + fr.w / 2),
+                y: fr.y + fr.h / 2,
+              });
+            }
+            this.battle.staggerAll(sec(1.2));
+            this.battle.thaw();
+          },
+        });
+        return { x: sunX, y: sunY };
       }
       case "hydro":
         // Deluge: six seconds of rain that keeps every enemy soaked and slow.
@@ -361,6 +442,14 @@ export class Abilities {
           },
         });
         return this.enemyCenter();
+      case "cryo": {
+        // Permafrost: the whole field freezes. Every enemy is locked in ice (a boss for half as
+        // long), takes a hit of cold, and all water on the field turns to ice.
+        this.battle.freezeAll(sec(2));
+        this.battle.strikeAll("ice", 50);
+        this.battle.freezeField();
+        return { x: this.grid.width / 2, y: groundY - 30 };
+      }
     }
   }
 

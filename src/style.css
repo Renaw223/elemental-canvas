@@ -1,4 +1,4 @@
-/* Colors --pyro, --hydro, --electro, --geo, --gold, --cream, --navy, --rose are set from
+/* Colors --pyro, --hydro, --electro, --geo, --cryo, --gold, --cream, --navy, --rose are set from
    src/gfx/palette.ts when the HUD starts, so the palette lives in one place. */
 
 :root {
@@ -206,6 +206,9 @@ body {
 .swatch[data-element="geo"] {
   --accent: var(--geo);
 }
+.swatch[data-element="cryo"] {
+  --accent: var(--cryo);
+}
 
 .swatch .icon {
   width: 24px;
@@ -227,7 +230,8 @@ body {
   stroke-linejoin: round;
 }
 
-.swatch .stroke {
+.swatch .stroke,
+.ability .stroke {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -538,6 +542,10 @@ body {
   background: linear-gradient(160deg, rgba(226, 190, 100, 0.2), rgba(14, 20, 36, 0.6));
 }
 
+.guide-card[data-element="cryo"] {
+  background: linear-gradient(160deg, rgba(159, 230, 242, 0.2), rgba(14, 20, 36, 0.6));
+}
+
 .guide-card[data-element="electro"] {
   background: linear-gradient(160deg, rgba(169, 127, 224, 0.22), rgba(14, 20, 36, 0.6));
 }
@@ -722,6 +730,9 @@ body {
 .actions[data-element="electro"] {
   --accent: var(--electro);
 }
+.actions[data-element="cryo"] {
+  --accent: var(--cryo);
+}
 
 .ability {
   position: relative;
@@ -843,6 +854,30 @@ body {
 
 .burst-btn.ready {
   animation: ready-glow 1.2s ease-in-out infinite;
+}
+
+/* The parry sits to the left of the skill button, in reach of the same thumb. */
+.parry-btn {
+  position: absolute;
+  right: calc(100% + 14px);
+  bottom: 4px;
+  width: 50px;
+  height: 50px;
+  color: var(--gold);
+  background: var(--glass-solid);
+  box-shadow:
+    0 0 0 2px var(--hairline),
+    0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.parry-btn .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.parry-btn .facet {
+  fill: var(--navy);
+  stroke: none;
 }
 
 @keyframes ready-glow {
@@ -2100,5 +2135,18 @@ body {
 @media (max-width: 560px), (max-height: 480px) {
   .shape-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Five portraits in a column: on short screens they shrink so the clear button still fits. */
+@media (max-height: 420px) {
+  .palette {
+    gap: 4px;
+  }
+
+  .swatch.member,
+  .swatch.clear {
+    width: 38px;
+    height: 38px;
   }
 }

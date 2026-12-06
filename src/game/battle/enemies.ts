@@ -3,8 +3,9 @@ import type { Aura } from "./reactions";
 import type { TraitId } from "./traits";
 
 /**
- * The kinds of enemy. Each moves its own way and throws its own mix of shapes, so no two waves
- * feel the same. A level lists which kinds appear, wave by wave (see levels.ts).
+ * The kinds of enemy. Each moves its own way and has its own mix of attacks: only the Herald
+ * throws nothing but shapes, the others also rush, dive, slam, strike, or call runes, so no two
+ * waves feel the same. A level lists which kinds appear, wave by wave (see levels.ts).
  */
 export type EnemyKind =
   "herald" | "wisp" | "brute" | "phantom" | "slime" | "drake" | "witch" | "dragon";
@@ -79,11 +80,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     move: "fly",
     hpScale: 0.6,
     intervalScale: 0.75,
-    attacks: ["bolt", "triangle", "star"],
-    tagline: "Fast and hard to pin down",
+    attacks: ["swoop", "star", "triangle", "bolt"],
+    tagline: "Dives at the shrine from the sky",
     trait: "storm",
-    burst: { name: "Star Storm", attacks: ["star", "nova", "star"] },
-    ultimate: { name: "Tempest", attacks: ["nova", "star", "triangle", "star", "nova", "star"] },
+    burst: { name: "Star Storm", attacks: ["swoop", "nova", "star"] },
+    ultimate: { name: "Tempest", attacks: ["nova", "swoop", "star", "nova", "swoop", "star"] },
   },
   brute: {
     kind: "brute",
@@ -93,13 +94,13 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     move: "march",
     hpScale: 1.3,
     intervalScale: 1.3,
-    attacks: ["square", "wheel", "cube", "pyramid", "bolt"],
-    tagline: "Marches on the shrine",
+    attacks: ["charge", "slam", "square", "wheel"],
+    tagline: "Rushes the shrine head on",
     trait: "armor",
-    burst: { name: "Earthquake", attacks: ["wheel", "square", "wheel"] },
+    burst: { name: "Earthquake", attacks: ["slam", "charge", "slam"] },
     ultimate: {
       name: "Cataclysm",
-      attacks: ["square", "wheel", "cube", "square", "wheel", "cube"],
+      attacks: ["slam", "charge", "square", "slam", "charge", "square"],
     },
   },
   phantom: {
@@ -110,11 +111,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     move: "blink",
     hpScale: 0.9,
     intervalScale: 0.9,
-    attacks: ["star", "triangle", "cube", "pyramid", "bolt"],
-    tagline: "Slips through space",
+    attacks: ["slash", "star", "triangle", "cube"],
+    tagline: "Blinks in and strikes from the shadows",
     trait: "phase",
-    burst: { name: "Twin Beam", attacks: ["beam", "nova", "beam"] },
-    ultimate: { name: "Void Rift", attacks: ["beam", "star", "nova", "beam", "triangle", "nova"] },
+    burst: { name: "Shadow Step", attacks: ["slash", "nova", "slash"] },
+    ultimate: { name: "Void Rift", attacks: ["beam", "slash", "nova", "beam", "slash", "star"] },
   },
   slime: {
     kind: "slime",
@@ -124,14 +125,14 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     move: "hop",
     hpScale: 0.55,
     intervalScale: 0.95,
-    attacks: ["bolt", "star", "triangle"],
+    attacks: ["slam", "bolt", "triangle"],
     tagline: "Rises from the water as Hydro",
     innate: "water",
     trait: "split",
-    burst: { name: "Tidal Burst", attacks: ["triangle", "star", "triangle"] },
+    burst: { name: "Tidal Burst", attacks: ["slam", "bolt", "slam"] },
     ultimate: {
       name: "Tsunami",
-      attacks: ["star", "triangle", "star", "wheel", "triangle", "star"],
+      attacks: ["slam", "triangle", "slam", "wheel", "slam", "bolt"],
     },
   },
   drake: {
@@ -142,14 +143,14 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     move: "march",
     hpScale: 1.1,
     intervalScale: 1.05,
-    attacks: ["bolt", "wheel", "triangle", "star"],
+    attacks: ["charge", "wheel", "bolt", "triangle"],
     tagline: "A lizard of living flame",
     innate: "fire",
     trait: "feeds",
-    burst: { name: "Fire Breath", attacks: ["beam", "triangle", "wheel"] },
+    burst: { name: "Fire Breath", attacks: ["beam", "charge", "wheel"] },
     ultimate: {
       name: "Wildfire",
-      attacks: ["wheel", "triangle", "beam", "wheel", "star", "triangle"],
+      attacks: ["charge", "beam", "wheel", "charge", "beam", "triangle"],
     },
   },
   witch: {
@@ -160,13 +161,13 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     move: "drift",
     hpScale: 0.85,
     intervalScale: 0.9,
-    attacks: ["triangle", "pyramid", "star", "bolt", "cube"],
+    attacks: ["rune", "pyramid", "bolt", "triangle"],
     tagline: "Curses whoever stands on the field",
     trait: "hex",
-    burst: { name: "Witch Fire", attacks: ["nova", "pyramid", "nova"] },
+    burst: { name: "Witch Fire", attacks: ["rune", "nova", "rune"] },
     ultimate: {
       name: "Midnight Hex",
-      attacks: ["pyramid", "nova", "triangle", "pyramid", "star", "nova"],
+      attacks: ["rune", "pyramid", "rune", "nova", "rune", "pyramid"],
     },
   },
   dragon: {
@@ -177,13 +178,13 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     move: "soar",
     hpScale: 1.35,
     intervalScale: 1,
-    attacks: ["pyramid", "triangle", "cube", "bolt", "square"],
+    attacks: ["swoop", "pyramid", "rune", "cube"],
     tagline: "Winter given wings",
     trait: "frost",
-    burst: { name: "Frost Breath", attacks: ["beam", "pyramid", "beam"] },
+    burst: { name: "Frost Breath", attacks: ["beam", "swoop", "beam"] },
     ultimate: {
       name: "Absolute Zero",
-      attacks: ["pyramid", "nova", "pyramid", "triangle", "nova", "pyramid"],
+      attacks: ["pyramid", "swoop", "rune", "pyramid", "nova", "rune"],
     },
   },
 };

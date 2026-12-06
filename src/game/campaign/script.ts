@@ -6,7 +6,7 @@ import type { CharacterId } from "../party/characters";
  * (skills and bursts), so the scenes stay calm and let the words carry the weight.
  *
  * The plot: the shrine holds Lumi, the last light that every color in the world is woven from.
- * The Herald wants to erase the shrine and leave the world a silent gray. The four heroes hold
+ * The Herald wants to erase the shrine and leave the world a silent gray. The five heroes hold
  * the line one level at a time against the Herald's monsters. When its last one, the Ice Dragon,
  * falls, Lumi is saved and gives them the Prism Heart.
  */
@@ -54,6 +54,10 @@ const PROLOGUE: readonly StoryLine[] = [
   {
     who: "electro",
     text: "A world without color? How dull. Let me give you something bright to remember us by.",
+  },
+  {
+    who: "cryo",
+    text: "And whatever charges at the shrine, I stop cold. Stay behind my ice.",
   },
   {
     who: "lumi",

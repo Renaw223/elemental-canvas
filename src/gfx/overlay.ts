@@ -2,7 +2,8 @@
 // enemies with their aura marks, attack warnings, every shot in flight, and the Absolute Zero frost.
 
 import { CONFIG } from "../config";
-import { ENEMIES } from "../game/battle/enemies";
+import { ENEMIES, type EnemyKind } from "../game/battle/enemies";
+import { bezier, swoopControl } from "../game/battle/actions";
 import { defeatPose, enemyOffset, enterPose } from "../game/battle/motion";
 import { ELEMENTS, Element } from "../core/elements";
 import {
@@ -14,6 +15,7 @@ import {
   type Enemy,
 } from "../game/battle/battle";
 import type { CharacterId } from "../game/party/characters";
+import type { Projectile } from "../game/battle/types";
 import { heroSprite, type HeroPose } from "./heroes";
 import { cssColor, THEME } from "./palette";
 import {
@@ -39,6 +41,7 @@ const AURA_ELEMENT = {
   fire: Element.Fire,
   water: Element.Water,
   electro: Element.Electro,
+  ice: Element.Ice,
 } as const;
 
 function auraColor(aura: Aura): number {
@@ -48,6 +51,7 @@ function auraColor(aura: Aura): number {
 const ROSE = cssColor(THEME.rose);
 const ROSE_DEEP = cssColor(THEME.roseDeep);
 const GOLD = cssColor(THEME.ui.gold);
+const HEX = "#b77cff";
 
 /** Draws the shrine, the enemy, and the shots on top of the grid. `tick` drives small idle motion. */
 export function drawBattle(
@@ -77,7 +81,7 @@ const ICE_EDGE = "#f2fdff";
 /** The Ice Dragon's shots glitter with frost, and its breath is an icy line. */
 function drawFrostShots(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
   for (const p of battle.projectiles) {
-    if (!p.frost) continue;
+    if (!p.frost || p.kind === "rune" || p.kind === "slam") continue;
     ctx.globalAlpha = 0.85;
     if (p.kind === "beam") {
       plotLine(ctx, p.x, p.y, p.endX, p.endY, ICE);
@@ -147,9 +151,11 @@ function drawHero(
       ? "kneel"
       : battle.phase === "intermission" || battle.phase === "won"
         ? "cheer"
-        : battle.warning && hero.grounded && !view.casting && battle.swingLeft === 0
-          ? "guard"
-          : "idle";
+        : battle.parrying
+          ? "parry"
+          : battle.warning && hero.grounded && !view.casting && battle.swingLeft === 0
+            ? "guard"
+            : "idle";
   const sprite = heroSprite(
     view.id,
     view.casting,
@@ -161,7 +167,14 @@ function drawHero(
   ctx.fillStyle = "rgba(8, 12, 24, 0.35)";
   const shrink = Math.min(4, Math.round(hero.lift / 2));
   ctx.fillRect(Math.round(hero.x) + 2 + shrink, battle.groundY - 1, 10 - shrink * 2, 1);
-  ctx.drawImage(sprite, Math.round(hero.x) - 1, battle.groundY - 22 - 1 - Math.round(hero.lift));
+  // The sprite has two pixels per cell (and a half-cell outline), so it is drawn at half size.
+  ctx.drawImage(
+    sprite,
+    Math.round(hero.x) - 0.5,
+    battle.groundY - 22 - 0.5 - Math.round(hero.lift),
+    sprite.width / 2,
+    sprite.height / 2,
+  );
   if (battle.blazing) {
     // Blazing Blade: flames lick up from Ember's sword hand.
     const hand = battle.heroHand;
@@ -348,6 +361,47 @@ function drawFoe(
       r.y - 7 + move.dy,
       tick,
     );
+  }
+
+  // Frozen: a block of ice around it, blinking just before it breaks.
+  if (enemy.frozen > 0 && !gone && !(enemy.frozen < 30 && (tick >> 2) & 1)) {
+    const x = Math.round(r.x + move.dx) - 2;
+    const y = Math.round(r.y + move.dy) - 2;
+    const w = r.w + 4;
+    const h = r.h + 4;
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = ICE;
+    ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = ICE_EDGE;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    plotLine(ctx, x + 2, y + 2, x + Math.round(w * 0.45), y + Math.round(h * 0.5), ICE_EDGE);
+    plotLine(ctx, x + w - 3, y + 2, x + w - 6, y + 6, ICE_EDGE);
+    ctx.globalAlpha = 1;
+  }
+  // Stunned (a parried rush, or a wall in the way): three stars circle over its head.
+  if (enemy.stun > 0 && !gone) {
+    const cx = r.x + r.w / 2 + move.dx;
+    const cy = r.y - 4 + move.dy;
+    for (let k = 0; k < 3; k++) {
+      const a = tick * 0.15 + (k * Math.PI * 2) / 3;
+      const sx = Math.round(cx + Math.cos(a) * (r.w / 2 + 2));
+      const sy = Math.round(cy + Math.sin(a) * 2);
+      ctx.fillStyle = k === 0 ? "#ffffff" : GOLD;
+      ctx.fillRect(sx, sy - 1, 1, 3);
+      ctx.fillRect(sx - 1, sy, 3, 1);
+    }
+  }
+  // Rushing: speed lines streaming off its back.
+  if (enemy.act?.kind === "charge" && enemy.act.phase === "go" && !gone) {
+    ctx.globalAlpha = 0.7;
+    for (let k = 0; k < 4; k++) {
+      const ly = Math.round(r.y + 2 + ((k * r.h) / 4 + ((tick + k * 3) % 3)));
+      const lx = Math.round(r.x + r.w + 2 + ((tick * 2 + k * 5) % 6));
+      plotLine(ctx, lx, ly, lx + 5 + (k & 1) * 3, ly, k & 1 ? "#ffffff" : ROSE);
+    }
+    ctx.globalAlpha = 1;
   }
 
   // Electro-Charged: little sparks jump around the enemy while the shocks last.
@@ -595,6 +649,72 @@ function drawWarningOf(
       );
       break;
     }
+    case "charge": {
+      // An arrow along the ground from the enemy to the shrine: it is coming through.
+      const y = floor - 3;
+      const end = battle.shrine.x + battle.shrine.w + 2;
+      lane(m.x, y, end, y);
+      ctx.globalAlpha = on ? 0.9 : 0.5;
+      plotPolyline(
+        ctx,
+        [
+          [end + 5, y - 4],
+          [end, y],
+          [end + 5, y + 4],
+        ],
+        ROSE,
+      );
+      break;
+    }
+    case "swoop": {
+      // The dive's own curve: a quadratic Bezier from the enemy down past the hero to the shrine.
+      const r = enemy.rect;
+      const from = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+      const to = {
+        x: battle.shrine.x + battle.shrine.w - 2 + r.w / 2,
+        y: battle.shrine.y + battle.shrine.h * 0.4,
+      };
+      const ctrl = swoopControl(from, to, battle.hero.centerX, floor - r.h / 2);
+      const pts: [number, number][] = [];
+      for (let k = 1; k < 24; k++) {
+        const p = bezier(from, ctrl, to, k / 24);
+        pts.push([p.x, p.y]);
+      }
+      dots(pts);
+      break;
+    }
+    case "slam": {
+      // Ripples along the floor all the way to the shrine.
+      for (let x = battle.shrine.x + battle.shrine.w; x < m.x; x += 6) {
+        const h = 1 + ((x + (tick >> 1)) % 3);
+        ctx.fillStyle = ROSE;
+        ctx.fillRect(x, floor - h, 1, h);
+      }
+      break;
+    }
+    case "rune": {
+      // The spot under the hero where the rune will open: a ring on the ground.
+      const x = battle.hero.centerX;
+      ctx.globalAlpha = on ? 0.9 : 0.5;
+      plotPolyline(
+        ctx,
+        Array.from({ length: 17 }, (_, k) => {
+          const a = (k / 16) * Math.PI * 2;
+          return [x + Math.cos(a) * 6, floor - 2 + Math.sin(a) * 1.5] as const;
+        }),
+        HEX,
+        true,
+      );
+      break;
+    }
+    case "slash": {
+      // It will blink in front of the hero: a slash mark where the blade will fall.
+      const x = battle.hero.x + 18;
+      ctx.globalAlpha = on ? 0.9 : 0.5;
+      plotLine(ctx, x + 4, floor - 20, x - 6, floor - 4, ROSE);
+      plotLine(ctx, x + 5, floor - 20, x - 5, floor - 4, "#ffffff");
+      break;
+    }
     case "pyramid": {
       for (const offset of [-12, 0, 12]) {
         const x = target + offset + 6;
@@ -620,12 +740,106 @@ function drawWarningOf(
   ctx.globalAlpha = 1;
 }
 
+/** The colors of an enemy's shots: (main, deep, highlight, tint for lit orbs). */
+interface ShotLook {
+  main: string;
+  deep: string;
+  hi: string;
+  tint: string;
+}
+
+/**
+ * Each enemy throws shots in its own colors, so a glance tells whose shot is coming. A shot
+ * from a scene without an owner (or the Herald's) keeps the rose of the curse.
+ */
+const SHOT_LOOKS: Record<EnemyKind, ShotLook> = {
+  herald: { main: ROSE, deep: ROSE_DEEP, hi: "#ffffff", tint: "#ffd0dc" },
+  wisp: { main: "#b48cff", deep: "#5a3aa8", hi: "#e8fbff", tint: "#d6c4ff" },
+  brute: { main: "#c98a4a", deep: "#6a4422", hi: "#ffe2b0", tint: "#e8c08a" },
+  phantom: { main: "#7a5ab8", deep: "#241433", hi: "#d6c8ff", tint: "#a98ad8" },
+  slime: { main: "#4fb4e8", deep: "#1c5a8a", hi: "#e6f8ff", tint: "#9ad8f6" },
+  drake: { main: "#ff8a3a", deep: "#9a2e10", hi: "#fff0a0", tint: "#ffc070" },
+  witch: { main: "#c86ae0", deep: "#4a1a5e", hi: "#b8ff8a", tint: "#e6a8f2" },
+  dragon: { main: "#8fd8ee", deep: "#2a6a8e", hi: "#ffffff", tint: "#d0f4ff" },
+};
+
+function shotLook(p: Projectile): ShotLook {
+  return SHOT_LOOKS[p.look ?? "herald"];
+}
+
 /** Each shape is drawn with the primitives from shapes.ts: lines, circles, polygons, 3D wireframes. */
 function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
   for (const p of battle.projectiles) {
     const x = Math.round(p.x);
     const y = Math.round(p.y);
+    const c = shotLook(p);
     switch (p.kind) {
+      case "slam": {
+        // A shock wave rolling along the ground: a crest (a sine bump) with dust kicked up.
+        const g = battle.groundY;
+        for (let dx = -p.size - 3; dx <= p.size; dx++) {
+          const h = Math.round(Math.max(0, Math.cos((dx / (p.size + 3)) * Math.PI * 0.5)) * 5);
+          if (h <= 0) continue;
+          ctx.fillStyle = dx === -p.size ? c.hi : dx & 1 ? c.main : c.deep;
+          ctx.fillRect(x + dx, g - h, 1, h);
+        }
+        ctx.fillStyle = c.hi;
+        ctx.fillRect(x - p.size - 1, g - 6 - ((tick >> 1) & 1), 1, 1);
+        ctx.fillRect(x + 1, g - 4 - ((tick >> 2) & 1), 1, 1);
+        break;
+      }
+      case "rune": {
+        // A rune on the ground: a turning star in a ring that glows brighter, then a pillar.
+        const total = Math.round(CONFIG.battle.body.runeSec * CONFIG.loop.simHz);
+        const g = battle.groundY;
+        if (p.life > 0) {
+          const k = 1 - p.life / total;
+          // Light rising out of the ground over the rune's width, taller as it charges.
+          const rise = Math.round(4 + k * 26);
+          for (let dx = -p.size; dx <= p.size; dx++) {
+            const edge = 1 - Math.abs(dx) / (p.size + 1);
+            ctx.globalAlpha = (0.12 + 0.3 * k) * edge;
+            ctx.fillStyle = dx & 1 ? c.main : c.hi;
+            ctx.fillRect(Math.round(p.x) + dx, g - rise, 1, rise);
+          }
+          ctx.globalAlpha = 0.9;
+          ctx.fillStyle = c.hi;
+          for (let m = 0; m < 3; m++) {
+            const my = g - ((tick * 0.6 + m * 9) % rise);
+            ctx.fillRect(
+              Math.round(p.x) + ((m * 5 + (tick >> 3)) % (p.size * 2)) - p.size,
+              Math.round(my),
+              1,
+              1,
+            );
+          }
+          const ring: [number, number][] = [];
+          for (let a = 0; a <= 16; a++) {
+            const t = (a / 16) * Math.PI * 2;
+            ring.push([p.x + Math.cos(t) * p.size, g - 2 + Math.sin(t) * 1.6]);
+          }
+          ctx.globalAlpha = 0.4 + k * 0.6;
+          plotPolyline(ctx, ring, c.main, true);
+          const star = starPolygon(p.x, g - 2, p.size * 0.7, p.size * 0.3, 5, p.angle);
+          plotPolyline(
+            ctx,
+            star.map(([sx, sy]) => [sx, g - 2 + (sy - (g - 2)) * 0.25] as const),
+            (tick >> 2) & 1 ? c.hi : c.main,
+            true,
+          );
+          ctx.globalAlpha = 1;
+        } else {
+          // The pillar: columns of light that thin out as it fades.
+          const fade = 1 + p.life / 16;
+          ctx.globalAlpha = fade;
+          for (let dx = -p.size; dx <= p.size; dx++) {
+            ctx.fillStyle = Math.abs(dx) < 2 ? "#ffffff" : dx & 1 ? c.hi : c.main;
+            ctx.fillRect(Math.round(p.x) + dx, 0, 1, g);
+          }
+          ctx.globalAlpha = 1;
+        }
+        break;
+      }
       case "triangle": {
         // A triangle rotated to point along its flight, filled by scanlines, then outlined.
         const s = p.size;
@@ -636,8 +850,8 @@ function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: nu
             [-s, s * 0.9],
           ] as const
         ).map((v) => translate2d(rotate2d(v, p.angle), p.x, p.y));
-        fillPolygon(ctx, pts, ROSE);
-        plotPolyline(ctx, pts, "#ffffff", true);
+        fillPolygon(ctx, pts, c.main);
+        plotPolyline(ctx, pts, c.hi, true);
         break;
       }
       case "square": {
@@ -650,28 +864,28 @@ function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: nu
         ];
         // A streak above it shows it is falling fast.
         ctx.globalAlpha = 0.4;
-        ctx.fillStyle = ROSE;
+        ctx.fillStyle = c.main;
         ctx.fillRect(x - 1, y - s - 9, 3, 8);
         ctx.globalAlpha = 1;
-        fillPolygon(ctx, box, ROSE_DEEP);
+        fillPolygon(ctx, box, c.deep);
         const inner = box.map(
           ([bx, by]) => [p.x + (bx - p.x) * 0.55, p.y + (by - p.y) * 0.55] as const,
         );
-        fillPolygon(ctx, inner, ROSE);
-        plotPolyline(ctx, box, "#ffffff", true);
+        fillPolygon(ctx, inner, c.main);
+        plotPolyline(ctx, box, c.hi, true);
         break;
       }
       case "wheel": {
         // A circle by the midpoint algorithm with spokes rotated by the rolling angle.
         const r = p.size;
-        plotCircle(ctx, x, y, r, "#ffffff");
-        plotCircle(ctx, x, y, r - 1, ROSE);
-        plotCircle(ctx, x, y, 2, ROSE_DEEP);
+        plotCircle(ctx, x, y, r, c.hi);
+        plotCircle(ctx, x, y, r - 1, c.main);
+        plotCircle(ctx, x, y, 2, c.deep);
         for (let k = 0; k < 4; k++) {
           const end = translate2d(rotate2d([r - 1, 0], p.angle + (k * Math.PI) / 2), p.x, p.y);
-          plotLine(ctx, x, y, end[0], end[1], ROSE);
+          plotLine(ctx, x, y, end[0], end[1], c.main);
         }
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = c.hi;
         ctx.fillRect(x, y, 1, 1);
         break;
       }
@@ -686,39 +900,39 @@ function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: nu
             pts[a]![1],
             pts[b]![0],
             pts[b]![1],
-            (a + b) & 1 ? ROSE : "#ffffff",
+            (a + b) & 1 ? c.main : c.hi,
           );
         }
-        ctx.fillStyle = ROSE_DEEP;
+        ctx.fillStyle = c.deep;
         ctx.fillRect(x - 1, y - 1, 3, 3);
         break;
       }
       case "nova": {
         // A small diamond.
-        ctx.fillStyle = ROSE;
+        ctx.fillStyle = c.main;
         ctx.fillRect(x - 1, y, 3, 1);
         ctx.fillRect(x, y - 1, 1, 3);
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = c.hi;
         ctx.fillRect(x, y, 1, 1);
         break;
       }
       case "star": {
         // A five-point star turning as it bounces, filled by scanlines and outlined.
         const pts = starPolygon(p.x, p.y, p.size + 1.4, p.size * 0.5, 5, p.angle);
-        fillPolygon(ctx, pts, ROSE);
-        plotPolyline(ctx, pts, "#ffffff", true);
+        fillPolygon(ctx, pts, c.main);
+        plotPolyline(ctx, pts, c.hi, true);
         break;
       }
       case "beam": {
         // A thick line from the muzzle to wherever it stopped, with a hot core and a flare.
         const flick = (tick >> 1) & 1;
         ctx.globalAlpha = 0.55;
-        plotLine(ctx, p.x, p.y - 1, p.endX, p.endY - 1, ROSE_DEEP);
-        plotLine(ctx, p.x, p.y + 1, p.endX, p.endY + 1, ROSE_DEEP);
+        plotLine(ctx, p.x, p.y - 1, p.endX, p.endY - 1, c.deep);
+        plotLine(ctx, p.x, p.y + 1, p.endX, p.endY + 1, c.deep);
         ctx.globalAlpha = 1;
-        plotLine(ctx, p.x, p.y, p.endX, p.endY, ROSE);
-        if (flick) plotLine(ctx, p.x, p.y, p.endX, p.endY, "#ffffff");
-        plotCircle(ctx, p.endX, p.endY, flick ? 3 : 2, "#ffffff");
+        plotLine(ctx, p.x, p.y, p.endX, p.endY, c.main);
+        if (flick) plotLine(ctx, p.x, p.y, p.endX, p.endY, c.hi);
+        plotCircle(ctx, p.endX, p.endY, flick ? 3 : 2, c.hi);
         break;
       }
       case "pyramid": {
@@ -726,7 +940,7 @@ function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: nu
           translate2d(v, p.x, p.y),
         );
         for (const [a, b] of PYRAMID_EDGES) {
-          plotLine(ctx, pts[a]![0], pts[a]![1], pts[b]![0], pts[b]![1], b === 4 ? "#ffffff" : ROSE);
+          plotLine(ctx, pts[a]![0], pts[a]![1], pts[b]![0], pts[b]![1], b === 4 ? c.hi : c.main);
         }
         break;
       }
@@ -734,7 +948,7 @@ function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: nu
         // The shadow orb: a small sphere lit from the upper left (each pixel's brightness follows
         // how much it faces the light), with a short fading trail.
         ctx.globalAlpha = 0.5;
-        ctx.fillStyle = ROSE_DEEP;
+        ctx.fillStyle = c.deep;
         ctx.fillRect(Math.round(p.x - p.vx * 7), Math.round(p.y - p.vy * 7), 1, 1);
         ctx.fillRect(Math.round(p.x - p.vx * 4), Math.round(p.y - p.vy * 4), 2, 2);
         ctx.globalAlpha = 1;
@@ -745,7 +959,7 @@ function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: nu
             const nz = Math.sqrt(Math.max(0, 1 - (dx * dx + dy * dy) / (r * r + 1)));
             const light = -0.45 * (dx / r) - 0.55 * (dy / r) + 0.7 * nz;
             ctx.fillStyle =
-              light > 0.8 ? "#ffffff" : light > 0.4 ? "#ffd0dc" : light > 0.05 ? ROSE : ROSE_DEEP;
+              light > 0.8 ? c.hi : light > 0.4 ? c.tint : light > 0.05 ? c.main : c.deep;
             ctx.fillRect(x + dx, y + dy, 1, 1);
           }
         }

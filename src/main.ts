@@ -50,6 +50,7 @@ import { attachStrokeInput } from "./input/pointer";
 import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "./ui/fullscreen";
 import { Hud, starText } from "./ui/hud";
 import { T } from "./ui/strings";
+import { textWidth } from "./gfx/font";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
 const hudRoot = document.querySelector<HTMLElement>("#hud");
@@ -187,6 +188,7 @@ const hud = new Hud(hudRoot, {
   onSelect: selectMember,
   onSkill: useSkill,
   onBurst: useBurst,
+  onParry: useParry,
   onClear: () => {
     battle.clearField();
     audio.play("tap");
@@ -352,6 +354,10 @@ function useBurst(): void {
     rememberTutorial();
   }
 }
+function useParry(): void {
+  if (paused || bossIntro.open || hud.tutorialOpen || abilities.burstPending) return;
+  if (battle.parry()) audio.play("swing");
+}
 function toggleSound(): void {
   audio.unlock();
   audio.setMuted(!audio.muted);
@@ -365,6 +371,7 @@ const PAINT_SOUND: Partial<Record<ElementId, Sfx>> = {
   [Element.Water]: "paintWater",
   [Element.Electro]: "paintElectro",
   [Element.Stone]: "paintStone",
+  [Element.Ice]: "paintIce",
 };
 
 /** Where the mouse points, for the brush preview ring. */
@@ -523,7 +530,8 @@ function inputDir(): -1 | 0 | 1 {
   return hud.joystick.dir;
 }
 
-// Desktop shortcuts: WASD move, 1-4 party, E skill, Q burst, C clear, M mute, P or Esc pause.
+// Desktop shortcuts: WASD move, 1-5 party, E skill, Q burst, R or Shift parry, C clear, M mute,
+// P or Esc pause.
 window.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
   if (story.open) {
@@ -560,6 +568,7 @@ window.addEventListener("keydown", (e) => {
   if (index >= 0 && index < PARTY.length) selectMember(index);
   else if (e.key === "e" || e.key === "E") useSkill();
   else if (e.key === "q" || e.key === "Q") useBurst();
+  else if ((key === "r" || key === "shift") && !e.repeat) useParry();
   else if (e.key === "c" || e.key === "C") battle.clearField();
   else if (e.key === "m" || e.key === "M") toggleSound();
   else if (e.key === "f" || e.key === "F") toggleFullscreen();
@@ -622,6 +631,7 @@ function openLevels(): void {
 function playLevel(id: number): void {
   battle.setLevel(levelById(id));
   abilities.reset();
+  parryHints = 0;
   shownPhase = battle.phase;
   // The level's scene plays first (the prologue before level 1), then the fight starts.
   hud.hidePanel();
@@ -676,6 +686,7 @@ function startBattle(): void {
 function restart(): void {
   battle.reset();
   abilities.reset();
+  parryHints = 0;
   startBattle();
 }
 
@@ -713,6 +724,9 @@ const REACTION_SOUND: Record<ReactionName, Sfx> = {
   Overloaded: "overblast",
   "Electro-Charged": "chainShock",
   Crystallize: "crystal",
+  Melt: "melt",
+  Freeze: "freeze",
+  Shatter: "shatter",
 };
 
 /** How dark and red the world is (see Renderer.setMood), eased toward its target each frame. */
@@ -720,6 +734,11 @@ let mood = 0;
 
 /** Steps left in which a recent reaction keeps the music energetic. */
 let reactionHeat = 0;
+/** Parry hints shown this level, and whether the player has parried yet this session. */
+let parryHints = 0;
+let parryHintCool = 0;
+let parriedOnce = false;
+const TOUCH = matchMedia("(pointer: coarse)").matches;
 let shownMember = abilities.activeIndex;
 let wasBurstReady = false;
 
@@ -730,9 +749,11 @@ function simulateStep(): void {
   if (keyJump || hud.joystick.takeJump()) hero.wantJump = true;
   keyJump = false;
   if (Math.abs(hero.x - hero.home) > 12 && tutorial.onMove()) audio.play("hint");
-  sim.step();
-  const reactions = sim.drainEvents();
-  battle.update(reactions);
+  // While a burst's cut-in plays, the world stands still: only the burst counts down to landing.
+  const still = abilities.burstPending;
+  if (!still) sim.step();
+  const reactions = still ? [] : sim.drainEvents();
+  if (!still) battle.update(reactions);
   const battleEvents = battle.drainEvents();
   abilities.observe(battleEvents);
   abilities.update();
@@ -792,11 +813,39 @@ function simulateStep(): void {
     }
   }
   if (reacted && tutorial.onReaction()) audio.play("hint");
+  for (const e of battleEvents) {
+    if (e.kind === "parried") parriedOnce = true;
+    if (
+      e.kind === "warning" &&
+      !parriedOnce &&
+      parryHints < 3 &&
+      parryHintCool === 0 &&
+      battle.level.id >= 2 &&
+      battle.phase === "fighting"
+    ) {
+      // The first few attacks of a level teach the parry, until the player has used it once.
+      parryHints++;
+      parryHintCool = 5 * CONFIG.loop.simHz;
+      const text = TOUCH ? T.parryHintTouch : T.parryHintKeys;
+      // Floating text is centered on x; keep the whole line on screen.
+      const half = textWidth(text) / 2;
+      const x = Math.max(half + 2, Math.min(width - half - 2, battle.hero.centerX + 10));
+      effects.addText(text, x, battle.groundY - 48, "#e8c987", 80);
+    }
+    if (e.kind === "parried") audio.play(e.guardBreak ? "guardBreak" : "parry");
+    else if (e.kind === "wallSplat") audio.play("solidBreak");
+    else if (e.kind === "runeErupt") audio.play("slam");
+    else if (e.kind === "bodyAttack" && e.attack === "slam") audio.play("slam");
+  }
 
   for (const a of abilities.drainEvents()) {
     effects.handleAbility(a, battle);
     if (a.kind === "strike") {
-      audio.play("thunder");
+      audio.play(a.character.id === "pyro" ? "heavyHit" : "thunder");
+      if (a.character.id === "pyro") audio.play("overblast");
+    } else if (a.kind === "burstLand") {
+      audio.play("heavyHit");
+      audio.play(a.character.id === "cryo" ? "freeze" : "burst");
     } else {
       audio.play(a.kind);
       audio.playVoice(`voice_${a.character.id}_${a.kind}`);
@@ -819,6 +868,7 @@ function simulateStep(): void {
 
   effects.step(battle);
   if (reactionHeat > 0) reactionHeat--;
+  if (parryHintCool > 0) parryHintCool--;
   updateTutorialCard();
 }
 

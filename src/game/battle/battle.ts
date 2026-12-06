@@ -3,11 +3,12 @@
 // and balance bots run it headless.
 
 import { CONFIG } from "../../config";
-import { ELEMENTS, Element, type ElementId } from "../../core/elements";
+import { CELL_OF, ELEMENTS, Element, isSolidCell, type ElementId } from "../../core/elements";
 import type { Grid } from "../../core/grid";
 import { Rng } from "../../core/rng";
 import type { ReactionEvent, ReactionKind } from "../../core/simulation";
-import { ATTACKS, chooseAttack, type AttackKind } from "./attacks";
+import { ATTACKS, chooseAttack, isBodyAttack, type AttackKind, type BodyAttack } from "./attacks";
+import { bezier, smooth, swoopControl } from "./actions";
 import { ENEMIES, attackPool, type EnemyKind } from "./enemies";
 import type { ShapeKind } from "../drawing/gesture";
 import {
@@ -129,6 +130,9 @@ const GRID_REACTION_NAMES: Record<ReactionKind, ReactionName> = {
   steamBurst: "Vaporize",
   chainShock: "Electro-Charged",
   overblast: "Overloaded",
+  melt: "Melt",
+  freeze: "Freeze",
+  shatter: "Shatter",
 };
 
 /**
@@ -176,6 +180,11 @@ export class Battle {
   blaze = 0;
   /** Steps left of Absolute Zero (the Ice Dragon's ultimate). */
   chill = 0;
+  /** Parry: steps left of the window, steps before another can start, and shots sent back by
+   * this one. */
+  parryLeft = 0;
+  parryCool = 0;
+  private parryCount = 0;
   private chillTick = 0;
   private events: BattleEvent[] = [];
   private intermissionSteps = 0;
@@ -268,6 +277,8 @@ export class Battle {
 
   /** Back to the start screen: empty field, full shrine, wave 1. */
   reset(): void {
+    this.parryLeft = 0;
+    this.parryCool = 0;
     this.shrineFlash = 0;
     this.blaze = 0;
     this.chill = 0;
@@ -395,6 +406,8 @@ export class Battle {
     for (const e of this.foes) if (!e.dead) this.tickStatus(e);
     for (const e of [...this.foes]) if (!e.dead) this.tickTrait(e);
     if (this.blaze > 0) this.blaze--;
+    if (this.parryLeft > 0) this.parryLeft--;
+    if (this.parryCool > 0) this.parryCool--;
     if (this.chill > 0) this.tickChill();
     this.chillTick++;
     for (const e of this.foes) if (!e.dead && e.hp <= 0) this.foeDefeated(e);
@@ -411,8 +424,15 @@ export class Battle {
     const b = CONFIG.enemy.burst;
     const burstWarnAt = Math.round(b.warnSec * STEPS_PER_SECOND);
     for (const e of this.foes) {
-      if (e.dead || e.vanish > 0 || e.enter > 0) {
-        // A phantom that is gone, or an enemy still arriving, holds its fire.
+      if (e.act && !e.dead) {
+        // In the middle of a rush or a dive it holds its fire, but its next attack keeps
+        // winding up, so a body attack is not a rest.
+        if (e.queue.length === 0 && e.attackSteps > warnAt + 1) e.attackSteps--;
+        continue;
+      }
+      if (e.dead || e.vanish > 0 || e.enter > 0 || this.held(e)) {
+        // A phantom that is gone, an enemy still arriving, or one that is frozen or reeling holds
+        // its fire.
         continue;
       }
       if (e.queue.length > 0) {
@@ -591,7 +611,11 @@ export class Battle {
       chargeNext: 0,
       chargeDamage: 0,
       reactCool: 0,
-      gridCool: { steamBurst: 0, chainShock: 0, overblast: 0 },
+      gridCool: { steamBurst: 0, chainShock: 0, overblast: 0, melt: 0, freeze: 0, shatter: 0 },
+      frozen: 0,
+      frozenCool: 0,
+      stun: 0,
+      act: null,
       boss,
       mini,
       armor,
@@ -638,6 +662,11 @@ export class Battle {
   /** Moves an enemy the way its kind moves (see ENEMIES). */
   private moveEnemy(e: Enemy): void {
     const r = e.rect;
+    if (this.held(e)) return;
+    if (e.act) {
+      this.moveAction(e);
+      return;
+    }
     e.clock++;
     if (e.stompCool > 0) e.stompCool--;
     if (e.enter > 0) {
@@ -899,6 +928,17 @@ export class Battle {
         e.recoil = -10; // negative: thrown backward instead of lunging
         break;
       }
+      case "Freeze":
+        this.freezeFoe(e, sec(CONFIG.battle.freezeSec));
+        break;
+      case "Shatter":
+        // The ice bursts: rock armor breaks at once, and a frozen enemy is knocked free.
+        if (e.armor > 0) {
+          e.armor = 0;
+          this.breakArmor(e);
+        }
+        e.recoil = -10;
+        break;
       case "Crystallize": {
         const c = CONFIG.battle.crystallize;
         this.healShrine(c.heal);
@@ -936,9 +976,13 @@ export class Battle {
   private tickStatus(e: Enemy): void {
     if (e.reactCool > 0) e.reactCool--;
     const g = e.gridCool;
-    if (g.steamBurst > 0) g.steamBurst--;
-    if (g.chainShock > 0) g.chainShock--;
-    if (g.overblast > 0) g.overblast--;
+    for (const k in g) {
+      const kind = k as ReactionKind;
+      if (g[kind] > 0) g[kind]--;
+    }
+    if (e.frozen > 0) e.frozen--;
+    if (e.frozenCool > 0) e.frozenCool--;
+    if (e.stun > 0) e.stun--;
     // An innate aura (a slime's Hydro) never fades; a reaction uses it and it comes back later.
     if (e.aura && e.aura !== e.innate && --e.auraSteps <= 0) e.aura = null;
     if (e.innate && !e.aura) {
@@ -1077,6 +1121,10 @@ export class Battle {
 
   /** Throws the attack the enemy has been charging. */
   private fire(e: Enemy, kind: AttackKind = e.nextAttack): void {
+    if (isBodyAttack(kind)) {
+      this.startBody(e, kind);
+      return;
+    }
     const first = this.projectiles.length;
     const m = this.muzzleOf(e);
     const speed = CONFIG.battle.projectile.speedCellsPerSec / STEPS_PER_SECOND;
@@ -1198,8 +1246,11 @@ export class Battle {
         break;
       }
     }
-    if (ENEMIES[e.kind].trait === "frost" && tierOf(e) !== "mob") {
-      for (let i = first; i < this.projectiles.length; i++) this.projectiles[i]!.frost = true;
+    for (let i = first; i < this.projectiles.length; i++) {
+      const p = this.projectiles[i]!;
+      p.look = e.kind;
+      p.owner ??= e;
+      if (ENEMIES[e.kind].trait === "frost" && tierOf(e) !== "mob") p.frost = true;
     }
     e.recoil = 12;
     this.events.push({ kind: "projectileFired", x: m.x, y: m.y, attack: kind });
@@ -1208,10 +1259,19 @@ export class Battle {
   private moveProjectiles(): void {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i]!;
+      if (p.kind === "rune") {
+        if (this.stepRune(p)) this.projectiles.splice(i, 1);
+        continue;
+      }
+      if (p.kind !== "beam" && this.parryCatches(p)) {
+        this.projectiles.splice(i, 1);
+        continue;
+      }
       let gone = this.step(p);
-      if (!gone && p.kind !== "beam" && p.kind !== "wheel" && this.mirrorReflects(p)) gone = true;
-      if (!gone && p.kind !== "beam" && this.cubeBlocks(p)) gone = true;
-      if (!gone && p.kind !== "beam" && this.paintStops(p)) gone = true;
+      const flying = p.kind !== "beam" && p.kind !== "slam";
+      if (!gone && flying && p.kind !== "wheel" && this.mirrorReflects(p)) gone = true;
+      if (!gone && flying && this.cubeBlocks(p)) gone = true;
+      if (!gone && flying && this.paintStops(p)) gone = true;
       if (!p.hitHero && p.kind !== "beam" && this.touchesHero(p)) {
         p.hitHero = true;
         if (p.frost) this.freezeHero(sec(TRAIT_POWER.frost.shotSec));
@@ -1281,6 +1341,8 @@ export class Battle {
         return this.stepBeam(p);
       case "wheel":
         return this.stepWheel(p);
+      case "slam":
+        return this.stepSlam(p);
       case "cube":
         p.vy += p.gravity;
         p.rotX += 0.11;
@@ -1310,7 +1372,7 @@ export class Battle {
       return true;
     }
     const cell = this.grid.get(cx, cy);
-    if (cell === Element.Stone || cell === Element.Water || cell === Element.Charged) {
+    if (isSolidCell(cell) || cell === Element.Water || cell === Element.Charged) {
       this.impact(cx, cy, cell, blast);
       return true;
     }
@@ -1323,10 +1385,7 @@ export class Battle {
     let landed = bottom >= this.groundY;
     for (let x = cx - p.size; x <= cx + p.size && !landed; x++) {
       const c = this.grid.get(x, bottom + 1);
-      if (
-        bottom + 1 >= 0 &&
-        (c === Element.Stone || c === Element.Water || c === Element.Charged)
-      ) {
+      if (bottom + 1 >= 0 && (isSolidCell(c) || c === Element.Water || c === Element.Charged)) {
         landed = true;
       }
     }
@@ -1353,7 +1412,7 @@ export class Battle {
         const y = cy + dy;
         if (!this.grid.inBounds(x, y) || y >= this.groundY) continue;
         const c = this.grid.get(x, y);
-        if (c === Element.Stone) {
+        if (isSolidCell(c)) {
           this.grid.set(x, y, Element.Empty);
           chewed++;
         } else if (c === Element.Water || c === Element.Charged) {
@@ -1399,7 +1458,7 @@ export class Battle {
       const y = cy + dy;
       if (!this.grid.inBounds(fx, y) || y >= this.groundY) continue;
       const c = this.grid.get(fx, y);
-      if (c === Element.Stone || c === Element.Water || c === Element.Charged) {
+      if (isSolidCell(c) || c === Element.Water || c === Element.Charged) {
         this.impact(fx, y, c, 2);
         return true;
       }
@@ -1432,6 +1491,14 @@ export class Battle {
       if (y < 0) continue;
       if (!p.hitHero && this.pointHitsHero(x, y)) {
         p.hitHero = true;
+        if (this.parryLeft > 0) {
+          // A parried beam is cut off at the hero's guard.
+          this.parrySucceeded(x, y, false);
+          p.life = 1;
+          ex = x;
+          ey = y;
+          break;
+        }
         if (p.frost) this.freezeHero(sec(TRAIT_POWER.frost.breathSec));
         else this.hurtHero();
       }
@@ -1440,14 +1507,14 @@ export class Battle {
         break;
       }
       const c = this.grid.get(x, y);
-      if (c === Element.Stone || c === Element.Water || c === Element.Charged) {
+      if (isSolidCell(c) || c === Element.Water || c === Element.Charged) {
         for (let oy = -1; oy <= 1; oy++) {
           for (let ox = -1; ox <= 1; ox++) {
             const nx = x + ox;
             const ny = y + oy;
             if (!this.grid.inBounds(nx, ny) || ny >= this.groundY) continue;
             const here = this.grid.get(nx, ny);
-            if (here === Element.Stone) this.grid.set(nx, ny, Element.Empty);
+            if (isSolidCell(here)) this.grid.set(nx, ny, Element.Empty);
             else if (here === Element.Water || here === Element.Charged) {
               this.grid.set(nx, ny, Element.Steam);
             }
@@ -1462,7 +1529,481 @@ export class Battle {
     return --p.life <= 0;
   }
 
+  // Body attacks (actions.ts) -----------------------------------------------------------------
+
+  /** True while the enemy is frozen or reeling: it neither moves nor attacks. */
+  private held(e: Enemy): boolean {
+    return e.frozen > 0 || e.stun > 0;
+  }
+
+  /** Starts an attack made with the body, or sends out a shockwave or a rune. */
+  private startBody(e: Enemy, kind: BodyAttack): void {
+    const r = e.rect;
+    const b = CONFIG.battle.body;
+    this.events.push({
+      kind: "bodyAttack",
+      attack: kind,
+      x: r.x + r.w / 2,
+      y: r.y,
+      rect: { ...r },
+    });
+    const act = {
+      kind,
+      t: 0,
+      phase: "go" as const,
+      homeX: e.px,
+      homeY: r.y,
+      tx: 0,
+      ty: 0,
+      atShrine: false,
+      hitHero: false,
+    };
+    switch (kind) {
+      case "charge":
+        e.act = act;
+        break;
+      case "swoop":
+        // Aim the middle of the body just inside the shrine's top half.
+        act.homeX = r.x;
+        act.tx = this.shrine.x + this.shrine.w - 2 + r.w / 2;
+        act.ty = this.shrine.y + this.shrine.h * 0.4;
+        e.act = act;
+        break;
+      case "slash": {
+        // At the hero when they stand guard near the shrine, at the shrine when they do not.
+        const h = this.hero;
+        act.homeX = r.x;
+        act.atShrine = h.x > this.shrine.x + this.shrine.w + 30;
+        act.tx = act.atShrine ? this.shrine.x + this.shrine.w + 3 : h.x + HERO_WIDTH + 3;
+        act.ty = this.groundY - r.h;
+        e.act = act;
+        e.vanish = 1;
+        this.events.push({ kind: "enemyBlink", x: r.x + r.w / 2, y: r.y + r.h / 2, appear: false });
+        break;
+      }
+      case "slam": {
+        const p = this.make("slam", r.x - 1, this.groundY - 3, -b.slamSpeed, 0);
+        p.size = 3;
+        p.power = b.slamPower;
+        p.look = e.kind;
+        p.owner = e;
+        this.projectiles.push(p);
+        e.recoil = 12;
+        break;
+      }
+      case "rune": {
+        // Under the hero when they stand guard near the shrine; on the shrine's doorstep when
+        // they are away, so it cuts into the shrine too.
+        const half = Math.floor(b.runeWidth / 2);
+        const door = this.shrine.x + this.shrine.w + 1;
+        const nearShrine = this.hero.centerX - door < 36;
+        const x = nearShrine
+          ? Math.max(door, Math.min(this.grid.width - half - 2, this.hero.centerX))
+          : door;
+        const p = this.make("rune", x, this.groundY - 1, 0, 0);
+        p.size = half;
+        p.life = sec(b.runeSec);
+        p.look = e.kind;
+        p.owner = e;
+        this.projectiles.push(p);
+        e.recoil = 12;
+        break;
+      }
+    }
+  }
+
+  /** One step of a rush, a dive, or a blink strike. */
+  private moveAction(e: Enemy): void {
+    const a = e.act!;
+    const r = e.rect;
+    const b = CONFIG.battle.body;
+    a.t++;
+    switch (a.kind) {
+      case "charge":
+        if (a.phase === "go") {
+          e.px -= b.chargeSpeed;
+          r.x = Math.round(e.px);
+          if (this.bodyHitsWall(e)) return;
+          if (!a.hitHero && this.bodyMeetsHero(r)) {
+            if (this.parryLeft > 0) return this.guardBreak(e);
+            a.hitHero = true;
+            this.hurtHero();
+          }
+          if (r.x <= this.shrine.x + this.shrine.w) {
+            this.hitShrine(ATTACKS.charge.damage);
+            r.x = this.shrine.x + this.shrine.w + 1;
+            e.px = r.x;
+            e.recoil = -8;
+            a.phase = "back";
+          }
+        } else {
+          e.px = Math.min(a.homeX, e.px + 1.4);
+          r.x = Math.round(e.px);
+          if (e.px >= a.homeX) e.act = null;
+        }
+        break;
+      case "swoop": {
+        const from = { x: a.homeX + r.w / 2, y: a.homeY + r.h / 2 };
+        const to = { x: a.tx, y: a.ty };
+        const ctrl = swoopControl(from, to, this.hero.centerX, this.groundY - r.h / 2);
+        const t =
+          a.phase === "go" ? smooth(a.t / b.swoopSteps) : 1 - smooth(a.t / b.swoopBackSteps);
+        const pt = bezier(from, ctrl, to, t);
+        r.x = Math.round(pt.x - r.w / 2);
+        r.y = Math.round(Math.min(this.groundY - r.h, pt.y - r.h / 2));
+        if (a.phase === "go") {
+          if (this.bodyHitsWall(e)) return;
+          if (!a.hitHero && this.bodyMeetsHero(r)) {
+            if (this.parryLeft > 0) return this.guardBreak(e);
+            a.hitHero = true;
+            this.hurtHero();
+          }
+          if (a.t >= b.swoopSteps) {
+            this.hitShrine(ATTACKS.swoop.damage);
+            a.phase = "back";
+            a.t = 0;
+          }
+        } else if (a.t >= b.swoopBackSteps) {
+          r.x = a.homeX;
+          r.y = a.homeY;
+          e.act = null;
+        }
+        break;
+      }
+      case "slash": {
+        const gone = 14;
+        const windup = sec(b.slashWindupSec);
+        if (a.phase === "go" && a.t === gone) {
+          // It appears where it will strike, facing the shrine, and winds up.
+          r.x = Math.round(a.tx);
+          r.y = Math.round(a.ty);
+          e.vanish = 0;
+          this.events.push({
+            kind: "enemyBlink",
+            x: r.x + r.w / 2,
+            y: r.y + r.h / 2,
+            appear: true,
+          });
+        } else if (a.phase === "go" && a.t === gone + windup) {
+          a.phase = "strike";
+          this.slashStrike(e);
+        } else if (a.phase === "strike" && a.t >= gone + windup + 10) {
+          a.phase = "back";
+          a.t = 0;
+          e.vanish = 1;
+          this.events.push({
+            kind: "enemyBlink",
+            x: r.x + r.w / 2,
+            y: r.y + r.h / 2,
+            appear: false,
+          });
+        } else if (a.phase === "back" && a.t >= gone) {
+          r.x = a.homeX;
+          r.y = a.homeY;
+          e.px = a.homeX;
+          e.vanish = 0;
+          e.act = null;
+          this.events.push({
+            kind: "enemyBlink",
+            x: r.x + r.w / 2,
+            y: r.y + r.h / 2,
+            appear: true,
+          });
+        }
+        break;
+      }
+      default:
+        e.act = null;
+    }
+  }
+
+  /** The cut of a blink strike: whoever stands in its reach, the hero first, then the shrine. */
+  private slashStrike(e: Enemy): void {
+    const r = e.rect;
+    const reach = CONFIG.battle.body.slashReach;
+    const h = this.hero;
+    const lo = r.x - reach;
+    const hi = r.x + 4;
+    if (h.x + HERO_WIDTH >= lo && h.x <= hi && h.lift < 16) {
+      if (this.parryLeft > 0) return this.guardBreak(e);
+      this.hurtHero();
+      return;
+    }
+    if (e.act?.atShrine && this.shrine.x + this.shrine.w >= lo) {
+      this.hitShrine(ATTACKS.slash.damage);
+    }
+  }
+
+  /** Does the hero's body overlap this one, low enough that it was not jumped? */
+  private bodyMeetsHero(r: Rect): boolean {
+    const h = this.hero;
+    const top = this.groundY - h.lift - HERO_HEIGHT;
+    const bottom = this.groundY - h.lift;
+    return r.x <= h.x + HERO_WIDTH && r.x + r.w >= h.x && r.y <= bottom && r.y + r.h >= top + 4;
+  }
+
+  /**
+   * A rush or a dive that runs into a painted wall (stone or ice) breaks a hole in it and reels.
+   * Returns true when that happened.
+   */
+  private bodyHitsWall(e: Enemy): boolean {
+    const r = e.rect;
+    const x = r.x - 1;
+    let hitY = -1;
+    for (let y = r.y; y < Math.min(r.y + r.h, this.groundY); y++) {
+      if (isSolidCell(this.grid.get(x, y)) || isSolidCell(this.grid.get(x + 1, y))) {
+        hitY = y;
+        break;
+      }
+    }
+    if (hitY < 0) return false;
+    const cy = Math.min(this.groundY - 3, hitY + 3);
+    const broken = this.breakSolid(x - 1, cy, 4);
+    if (broken < CONFIG.battle.body.wallStopCells) {
+      // A thin wall: it smashes through and keeps coming. Only a parry or a thick wall stops it.
+      this.events.push({ kind: "projectileBlocked", x, y: cy, on: "stone" });
+      return false;
+    }
+    e.stun = sec(CONFIG.battle.body.wallStunSec);
+    e.recoil = -10;
+    e.flash = Math.max(e.flash, 6);
+    if (e.act) {
+      e.act.phase = "back";
+      e.act.t = 0;
+    }
+    this.events.push({ kind: "wallSplat", x, y: cy });
+    this.events.push({ kind: "projectileBlocked", x, y: cy, on: "stone" });
+    return true;
+  }
+
+  /**
+   * Clears the stone and ice in a disc (the floor below the ground line is never touched).
+   * Returns how many cells broke.
+   */
+  private breakSolid(cx: number, cy: number, r: number): number {
+    let n = 0;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > r * r) continue;
+        const x = cx + dx;
+        const y = cy + dy;
+        if (y >= this.groundY || !this.grid.inBounds(x, y)) continue;
+        if (isSolidCell(this.grid.get(x, y))) {
+          this.grid.set(x, y, Element.Empty);
+          n++;
+        }
+      }
+    }
+    return n;
+  }
+
+  /** A shockwave runs along the ground: it breaks walls in its way and hurts what it reaches. */
+  private stepSlam(p: Projectile): boolean {
+    p.angle += 0.35;
+    const cx = Math.round(p.x);
+    let chewed = 0;
+    for (let x = cx - p.size; x <= cx; x++) {
+      for (let y = this.groundY - 6; y < this.groundY; y++) {
+        if (this.grid.inBounds(x, y) && isSolidCell(this.grid.get(x, y))) {
+          this.grid.set(x, y, Element.Empty);
+          chewed++;
+        }
+      }
+    }
+    p.power -= chewed;
+    if (chewed > 0 && (cx & 3) === 0) {
+      this.events.push({ kind: "projectileBlocked", x: cx, y: this.groundY - 3, on: "stone" });
+    }
+    if (p.power <= 0) {
+      this.events.push({ kind: "projectileBlocked", x: cx, y: this.groundY - 3, on: "stone" });
+      return true;
+    }
+    if (p.x - p.size <= this.shrine.x + this.shrine.w) {
+      this.hitShrine(p.damage);
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * A rune glows on the ground, then erupts in a pillar: it throws back the hero if they stand in
+   * it (unless they parry) and clears every painted cell in its column. Then it fades.
+   */
+  private stepRune(p: Projectile): boolean {
+    if (p.owner?.dead && p.life > 0) return true;
+    p.angle += 0.08;
+    if (--p.life === 0) {
+      const x0 = Math.round(p.x - p.size);
+      const x1 = Math.round(p.x + p.size);
+      const h = this.hero;
+      if (h.x + HERO_WIDTH >= x0 && h.x <= x1) {
+        if (this.parryLeft > 0) this.parrySucceeded(p.x, this.groundY - 10, false);
+        else this.hurtHero();
+      }
+      // The pillar clears its column. Stone or ice in the way takes half the blow.
+      let walled = 0;
+      for (let x = x0; x <= x1; x++) {
+        for (let y = 0; y < this.groundY; y++) {
+          if (!this.grid.inBounds(x, y)) continue;
+          const here = this.grid.get(x, y);
+          if (here === Element.Empty) continue;
+          if (isSolidCell(here)) walled++;
+          this.grid.set(x, y, Element.Empty);
+        }
+      }
+      if (x0 <= this.shrine.x + this.shrine.w) {
+        this.hitShrine(walled >= 6 ? Math.round(p.damage / 2) : p.damage);
+      }
+      this.events.push({ kind: "runeErupt", x0, x1, y: this.groundY });
+    }
+    return p.life <= -16;
+  }
+
+  // Parry --------------------------------------------------------------------------------------
+
+  /**
+   * Raises a parry for a moment. A shot that reaches the hero's guard in that window flies back at
+   * whoever threw it; a rush, a dive, or a strike is stopped cold. A miss leaves a short cooldown,
+   * a success clears it. Returns false when a parry cannot start now.
+   */
+  parry(): boolean {
+    const h = this.hero;
+    if (this.phase !== "fighting" || this.parryCool > 0 || h.frozen > 0 || h.stagger > 0) {
+      return false;
+    }
+    const p = CONFIG.battle.parry;
+    this.parryLeft = sec(p.windowSec);
+    this.parryCool = this.parryLeft + sec(p.missCooldownSec);
+    this.parryCount = 0;
+    this.events.push({ kind: "parryStart", x: h.centerX, y: this.groundY - h.lift - 12 });
+    return true;
+  }
+
+  /** True while the parry window is open. */
+  get parrying(): boolean {
+    return this.parryLeft > 0;
+  }
+
+  /** The space the guard covers: the hero's body and a little in front of it. */
+  private inGuard(p: Projectile): boolean {
+    const h = this.hero;
+    const reach = CONFIG.battle.parry.reach;
+    const r = p.kind === "bolt" || p.kind === "nova" ? 1.5 : p.size;
+    const bottom = this.groundY - h.lift;
+    return (
+      p.x + r >= h.x - 3 &&
+      p.x - r <= h.x + HERO_WIDTH + reach &&
+      p.y + r >= bottom - HERO_HEIGHT - 6 &&
+      p.y - r <= bottom + 2
+    );
+  }
+
+  /** A shot caught by the parry: a shockwave is stopped, anything else is sent back. */
+  private parryCatches(p: Projectile): boolean {
+    if (this.parryLeft <= 0 || this.parryCount >= 6 || !this.inGuard(p)) return false;
+    if (p.kind !== "slam") {
+      const target = p.owner && this.canHit(p.owner) ? p.owner : this.enemy;
+      const t = target.rect;
+      const aim = Math.atan2(t.y + t.h / 2 - p.y, t.x + t.w / 2 - p.x);
+      const speed = 2.6;
+      this.shots.push({
+        style: "deflect",
+        x: p.x,
+        y: p.y,
+        vx: Math.cos(aim) * speed,
+        vy: Math.sin(aim) * speed,
+        damage: p.damage * CONFIG.battle.parry.power,
+        element: this.weapon.element,
+        age: 0,
+      });
+    }
+    this.parrySucceeded(p.x, p.y, false);
+    return true;
+  }
+
+  private parrySucceeded(x: number, y: number, guardBreak: boolean): void {
+    this.parryCount++;
+    this.parryCool = Math.min(this.parryCool, this.parryLeft);
+    this.events.push({ kind: "parried", x: Math.round(x), y: Math.round(y), guardBreak });
+  }
+
+  /** A parried rush, dive, or strike: the enemy reels, takes a counter, and goes home. */
+  private guardBreak(e: Enemy): void {
+    const p = CONFIG.battle.parry;
+    const r = e.rect;
+    e.stun = sec(p.stunSec * (e.boss ? 0.6 : 1));
+    e.recoil = -14;
+    if (e.act) {
+      e.act.phase = "back";
+      e.act.t = 0;
+      if (e.act.kind === "slash") e.act.phase = "strike";
+    }
+    this.parrySucceeded(r.x + r.w / 2, r.y + r.h / 2, true);
+    this.strikeEnemy(this.weapon.element, p.counterDamage, e);
+  }
+
   // Helpers for skills and bursts (abilities.ts) ----------------------------------------------
+
+  /**
+   * Locks an enemy in ice. The Ice Dragon cannot be frozen, a boss only by Permafrost, and Freeze
+   * needs a long pause between.
+   */
+  private freezeFoe(e: Enemy, steps: number, force = false): void {
+    if (ENEMIES[e.kind].trait === "frost") return;
+    // A boss or mini boss shrugs off the Freeze reaction; only Permafrost holds it.
+    if (!force && (e.boss || e.mini)) return;
+    if (e.frozenCool > 0 && !force) return;
+    const n = e.boss ? Math.round(steps / 2) : steps;
+    e.frozen = Math.max(e.frozen, n);
+    e.frozenCool = e.frozen + sec(6);
+  }
+
+  /** Rime's Permafrost: every enemy freezes (a boss for half as long). */
+  freezeAll(steps: number): void {
+    for (const e of this.alive) this.freezeFoe(e, steps, true);
+  }
+
+  /** Rime's Frost Spire: enemy shots within `radius` cells of (x, y) freeze and drop. */
+  freezeShotsNear(x: number, y: number, radius: number): void {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i]!;
+      if (p.kind === "beam" || p.kind === "rune" || Math.hypot(p.x - x, p.y - y) > radius) continue;
+      this.projectiles.splice(i, 1);
+      this.events.push({ kind: "shotStopped", x: p.x, y: p.y, by: "ice", fromX: x, fromY: y });
+    }
+  }
+
+  /** An ice wall standing on the ground at x, with a jagged top (never over the hero). */
+  raiseIceWall(x: number, height: number, halfWidth: number): void {
+    const h = this.hero;
+    for (let dx = -halfWidth; dx <= halfWidth; dx++) {
+      const cx = x + dx;
+      if (cx >= h.x - 1 && cx <= h.x + HERO_WIDTH + 1) continue;
+      const top = height - ((dx + halfWidth) % 2) * 2 - (Math.abs(dx) === halfWidth ? 3 : 0);
+      for (let row = 0; row < top; row++) {
+        const cy = this.groundY - 1 - row;
+        if (this.grid.inBounds(cx, cy) && this.grid.get(cx, cy) === Element.Empty) {
+          this.grid.set(cx, cy, Element.Ice);
+        }
+      }
+    }
+  }
+
+  /** Permafrost: all water on the field turns to ice. Returns how many cells froze. */
+  freezeField(): number {
+    let n = 0;
+    const g = this.grid;
+    for (let y = 0; y < this.groundY; y++) {
+      for (let x = 0; x < g.width; x++) {
+        const c = g.get(x, y);
+        if (c === Element.Water || c === Element.Charged) {
+          g.set(x, y, Element.Ice);
+          n++;
+        }
+      }
+    }
+    return n;
+  }
 
   /** Ember's Flame Arc: enemy shots within `radius` cells of (x, y) burn up. */
   burnShotsNear(x: number, y: number, radius: number): void {
@@ -1568,7 +2109,11 @@ export class Battle {
       case "storm":
         return e.aura === "electro" ? amount * P.storm[tier] : amount;
       case "frost":
-        return element === "fire" ? amount * P.frost.melt : amount;
+        return element === "fire"
+          ? amount * P.frost.melt
+          : element === "ice"
+            ? amount * P.frost.cryoResist
+            : amount;
       case "armor": {
         if (e.armor <= 0) return amount;
         const wear =
@@ -1821,6 +2366,18 @@ export class Battle {
     if (w.style === "sword") {
       // Flame Crescent: a slash that flies on, so it also finds a high or retreating enemy.
       this.shoot("crescent", hand.x, hand.y, w.finisherDamage, 2.2, 0);
+    } else if (w.style === "spear") {
+      // Glacier Line: frost runs along the ground to the enemy.
+      this.shots.push({
+        style: "quake",
+        x: hand.x + 2,
+        y: this.groundY - 2,
+        vx: 1.8,
+        vy: 0,
+        damage: w.finisherDamage,
+        element: w.element,
+        age: 0,
+      });
     } else {
       // Quake Slam: a shock wave runs along the ground, and a rock spike rises behind the hero,
       // a little wall between the enemy and the shrine.
@@ -1858,7 +2415,7 @@ export class Battle {
       s.x += s.vx;
       s.y += s.vy;
       s.age++;
-      const pad = s.style === "crescent" ? 3 : 1;
+      const pad = s.style === "crescent" || s.style === "deflect" ? 3 : 1;
       // The shot hits the first enemy it touches, the one in focus or another in the way. The
       // quake runs along the ground, so it only reaches an enemy that stands low.
       const target = this.foes.find((e) => {
@@ -2089,16 +2646,7 @@ export class Battle {
 
   /** Cells of the grid that a solid's element leaves behind when it lands a hit. */
   private cellOf(element: SolidElement): ElementId {
-    switch (element) {
-      case "fire":
-        return Element.Fire;
-      case "water":
-        return Element.Water;
-      case "electro":
-        return Element.Electro;
-      default:
-        return Element.Stone;
-    }
+    return CELL_OF[element];
   }
 
   /**
@@ -2519,7 +3067,7 @@ export class Battle {
 
   /** Stone is eaten away, water boils into steam. `blast` is the radius in cells. */
   private impact(x: number, y: number, cell: ElementId, blast: number): void {
-    const onWater = cell !== Element.Stone;
+    const onWater = !isSolidCell(cell);
     const r = blast;
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
@@ -2530,7 +3078,7 @@ export class Battle {
         const here = this.grid.get(nx, ny);
         if (onWater && (here === Element.Water || here === Element.Charged)) {
           this.grid.set(nx, ny, Element.Steam);
-        } else if (!onWater && here === Element.Stone) {
+        } else if (!onWater && isSolidCell(here)) {
           this.grid.set(nx, ny, Element.Empty);
         }
       }

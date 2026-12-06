@@ -1,5 +1,6 @@
 import type { Battle } from "../game/battle/battle";
-import { THEME, cssColor } from "./palette";
+import type { ElementKey } from "../core/elements";
+import { TONE_OF, cssColor } from "./palette";
 import { fillPolygon, plot, plotCircle, plotLine, rotate2d, translate2d } from "./shapes";
 
 /**
@@ -10,10 +11,8 @@ import { fillPolygon, plot, plotCircle, plotLine, rotate2d, translate2d } from "
 
 type Palette = { main: string; hi: string; deep: string };
 
-function palette(element: "fire" | "water" | "electro" | "geo"): Palette {
-  const tone = { fire: THEME.pyro, water: THEME.hydro, electro: THEME.electro, geo: THEME.geo }[
-    element
-  ];
+function palette(element: ElementKey): Palette {
+  const tone = TONE_OF[element];
   return { main: cssColor(tone.main), hi: cssColor(tone.hi), deep: cssColor(tone.deep) };
 }
 
@@ -104,28 +103,72 @@ export function drawHeroWeapon(ctx: CanvasRenderingContext2D, battle: Battle, ti
       break;
     }
     case "bow": {
-      // A "(" turned the other way: the limb, and a string that is drawn back right after a shot.
-      const top: [number, number] = [hx + 2, hy - 7];
-      const bottom: [number, number] = [hx + 2, hy + 7];
-      plotLine(ctx, top[0], top[1], hx + 5, hy - 3, c.main);
-      plotLine(ctx, hx + 5, hy - 3, hx + 5, hy + 3, c.main);
-      plotLine(ctx, hx + 5, hy + 3, bottom[0], bottom[1], c.main);
-      plotLine(ctx, top[0], top[1], hx + 1, hy, c.hi);
-      plotLine(ctx, hx + 1, hy, bottom[0], bottom[1], c.hi);
+      // Marin's Tide Pistol: a flintlock held out level. It kicks up a little right after a shot.
+      const kick = battle.swingLeft > 0 ? -0.35 * (1 - t) : 0;
+      const at = (lx: number, ly: number): [number, number] =>
+        translate2d(rotate2d([lx, ly], kick), hx, hy) as [number, number];
+      const grip = [at(0, 0), at(1, 0), at(-1, 3), at(-2, 3)] as [number, number][];
+      fillPolygon(ctx, grip, "#7a4a2a");
+      const muzzle = at(7, -1);
+      const breech = at(1, -1);
+      plotLine(ctx, breech[0], breech[1], muzzle[0], muzzle[1], "#c9ced6");
+      const under = at(6, 0);
+      plotLine(ctx, breech[0], breech[1] + 1, under[0], under[1], "#8a8f98");
+      const hammer = at(1, -2);
+      plot(ctx, [[Math.round(hammer[0]), Math.round(hammer[1])]], "#c99a4a");
+      if (battle.swingLeft > 0 && t < 0.35) {
+        // The muzzle flash: a small star of the element's color.
+        const fx = Math.round(muzzle[0] + 2);
+        const fy = Math.round(muzzle[1]);
+        plotLine(ctx, fx - 1, fy, fx + 2, fy, c.hi);
+        plotLine(ctx, fx, fy - 1, fx, fy + 1, c.main);
+        plot(ctx, [[fx, fy]], "#ffffff");
+      }
       break;
     }
     case "orb": {
-      // A small orb hovering over the hand, with a ring that turns.
-      const bob = Math.round(Math.sin(tick * 0.15) * 1.5);
-      const ox = hx + 3;
-      const oy = hy - 8 + bob;
-      plotCircle(ctx, ox, oy, 3, c.main);
-      plotCircle(ctx, ox, oy, 2, c.hi);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(ox, oy, 1, 1);
+      // Volt's Storm Staff: a long dark staff with a gold head, and a charged orb inside a ring
+      // that turns around it.
+      const bob = Math.round(Math.sin(tick * 0.15) * 1);
+      const topX = hx + 2;
+      const topY = hy - 12 + bob;
+      plotLine(ctx, hx, hy + 6, topX, topY + 3, "#3a3046");
+      plotLine(ctx, hx + 1, hy + 6, topX + 1, topY + 3, "#241c30");
+      plotCircle(ctx, topX, topY, 3, "#d8b25a");
+      plotCircle(ctx, topX, topY, 2, c.main);
+      ctx.fillStyle = (tick >> 2) & 1 ? "#ffffff" : c.hi;
+      ctx.fillRect(topX, topY, 1, 1);
       const a = tick * 0.12;
-      const sp = translate2d(rotate2d([5, 0], a), ox, oy);
+      const sp = translate2d(rotate2d([5, 0], a), topX, topY);
       plot(ctx, [[Math.round(sp[0]), Math.round(sp[1])]], c.hi);
+      break;
+    }
+    case "spear": {
+      // Rime's Rime Lance: a thrust straight ahead. The lance slides forward along its own
+      // direction and back (a translation along a rotated axis), with an ice crystal for a tip.
+      const fin = battle.swingFinisher;
+      const angle = swinging ? -0.08 : -0.5;
+      const reach = swinging ? Math.sin(Math.min(1, t * 1.6) * Math.PI) * (fin ? 9 : 7) : 0;
+      const at = (lx: number, ly: number): [number, number] =>
+        translate2d(rotate2d([lx + reach, ly], angle), hx, hy) as [number, number];
+      const butt = at(-6, 0);
+      const neck = at(10, 0);
+      plotLine(ctx, butt[0], butt[1], neck[0], neck[1], "#d9dee6");
+      const tip = [at(10, -2), at(15, 0), at(10, 2)] as [number, number][];
+      fillPolygon(ctx, tip, c.main);
+      const point = at(15, 0);
+      plot(ctx, [[Math.round(point[0]), Math.round(point[1])]], "#ffffff");
+      const band = at(9, 0);
+      plot(ctx, [[Math.round(band[0]), Math.round(band[1])]], c.hi);
+      if (swinging && t < 0.6) {
+        // Frost trails off the thrust.
+        for (let k = 1; k < 5; k++) {
+          const p = at(15 - k * 3, (k & 1 ? -1 : 1) * 2);
+          ctx.globalAlpha = 1 - k / 5;
+          plot(ctx, [[Math.round(p[0]), Math.round(p[1])]], c.hi);
+        }
+        ctx.globalAlpha = 1;
+      }
       break;
     }
   }
@@ -193,16 +236,27 @@ export function drawHeroShots(ctx: CanvasRenderingContext2D, battle: Battle, tic
       ).map((p) => translate2d(rotate2d(p, dir), s.x, s.y));
       fillPolygon(ctx, tri, c.main);
       plot(ctx, [[Math.round(tri[0]![0]), Math.round(tri[0]![1])]], "#ffffff");
+    } else if (s.style === "deflect") {
+      // A parried shot flying home: a gold ring around a white core, and a straight trail.
+      plotCircle(ctx, x, y, 3, "#ffd86a");
+      plotCircle(ctx, x, y, 2, c.hi);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x - 1, y - 1, 2, 2);
+      for (let k = 1; k <= 4; k++) {
+        ctx.globalAlpha = 1 - k / 5;
+        ctx.fillStyle = k & 1 ? "#ffd86a" : c.hi;
+        ctx.fillRect(Math.round(s.x - s.vx * k * 2), Math.round(s.y - s.vy * k * 2), 1, 1);
+      }
+      ctx.globalAlpha = 1;
     } else if (s.style === "arrow") {
-      // Tide Bow: a shaft (Bresenham), an arrowhead turned to the flight direction (a 2D
-      // rotation of a small triangle, scanline filled), and a wave trail behind it: points along
-      // a sine curve in the arrow's own frame, rotated and moved to where it flies.
+      // Tide Pistol: a water shot. A round ball (midpoint circle) and a wave trail behind it:
+      // points along a sine curve in the shot's own frame, rotated and moved to where it flies.
       const dir = Math.atan2(s.vy, s.vx);
       const at = (lx: number, ly: number): [number, number] =>
         translate2d(rotate2d([lx, ly], dir), s.x, s.y) as [number, number];
-      const tail = at(-6, 0);
-      plotLine(ctx, tail[0], tail[1], s.x, s.y, c.main);
-      fillPolygon(ctx, [at(2.5, 0), at(-1, -2), at(-1, 2)], c.hi);
+      plotCircle(ctx, x, y, 1.5, c.main);
+      const back = at(-3, 0);
+      plotLine(ctx, back[0], back[1], s.x, s.y, c.hi);
       plot(ctx, [[x, y]], "#ffffff");
       for (let k = 0; k < 10; k++) {
         const lx = -7 - k;

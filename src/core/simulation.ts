@@ -3,14 +3,18 @@ import { Element, type ElementId } from "./elements";
 import { Grid } from "./grid";
 import { Rng } from "./rng";
 
-export type ReactionKind = "steamBurst" | "chainShock" | "overblast";
+export type ReactionKind =
+  "steamBurst" | "chainShock" | "overblast" | "melt" | "freeze" | "shatter";
 
 /** Something that happened in the grid. Effects, sound, and damage listen to these. */
 export interface ReactionEvent {
   readonly kind: ReactionKind;
   readonly x: number;
   readonly y: number;
-  /** Steam Burst: cells turned to steam. Chain Shock: cells charged. Overblast: radius. */
+  /**
+   * Steam Burst: cells turned to steam. Chain Shock: cells charged. Overblast and Shatter: radius.
+   * Melt: cells melted. Freeze: cells frozen.
+   */
   readonly size: number;
 }
 
@@ -37,6 +41,10 @@ export class Simulation {
   private water = 0;
   private waterNow = 0;
   private readonly stack: number[] = [];
+  /** Water frozen by ice this step, reported as one Freeze event. */
+  private frozeX = -1;
+  private frozeY = -1;
+  private frozen = 0;
 
   constructor(
     readonly grid: Grid,
@@ -58,11 +66,15 @@ export class Simulation {
     this.waterNow = 0;
     const { width, height } = this.grid;
     // Bottom to top so falling cells do not fall twice. Direction alternates to avoid drift.
+    this.frozen = 0;
     for (let y = height - 1; y >= 0; y--) {
       const leftToRight = ((this.tick + y) & 1) === 0;
       for (let k = 0; k < width; k++) {
         this.updateCell(leftToRight ? k : width - 1 - k, y);
       }
+    }
+    if (this.frozen > 0) {
+      this.events.push({ kind: "freeze", x: this.frozeX, y: this.frozeY, size: this.frozen });
     }
   }
 
@@ -101,6 +113,11 @@ export class Simulation {
         if (this.age(i, id)) return;
         this.drift(x, y, 0.7);
         break;
+      case Element.Ice:
+        // Ice stands still like stone. It freezes water beside it, and ages every few steps.
+        if (this.reactIce(x, y)) return;
+        if (this.tick % CONFIG.sim.iceAgeEvery === 0) this.age(i, id);
+        break;
     }
   }
 
@@ -113,7 +130,7 @@ export class Simulation {
     }
     const x = i % this.grid.width;
     const y = (i / this.grid.width) | 0;
-    if (id === Element.Charged) this.put(x, y, Element.Water);
+    if (id === Element.Charged || id === Element.Ice) this.put(x, y, Element.Water);
     // Drying water leaves a wisp of steam now and then.
     else if (id === Element.Water && this.rng.chance(0.3)) this.put(x, y, Element.Steam);
     else this.put(x, y, Element.Empty);
@@ -189,10 +206,14 @@ export class Simulation {
 
   // Reactions ----------------------------------------------------------------------------------
 
-  /** Fire meets water (Steam Burst) or electro (Overblast). Returns true when it reacted. */
+  /** Fire meets water (Steam Burst), electro (Overblast), or ice (Melt). True when it reacted. */
   private reactFire(x: number, y: number): boolean {
     for (const [dx, dy] of NEIGHBORS_4) {
       const other = this.grid.get(x + dx, y + dy);
+      if (other === Element.Ice) {
+        this.melt(x, y, x + dx, y + dy);
+        return true;
+      }
       if (other === Element.Water || other === Element.Charged) {
         this.steamBurst(x, y, x + dx, y + dy);
         return true;
@@ -205,10 +226,14 @@ export class Simulation {
     return false;
   }
 
-  /** Electro meets water (Chain Shock) or fire (Overblast). Returns true when it reacted. */
+  /** Electro meets water (Chain Shock), fire (Overblast), or ice (Shatter). True when it reacted. */
   private reactElectro(x: number, y: number): boolean {
     for (const [dx, dy] of NEIGHBORS_4) {
       const other = this.grid.get(x + dx, y + dy);
+      if (other === Element.Ice) {
+        this.shatter(x, y);
+        return true;
+      }
       if (other === Element.Water) {
         this.chainShock(x, y, x + dx, y + dy);
         return true;
@@ -219,6 +244,45 @@ export class Simulation {
       }
     }
     return false;
+  }
+
+  /**
+   * Ice beside water freezes it now and then (Freeze), so a pool next to an ice wall slowly turns
+   * into more wall. Fire and Electro react with ice from their own side. Never true: the ice stays.
+   */
+  private reactIce(x: number, y: number): boolean {
+    for (const [dx, dy] of NEIGHBORS_4) {
+      const nx = x + dx;
+      const ny = y + dy;
+      const other = this.grid.get(nx, ny);
+      if (other !== Element.Water && other !== Element.Charged) continue;
+      if (!this.rng.chance(CONFIG.sim.freezeChance)) continue;
+      this.put(nx, ny, Element.Ice);
+      this.frozen++;
+      this.frozeX = nx;
+      this.frozeY = ny;
+    }
+    return false;
+  }
+
+  /** Fire melts the ice it touches: the ice runs off as water and the flame goes up as steam. */
+  private melt(fx: number, fy: number, ix: number, iy: number): void {
+    this.put(ix, iy, Element.Water);
+    this.put(fx, fy, Element.Steam);
+    this.events.push({ kind: "melt", x: ix, y: iy, size: 1 });
+  }
+
+  /** Electro shatters the ice: a disc of ice around the spark breaks apart. */
+  private shatter(x: number, y: number): void {
+    const r = CONFIG.sim.shatterRadius;
+    this.put(x, y, Element.Empty);
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > r * r) continue;
+        if (this.grid.get(x + dx, y + dy) === Element.Ice) this.put(x + dx, y + dy, Element.Empty);
+      }
+    }
+    this.events.push({ kind: "shatter", x, y, size: r });
   }
 
   private steamBurst(fx: number, fy: number, wx: number, wy: number): void {

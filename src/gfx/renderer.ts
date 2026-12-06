@@ -1,3 +1,4 @@
+import { CONFIG } from "../config";
 import { ELEMENTS, Element } from "../core/elements";
 import type { Grid } from "../core/grid";
 import type { Battle } from "../game/battle/battle";
@@ -9,8 +10,10 @@ import type { Scenery } from "./scenery";
 import { plotPolyline } from "./shapes";
 
 /**
- * Draws the grid with one putImageData per frame: every cell becomes one pixel of a small canvas
- * that the browser scales up without smoothing. Empty cells show the painted backdrop, geo in the
+ * Draws the grid with one putImageData per frame: every cell becomes one pixel of a small canvas,
+ * which is drawn onto the screen canvas at CONFIG.grid.renderScale pixels per cell without
+ * smoothing. Everything after it is drawn in cell units through a scale transform, so sprites
+ * baked at two pixels per cell (the heroes) keep their extra detail. Empty cells show the painted backdrop, geo in the
  * floor rows shows grass and dirt, and sprites and effects are drawn on top.
  *
  * Cells are shaded by their surroundings so shapes read as lit forms instead of flat blocks:
@@ -18,6 +21,8 @@ import { plotPolyline } from "./shapes";
  */
 export class Renderer {
   private readonly ctx: CanvasRenderingContext2D;
+  /** The grid at one pixel per cell, before it is scaled onto the screen canvas. */
+  private readonly cellCtx: CanvasRenderingContext2D;
   private readonly image: ImageData;
   private readonly pixels: Uint32Array;
   private readonly c = {
@@ -36,6 +41,10 @@ export class Renderer {
     pyro: pack(THEME.pyro.main),
     pyroDeep: pack(THEME.pyro.deep),
     steam: pack(THEME.steam),
+    ice: pack(THEME.cryo.main),
+    iceHi: pack(THEME.cryo.hi),
+    iceDeep: pack(THEME.cryo.deep),
+    iceGlint: pack(mix(THEME.cryo.main, THEME.white, 0.55)),
   };
   private scenery: Scenery | null = null;
   private cursor: { x: number; y: number; radius: number; color: string } | null = null;
@@ -52,12 +61,18 @@ export class Renderer {
     readonly height: number,
     private readonly groundY: number,
   ) {
-    canvas.width = width;
-    canvas.height = height;
+    const scale = CONFIG.grid.renderScale;
+    canvas.width = width * scale;
+    canvas.height = height * scale;
     const ctx = canvas.getContext("2d", { alpha: false });
-    if (!ctx) throw new Error("2D canvas is not supported");
+    const cells = document.createElement("canvas");
+    cells.width = width;
+    cells.height = height;
+    const cellCtx = cells.getContext("2d", { alpha: false });
+    if (!ctx || !cellCtx) throw new Error("2D canvas is not supported");
     this.ctx = ctx;
-    this.image = ctx.createImageData(width, height);
+    this.cellCtx = cellCtx;
+    this.image = cellCtx.createImageData(width, height);
     this.pixels = new Uint32Array(this.image.data.buffer);
   }
 
@@ -259,6 +274,13 @@ export class Renderer {
           case Element.Electro:
             pixels[i] = (i + this.frame) & 1 ? c.electroHi : c.electro;
             break;
+          case Element.Ice:
+            // Ice is lit like stone, with diagonal glints; just before it melts it flickers to water.
+            if (life[i]! < 16 && (this.frame >> 2) & 1) pixels[i] = c.hydro;
+            else if (openAbove) pixels[i] = c.iceHi;
+            else if (openBelow) pixels[i] = c.iceDeep;
+            else pixels[i] = (x - y + 64) % 6 === 0 ? c.iceGlint : c.ice;
+            break;
           case Element.Steam: {
             // Steam is see-through and gets thinner as it fades.
             const t = (60 + (140 * life[i]!) / steamLife) | 0;
@@ -275,7 +297,11 @@ export class Renderer {
         }
       }
     }
-    this.ctx.putImageData(this.image, 0, 0);
+    this.cellCtx.putImageData(this.image, 0, 0);
+    const scale = CONFIG.grid.renderScale;
+    this.ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    this.ctx.imageSmoothingEnabled = false;
+    this.ctx.drawImage(this.cellCtx.canvas, 0, 0);
     this.drawMood();
     if (battle) drawBattle(this.ctx, battle, this.frame, hero);
     effects?.draw(this.ctx);

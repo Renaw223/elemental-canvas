@@ -3,7 +3,7 @@ import { CONFIG } from "../src/config";
 import { Element } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
 import { Rng } from "../src/core/rng";
-import { ATTACKS, chooseAttack, type AttackKind } from "../src/game/battle/attacks";
+import { ATTACKS, BODY_ATTACKS, chooseAttack, type AttackKind } from "../src/game/battle/attacks";
 import { Battle, type Projectile } from "../src/game/battle/battle";
 import { ENEMIES } from "../src/game/battle/enemies";
 import { DEFAULT_LEVEL, LEVELS, type LevelDef } from "../src/game/campaign/levels";
@@ -20,8 +20,11 @@ const ALL: AttackKind[] = [
   "beam",
 ];
 
-/** The attacks the levels use: flat shapes and solids. */
-const GEOMETRY = ALL.filter((k) => k !== "nova" && k !== "beam");
+/** The attacks the levels use: flat shapes and solids, and the body attacks (no lasers). */
+const GEOMETRY: AttackKind[] = [
+  ...ALL.filter((k) => k !== "nova" && k !== "beam"),
+  ...BODY_ATTACKS,
+];
 
 /** A battle where the enemy only ever uses one attack. */
 function battleWith(kind: AttackKind): Battle {

@@ -3,7 +3,7 @@
 A pixel-simulation fantasy battle for desktop and mobile browsers, built with TypeScript and the
 Canvas 2D API (no game engine). Draw on the field and the drawing becomes your attack: a square is
 a falling cube, a triangle a pyramid, a circle a sphere, a line a slash or a mirror. Painted
-elements react with each other, and a party of four defends the shrine through eight levels.
+elements react with each other, and a party of five defends the shrine through eight levels.
 
 Play it on itch.io: <https://renaw223.itch.io/elemental-canvas>
 
@@ -17,24 +17,35 @@ Play it on itch.io: <https://renaw223.itch.io/elemental-canvas>
 | ----------------------- | ------------------ | ------------- |
 | Walk, jump              | A D, W or Space    | Joystick      |
 | Paint or draw           | Drag the mouse     | Drag a finger |
-| Swap hero               | 1 to 4             | Portraits     |
+| Swap hero               | 1 to 5             | Portraits     |
 | Skill, burst            | E, Q               | Round buttons |
+| Parry                   | R or Shift         | Shield button |
 | Clear field, mute, full | C, M, F            | Pause menu    |
 | Pause                   | P or Esc           | Pause button  |
 
-Weapons attack by themselves. Stars: one for a win, two with the shrine at 50% or more, three at
+Weapons attack by themselves. A parry pressed just as a hit lands sends a shot back at the enemy
+that threw it, or stops a rush, dive, or strike cold and stuns the enemy. Stars: one for a win, two with the shrine at 50% or more, three at
 80% or more. The Heroes and Shapes buttons explain every hero and every shape.
 
 ## The party
 
 Each hero has their own skill cooldown, burst cost, and way of charging the burst.
 
-| Hero  | Element | Role          | Skill (E)                 | Burst (Q)                        | Burst charges from   |
-| ----- | ------- | ------------- | ------------------------- | -------------------------------- | -------------------- |
-| Ember | Pyro    | Damage        | Flame Arc, 6 s: heavy hit | Inferno, 70: fire on every enemy | Her own hits (x2)    |
-| Marin | Hydro   | Support       | Downpour, 4 s: soak all   | Deluge, 50: rain, slower attacks | Every reaction       |
-| Terra | Geo     | Defense       | Geo Spikes, 9 s: blockers | Crystal Ring, 60: dome, heal     | Walls blocking shots |
-| Volt  | Electro | Crowd control | Thunderfall, 7 s: chains  | Storm Surge, 80: bolts zap shots | Shocks and sparks    |
+| Hero  | Element | Role          | Skill (E)                  | Burst (Q)                           | Burst charges from   |
+| ----- | ------- | ------------- | -------------------------- | ----------------------------------- | -------------------- |
+| Ember | Pyro    | Damage        | Flame Arc, 6 s: heavy hit  | Inferno, 100: a sun falls on all    | Her own hits (x2)    |
+| Marin | Hydro   | Support       | Downpour, 4 s: soak all    | Deluge, 60: rain, slower attacks    | Every reaction       |
+| Terra | Geo     | Defense       | Geo Spikes, 9 s: blockers  | Crystal Ring, 70: dome, heal        | Walls blocking shots |
+| Volt  | Electro | Crowd control | Thunderfall, 7 s: chains   | Storm Surge, 90: bolts zap shots    | Shocks and sparks    |
+| Rime  | Cryo    | Control       | Frost Spire, 8 s: ice wall | Permafrost, 80: freezes every enemy | Parries              |
+
+A burst plays its cut-in first while the world stands still, then lands on an open field.
+Cryo adds three reactions: Melt (with Pyro), Freeze (with Hydro), and Shatter (with Electro).
+
+Enemies do not only throw shapes. Brutes and drakes rush the shrine, wisps and the dragon dive
+along a Bezier curve, phantoms blink in and strike, slimes slam a shockwave along the ground, and
+witches call runes that erupt from below. A thin wall gets smashed; a parry or a thick wall stops
+them. Each enemy's shots wear its own colors.
 
 ## Levels and bosses
 
@@ -65,6 +76,8 @@ Every effect is drawn by code that follows a computer graphics idea from the cou
 | 3D rotation, perspective projection | Cube and pyramid attacks                  |
 | Reflection matrix, line clipping    | Drawn mirrors, slashes (Cohen-Sutherland) |
 | Midpoint displacement (fractal)     | Electro lightning                         |
+| Quadratic Bezier curve              | Diving swoop and its warning path         |
+| Rotational symmetry                 | Cryo snowflake, the Inferno sun's rays    |
 | Cellular automaton                  | Falling, flowing, reacting paint          |
 | Ordered dithering, parallax         | Sky gradient, layered scenery             |
 
@@ -78,7 +91,7 @@ src/
   game/
     battle/        the fight: enemies, boss traits, attacks, reactions, hero, weapons
     drawing/       strokes, shape recognition, solids, 2D transforms, ink, walls
-    party/         the four heroes, their skills and bursts
+    party/         the five heroes, their skills and bursts
     campaign/      levels, story scenes, saved progress, stats, tutorial
   gfx/             renderer, graphics primitives, sprites, scenery, effects
   audio/           sound engine, music, instruments

@@ -33,7 +33,14 @@ export type Sfx =
   | "crystal"
   | "conjure"
   | "solidBreak"
-  | "heavyHit";
+  | "heavyHit"
+  | "paintIce"
+  | "melt"
+  | "freeze"
+  | "shatter"
+  | "parry"
+  | "guardBreak"
+  | "slam";
 
 type Wave = OscillatorType;
 
@@ -424,6 +431,40 @@ const SOUNDS: Record<Sfx, (e: AudioEngine) => void> = {
   solidBreak: (e) => {
     e.noise({ duration: 0.2, filter: "lowpass", freq: 900, endFreq: 200, volume: 0.14 });
     e.tone({ freq: 220, endFreq: 90, duration: 0.18, type: "square", volume: 0.06 });
+  },
+  paintIce: (e) =>
+    e.tone({ freq: r(2400, 2800), endFreq: 3200, duration: 0.05, type: "sine", volume: 0.035 }),
+  melt: (e) => {
+    // Ice giving way to fire: a hiss that falls, over a soft drip.
+    e.noise({ duration: 0.3, filter: "bandpass", freq: 2600, endFreq: 700, volume: 0.12 });
+    e.tone({ freq: 700, endFreq: 260, duration: 0.16, type: "sine", volume: 0.07, delay: 0.08 });
+  },
+  freeze: (e) => {
+    // A glassy chime that rises and a crackle of ice setting.
+    [1760, 2349, 3136].forEach((f, i) =>
+      e.tone({ freq: f, duration: 0.22, type: "sine", volume: 0.05, delay: i * 0.03 }),
+    );
+    e.noise({ duration: 0.12, filter: "highpass", freq: 5000, volume: 0.06 });
+  },
+  shatter: (e) => {
+    e.noise({ duration: 0.22, filter: "highpass", freq: 3000, endFreq: 1200, volume: 0.16 });
+    e.tone({ freq: 2093, endFreq: 1046, duration: 0.12, type: "triangle", volume: 0.07 });
+    e.tone({ freq: 180, endFreq: 70, duration: 0.14, type: "sine", volume: 0.2 });
+  },
+  parry: (e) => {
+    // A bright metal ring: two high partials and a short click.
+    e.noise({ duration: 0.03, filter: "highpass", freq: 4000, volume: 0.14 });
+    e.tone({ freq: 1568, duration: 0.3, type: "triangle", volume: 0.12 });
+    e.tone({ freq: 2349, duration: 0.24, type: "sine", volume: 0.07, delay: 0.01 });
+  },
+  guardBreak: (e) => {
+    e.noise({ duration: 0.05, filter: "highpass", freq: 3500, volume: 0.16 });
+    e.tone({ freq: 1175, duration: 0.35, type: "triangle", volume: 0.12 });
+    e.tone({ freq: 130, endFreq: 40, duration: 0.3, type: "sine", volume: 0.45, delay: 0.02 });
+  },
+  slam: (e) => {
+    e.tone({ freq: 90, endFreq: 35, duration: 0.3, type: "sine", volume: 0.45 });
+    e.noise({ duration: 0.25, filter: "lowpass", freq: 500, endFreq: 120, volume: 0.18 });
   },
   levelClear: (e) => {
     [587, 740, 880, 1175, 1480].forEach((f, i) =>

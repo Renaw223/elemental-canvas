@@ -21,8 +21,15 @@ import {
  * - Terra (Geo):   polygon fill and scaling: hexagons that grow from nothing and rise; the burst
  *   rotates a ring of them around the shrine.
  * - Volt (Electro): a fractal line (midpoint displacement) drawn with Bresenham lines.
+ * - Rime (Cryo):   rotational symmetry: one branch drawn once, then rotated six times into a
+ *   snowflake (burst: two flakes turning against each other).
+ *
+ * Two more belong to moments rather than members: the sun of Ember's Inferno (a filled disc
+ * with rays turned around its center) and the guard of a parry (an arc of a circle in front of
+ * the hero).
  */
-export type SigilKind = "star" | "ripples" | "hexes" | "orbit" | "bolt" | "crystal";
+export type SigilKind =
+  "star" | "ripples" | "hexes" | "orbit" | "bolt" | "crystal" | "flake" | "sun" | "guard";
 
 export interface Sigil {
   kind: SigilKind;
@@ -48,6 +55,7 @@ export const SIGIL_OF: Record<CharacterId, SigilKind> = {
   hydro: "ripples",
   geo: "hexes",
   electro: "bolt",
+  cryo: "flake",
 };
 
 const easeOut = (t: number): number => 1 - (1 - t) ** 3;
@@ -159,6 +167,90 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
       fillPolygon(ctx, pts, c.main);
       plotPolyline(ctx, pts, c.hi, true);
       if (t > 0.85) plotCircle(ctx, s.x, s.y, (t - 0.85) * 60, c.hi);
+      break;
+    }
+    case "flake": {
+      // One branch (a spine with two pairs of twigs), rotated by 60 degrees six times.
+      const grow = easeOut(Math.min(1, t * 1.8));
+      const r = s.scale * 10 * grow * (s.big ? 1.6 : 1);
+      const turn = s.age * (s.big ? 0.03 : 0.06);
+      const flake = (radius: number, spin: number, color: string): void => {
+        for (let k = 0; k < 6; k++) {
+          const a = spin + (k * Math.PI) / 3;
+          const ca = Math.cos(a);
+          const sa = Math.sin(a);
+          const at = (along: number, side: number): Point => [
+            s.x + ca * along - sa * side,
+            s.y + sa * along + ca * side,
+          ];
+          const tip = at(radius, 0);
+          plotLine(ctx, s.x, s.y, tip[0], tip[1], color);
+          for (const f of [0.45, 0.72]) {
+            const base = at(radius * f, 0);
+            const twig = radius * (0.95 - f) * 0.9;
+            for (const side of [-1, 1]) {
+              const end = at(radius * f + twig * 0.7, side * twig);
+              plotLine(ctx, base[0], base[1], end[0], end[1], color);
+            }
+          }
+        }
+      };
+      ctx.globalAlpha = fade;
+      flake(r, turn, c.hi);
+      if (s.big) {
+        ctx.globalAlpha = 0.6 * fade;
+        flake(r * 0.6, -turn * 1.5 + Math.PI / 6, c.main);
+        plotCircle(ctx, s.x, s.y, r * 1.25, c.main);
+      }
+      ctx.globalAlpha = fade;
+      fillPolygon(ctx, regularPolygon(s.x, s.y, Math.max(1, r * 0.16), 6, turn), c.white);
+      break;
+    }
+    case "sun": {
+      // Ember's Inferno: a sun swells above the enemy, its rays turning, then it falls.
+      const swell = easeOut(Math.min(1, t / 0.45));
+      const fall = Math.max(0, (t - 0.7) / 0.3);
+      const r = s.scale * (3 + 13 * swell) * (1 - fall * 0.7);
+      const cy = s.y + fall * fall * 46;
+      const spin = s.age * 0.05;
+      ctx.globalAlpha = 0.35 * (1 - fall);
+      fillPolygon(ctx, regularPolygon(s.x, cy, r * 1.9, 24, spin), c.main);
+      ctx.globalAlpha = 1;
+      fillPolygon(ctx, regularPolygon(s.x, cy, r, 20, spin), c.main);
+      fillPolygon(ctx, regularPolygon(s.x, cy, r * 0.62, 16, -spin), c.hi);
+      fillPolygon(ctx, regularPolygon(s.x, cy, r * 0.3, 10, spin), c.white);
+      // Twelve rays: each a line from the rim outward, the whole set turned by `spin`.
+      for (let k = 0; k < 12; k++) {
+        const a = spin + (k * Math.PI) / 6;
+        const long = k % 2 === 0 ? 1.9 : 1.45;
+        ctx.globalAlpha = 1 - fall;
+        plotLine(
+          ctx,
+          s.x + Math.cos(a) * r * 1.1,
+          cy + Math.sin(a) * r * 1.1,
+          s.x + Math.cos(a) * r * long,
+          cy + Math.sin(a) * r * long,
+          k % 2 === 0 ? c.hi : c.main,
+        );
+      }
+      ctx.globalAlpha = 0.8 * (1 - fall);
+      plotCircle(ctx, s.x, cy, r * 2.1 + Math.sin(s.age * 0.3), c.hi);
+      break;
+    }
+    case "guard": {
+      // A parry: an arc of a circle in front of the hero (x(a) = cx + r cos a, y(a) = cy + r sin a).
+      const r = s.scale * (7 + 6 * easeOut(t));
+      const arc: Point[] = [];
+      for (let a = -1.1; a <= 1.1; a += 0.12) {
+        arc.push([s.x + Math.cos(a) * r, s.y + Math.sin(a) * r * 1.3]);
+      }
+      ctx.globalAlpha = fade;
+      plotPolyline(ctx, arc, c.hi);
+      plotPolyline(
+        ctx,
+        arc.map(([px, py]) => [px - 1, py] as const),
+        s.big ? c.white : c.main,
+      );
       break;
     }
   }

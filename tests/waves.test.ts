@@ -283,15 +283,17 @@ describe("Enemy bursts", () => {
     const e = battle.enemy;
     e.burstIn = 1;
     e.attackSteps = 2;
-    const events = run(battle, 400);
+    // A rush has to come home before the next part of the burst, so this one takes a while.
+    const events = run(battle, 700);
     const announced = events.findIndex((x) => x.kind === "enemyBurst");
     expect(announced).toBeGreaterThanOrEqual(0);
     const burst = events[announced];
     expect(burst?.kind === "enemyBurst" && burst.name).toBe(ENEMIES.brute.burst.name);
+    // Shapes are fired; a rush or a slam starts as a body attack.
     const fired = events
       .slice(announced)
-      .filter((x) => x.kind === "projectileFired")
-      .map((x) => (x.kind === "projectileFired" ? x.attack : null));
+      .filter((x) => x.kind === "projectileFired" || x.kind === "bodyAttack")
+      .map((x) => (x.kind === "projectileFired" || x.kind === "bodyAttack" ? x.attack : null));
     expect(fired.slice(0, 3)).toEqual([...ENEMIES.brute.burst.attacks]);
   });
 });
