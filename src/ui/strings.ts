@@ -13,7 +13,7 @@ export const T = {
   shapes: "Shapes",
   shapesTitle: "Shapes to draw",
   shapesBody:
-    "One stroke, starting at the white dot. A clean shape saves ink; a missed one wastes it.",
+    "One stroke, starting at the white dot. A clean shape saves ink; a missed one gives most of it back.",
   optionsTitle: "Options",
   music: "Music",
   effects: "Effects",
@@ -107,7 +107,7 @@ export const T = {
       title: "Build a wall",
       lines: [
         "Pick Terra (3), then drag on the field between your tower and the enemy.",
-        "Stone blocks shots. Only so much can stand: the oldest crumbles first.",
+        "Stone blocks shots, rushes, and runes; a roof catches what falls. The oldest crumbles first.",
         "Painting uses ink, the top bar. It refills by itself.",
       ],
     },
@@ -115,7 +115,7 @@ export const T = {
       title: "Draw a shape",
       lines: [
         "Draw one of these in a single stroke. A clean shape attacks and costs little ink.",
-        "A closed scribble that is no shape wastes extra ink. Try a square first.",
+        "A closed scribble that is no shape fades and costs a little ink. Try a square first.",
       ],
     },
     react: {

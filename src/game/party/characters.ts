@@ -132,7 +132,7 @@ export const PARTY: readonly Character[] = [
     name: "Volt",
     element: Element.Electro,
     elementName: "Electro",
-    role: "A hooded mage. Homing orbs from a storm staff and lightning that chains to every enemy.",
+    role: "A storm runner in a neon jacket. Homing orbs from a storm staff and lightning that chains to every enemy.",
     tone: THEME.electro,
     skillName: "Thunderfall",
     burstName: "Storm Surge",

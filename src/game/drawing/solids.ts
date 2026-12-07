@@ -1,3 +1,4 @@
+import { CONFIG } from "../../config";
 import type { ElementKey } from "../../core/elements";
 import type { ShapeKind } from "./gesture";
 import type { Vec } from "./transform";
@@ -147,15 +148,16 @@ export const SOLIDS: Record<SolidKind, SolidInfo> = {
 export const SHAPE_INK_REWARD = 15;
 
 /**
- * A closed stroke that was meant as a shape but could not be read costs its paint and half of it
- * again (at least this much), so careless scribbles are wasteful. Open strokes and walls painted
- * over themselves never count as a miss (see gesture.ts missedShape).
+ * A closed stroke that was meant as a shape but could not be read gives its paint back, minus a
+ * small fee (a quarter of it, between these two bounds), so the player can try again at once.
+ * Open strokes and walls painted over themselves never count as a miss (see gesture.ts missedShape).
  */
-export const MISSED_SHAPE_MIN = 6;
+export const MISSED_SHAPE_MIN = 3;
+export const MISSED_SHAPE_MAX = 10;
 
-/** The extra ink a missed shape costs, on top of its paint. */
+/** The ink a missed shape costs in the end, once its paint is taken back. */
 export function missedShapeInk(spent: number): number {
-  return Math.max(MISSED_SHAPE_MIN, Math.round(spent * 0.5));
+  return Math.min(MISSED_SHAPE_MAX, Math.max(MISSED_SHAPE_MIN, Math.round(spent * 0.25)));
 }
 
 /** A line is a mirror unless it cuts through the enemy, which makes it a slash (see Battle.conjure). */
@@ -326,19 +328,22 @@ export function cubeHp(element: SolidElement, hw: number, hh: number): number {
   return Math.round(base * clamp((hw * hh) / 49, 0.6, 3));
 }
 
+/** Drawn shapes hit this many times harder than the base numbers below (see CONFIG.battle.power). */
+const SHAPE_POWER = CONFIG.battle.power.shapes;
+
 /** Damage when a cube lands on the enemy: its weight, which is its area. */
 export function dropDamage(hw: number, hh: number): number {
-  return Math.round(6 + hw * hh * 0.2);
+  return Math.round((6 + hw * hh * 0.2) * SHAPE_POWER);
 }
 
 /** Damage of one spike: a bigger pyramid fires harder spikes. */
 export function spikeDamage(size: number): number {
-  return Math.round(4 + size * 0.6);
+  return Math.round((4 + size * 0.6) * SHAPE_POWER);
 }
 
 /** Damage when a sphere hits the enemy: a bigger ball hits harder. */
 export function sphereDamage(radius: number): number {
-  return Math.round(6 + radius * 1.4);
+  return Math.round((6 + radius * 1.4) * SHAPE_POWER);
 }
 
 /** How far a boomerang is from where it started after `clock` steps: out and back in a parabola. */
@@ -349,22 +354,22 @@ export function boomerangDistance(reach: number, clock: number): number {
 
 /** Damage of a slash: the length of the cut inside the enemy's window, and half again when critical. */
 export function slashDamage(cutLength: number, crit: boolean): number {
-  return Math.round((5 + cutLength * 0.6) * (crit ? 1.5 : 1));
+  return Math.round((5 + cutLength * 0.6) * (crit ? 1.5 : 1) * SHAPE_POWER);
 }
 
 /** Damage of a shot the mirror sent back: the shot's own damage and a little more. */
 export function mirrorDamage(shotDamage: number): number {
-  return Math.round(5 + shotDamage);
+  return Math.round((5 + shotDamage) * SHAPE_POWER);
 }
 
 /** Damage of one pass of a boomerang: a bigger one hits harder. */
 export function boomerangDamage(size: number): number {
-  return Math.round(6 + size * 2);
+  return Math.round((6 + size * 2) * SHAPE_POWER);
 }
 
 /** Damage of a sphere's blast, to every enemy within blastRadius. */
 export function sphereBlastDamage(radius: number): number {
-  return Math.round(8 + radius * 2);
+  return Math.round((8 + radius * 2) * SHAPE_POWER);
 }
 
 /** How far a sphere's blast reaches, in cells. */
@@ -374,15 +379,15 @@ export function blastRadius(radius: number): number {
 
 /** Damage when a sword pierces an enemy: a longer blade (half length) hits harder. */
 export function swordDamage(halfLength: number): number {
-  return Math.round(10 + halfLength * 1.6);
+  return Math.round((10 + halfLength * 1.6) * SHAPE_POWER);
 }
 
 /** Damage when a star strikes, and of each of its five shards. */
 export function starDamage(radius: number): number {
-  return Math.round(8 + radius * 1.4);
+  return Math.round((8 + radius * 1.4) * SHAPE_POWER);
 }
 export function shardDamage(radius: number): number {
-  return Math.round(3 + radius * 0.5);
+  return Math.round((3 + radius * 0.5) * SHAPE_POWER);
 }
 
 /**

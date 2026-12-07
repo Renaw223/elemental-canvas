@@ -74,7 +74,7 @@ After regenerating a sound, decode it in the browser, take the largest sample, a
 ## Character voice lines
 
 Each hero has a line for switching in, the skill, and the burst
-([`tools/voice-lines.json`](../tools/voice-lines.json), 12 lines, 2 takes each), made with the Text
+([`tools/voice-lines.json`](../tools/voice-lines.json), 15 lines, 2 takes each), made with the Text
 to Speech API (`eleven_v3`, premade voices). With no file, the line is simply not played.
 
 ```powershell

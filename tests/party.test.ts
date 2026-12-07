@@ -95,7 +95,10 @@ describe("Skills", () => {
     selectById(wet.abilities, "geo");
     wet.abilities.useSkill();
     const wetDamage = wet.battle.enemy.maxHp - wet.battle.enemy.hp;
-    expect(wetDamage).toBeCloseTo(plainDamage * CONFIG.battle.crystallizeMultiplier);
+    // A reaction multiplies the hit and adds a flat bonus on top (see CONFIG.battle.reactionFlat).
+    expect(wetDamage).toBeCloseTo(
+      plainDamage * CONFIG.battle.crystallizeMultiplier + CONFIG.battle.reactionFlat,
+    );
     expect(wet.battle.enemy.aura).toBeNull();
     expect(
       wet.battle.drainEvents().some((e) => e.kind === "damage" && e.reaction === "Crystallize"),

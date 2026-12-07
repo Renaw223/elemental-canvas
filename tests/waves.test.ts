@@ -318,8 +318,9 @@ describe("Missed shapes and drying water", () => {
         { x: 90, y: 80 },
       ]),
     ).toBe(false);
-    expect(missedShapeInk(40)).toBe(20);
-    expect(missedShapeInk(2)).toBe(6);
+    expect(missedShapeInk(40)).toBe(10);
+    expect(missedShapeInk(24)).toBe(6);
+    expect(missedShapeInk(2)).toBe(3);
   });
 
   it("each hero paints and draws at its own price", () => {

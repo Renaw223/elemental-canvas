@@ -45,6 +45,12 @@ export class Simulation {
   private frozeX = -1;
   private frozeY = -1;
   private frozen = 0;
+  /**
+   * Stone above this row was painted (geo walls and solids), the rows from here down are the floor.
+   * Water held by painted stone seeps through it slowly and dries faster, so it never stands in a
+   * pool behind a wall. 0 turns seeping off (plain stone everywhere, as in small test grids).
+   */
+  floorY = 0;
 
   constructor(
     readonly grid: Grid,
@@ -97,7 +103,11 @@ export class Simulation {
           const flooded = this.water > CONFIG.sim.floodCells;
           if ((flooded || this.tick % CONFIG.sim.waterAgeEvery === 0) && this.age(i, id)) return;
         }
-        this.flow(x, y);
+        if (this.flow(x, y)) break;
+        // Stuck against a painted wall: it trickles through the stone, or else dries off it.
+        if (id === Element.Water && this.besidePaintedStone(x, y) && !this.seep(x, y)) {
+          this.age(i, id);
+        }
         break;
       case Element.Fire:
         if (this.reactFire(x, y)) return;
@@ -139,14 +149,57 @@ export class Simulation {
 
   // Movement -----------------------------------------------------------------------------------
 
-  /** Water: down, then diagonally down, then sideways. Sinks through steam. */
-  private flow(x: number, y: number): void {
+  /** Water: down, then diagonally down, then sideways. Sinks through steam. True when it moved. */
+  private flow(x: number, y: number): boolean {
     const dir = this.rng.chance(0.5) ? 1 : -1;
-    if (this.tryMove(x, y, 0, 1, true)) return;
-    if (this.tryMove(x, y, dir, 1, true)) return;
-    if (this.tryMove(x, y, -dir, 1, true)) return;
-    if (this.tryMove(x, y, dir, 0, false)) return;
-    this.tryMove(x, y, -dir, 0, false);
+    if (this.tryMove(x, y, 0, 1, true)) return true;
+    if (this.tryMove(x, y, dir, 1, true)) return true;
+    if (this.tryMove(x, y, -dir, 1, true)) return true;
+    if (this.tryMove(x, y, dir, 0, false)) return true;
+    return this.tryMove(x, y, -dir, 0, false);
+  }
+
+  /** True when a cell beside (x, y) is stone the player painted, not the floor or the edge. */
+  private besidePaintedStone(x: number, y: number): boolean {
+    for (const [dx, dy] of NEIGHBORS_4) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (
+        ny < this.floorY &&
+        this.grid.inBounds(nx, ny) &&
+        this.grid.get(nx, ny) === Element.Stone
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Water resting on or against painted stone passes through a thin wall now and then: it reappears
+   * in the first free cell on the far side (down first, then sideways). True when it moved.
+   */
+  private seep(x: number, y: number): boolean {
+    const c = CONFIG.sim.seep;
+    if (this.rng.chance(c.downChance) && this.seepTo(x, y, 0, 1)) return true;
+    if (!this.rng.chance(c.sideChance)) return false;
+    const dir = this.rng.chance(0.5) ? 1 : -1;
+    return this.seepTo(x, y, dir, 0) || this.seepTo(x, y, -dir, 0);
+  }
+
+  private seepTo(x: number, y: number, dx: number, dy: number): boolean {
+    const { grid } = this;
+    for (let k = 1; k <= CONFIG.sim.seep.maxThickness + 1; k++) {
+      const nx = x + dx * k;
+      const ny = y + dy * k;
+      if (ny >= this.floorY || !grid.inBounds(nx, ny)) return false;
+      const target = grid.get(nx, ny);
+      if (target === Element.Stone) continue;
+      if (k === 1 || (target !== Element.Empty && target !== Element.Steam)) return false;
+      this.swap(grid.index(x, y), grid.index(nx, ny));
+      return true;
+    }
+    return false;
   }
 
   /** Fire and steam: mostly up, otherwise sideways or diagonally up. */

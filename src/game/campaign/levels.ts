@@ -224,9 +224,9 @@ export const LEVELS: readonly LevelDef[] = [
     subtitle: "The final battle in the cold",
     stage: "frost",
     waves: 5,
-    hpScale: 2.4,
-    attackScale: 0.55,
-    maxVolley: 2,
+    hpScale: 3,
+    attackScale: 0.45,
+    maxVolley: 3,
     attacks: [
       "bolt",
       "triangle",

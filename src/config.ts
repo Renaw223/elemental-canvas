@@ -54,6 +54,11 @@ export const CONFIG = {
     overblastRadius: 4,
     /** Shatter: radius in cells of ice that breaks when Electro touches it. */
     shatterRadius: 3,
+    /**
+     * Water held by painted stone (see Simulation.floorY) seeps through walls up to this thick:
+     * each step a stuck cell passes down with `downChance`, or sideways with `sideChance`.
+     */
+    seep: { maxThickness: 8, downChance: 0.3, sideChance: 0.15 },
     /** Chance each step that an ice cell freezes a water cell beside it. */
     freezeChance: 0.04,
   },
@@ -94,7 +99,7 @@ export const CONFIG = {
     /** A ranged hero never walks closer to the enemy than this many cells (melee heroes may). */
     heroReach: 44,
     /** Damage multiplier when Geo hits an enemy that carries an aura (it uses the aura up). */
-    crystallizeMultiplier: 1.4,
+    crystallizeMultiplier: 1.8,
     /** Tuning for the shape attacks (see src/game/battle/attacks.ts). */
     attacks: {
       /** How many cells a rolling wheel can chew through before it shatters. */
@@ -136,13 +141,13 @@ export const CONFIG = {
      * short; a miss leaves a cooldown, a parry clears it so they can chain.
      */
     parry: {
-      windowSec: 0.24,
-      missCooldownSec: 0.55,
+      windowSec: 0.32,
+      missCooldownSec: 0.4,
       /** Cells in front of the hero (and above) that the parry covers. */
-      reach: 8,
-      power: 2.5,
-      stunSec: 1.6,
-      counterDamage: 26,
+      reach: 10,
+      power: 3,
+      stunSec: 1.8,
+      counterDamage: 40,
     },
     /**
      * Attacks made with the enemy's own body instead of a thrown shape (see game/battle/actions.ts).
@@ -151,21 +156,34 @@ export const CONFIG = {
     body: {
       chargeSpeed: 2.1,
       /** A rush into a painted wall breaks the wall and stuns the enemy this long. */
-      wallStunSec: 0.8,
-      /** A rush or dive stops only at a wall that loses at least this many cells to it. */
-      wallStopCells: 34,
+      wallStunSec: 1.3,
+      /**
+       * A rush or dive stops at a wall that loses at least this many cells to it. One stroke of Geo
+       * or Cryo paint gives about 30 here, so a real wall always stops it, while a thin scribble or
+       * a lone spike does not. Each stop breaks a hole, so the wall needs mending.
+       */
+      wallStopCells: 22,
       /** Steps a dive takes down to the shrine, and back up. */
       swoopSteps: 56,
       swoopBackSteps: 44,
       slamSpeed: 1.05,
-      /** How many wall cells a ground shockwave breaks before it dies out. */
-      slamPower: 70,
+      /** How many wall cells a ground shockwave breaks before it dies out: about one wall. */
+      slamPower: 26,
       /** Seconds a rune glows before it erupts, and how wide its pillar is in cells. */
-      runeSec: 0.9,
+      runeSec: 1.3,
       runeWidth: 9,
+      /**
+       * A rune pillar that meets at least this many painted cells spends itself on them and spares
+       * the shrine.
+       */
+      runeWallCells: 6,
       /** Seconds a blink strike is wound up after the enemy appears, and its reach in cells. */
-      slashWindupSec: 0.55,
+      slashWindupSec: 0.75,
       slashReach: 18,
+      /** A blink strike at the shrine is stopped by a wall with at least this many cells. */
+      slashWallCells: 10,
+      /** A beam burns one wall cell every this many steps, so a wall holds it for a while. */
+      beamBurnEvery: 3,
     },
     /** How long an element stays on the enemy and can react with the next one. */
     auraSec: 4,
@@ -174,15 +192,25 @@ export const CONFIG = {
      * src/game/battle/reactions.ts). Vaporize is stronger when Hydro lands on a Pyro aura.
      */
     reactionMultiplier: {
-      vaporize: 2,
-      vaporizeReverse: 1.5,
-      overloaded: 1.6,
-      electroCharged: 1.3,
-      melt: 2,
-      meltReverse: 1.5,
-      freeze: 1.1,
-      shatter: 1.7,
+      vaporize: 2.4,
+      vaporizeReverse: 1.8,
+      overloaded: 2,
+      electroCharged: 1.5,
+      melt: 2.4,
+      meltReverse: 1.8,
+      freeze: 1.3,
+      shatter: 2.2,
     },
+    /**
+     * Damage a reaction adds on top of the multiplied hit, so even a light weapon hit that reacts
+     * lands hard and the reaction is always worth making.
+     */
+    reactionFlat: 12,
+    /**
+     * Player damage scales: skills and bursts, and the shapes the player draws, hit this many times
+     * harder than their base numbers in abilities.ts and solids.ts.
+     */
+    power: { skills: 1.8, shapes: 1.8 },
     /** Freeze: the enemy is locked in ice this long (a boss half as long). */
     freezeSec: 1.1,
     /** Overloaded pushes the enemy's next attack back by this many seconds. */
@@ -194,12 +222,12 @@ export const CONFIG = {
      * charged water to each shock, at most `poolBonusMax`.
      */
     electroCharged: {
-      tickDamage: 6,
+      tickDamage: 10,
       everySec: 1,
       forSec: 4,
       firstSec: 0.3,
-      poolBonus: 0.03,
-      poolBonusMax: 6,
+      poolBonus: 0.04,
+      poolBonusMax: 10,
     },
     /**
      * A field reaction near an enemy hurts it at most once per this many seconds, for each kind,
@@ -219,12 +247,12 @@ export const CONFIG = {
     reactionCooldownSec: 0.5,
     /** Damage of a grid reaction that happens close to the enemy. */
     reactionBurst: {
-      steamBurst: 10,
-      chainShock: 8,
-      overblast: 28,
-      melt: 12,
-      freeze: 6,
-      shatter: 22,
+      steamBurst: 18,
+      chainShock: 14,
+      overblast: 48,
+      melt: 20,
+      freeze: 10,
+      shatter: 38,
     },
     /** Max distance in cells from the enemy center for a grid reaction to hurt it. */
     reactionRange: 24,

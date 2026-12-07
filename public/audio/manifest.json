@@ -344,6 +344,36 @@
       "model": "eleven_text_to_sound_v2",
       "gains": [1.136],
       "balance": "take peaks set to -8 dBFS"
+    },
+    "voice_cryo_switch": {
+      "files": ["voice_cryo_switch_1.mp3", "voice_cryo_switch_2.mp3"],
+      "gain": 1,
+      "text": "[calm] Hold still. I have this.",
+      "voice": "Alice, clear and cool",
+      "model": "eleven_v3",
+      "generated": "2026-12-07",
+      "gains": [0.531, 0.617],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_cryo_skill": {
+      "files": ["voice_cryo_skill_1.mp3", "voice_cryo_skill_2.mp3"],
+      "gain": 1,
+      "text": "[firm] Frost spire!",
+      "voice": "Alice, clear and cool",
+      "model": "eleven_v3",
+      "generated": "2026-12-07",
+      "gains": [0.589, 0.668],
+      "balance": "take peaks set to -7 dBFS"
+    },
+    "voice_cryo_burst": {
+      "files": ["voice_cryo_burst_1.mp3", "voice_cryo_burst_2.mp3"],
+      "gain": 1,
+      "text": "[cold, commanding] Everything stops. Permafrost!",
+      "voice": "Alice, clear and cool",
+      "model": "eleven_v3",
+      "generated": "2026-12-07",
+      "gains": [0.519, 0.556],
+      "balance": "take peaks set to -7 dBFS"
     }
   }
 }

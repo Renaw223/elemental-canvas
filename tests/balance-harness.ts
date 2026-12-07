@@ -51,6 +51,7 @@ export function play(
   const grid = new Grid(CONFIG.grid.width, CONFIG.grid.height);
   const sim = new Simulation(grid, seed);
   const battle = new Battle(grid, seed + 1, level);
+  sim.floorY = battle.groundY;
   const abilities = new Abilities(grid, battle, seed + 2);
   const ink = new Ink();
   const rng = new Rng(seed + 3);

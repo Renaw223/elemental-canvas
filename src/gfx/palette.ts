@@ -16,7 +16,7 @@ export interface Tone {
 export const THEME = {
   pyro: { main: 0xee8a4c, hi: 0xffe0a3, deep: 0xb5503c } satisfies Tone,
   hydro: { main: 0x62b9e4, hi: 0xe2f5ff, deep: 0x3377b8 } satisfies Tone,
-  electro: { main: 0xa97fe0, hi: 0xf2e8ff, deep: 0x6b48ad } satisfies Tone,
+  electro: { main: 0xb58cff, hi: 0xf6f0ff, deep: 0x7a4cf0 } satisfies Tone,
   geo: { main: 0xdfae4e, hi: 0xfff1c4, deep: 0x9c7430 } satisfies Tone,
   cryo: { main: 0x9fe6f2, hi: 0xf2fdff, deep: 0x5aa9c9 } satisfies Tone,
   steam: 0xeef3f8,

@@ -1052,9 +1052,10 @@ export class Battle {
     if (this.phase !== "fighting" || !this.canHit(foe)) return;
     const r = this.applyAura(foe, element);
     if (element === "fire" && !r.reaction && this.feedsOnFire(foe, amount)) return;
+    const bonus = r.reaction ? CONFIG.battle.reactionFlat : 0;
     this.damageEnemy(
       foe,
-      amount * r.multiplier,
+      amount * r.multiplier + bonus,
       element === "geo" ? null : element,
       r.reaction ?? undefined,
       element,
@@ -1392,9 +1393,11 @@ export class Battle {
     if (!landed) return false;
     const y = Math.min(bottom, this.groundY - 1);
     this.impact(cx, y, Element.Stone, CONFIG.battle.attacks.squareBlast);
-    // Landing on the shrine, or right beside it, hurts it.
+    // Landing on the shrine, or right beside it, hurts it. A roof painted over the shrine catches
+    // the square above it, and the shrine is spared.
     const s = this.shrine;
-    if (cx + p.size >= s.x - 2 && cx - p.size <= s.x + s.w + 2) this.hitShrine(p.damage);
+    const caught = bottom < s.y - 1;
+    if (!caught && cx + p.size >= s.x - 2 && cx - p.size <= s.x + s.w + 2) this.hitShrine(p.damage);
     return true;
   }
 
@@ -1508,17 +1511,10 @@ export class Battle {
       }
       const c = this.grid.get(x, y);
       if (isSolidCell(c) || c === Element.Water || c === Element.Charged) {
-        for (let oy = -1; oy <= 1; oy++) {
-          for (let ox = -1; ox <= 1; ox++) {
-            const nx = x + ox;
-            const ny = y + oy;
-            if (!this.grid.inBounds(nx, ny) || ny >= this.groundY) continue;
-            const here = this.grid.get(nx, ny);
-            if (isSolidCell(here)) this.grid.set(nx, ny, Element.Empty);
-            else if (here === Element.Water || here === Element.Charged) {
-              this.grid.set(nx, ny, Element.Steam);
-            }
-          }
+        // A wall holds the beam: it burns away one cell every few steps, so a thick wall lasts
+        // the whole sweep and a thin one only part of it.
+        if (p.life % CONFIG.battle.body.beamBurnEvery === 0) {
+          this.grid.set(x, y, isSolidCell(c) ? Element.Empty : Element.Steam);
         }
         if (p.life % 6 === 0) this.events.push({ kind: "projectileBlocked", x, y, on: "stone" });
         break;
@@ -1575,6 +1571,12 @@ export class Battle {
         act.homeX = r.x;
         act.atShrine = h.x > this.shrine.x + this.shrine.w + 30;
         act.tx = act.atShrine ? this.shrine.x + this.shrine.w + 3 : h.x + HERO_WIDTH + 3;
+        if (act.atShrine) {
+          // It cannot blink through a wall: it lands on the far side of one that guards the door.
+          const edge = this.shrine.x + this.shrine.w;
+          const wall = this.guardWall(edge + 1, edge + 40);
+          if (wall !== null) act.tx = wall + 3;
+        }
         act.ty = this.groundY - r.h;
         e.act = act;
         e.vanish = 1;
@@ -1729,9 +1731,47 @@ export class Battle {
       this.hurtHero();
       return;
     }
-    if (e.act?.atShrine && this.shrine.x + this.shrine.w >= lo) {
-      this.hitShrine(ATTACKS.slash.damage);
+    if (!e.act?.atShrine) return;
+    // A wall between it and the shrine takes the cut, and the enemy reels from it.
+    const edge = this.shrine.x + this.shrine.w;
+    if (
+      this.solidIn(edge + 1, r.x, this.groundY - 24, this.groundY) >=
+      CONFIG.battle.body.slashWallCells
+    ) {
+      const y = this.groundY - 8;
+      this.breakSolid(r.x - 3, y, 5);
+      e.stun = sec(CONFIG.battle.body.wallStunSec);
+      e.recoil = -10;
+      e.flash = Math.max(e.flash, 6);
+      this.events.push({ kind: "wallSplat", x: r.x - 2, y });
+      this.events.push({ kind: "projectileBlocked", x: r.x - 2, y, on: "stone" });
+      return;
     }
+    if (edge >= lo) this.hitShrine(ATTACKS.slash.damage);
+  }
+
+  /** Painted stone and ice cells in a box (x and y ranges are inclusive and exclusive). */
+  private solidIn(x0: number, x1: number, y0: number, y1: number): number {
+    let n = 0;
+    for (let x = Math.max(0, x0); x <= Math.min(this.grid.width - 1, x1); x++) {
+      for (let y = Math.max(0, y0); y < Math.min(this.groundY, y1); y++) {
+        if (isSolidCell(this.grid.get(x, y))) n++;
+      }
+    }
+    return n;
+  }
+
+  /**
+   * The wall nearest the enemy between two columns that is thick enough to stop a blink strike:
+   * the right edge of it, or null when there is none.
+   */
+  private guardWall(lo: number, hi: number): number | null {
+    const need = CONFIG.battle.body.slashWallCells;
+    for (let x = Math.min(hi, this.grid.width - 1); x >= lo; x--) {
+      if (this.solidIn(x, x, this.groundY - 24, this.groundY) < 2) continue;
+      if (this.solidIn(Math.max(lo, x - 6), x, this.groundY - 24, this.groundY) >= need) return x;
+    }
+    return null;
   }
 
   /** Does the hero's body overlap this one, low enough that it was not jumped? */
@@ -1840,7 +1880,7 @@ export class Battle {
         if (this.parryLeft > 0) this.parrySucceeded(p.x, this.groundY - 10, false);
         else this.hurtHero();
       }
-      // The pillar clears its column. Stone or ice in the way takes half the blow.
+      // The pillar clears its column. Enough stone or ice in the way takes the whole blow.
       let walled = 0;
       for (let x = x0; x <= x1; x++) {
         for (let y = 0; y < this.groundY; y++) {
@@ -1852,7 +1892,16 @@ export class Battle {
         }
       }
       if (x0 <= this.shrine.x + this.shrine.w) {
-        this.hitShrine(walled >= 6 ? Math.round(p.damage / 2) : p.damage);
+        if (walled >= CONFIG.battle.body.runeWallCells) {
+          this.events.push({
+            kind: "projectileBlocked",
+            x: Math.round(p.x),
+            y: this.groundY - 6,
+            on: "stone",
+          });
+        } else {
+          this.hitShrine(p.damage);
+        }
       }
       this.events.push({ kind: "runeErupt", x0, x1, y: this.groundY });
     }

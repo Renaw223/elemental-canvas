@@ -5,7 +5,7 @@ import { CONFIG } from "../config";
 import { ENEMIES, type EnemyKind } from "../game/battle/enemies";
 import { bezier, swoopControl } from "../game/battle/actions";
 import { defeatPose, enemyOffset, enterPose } from "../game/battle/motion";
-import { ELEMENTS, Element } from "../core/elements";
+import { ELEMENTS, Element, isSolidCell } from "../core/elements";
 import {
   ENTER_STEPS,
   FALL_STEPS,
@@ -767,12 +767,93 @@ function shotLook(p: Projectile): ShotLook {
   return SHOT_LOOKS[p.look ?? "herald"];
 }
 
+/** Shots that fly through the air get a glow and afterimages (see shotAura). */
+const FLYING = new Set(["bolt", "triangle", "square", "cube", "nova", "star", "pyramid", "wheel"]);
+
+/** A filled disk drawn by scanlines (alpha comes from the caller). */
+function disk(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+  for (let dy = -r; dy <= r; dy++) {
+    const half = Math.floor(Math.sqrt(r * r - dy * dy));
+    ctx.fillRect(Math.round(cx) - half, Math.round(cy) + dy, half * 2 + 1, 1);
+  }
+}
+
+/**
+ * The neon look of an enemy shot in flight: three fading afterimages along its path and a glow in
+ * its own color, dark at the rim and bright at the core, that pulses, so every shot reads at a
+ * glance against the sky and the field.
+ */
+function shotAura(ctx: CanvasRenderingContext2D, p: Projectile, c: ShotLook, tick: number): void {
+  const speed = Math.hypot(p.vx, p.vy);
+  const r = Math.max(2, Math.round(p.size));
+  ctx.fillStyle = c.main;
+  if (speed > 0.05) {
+    const step = Math.max(2, r * 0.9) / speed;
+    for (let k = 3; k >= 1; k--) {
+      ctx.globalAlpha = 0.13 * (4 - k);
+      disk(ctx, p.x - p.vx * step * k, p.y - p.vy * step * k, Math.max(1, r - k));
+    }
+  }
+  const pulse = (tick >> 2) & 1;
+  ctx.globalAlpha = 0.22;
+  ctx.fillStyle = c.deep;
+  disk(ctx, p.x, p.y, r + 2 + pulse);
+  ctx.globalAlpha = 0.3 + 0.1 * pulse;
+  ctx.fillStyle = c.main;
+  disk(ctx, p.x, p.y, r + 1);
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Where a falling square will land: the first solid surface (or the floor) under it, marked with
+ * blinking brackets and a dotted drop line, so a roof can be painted in time.
+ */
+function landingMark(
+  ctx: CanvasRenderingContext2D,
+  battle: Battle,
+  p: Projectile,
+  c: ShotLook,
+  tick: number,
+): void {
+  const cx = Math.round(p.x);
+  const s = Math.round(p.size);
+  let land = battle.groundY;
+  for (
+    let y = Math.max(0, Math.round(p.y) + s + 1);
+    y < battle.groundY && land === battle.groundY;
+    y++
+  ) {
+    for (let x = cx - s; x <= cx + s; x++) {
+      const cell = battle.grid.get(x, y);
+      if (isSolidCell(cell) || cell === Element.Water || cell === Element.Charged) {
+        land = y;
+        break;
+      }
+    }
+  }
+  const on = (tick >> 2) & 1;
+  ctx.globalAlpha = on ? 0.95 : 0.55;
+  ctx.fillStyle = c.hi;
+  const w = s + 2;
+  ctx.fillRect(cx - w, land - 1, 3, 1);
+  ctx.fillRect(cx + w - 2, land - 1, 3, 1);
+  ctx.fillRect(cx - w, land - 3, 1, 2);
+  ctx.fillRect(cx + w, land - 3, 1, 2);
+  ctx.fillStyle = c.main;
+  ctx.fillRect(cx - 1, land - 2, 3, 1);
+  ctx.globalAlpha = 0.35;
+  for (let y = Math.round(p.y) + s + 3; y < land - 3; y += 3) ctx.fillRect(cx, y, 1, 1);
+  ctx.globalAlpha = 1;
+}
+
 /** Each shape is drawn with the primitives from shapes.ts: lines, circles, polygons, 3D wireframes. */
 function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
   for (const p of battle.projectiles) {
     const x = Math.round(p.x);
     const y = Math.round(p.y);
     const c = shotLook(p);
+    if (FLYING.has(p.kind)) shotAura(ctx, p, c, tick);
+    if (p.kind === "square") landingMark(ctx, battle, p, c, tick);
     switch (p.kind) {
       case "slam": {
         // A shock wave rolling along the ground: a crest (a sine bump) with dust kicked up.

@@ -60,6 +60,7 @@ const { width, height } = CONFIG.grid;
 const grid = new Grid(width, height);
 const sim = new Simulation(grid);
 const battle = new Battle(grid, undefined, LEVELS[0]);
+sim.floorY = battle.groundY;
 const abilities = new Abilities(grid, battle);
 const renderer = new Renderer(canvas, width, height, battle.groundY);
 const stepper = new FixedStepper(CONFIG.loop.simHz, CONFIG.loop.maxCatchUpSteps);
@@ -407,11 +408,12 @@ function settleStroke(): void {
   if (paused || battle.phase !== "fighting") return;
   const shape = recognizeShape(points);
   if (!shape) {
-    // A closed stroke meant as a shape but not readable wastes extra ink. Walls and open strokes
-    // are plain paint and never cost more.
+    // A closed stroke meant as a shape but not readable is taken back: its paint returns, minus a
+    // small fee, so a miss never empties the bar. Walls and open strokes stay as plain paint.
     if (missedShape(points)) {
-      const extra = missedShapeInk(log.spent);
-      ink.drain(extra);
+      const fee = Math.min(missedShapeInk(log.spent), log.spent);
+      undoStroke(grid, ink, element, log);
+      ink.drain(fee);
       hud.flash("ink");
       let x = 0;
       let y = 0;
@@ -420,7 +422,7 @@ function settleStroke(): void {
         y += p.y / points.length;
       }
       effects.refuse(T.missed, x, y - 6);
-      effects.inkChange(-extra, x, y + 2);
+      effects.inkChange(-fee, x, y + 2);
       audio.play("outOfInk");
     }
     return;

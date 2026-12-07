@@ -225,3 +225,37 @@ describe("Determinism", () => {
     for (const id of sim.grid.cells) expect(id).toBeLessThanOrEqual(Element.Charged);
   });
 });
+
+describe("Water held by painted stone", () => {
+  it("seeps through a thin painted wall instead of standing in a pool", () => {
+    const { grid, sim } = setup(30, 30);
+    sim.floorY = 26;
+    for (let y = 26; y < 30; y++) for (let x = 0; x < 30; x++) grid.set(x, y, Element.Stone);
+    // A cup of painted stone: a floor at row 20 and two walls, filled with water.
+    for (let x = 8; x <= 20; x++) grid.set(x, 20, Element.Stone);
+    for (let y = 12; y < 20; y++) {
+      grid.set(8, y, Element.Stone);
+      grid.set(20, y, Element.Stone);
+    }
+    for (let y = 14; y < 20; y++) for (let x = 9; x < 20; x++) grid.set(x, y, Element.Water);
+    const inCup = (): number => {
+      let n = 0;
+      for (let y = 0; y < 20; y++)
+        for (let x = 9; x < 20; x++) n += grid.get(x, y) === Element.Water ? 1 : 0;
+      return n;
+    };
+    expect(inCup()).toBe(66);
+    run(sim, 120);
+    expect(inCup()).toBeLessThan(15);
+  });
+
+  it("never seeps into the floor", () => {
+    const { grid, sim } = setup(12, 12);
+    sim.floorY = 8;
+    for (let y = 8; y < 12; y++) for (let x = 0; x < 12; x++) grid.set(x, y, Element.Stone);
+    grid.set(5, 7, Element.Water);
+    run(sim, 30);
+    for (let y = 8; y < 12; y++)
+      for (let x = 0; x < 12; x++) expect(grid.get(x, y)).toBe(Element.Stone);
+  });
+});

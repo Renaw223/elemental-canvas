@@ -44,8 +44,16 @@ Cryo adds three reactions: Melt (with Pyro), Freeze (with Hydro), and Shatter (w
 
 Enemies do not only throw shapes. Brutes and drakes rush the shrine, wisps and the dragon dive
 along a Bezier curve, phantoms blink in and strike, slimes slam a shockwave along the ground, and
-witches call runes that erupt from below. A thin wall gets smashed; a parry or a thick wall stops
-them. Each enemy's shots wear its own colors.
+witches call runes that erupt from below. Every attack has an answer: a parry sends a shot back or
+stops a rush, dive, or strike; one full stroke of wall stops a rush or a dive and breaks a
+shockwave; a wall at the shrine's door blocks a rune or a blink strike; and a roof catches a
+falling square (its landing spot is marked on the ground). Each enemy's shots wear its own colors
+and glow as they fly.
+
+Reactions hit hard: every reaction adds a flat bonus on top of its multiplier, and skills, bursts,
+and drawn shapes all deal more damage than plain hits. A shape that is not recognized takes its
+paint back and costs only a small fee. Water held by a painted wall seeps through it and dries,
+so it never stands in a pool.
 
 ## Levels and bosses
 
