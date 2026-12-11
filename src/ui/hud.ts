@@ -402,6 +402,8 @@ export class Hud {
   private onPanelClick: () => void = () => {};
   private onSecondaryClick: () => void = () => {};
   private readonly panelExtra: HTMLElement;
+  /** The sound credit: shown on the title screen only. */
+  private readonly panelCredit: HTMLElement;
   private readonly panelSecondary: HTMLButtonElement;
   private readonly panelThird: HTMLButtonElement;
   private onThirdClick: () => void = () => {};
@@ -526,13 +528,14 @@ export class Hud {
     this.panelThird.addEventListener("click", () => this.onThirdClick());
     const buttons = el("div", "panel-buttons");
     buttons.append(this.panelButton, this.panelSecondary, this.panelThird);
+    this.panelCredit = el("p", "panel-credit", T.credit);
     this.panel.append(
       this.panelTitle,
       el("div", "ornament"),
       this.panelBody,
       this.panelExtra,
       buttons,
-      el("p", "panel-credit", T.credit),
+      this.panelCredit,
     );
     this.panel.hidden = true;
 
@@ -685,8 +688,31 @@ export class Hud {
       this.onThirdClick = quiet[1].onClick;
     }
     this.panelExtra.replaceChildren();
-    this.panel.classList.remove("wide", "guide");
+    this.panelCredit.hidden = true;
+    this.panel.classList.remove("wide", "guide", "menu");
     this.panel.hidden = false;
+  }
+
+  /**
+   * A menu: the title, an optional short line, one wide main button, and the other choices in an
+   * even grid of two columns under it.
+   */
+  showMenu(title: string, body: string, main: PanelAction, choices: PanelAction[]): void {
+    this.showPanel(title, body, main.label, main.onClick);
+    this.panel.classList.add("menu");
+    const grid = el("div", "menu-grid");
+    for (const choice of choices) {
+      const b = el("button", "panel-secondary", choice.label);
+      b.type = "button";
+      b.addEventListener("click", choice.onClick);
+      grid.append(b);
+    }
+    this.panelExtra.append(grid);
+  }
+
+  /** While the title screen and its menus are up, the fight's controls stay out of sight. */
+  setMenuMode(on: boolean): void {
+    this.root.classList.toggle("at-menu", on);
   }
 
   /** The last panel of the journey, with the reward the party won shown as a glowing gem. */
@@ -701,40 +727,10 @@ export class Hud {
     this.panelExtra.append(prismGem());
   }
 
-  /** The start screen: one line of purpose and the three things a new player must know. */
-  showTitle(
-    intro: string,
-    onPlay: () => void,
-    onGuide: () => void,
-    onOptions: () => void,
-    onShapes: () => void,
-    onTutorial: () => void,
-  ): void {
-    this.showPanel(T.title, intro, T.play, onPlay, [
-      { label: T.guide, onClick: onGuide },
-      { label: T.options, onClick: onOptions },
-    ]);
-    this.addShapesButton(onShapes, { label: T.tutorialReplay, onClick: onTutorial });
-    const steps = el("div", "guide-shapes");
-    for (const [label, text] of T.howTo) steps.append(guideLine(label, text));
-    this.panelExtra.append(steps);
-  }
-
-  /**
-   * A row under the panel's own buttons: the shape guide, and one more button beside it (the
-   * tutorial on the title screen, the way back to the main menu on the pause screen).
-   */
-  addShapesButton(onShapes: () => void, extra?: PanelAction): void {
-    const row = el("div", "panel-buttons");
-    const add = (label: string, onClick: () => void): void => {
-      const b = el("button", "panel-secondary shapes-btn", label);
-      b.type = "button";
-      b.addEventListener("click", onClick);
-      row.append(b);
-    };
-    add(T.shapes, onShapes);
-    if (extra) add(extra.label, extra.onClick);
-    this.panelExtra.prepend(row);
+  /** The start screen: the name, one line of purpose, Play, and the other screens. */
+  showTitle(intro: string, onPlay: () => void, choices: PanelAction[]): void {
+    this.showMenu(T.title, intro, { label: T.play, onClick: onPlay }, choices);
+    this.panelCredit.hidden = false;
   }
 
   /** True while a tutorial card is open: the game holds still. */
@@ -776,8 +772,8 @@ export class Hud {
    * (a dot where it starts), what it becomes, the graphics technique behind it, what it does, and
    * its ink. Then the ink rule, so a player knows a clean drawing pays off.
    */
-  showShapes(onBack: () => void): void {
-    this.showPanel(T.shapesTitle, T.shapesBody, T.back, onBack);
+  showShapes(onBack: () => void, backLabel: string = T.back): void {
+    this.showPanel(T.shapesTitle, T.shapesBody, backLabel, onBack);
     this.panel.classList.add("wide", "guide");
     const list = el("div", "shape-list");
     for (const s of Object.values(SOLIDS)) {
@@ -795,8 +791,8 @@ export class Hud {
   }
 
   /** Volume sliders, full screen, and the list of keys. Every change applies at once. */
-  showOptions(opts: OptionsView, onBack: () => void): void {
-    this.showPanel(T.optionsTitle, "", T.back, onBack);
+  showOptions(opts: OptionsView, onBack: () => void, backLabel: string = T.back): void {
+    this.showPanel(T.optionsTitle, "", backLabel, onBack);
     const slider = (label: string, value: number, onInput: (v: number) => void): HTMLElement => {
       const row = el("label", "option-row");
       const input = document.createElement("input");
@@ -834,8 +830,8 @@ export class Hud {
   }
 
   /** The hero guide: one card per hero with their role, skill, burst, and what charges it. */
-  showGuide(onBack: () => void): void {
-    this.showPanel(T.guideTitle, T.guideBody, T.back, onBack);
+  showGuide(onBack: () => void, backLabel: string = T.back): void {
+    this.showPanel(T.guideTitle, T.guideBody, backLabel, onBack);
     this.panel.classList.add("wide", "guide");
     const list = el("div", "guide-list");
     for (const c of PARTY) {
@@ -856,8 +852,13 @@ export class Hud {
   }
 
   /** The level select screen: one card per level, locked ones greyed out. */
-  showLevels(levels: LevelCard[], onPick: (id: number) => void, onBack: () => void): void {
-    this.showPanel(T.levelsTitle, T.levelsBody, T.back, onBack);
+  showLevels(
+    levels: LevelCard[],
+    onPick: (id: number) => void,
+    onBack: () => void,
+    backLabel: string = T.back,
+  ): void {
+    this.showPanel(T.levelsTitle, "", backLabel, onBack);
     this.panel.classList.add("wide");
     const rules = el(
       "p",

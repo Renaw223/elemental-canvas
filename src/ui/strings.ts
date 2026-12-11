@@ -2,13 +2,7 @@
 export const T = {
   title: "Elemental Canvas",
   intro: "Protect the shrine from every wave.",
-  /** The start screen's how to play: a label and one short line each. */
-  howTo: [
-    ["Move", "WASD or the joystick. Your weapon attacks by itself."],
-    ["Draw", "Drag on the field to paint walls or draw shapes."],
-    ["Heroes", "1 to 5 to swap, E skill, Q burst."],
-    ["Parry", "R or Shift as a hit lands: shots fly back, rushes stop."],
-  ] as const,
+
   options: "Options",
   shapes: "Shapes",
   shapesTitle: "Shapes to draw",
@@ -50,7 +44,6 @@ export const T = {
   credit: "Sound effects and voices generated with elevenlabs.io",
   play: "Play",
   levelsTitle: "Choose a level",
-  levelsBody: "Win to open the next level.",
   /** What each star asks for (see progress.ts). */
   starRules: (two: number, three: number) => `★ Win   ★★ Shrine ${two}%+   ★★★ Shrine ${three}%+`,
   /** Under the stars on the clear panel: what the next star needs. */
@@ -76,13 +69,12 @@ export const T = {
   waveBanner: (wave: number, waves: number) => `Wave ${wave} of ${waves}`,
   levelBanner: (id: number) => `Level ${id}`,
   pausedTitle: "Paused",
-  pausedBody: "Take a breath. The battle waits for you.",
   resume: "Resume",
   pause: "Pause",
   /** Leaving a fight for the title screen. */
   mainMenu: "Main menu",
   leaveTitle: "Leave the fight?",
-  leaveBody: "You go back to the main menu. This level starts over when you play it again.",
+  leaveBody: "This level starts over.",
   keepPlaying: "Keep playing",
   finalWave: "Final wave",
   skipTutorial: "Skip",

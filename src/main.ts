@@ -11,7 +11,7 @@ import { Grid } from "./core/grid";
 import { Rng } from "./core/rng";
 import { Simulation } from "./core/simulation";
 import { ENEMIES } from "./game/battle/enemies";
-import { REACTIONS, type ReactionName } from "./game/battle/reactions";
+import type { ReactionName } from "./game/battle/reactions";
 import { Abilities } from "./game/party/abilities";
 import { Battle, type BattleEvent, type Phase } from "./game/battle/battle";
 import {
@@ -311,17 +311,14 @@ function setPaused(value: boolean): void {
   }
 }
 
-/** The pause screen: the reactions, a way to read about the heroes, and the way out. */
+/** The pause screen: back to the fight, the guides, and the way out to the main menu. */
 function showPausePanel(): void {
-  const body = `${T.pausedBody}\n\n${reactionGuide()}`;
-  hud.showPanel(T.pausedTitle, body, T.resume, () => setPaused(false), [
+  hud.showMenu(T.pausedTitle, "", { label: T.resume, onClick: () => setPaused(false) }, [
     { label: T.guide, onClick: () => hud.showGuide(showPausePanel) },
+    { label: T.shapes, onClick: () => hud.showShapes(showPausePanel) },
     { label: T.options, onClick: () => showOptions(showPausePanel) },
+    { label: T.mainMenu, onClick: confirmLeave },
   ]);
-  hud.addShapesButton(() => hud.showShapes(showPausePanel), {
-    label: T.mainMenu,
-    onClick: confirmLeave,
-  });
 }
 
 /** Leaving drops the fight, so the pause screen asks once before it goes. */
@@ -353,20 +350,18 @@ function backToMenu(): void {
   syncPhase();
 }
 
-/** The start screen, with a way to read about the heroes before playing. */
+/** The start screen: Play, and the screens a player may want before a fight. */
 function showTitlePanel(): void {
-  hud.showTitle(
-    rewardWon() ? T.introSaved : T.intro,
-    openLevels,
-    () => hud.showGuide(showTitlePanel),
-    () => showOptions(showTitlePanel),
-    () => hud.showShapes(showTitlePanel),
-    replayTutorial,
-  );
+  hud.showTitle(rewardWon() ? T.introSaved : T.intro, openLevels, [
+    { label: T.guide, onClick: () => hud.showGuide(showTitlePanel, T.mainMenu) },
+    { label: T.shapes, onClick: () => hud.showShapes(showTitlePanel, T.mainMenu) },
+    { label: T.tutorialReplay, onClick: replayTutorial },
+    { label: T.options, onClick: () => showOptions(showTitlePanel, T.mainMenu) },
+  ]);
 }
 
 /** The options screen. Volume changes are heard at once, so the first touch also wakes the audio. */
-function showOptions(onBack: () => void): void {
+function showOptions(onBack: () => void, backLabel?: string): void {
   hud.showOptions(
     {
       music: audio.volume("music"),
@@ -382,14 +377,8 @@ function showOptions(onBack: () => void): void {
       onFullscreen: toggleFullscreen,
     },
     onBack,
+    backLabel,
   );
-}
-
-/** One line per reaction, shown on the pause screen. */
-function reactionGuide(): string {
-  return Object.values(REACTIONS)
-    .map((r) => `${r.elements}: ${r.name}, ${r.effect}`)
-    .join("\n");
 }
 
 // Inside an embed such as itch.io, focus changes can scroll the page or a clipped box by a few
@@ -669,6 +658,7 @@ function syncPhase(): void {
           ? "boss"
           : "battle";
   music.setScene(scene);
+  hud.setMenuMode(battle.phase === "ready");
   switch (battle.phase) {
     case "ready":
       showTitlePanel();
@@ -677,10 +667,12 @@ function syncPhase(): void {
       showLevelClear();
       break;
     case "lost":
-      hud.showPanel(T.lostTitle, T.lostBody(battle.wave, stats.summary()), T.tryAgain, restart, [
-        { label: T.levels, onClick: openLevels },
-        MENU_BUTTON,
-      ]);
+      hud.showMenu(
+        T.lostTitle,
+        T.lostBody(battle.wave, stats.summary()),
+        { label: T.tryAgain, onClick: restart },
+        [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
+      );
       break;
     default:
       hud.hidePanel();
@@ -703,7 +695,9 @@ function openLevels(): void {
       stars: progress.stars[l.id] ?? 0,
     })),
     playLevel,
-    showTitlePanel,
+    // From the title the fight never started; after a fight, it is dropped on the way out.
+    () => (battle.phase === "ready" ? showTitlePanel() : backToMenu()),
+    T.mainMenu,
   );
 }
 
@@ -727,7 +721,7 @@ function showLevelClear(): void {
   effects.showBanner(T.levelClearTitle.replace("!", ""), level.name);
   const next = nextLevel(level.id);
   if (next) {
-    hud.showPanel(
+    hud.showMenu(
       T.levelClearTitle,
       T.levelClearBody(
         level.name,
@@ -736,8 +730,7 @@ function showLevelClear(): void {
         stats.summary(),
         level.ending,
       ),
-      T.nextLevel,
-      () => playLevel(next.id),
+      { label: T.nextLevel, onClick: () => playLevel(next.id) },
       [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
     );
   } else {
