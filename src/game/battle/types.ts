@@ -108,6 +108,10 @@ export interface Enemy {
   auraSteps: number;
   attackSteps: number;
   attackInterval: number;
+  /** Attacks left in its current combo; after the last one it opens up (see `opening`). */
+  combo: number;
+  /** Steps left of the opening after a combo: it holds its fire and takes extra damage. */
+  opening: number;
   /** The attack it is charging now, so the screen can announce it before it lands. */
   nextAttack: AttackKind;
   /** Where a falling shape will land (x), for the warning marker. */
@@ -196,6 +200,8 @@ export type BattleEvent =
    * cold, leaving it stunned.
    */
   | { kind: "parried"; x: number; y: number; guardBreak: boolean }
+  /** An enemy finished its combo and is open: it holds its fire and takes extra damage. */
+  | { kind: "opening"; x: number; y: number; rect: Rect }
   /** An enemy starts an attack with its own body (see actions.ts). */
   | { kind: "bodyAttack"; attack: AttackKind; x: number; y: number; rect: Rect }
   /** A rush or a dive slammed into a painted wall: the wall breaks and the enemy is stunned. */

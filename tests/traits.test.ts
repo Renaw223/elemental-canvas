@@ -151,6 +151,9 @@ describe("The Ice Dragon", () => {
     abilities.select(1);
     battle.enemy.ultIn = 1;
     run(battle, 1, abilities);
+    // The swap gap passes (the party's clock only), then Ember steps in.
+    for (let i = 0; i < CONFIG.party.swapGapSec * CONFIG.loop.simHz; i++) abilities.update();
+    expect(battle.hero.frozen).toBeGreaterThan(0);
     abilities.select(0);
     expect(battle.hero.frozen).toBe(0);
     abilities.addEnergy(100);

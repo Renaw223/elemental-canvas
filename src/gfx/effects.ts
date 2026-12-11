@@ -801,6 +801,18 @@ export class Effects {
         // The guard goes up: a faint arc in front of the hero.
         this.addSigil("guard", e.x + 5, e.y, 14, 1, false);
         break;
+      case "opening":
+        // The enemy's combo is done: it is open, so this is the time to strike back.
+        this.ring(e.x, e.y + e.rect.h / 2, Math.max(e.rect.w, e.rect.h) / 2 + 4, COLOR.gold);
+        // Beside the enemy, on the hero's side: above it are the element badge and attack names.
+        this.addText(
+          "OPEN",
+          Math.max(2, e.rect.x - textWidth("OPEN") - 3),
+          e.y + e.rect.h / 2 - 3,
+          COLOR.gold,
+          60,
+        );
+        break;
       case "parried":
         // A clean parry: a bright arc, a burst of gold, a short freeze, and the word.
         this.addSigil("guard", e.x, e.y, 20, 1.4, true);

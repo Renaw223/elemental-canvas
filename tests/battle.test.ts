@@ -190,7 +190,9 @@ describe("Projectiles and the shrine", () => {
 describe("Win and lose", () => {
   it("loses when the shrine runs out of health", () => {
     const battle = newBattle();
-    runUntil(battle, () => battle.phase === "lost");
+    // Enemies attack in combos with openings between them, so an undefended shrine takes a few
+    // minutes to fall.
+    runUntil(battle, () => battle.phase === "lost", 20000);
     expect(battle.phase).toBe("lost");
     expect(battle.baseHp).toBe(0);
     expect(battle.drainEvents().some((e) => e.kind === "lost")).toBe(true);
@@ -212,10 +214,50 @@ describe("Win and lose", () => {
 
   it("can be reset after a loss", () => {
     const battle = newBattle();
-    runUntil(battle, () => battle.phase === "lost");
+    runUntil(battle, () => battle.phase === "lost", 20000);
+    expect(battle.phase).toBe("lost");
     battle.reset();
     expect(battle.phase).toBe("ready");
     expect(battle.baseHp).toBe(CONFIG.base.hp);
     expect(battle.wave).toBe(1);
+  });
+});
+
+describe("Enemy combos and openings", () => {
+  it("after a short combo the enemy stays open: it does not attack and takes extra damage", () => {
+    const battle = newBattle();
+    battle.skipEntrance();
+    const e = battle.enemy;
+    e.combo = 1; // the next attack ends the combo
+    e.attackSteps = 1;
+    const events: string[] = [];
+    for (let i = 0; i < 600 && e.opening === 0; i++) {
+      battle.update([]);
+      events.push(...battle.drainEvents().map((ev) => ev.kind));
+    }
+    expect(events).toContain("opening");
+    expect(e.opening).toBeGreaterThan(0);
+    expect(e.combo).toBeGreaterThanOrEqual(CONFIG.enemy.comboMin);
+
+    // While open, no new attack is announced.
+    const open = e.opening;
+    const during: string[] = [];
+    for (let i = 0; i < open - 1; i++) {
+      battle.update([]);
+      during.push(...battle.drainEvents().map((ev) => ev.kind));
+    }
+    expect(during).not.toContain("warning");
+
+    // A hit while open lands harder than the same hit on a guarded enemy.
+    const plain = newBattle();
+    plain.skipEntrance();
+    plain.strikeEnemy("fire", 20);
+    const guarded = plain.enemy.maxHp - plain.enemy.hp;
+    const opened = newBattle();
+    opened.skipEntrance();
+    opened.enemy.opening = 60;
+    opened.strikeEnemy("fire", 20);
+    const struck = opened.enemy.maxHp - opened.enemy.hp;
+    expect(struck).toBeGreaterThan(guarded * 1.3);
   });
 });

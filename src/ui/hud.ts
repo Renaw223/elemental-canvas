@@ -380,6 +380,7 @@ export class Hud {
   private readonly members: HTMLButtonElement[] = [];
   private readonly memberEnergy: HTMLElement[] = [];
   private lastMembers = "";
+  private swapWaiting = false;
   private readonly clearButton: HTMLButtonElement;
   private readonly skillButton: HTMLButtonElement;
   private readonly burstButton: HTMLButtonElement;
@@ -624,6 +625,14 @@ export class Hud {
     this.skillButton.classList.toggle("ready", view.skillReady);
     this.burstButton.style.setProperty("--en", view.energy.toFixed(3));
     this.burstButton.classList.toggle("ready", view.burstReady);
+  }
+
+  /** Right after a swap the others wait a moment: the party column dims until they can step in. */
+  setSwapWait(fraction: number): void {
+    const waiting = fraction > 0;
+    if (waiting === this.swapWaiting) return;
+    this.swapWaiting = waiting;
+    this.members[0]?.parentElement?.classList.toggle("swap-wait", waiting);
   }
 
   /** Each member's energy bar and hex seal. */

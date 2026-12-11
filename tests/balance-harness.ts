@@ -19,9 +19,17 @@ export interface Result {
   wave: number;
   shrineHp: number;
   seconds: number;
+  /** Skills and bursts the player used per minute of fighting. */
+  skillsPerMin: number;
+  burstsPerMin: number;
+  /** Enemy attacks announced per minute of fighting, and the shortest time between two. */
+  attacksPerMin: number;
+  shortestAttackGap: number;
+  /** Most enemy attacks announced within any two seconds. */
+  busiestTwoSeconds: number;
 }
 
-export type Skill = "idle" | "casual" | "good";
+export type Skill = "idle" | "casual" | "good" | "mash";
 
 const STEP_SECONDS = 1 / CONFIG.loop.simHz;
 
@@ -39,6 +47,9 @@ function indexOfCharacter(id: string): number {
  *   shapes with care: pyramids aimed at the enemy, cubes dropped on it, spheres of a good size.
  *   It also walks Pyro and Terra up to the enemy, jumps when it is high up, and calls Terra's
  *   dome when the shrine drops under half and her burst is ready.
+ * - mash: presses every skill and burst of every member the moment it can, swapping through the
+ *   party, and does nothing else: no walls, shapes, parries, or planned reactions. It must never
+ *   do better than a player who thinks.
  *
  * Weapons attack by themselves, so even the idle bot's active hero fires if it can reach.
  */
@@ -91,12 +102,29 @@ export function play(
     );
   };
 
-  if (skill !== "idle") buildWall();
+  if (skill !== "idle" && skill !== "mash") buildWall();
+
+  let fightSteps = 0;
+  let skills = 0;
+  let bursts = 0;
+  const announced: number[] = [];
 
   while (battle.phase === "fighting" || battle.phase === "intermission") {
     if (steps++ > maxSteps) break;
+    if (battle.phase === "fighting") fightSteps++;
 
-    if (skill !== "idle") {
+    if (skill === "mash" && battle.phase === "fighting") {
+      // Every member's skill and burst, as soon as anything allows it.
+      for (let k = 0; k < PARTY.length; k++) {
+        const i = (abilities.activeIndex + k) % PARTY.length;
+        if (i !== abilities.activeIndex && !abilities.select(i)) continue;
+        if (abilities.useSkill()) skills++;
+        if (abilities.useBurst()) bursts++;
+      }
+      const hero = battle.hero;
+      const goal = battle.heroBounds.max;
+      hero.dir = Math.abs(hero.x - goal) < 1.5 ? 0 : hero.x < goal ? 1 : -1;
+    } else if (skill !== "idle") {
       // Walk toward a good spot: right next to the enemy for a sword or hammer, as far forward
       // as allowed for a bow or orb.
       const hero = battle.hero;
@@ -111,7 +139,7 @@ export function play(
         hero.wantJump = true;
       }
     }
-    if (skill !== "idle" && battle.phase === "fighting") {
+    if (skill !== "idle" && skill !== "mash" && battle.phase === "fighting") {
       // A few actions per second at most, like a busy but human player.
       if (steps % 6 === 0) {
         if (skill === "casual") {
@@ -148,7 +176,7 @@ export function play(
           // Pair Hydro's skill with Pyro's so the second one reacts.
           abilities.select(indexOfCharacter(battle.enemy.aura === "water" ? "pyro" : "hydro"));
         }
-        abilities.useSkill();
+        if (abilities.useSkill()) skills++;
       }
       if (
         skill === "good" &&
@@ -158,7 +186,7 @@ export function play(
       ) {
         abilities.select(indexOfCharacter("geo"));
       }
-      if (steps % 30 === 15) abilities.useBurst();
+      if (steps % 30 === 15 && abilities.useBurst()) bursts++;
       // Rebuild the wall when it is gone (good players only).
       if (skill === "good" && steps % 600 === 0) buildWall();
     }
@@ -169,24 +197,38 @@ export function play(
       sim.step();
       battle.update(sim.drainEvents());
     }
-    abilities.observe(battle.drainEvents());
+    const events = battle.drainEvents();
+    for (const e of events) {
+      if (e.kind === "warning" || e.kind === "enemyBurst" || e.kind === "bossUltimate") {
+        announced.push(steps);
+      }
+    }
+    abilities.observe(events);
     abilities.update();
     ink.update(STEP_SECONDS * battle.pace);
   }
 
+  const minutes = (Math.max(1, fightSteps) * STEP_SECONDS) / 60;
+  const gaps = announced.slice(1).map((s, i) => (s - announced[i]!) * STEP_SECONDS);
+  let busiest = 0;
+  for (let i = 0, j = 0; i < announced.length; i++) {
+    while (announced[i]! - announced[j]! >= 2 * CONFIG.loop.simHz) j++;
+    busiest = Math.max(busiest, i - j + 1);
+  }
   return {
     won: battle.phase === "won",
     wave: battle.wave,
     shrineHp: battle.baseHp,
     seconds: Math.round(steps * STEP_SECONDS),
+    skillsPerMin: skills / minutes,
+    burstsPerMin: bursts / minutes,
+    attacksPerMin: announced.length / minutes,
+    shortestAttackGap: gaps.length > 0 ? Math.min(...gaps) : Infinity,
+    busiestTwoSeconds: busiest,
   };
 }
 
-export function summarize(
-  skill: Skill,
-  seeds: number[],
-  level: LevelDef = DEFAULT_LEVEL,
-): { winRate: number; avgWave: number; avgShrine: number; avgSeconds: number } {
+export function summarize(skill: Skill, seeds: number[], level: LevelDef = DEFAULT_LEVEL): Summary {
   const results = seeds.map((s) => play(skill, s, level));
   const avg = (f: (r: Result) => number) => results.reduce((a, r) => a + f(r), 0) / results.length;
   return {
@@ -194,5 +236,23 @@ export function summarize(
     avgWave: avg((r) => r.wave),
     avgShrine: avg((r) => r.shrineHp),
     avgSeconds: avg((r) => r.seconds),
+    skillsPerMin: avg((r) => r.skillsPerMin),
+    burstsPerMin: avg((r) => r.burstsPerMin),
+    attacksPerMin: avg((r) => r.attacksPerMin),
+    shortestAttackGap: Math.min(...results.map((r) => r.shortestAttackGap)),
+    busiestTwoSeconds: Math.max(...results.map((r) => r.busiestTwoSeconds)),
   };
+}
+
+export interface Summary {
+  winRate: number;
+  avgWave: number;
+  avgShrine: number;
+  avgSeconds: number;
+  skillsPerMin: number;
+  burstsPerMin: number;
+  attacksPerMin: number;
+  /** Over all games: the shortest gap between two enemy attacks, and the most in two seconds. */
+  shortestAttackGap: number;
+  busiestTwoSeconds: number;
 }

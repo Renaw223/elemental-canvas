@@ -210,7 +210,7 @@ export const CONFIG = {
      * Player damage scales: skills and bursts, and the shapes the player draws, hit this many times
      * harder than their base numbers in abilities.ts and solids.ts.
      */
-    power: { skills: 1.8, shapes: 1.8 },
+    power: { skills: 1.3, shapes: 1.8 },
     /** Freeze: the enemy is locked in ice this long (a boss half as long). */
     freezeSec: 1.1,
     /** Overloaded pushes the enemy's next attack back by this many seconds. */
@@ -274,6 +274,24 @@ export const CONFIG = {
     attackIntervalSec: 3.1,
     /** Attack interval multiplier applied each wave (smaller = faster). */
     attackIntervalFactorPerWave: 0.93,
+    /**
+     * The enemies of a wave take turns: an attack is announced only `turnGapSec` after the one
+     * before it (scaled by the level's attackScale, never under `turnGapMinSec`), so their attacks
+     * never pile up. A burst keeps the turn `burstTurnSec` longer, an ultimate its whole barrage.
+     */
+    turnGapSec: 1.2,
+    turnGapMinSec: 0.8,
+    burstTurnSec: 1.5,
+    /**
+     * Attacks come in combos of `comboMin` to `comboMax`; after the last one the enemy opens up
+     * for `openingSec` (a boss `bossOpeningSec`): it holds its fire and takes `openingDamage`
+     * times the damage. Parry, then strike back.
+     */
+    comboMin: 2,
+    comboMax: 3,
+    openingSec: 2,
+    bossOpeningSec: 1.4,
+    openingDamage: 1.5,
   },
 
   /** Energy rules. Each character has a bar of their own; costs and cooldowns are in characters.ts. */
@@ -281,13 +299,13 @@ export const CONFIG = {
     energyMax: 100,
     energyPerReaction: 6,
     /** Energy for each point of damage dealt to an enemy. */
-    energyPerDamage: 0.12,
-    energyPerSkill: 10,
+    energyPerDamage: 0.06,
+    energyPerSkill: 3,
     /**
      * Share of reaction and damage energy that the members off the field also get. With five
      * members the bench is bigger, so each gets less (the party earns about what four did).
      */
-    benchShare: 0.22,
+    benchShare: 0.12,
     /** Extra energy from each character's specialty (Character.charge). */
     specialty: {
       hitScale: 2,
@@ -299,8 +317,18 @@ export const CONFIG = {
     },
     /** Energy the hero on the field earns for each parry. */
     energyPerParry: 5,
-    /** Seconds before another burst can start after one. */
-    burstLockoutSec: 3,
+    /** Seconds before another burst, of anyone, can start after one. */
+    burstLockoutSec: 10,
+    /** Seconds before a member can use their own burst again. */
+    burstCooldownSec: 18,
+    /** Reactions charge the bars at most once per this many seconds. */
+    reactionEnergyGapSec: 0.5,
+    /** Seconds after a burst lands during which its hits charge no energy. */
+    burstHitsSec: 5,
+    /** Seconds before another member can step in after a swap. */
+    swapGapSec: 1,
+    /** Seconds after any skill before the next skill, of anyone, can be used. */
+    skillGapSec: 2,
     /** Shrine health Terra's Crystal Ring mends. */
     domeHeal: 20,
   },

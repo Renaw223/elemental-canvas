@@ -414,9 +414,9 @@ document.addEventListener("visibilitychange", () => {
 });
 
 function selectMember(index: number): void {
-  const changed = index !== abilities.activeIndex;
+  // A swap right after another one is refused (see CONFIG.party.swapGapSec).
+  const changed = abilities.select(index);
   if (changed) battle.hero.hop();
-  abilities.select(index);
   hud.setParty(abilities.activeIndex);
   // Say who just stepped in and how they fight, so a new player is never left guessing.
   if (changed && battle.phase === "fighting") effects.introduce(abilities.active, battle);
@@ -1089,6 +1089,7 @@ function tick(now: number): void {
   hud.setMembers(
     PARTY.map((_, i) => ({ energy: abilities.energyFractionOf(i), sealed: abilities.isSealed(i) })),
   );
+  hud.setSwapWait(abilities.swapWaitFraction);
   hud.setActions({
     sealed: abilities.isSealed(abilities.activeIndex),
     skillCooldown: abilities.skillCooldownFraction,

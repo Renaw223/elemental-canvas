@@ -97,6 +97,8 @@ describe("A tower the solids cannot bury", () => {
       if (step % 12 === 0 && step < 12 * (MIRROR_HITS + 2)) {
         battle.enemy.nextAttack = "bolt";
         battle.enemy.attackSteps = 1;
+        battle.enemy.opening = 0; // no pause between combos here
+        battle.enemy.combo = 99;
       }
       battle.update([]);
       if (battle.enemy.attackSteps < 1000) battle.enemy.attackSteps = 1_000_000;

@@ -185,10 +185,14 @@ export class Battle {
   parryLeft = 0;
   parryCool = 0;
   private parryCount = 0;
+  /** Steps before any enemy may announce its next attack: the enemies take turns. */
+  private turnWait = 0;
   private chillTick = 0;
   private events: BattleEvent[] = [];
   private intermissionSteps = 0;
   private readonly rng: Rng;
+  /** Its own stream for combo lengths, so they do not shift every other random choice. */
+  private readonly comboRng: Rng;
 
   constructor(
     readonly grid: Grid,
@@ -196,6 +200,7 @@ export class Battle {
     private levelDef: LevelDef = DEFAULT_LEVEL,
   ) {
     this.rng = new Rng(seed);
+    this.comboRng = new Rng(seed + 7919);
     this.groundY = grid.height - CONFIG.battle.groundHeight;
     const s = CONFIG.battle.shrine;
     this.shrine = { x: s.x, y: this.groundY - s.h, w: s.w, h: s.h };
@@ -296,6 +301,7 @@ export class Battle {
     this.heroCooldown = 0;
     this.hero.reset();
     this.events = [];
+    this.turnWait = 0;
     this.spawnWave();
   }
 
@@ -423,6 +429,10 @@ export class Battle {
     const warnAt = Math.round(CONFIG.battle.warningSec * STEPS_PER_SECOND);
     const b = CONFIG.enemy.burst;
     const burstWarnAt = Math.round(b.warnSec * STEPS_PER_SECOND);
+    if (this.turnWait > 0) this.turnWait--;
+    for (const e of this.foes) {
+      if (e.opening > 0 && !e.dead) e.opening--;
+    }
     for (const e of this.foes) {
       if (e.act && !e.dead) {
         // In the middle of a rush or a dive it holds its fire, but its next attack keeps
@@ -444,8 +454,14 @@ export class Battle {
         }
         continue;
       }
+      // Open after a combo: it holds its fire (and takes extra damage, see damageEnemy).
+      if (e.opening > 0) continue;
       // Soaked by Marin: some steps its attack timer stands still.
       if (this.soakHolds(e)) continue;
+      // Taking turns: an attack about to be announced (or an ultimate about to start) waits until
+      // the attack before it, of any enemy, has had its room.
+      const announceAt = e.bursting ? burstWarnAt : warnAt;
+      if (this.turnWait > 0 && (e.attackSteps === announceAt + 1 || e.ultIn === 1)) continue;
       if (e.ultIn > 0 && --e.ultIn === 0 && !e.bursting) {
         // A boss's ultimate: the cut-in plays, then the barrage comes shape after shape.
         const u = CONFIG.enemy.ultimate;
@@ -460,6 +476,8 @@ export class Battle {
         e.queue = [...ENEMIES[e.kind].ultimate.attacks];
         e.queueGap = Math.round(u.cutInSec * STEPS_PER_SECOND);
         e.queueEvery = Math.round(u.gapSec * STEPS_PER_SECOND);
+        // The whole barrage is its turn.
+        this.turnWait = e.queueGap + e.queue.length * e.queueEvery + sec(CONFIG.enemy.burstTurnSec);
         e.ultIn = Math.round(u.everySec * STEPS_PER_SECOND);
         e.attackSteps = Math.max(e.attackSteps, e.attackInterval);
         if (ENEMIES[e.kind].trait === "frost") this.absoluteZero();
@@ -480,6 +498,7 @@ export class Battle {
           e.burstIn = Math.round((e.boss ? b.bossEverySec : b.everySec) * STEPS_PER_SECOND);
         } else {
           this.fire(e);
+          if (--e.combo <= 0) this.openUp(e);
         }
         e.attackSteps = e.attackInterval;
         this.pickNextAttack(e);
@@ -490,6 +509,12 @@ export class Battle {
         }
       } else if (e.bursting && e.attackSteps === burstWarnAt) {
         const r = e.rect;
+        // The burst's turn lasts until its last shape is out, and a little after.
+        const shapes = ENEMIES[e.kind].burst.attacks.length;
+        this.turnWait =
+          burstWarnAt +
+          (shapes - 1) * Math.round(b.gapSec * STEPS_PER_SECOND) +
+          sec(CONFIG.enemy.burstTurnSec);
         this.events.push({
           kind: "enemyBurst",
           name: ENEMIES[e.kind].burst.name,
@@ -499,6 +524,7 @@ export class Battle {
           boss: e.boss,
         });
       } else if (!e.bursting && e.attackSteps === warnAt) {
+        this.turnWait = warnAt + this.turnGap;
         const m = this.muzzleOf(e);
         this.events.push({
           kind: "warning",
@@ -529,6 +555,7 @@ export class Battle {
     const lv = this.levelDef;
     const w = this.wave - 1;
     const boss = this.isBossWave;
+    this.turnWait = 0;
     const entry = boss && lv.boss ? lv.boss.kind : (lv.roster[w % lv.roster.length] ?? "herald");
     const kinds = waveKinds(entry);
     const minis = lv.minis ?? [];
@@ -652,6 +679,8 @@ export class Battle {
       // Two enemies never fire together: the second waits half a beat longer.
       attackSteps: interval + slot * Math.round(interval * 0.5),
       attackInterval: interval,
+      combo: this.newCombo(),
+      opening: 0,
       nextAttack: "bolt",
       nextTargetX: 0,
     };
@@ -1021,6 +1050,8 @@ export class Battle {
     element?: Aura | "geo",
   ): void {
     if (!this.canHit(e)) return;
+    // Open after a combo: every hit lands harder.
+    if (e.opening > 0) amount = Math.round(amount * CONFIG.enemy.openingDamage);
     amount = this.traitDamage(e, amount, element, reaction);
     e.hp = Math.max(0, e.hp - amount);
     const impact = impactOf(amount, reaction !== undefined);
@@ -1526,6 +1557,25 @@ export class Battle {
   }
 
   // Body attacks (actions.ts) -----------------------------------------------------------------
+
+  /** Steps between one enemy attack and the next one being announced (see CONFIG.enemy). */
+  private get turnGap(): number {
+    const c = CONFIG.enemy;
+    return sec(Math.max(c.turnGapMinSec, c.turnGapSec * this.levelDef.attackScale));
+  }
+
+  private newCombo(): number {
+    const c = CONFIG.enemy;
+    return c.comboMin + this.comboRng.int(c.comboMax - c.comboMin + 1);
+  }
+
+  /** The combo is done: the enemy opens up for a moment, then starts a new combo. */
+  private openUp(e: Enemy): void {
+    e.opening = sec(e.boss ? CONFIG.enemy.bossOpeningSec : CONFIG.enemy.openingSec);
+    e.combo = this.newCombo();
+    const r = e.rect;
+    this.events.push({ kind: "opening", x: r.x + r.w / 2, y: r.y, rect: { ...r } });
+  }
 
   /** True while the enemy is frozen or reeling: it neither moves nor attacks. */
   private held(e: Enemy): boolean {

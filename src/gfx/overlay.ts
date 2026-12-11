@@ -309,6 +309,18 @@ function drawFoe(
     );
     ctx.globalAlpha = 1;
   }
+  // Open after a combo: a gold glow that blinks, so the player knows to strike now.
+  if (enemy.opening > 0 && !gone) {
+    ctx.globalAlpha = 0.16 + ((tick >> 3) & 1) * 0.14;
+    fillDisc(
+      ctx,
+      Math.round(r.x + r.w / 2 + move.dx),
+      Math.round(r.y + r.h / 2 + move.dy),
+      Math.round(Math.max(r.w, r.h) * 0.7),
+      cssColor(THEME.ui.gold),
+    );
+    ctx.globalAlpha = 1;
+  }
   // A boss stands in a glow that breathes slowly: dark red, or frost for the dragon.
   if (enemy.boss && !gone && !arriving) {
     ctx.globalAlpha = 0.14 + Math.sin(tick * 0.08) * 0.05;

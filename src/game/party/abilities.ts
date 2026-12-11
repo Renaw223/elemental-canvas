@@ -58,6 +58,18 @@ export class Abilities {
   /** Steps left of a boss hex that locks a member's skill and burst. */
   private sealed: number[] = PARTY.map(() => 0);
   private burstLock = 0;
+  /** Steps before each member can burst again after their own burst. */
+  private burstCool: number[] = PARTY.map(() => 0);
+  /** Steps before reactions can charge the bars again (the field can react every step). */
+  private reactionGap = 0;
+  /**
+   * Steps before another member can step in, and before any skill can be used again. Together they
+   * stop a whole party's skills from going off in one second: a swap and a skill are choices.
+   */
+  private swapGap = 0;
+  private skillGap = 0;
+  /** Steps while a burst's own hits are landing: they do not charge the bars (no burst chains). */
+  private burstHits = 0;
   private blockGap = 0;
   private tick = 0;
   private timed: Timed[] = [];
@@ -85,6 +97,11 @@ export class Abilities {
     this.cooldown = PARTY.map(() => 0);
     this.sealed = PARTY.map(() => 0);
     this.burstLock = 0;
+    this.burstCool = PARTY.map(() => 0);
+    this.reactionGap = 0;
+    this.swapGap = 0;
+    this.skillGap = 0;
+    this.burstHits = 0;
     this.blockGap = 0;
     this.timed = [];
     this.later = [];
@@ -102,32 +119,49 @@ export class Abilities {
     return this.events.splice(0);
   }
 
-  select(index: number): void {
-    if (index < 0 || index >= PARTY.length || index === this.activeIndex) return;
+  /**
+   * Brings another member onto the field. During a fight a swap waits `swapGapSec` after the last
+   * one. Returns false when nothing changed.
+   */
+  select(index: number): boolean {
+    if (index < 0 || index >= PARTY.length || index === this.activeIndex) return false;
+    if (this.swapGap > 0) return false;
+    if (this.battle.phase === "fighting") this.swapGap = sec(CONFIG.party.swapGapSec);
     this.activeIndex = index;
     this.battle.setWeapon(this.active.weapon);
     // Pyro melts the hero free of ice the moment Ember steps in.
     if (this.active.id === "pyro") this.battle.thawHero();
     const r = this.battle.enemy.rect;
     this.events.push({ kind: "switch", character: this.active, x: r.x, y: r.y });
+    return true;
   }
 
   // Cooldowns and energy ----------------------------------------------------------------------
 
+  /** 0 when another member can step in, up to 1 right after a swap. */
+  get swapWaitFraction(): number {
+    return this.swapGap / sec(CONFIG.party.swapGapSec);
+  }
+
+  /** Steps the active member's skill still waits: its own cooldown or the shared gap. */
+  private get skillWait(): number {
+    return Math.max(this.cooldown[this.activeIndex]!, this.skillGap);
+  }
+
   /** 0 when ready, up to 1 right after use. */
   get skillCooldownFraction(): number {
-    return this.cooldown[this.activeIndex]! / sec(this.active.skillCooldownSec);
+    const own = this.cooldown[this.activeIndex]! / sec(this.active.skillCooldownSec);
+    const shared = this.skillGap / sec(CONFIG.party.skillGapSec);
+    return Math.max(own, shared);
   }
 
   get skillSecondsLeft(): number {
-    return this.cooldown[this.activeIndex]! / STEPS;
+    return this.skillWait / STEPS;
   }
 
   get skillReady(): boolean {
     return (
-      this.battle.phase === "fighting" &&
-      this.cooldown[this.activeIndex] === 0 &&
-      !this.isSealed(this.activeIndex)
+      this.battle.phase === "fighting" && this.skillWait === 0 && !this.isSealed(this.activeIndex)
     );
   }
 
@@ -136,6 +170,7 @@ export class Abilities {
       this.battle.phase === "fighting" &&
       this.energy >= this.active.burstCost &&
       this.burstLock === 0 &&
+      this.burstCool[this.activeIndex] === 0 &&
       this.pending === null &&
       !this.isSealed(this.activeIndex)
     );
@@ -187,10 +222,15 @@ export class Abilities {
     for (const e of battleEvents) {
       switch (e.kind) {
         case "reaction":
+          // Painted cells can react every step; the bars take at most one reaction per gap.
+          if (this.reactionGap > 0) break;
+          this.reactionGap = sec(p.reactionEnergyGapSec);
           this.share(p.energyPerReaction);
           this.addTo("hydro", s.reaction);
           break;
         case "damage": {
+          // A burst's own hits charge nothing, or one burst would pay for the next.
+          if (this.burstHits > 0 || this.pending) break;
           const scale = this.active.charge === "hits" ? s.hitScale : 1;
           this.share(e.amount * p.energyPerDamage * scale);
           break;
@@ -230,6 +270,7 @@ export class Abilities {
       const index = this.pending.index;
       this.pending = null;
       const c = PARTY[index]!;
+      this.burstHits = sec(CONFIG.party.burstHitsSec);
       const at = this.runBurst(c.id);
       this.events.push({ kind: "burstLand", character: c, ...at });
       return;
@@ -242,6 +283,11 @@ export class Abilities {
         if (this.sealed[i]! > 0) this.sealed[i]!--;
       }
     }
+    if (this.swapGap > 0) this.swapGap--;
+    if (this.skillGap > 0) this.skillGap--;
+    if (this.burstHits > 0) this.burstHits--;
+    if (this.reactionGap > 0) this.reactionGap--;
+    for (let i = 0; i < PARTY.length; i++) if (this.burstCool[i]! > 0) this.burstCool[i]!--;
     if (this.blockGap > 0) this.blockGap--;
 
     for (let i = this.timed.length - 1; i >= 0; i--) {
@@ -263,6 +309,7 @@ export class Abilities {
     if (!this.skillReady) return false;
     const c = this.active;
     this.cooldown[this.activeIndex] = sec(c.skillCooldownSec);
+    this.skillGap = sec(CONFIG.party.skillGapSec);
     this.addEnergy(CONFIG.party.energyPerSkill);
     const at = this.runSkill(c.id);
     this.events.push({ kind: "skill", character: c, ...at });
@@ -274,6 +321,7 @@ export class Abilities {
     const c = this.active;
     this.energies[this.activeIndex]! -= c.burstCost;
     this.burstLock = sec(CONFIG.party.burstLockoutSec);
+    this.burstCool[this.activeIndex] = sec(CONFIG.party.burstCooldownSec);
     // The energy is spent now; the burst itself lands when the cut-in ends (see update()).
     this.pending = { index: this.activeIndex, stepsLeft: BURST_WINDUP_STEPS };
     this.events.push({ kind: "burst", character: c, ...this.enemyCenter() });

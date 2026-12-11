@@ -19,7 +19,13 @@ function setup(start = true) {
   return { grid, battle, abilities };
 }
 
+/**
+ * Brings a member in, first waiting out the gaps after the last swap and the last skill, like a
+ * player would.
+ */
 function selectById(abilities: Abilities, id: string): void {
+  const p = CONFIG.party;
+  run(abilities, Math.ceil(Math.max(p.swapGapSec, p.skillGapSec) * CONFIG.loop.simHz));
   abilities.select(PARTY.findIndex((c) => c.id === id));
 }
 
@@ -66,6 +72,38 @@ describe("Skills", () => {
     abilities.useSkill();
     selectById(abilities, "hydro");
     expect(abilities.skillReady).toBe(true);
+    selectById(abilities, "pyro");
+    expect(abilities.skillReady).toBe(false);
+  });
+
+  it("swaps and skills wait a moment after one another, so a party cannot fire all at once", () => {
+    const { abilities } = setup();
+    const gap = (s: number) => Math.ceil(s * CONFIG.loop.simHz);
+    expect(abilities.select(1)).toBe(true);
+    expect(abilities.select(2)).toBe(false); // too soon after the last swap
+    run(abilities, gap(CONFIG.party.swapGapSec));
+    expect(abilities.select(2)).toBe(true);
+    expect(abilities.useSkill()).toBe(true);
+    run(abilities, gap(CONFIG.party.swapGapSec));
+    // Terra's skill is used; Volt can step in, but waits for the shared gap after a skill.
+    expect(abilities.select(3)).toBe(true);
+    expect(abilities.skillReady).toBe(false);
+    run(abilities, gap(CONFIG.party.skillGapSec));
+    expect(abilities.skillReady).toBe(true);
+  });
+
+  it("a skill right after another one waits for the shared gap", () => {
+    const { abilities } = setup();
+    expect(abilities.useSkill()).toBe(true);
+    // Pyro's own cooldown is far longer; the shared gap shows up on the button as well.
+    expect(abilities.skillSecondsLeft).toBeGreaterThanOrEqual(CONFIG.party.skillGapSec);
+    expect(abilities.skillCooldownFraction).toBeGreaterThan(0);
+  });
+
+  it("swaps freely before the fight starts", () => {
+    const { abilities } = setup(false);
+    expect(abilities.select(1)).toBe(true);
+    expect(abilities.select(2)).toBe(true);
   });
 
   it("Geo bursts four stone spikes from the ground and hurts the enemy", () => {
@@ -181,17 +219,46 @@ describe("Energy and bursts", () => {
     expect(new Set(PARTY.map((c) => c.burstCost)).size).toBe(PARTY.length);
   });
 
-  it("needs enough energy, spends it, and has a short lockout", () => {
+  it("needs enough energy, spends it, and waits: a party lockout and a cooldown of its own", () => {
     const { abilities } = setup();
+    const p = CONFIG.party;
     expect(abilities.useBurst()).toBe(false);
-    abilities.addEnergy(CONFIG.party.energyMax);
+    abilities.addEnergy(p.energyMax);
     expect(abilities.burstReady).toBe(true);
     expect(abilities.useBurst()).toBe(true);
-    expect(abilities.energy).toBe(CONFIG.party.energyMax - PARTY[0]!.burstCost);
-    abilities.addEnergy(CONFIG.party.energyMax);
+    expect(abilities.energy).toBe(p.energyMax - PARTY[0]!.burstCost);
+    abilities.addEnergy(p.energyMax);
     expect(abilities.useBurst()).toBe(false);
-    run(abilities, CONFIG.party.burstLockoutSec * CONFIG.loop.simHz);
-    expect(abilities.useBurst()).toBe(true);
+    // After the party lockout another member can burst, but not Ember again yet.
+    run(abilities, p.burstLockoutSec * CONFIG.loop.simHz);
+    expect(abilities.useBurst()).toBe(false);
+    abilities.select(1);
+    abilities.addEnergy(p.energyMax);
+    expect(abilities.burstReady).toBe(true);
+    // Once her own cooldown is over, Ember can burst again.
+    run(abilities, p.burstCooldownSec * CONFIG.loop.simHz);
+    abilities.select(0);
+    expect(abilities.burstReady).toBe(true);
+  });
+
+  it("a burst's own hits do not charge the bars", () => {
+    const { abilities } = setup();
+    abilities.addEnergy(CONFIG.party.energyMax);
+    abilities.useBurst();
+    run(abilities, BURST_WINDUP_STEPS);
+    const before = abilities.energy;
+    abilities.observe([
+      {
+        kind: "damage",
+        amount: 200,
+        x: 0,
+        y: 0,
+        aura: null,
+        impact: impactOf(200),
+        rect: { x: 0, y: 0, w: 16, h: 24 },
+      },
+    ]);
+    expect(abilities.energy).toBe(before);
   });
 
   it("Pyro burst hits hard, throws the enemy back, and sets the sword ablaze", () => {

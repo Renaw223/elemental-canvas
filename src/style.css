@@ -689,6 +689,12 @@ body {
   }
 }
 
+/* Right after a swap: the members on the bench dim until they can step in. */
+.swap-wait .swatch.member:not(.selected) .portrait {
+  filter: brightness(0.55);
+  transition: filter 0.1s;
+}
+
 /* Hexed by the witch: the portrait dims and a purple seal covers it. */
 .swatch.member.sealed .portrait {
   filter: grayscale(0.8) brightness(0.6);
