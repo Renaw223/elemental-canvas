@@ -167,13 +167,14 @@ function drawHero(
   ctx.fillStyle = "rgba(8, 12, 24, 0.35)";
   const shrink = Math.min(4, Math.round(hero.lift / 2));
   ctx.fillRect(Math.round(hero.x) + 2 + shrink, battle.groundY - 1, 10 - shrink * 2, 1);
-  // The sprite has two pixels per cell (and a half-cell outline), so it is drawn at half size.
+  // The sprite has four pixels per cell (and a quarter-cell outline), so it is drawn at a
+  // quarter of its size.
   ctx.drawImage(
     sprite,
-    Math.round(hero.x) - 0.5,
-    battle.groundY - 22 - 0.5 - Math.round(hero.lift),
-    sprite.width / 2,
-    sprite.height / 2,
+    Math.round(hero.x) - 0.25,
+    battle.groundY - 22 - 0.25 - Math.round(hero.lift),
+    sprite.width / 4,
+    sprite.height / 4,
   );
   if (battle.blazing) {
     // Blazing Blade: flames lick up from Ember's sword hand.

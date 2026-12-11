@@ -13,9 +13,9 @@ export const CONFIG = {
     height: 108, // 16:9, so it fits landscape phones and desktop windows.
     /**
      * The canvas has this many pixels per cell. The grid fills each cell with one color, but the
-     * heroes are drawn with two pixels per cell, so they get twice the detail.
+     * heroes are drawn with four pixels per cell, so they get four times the detail.
      */
-    renderScale: 2,
+    renderScale: 4,
   },
 
   loop: {
