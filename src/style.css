@@ -6,6 +6,8 @@
   --bg: #0b0f1a;
   --glass: rgba(14, 20, 36, 0.58);
   --glass-solid: rgba(14, 20, 36, 0.92);
+  /* The party swatches sit over the moving field: a little more solid instead of a blur. */
+  --glass-swatch: rgba(14, 20, 36, 0.74);
   --hairline: rgba(232, 201, 135, 0.5);
   --text: #f6f0e2;
   --serif: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
@@ -182,12 +184,11 @@ body {
   padding: 0;
   border-radius: 50%;
   border: 0;
-  background: var(--glass);
+  background: var(--glass-swatch);
   box-shadow:
     0 0 0 1px var(--hairline),
     0 2px 8px rgba(0, 0, 0, 0.35);
   color: var(--accent);
-  backdrop-filter: blur(3px);
   cursor: pointer;
   transition:
     transform 0.12s ease,
@@ -1631,11 +1632,14 @@ body {
 }
 
 /* Boss intro: a 2.5D diorama (see src/ui/bossintro.ts) ------------------------------------------ */
+/*
+ * Every layer is a small canvas baked before the boss arrives. The animations below only change
+ * transform and opacity, which the GPU does on its own: nothing is painted again while it plays.
+ */
 
 .boss-intro {
   --accent: #e0607e;
   --floor-near: #3c5a2e;
-  --floor-far: #2a2a22;
   position: absolute;
   inset: 0;
   z-index: 30;
@@ -1651,6 +1655,10 @@ body {
   opacity: 1;
 }
 
+.boss-intro canvas {
+  display: block;
+}
+
 .bi-camera {
   position: absolute;
   inset: 0;
@@ -1663,16 +1671,17 @@ body {
   inset: 0;
   transform-style: preserve-3d;
   transform: rotateX(12deg) rotateY(9deg) translateZ(-180px);
+  will-change: transform;
 }
 
 .play .bi-world {
   animation: bi-dolly 4.6s cubic-bezier(0.45, 0, 0.2, 1) forwards;
 }
 
-.play.landed .bi-world {
-  animation:
-    bi-dolly 4.6s cubic-bezier(0.45, 0, 0.2, 1) -1.45s forwards,
-    bi-shake 0.45s steps(9) 1;
+/* The landing shakes the camera, not the world: the dolly of the world keeps running untouched
+   (changing its animation list would make it jump). */
+.play.landed .bi-camera {
+  animation: bi-shake 0.45s steps(9) 1;
 }
 
 @keyframes bi-dolly {
@@ -1703,7 +1712,7 @@ body {
   }
 }
 
-/* Far: the level's own backdrop, dimmed, far behind. */
+/* The level's own backdrop, far behind, with the night grade baked into its pixels. */
 .bi-sky {
   position: absolute;
   left: -75%;
@@ -1712,27 +1721,19 @@ body {
   height: 200%;
   image-rendering: pixelated;
   transform: translateZ(-520px);
-  filter: brightness(0.45) saturate(1.2) contrast(1.1);
 }
 
-/* Rays of light turning behind the boss. */
+/* Light rays turning behind the boss (a 160 pixel disc, shown large and soft). */
 .bi-rays {
   position: absolute;
   left: 50%;
   top: 46%;
-  width: 180vmax;
-  height: 180vmax;
-  margin: -90vmax 0 0 -90vmax;
-  border-radius: 50%;
-  background: repeating-conic-gradient(
-    from 0deg,
-    color-mix(in srgb, var(--accent) 28%, transparent) 0deg 5deg,
-    transparent 5deg 15deg
-  );
-  -webkit-mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 22%, transparent 55%);
-  mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 22%, transparent 55%);
+  width: 150vmax;
+  height: 150vmax;
+  margin: -75vmax 0 0 -75vmax;
   transform: translateZ(-300px);
   opacity: 0;
+  will-change: transform, opacity;
 }
 
 .play .bi-rays {
@@ -1753,24 +1754,19 @@ body {
   }
 }
 
-/* The floor: a plane tilted back, with lines that run into the distance. */
+/* The floor: a checkerboard in the stage's colors, tilted back in perspective. */
 .bi-floor {
   position: absolute;
   left: -80%;
-  right: -80%;
+  width: 260%;
   bottom: 4%;
   height: 90%;
+  image-rendering: pixelated;
   transform-origin: 50% 100%;
   transform: rotateX(78deg);
-  background:
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 2px, transparent 2px 64px),
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 2px, transparent 2px 48px),
-    linear-gradient(0deg, var(--floor-near), var(--floor-far) 70%, #05070d);
-  -webkit-mask: linear-gradient(0deg, #000 30%, transparent 95%);
-  mask: linear-gradient(0deg, #000 30%, transparent 95%);
 }
 
-/* The boss stands on the floor, in the middle of the scene. */
+/* Where the boss stands. */
 .bi-stand {
   position: absolute;
   left: 50%;
@@ -1779,22 +1775,59 @@ body {
   transform: translateX(-50%) translateZ(0);
 }
 
-.bi-boss {
+.bi-body {
   position: relative;
-  display: block;
-  height: min(54vh, 52vw);
-  image-rendering: pixelated;
   transform-origin: 50% 100%;
   transform: translateY(40%) scale(0.82);
   opacity: 0;
-  filter: brightness(0);
+  will-change: transform, opacity;
 }
 
-.play .bi-boss {
+/* Positioned, so it is painted over the glow behind it (in page order) and not under it. */
+.bi-boss {
+  position: relative;
+  height: min(54vh, 52vw);
+  width: auto;
+  image-rendering: pixelated;
+}
+
+.bi-white,
+.bi-dark {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.bi-white {
+  opacity: 0;
+}
+
+.bi-glow {
+  position: absolute;
+  opacity: 0;
+}
+
+.play .bi-body {
   animation:
     bi-rise 1s cubic-bezier(0.2, 0.9, 0.3, 1.25) 0.45s forwards,
-    bi-light 0.9s ease 1.45s forwards,
     bi-breathe 2.4s ease-in-out 2.4s infinite;
+}
+
+/* It lands: the dark silhouette gives way, a white flash fades, and the glow comes on. */
+.landed .bi-dark {
+  animation: bi-out 0.5s ease forwards;
+}
+
+.landed .bi-white {
+  animation: bi-blink 0.5s ease-out forwards;
+}
+
+.landed .bi-glow {
+  animation:
+    bi-glow-in 0.6s ease forwards,
+    bi-glow-pulse 2.4s ease-in-out 0.6s infinite alternate;
 }
 
 @keyframes bi-rise {
@@ -1811,15 +1844,6 @@ body {
   }
 }
 
-@keyframes bi-light {
-  from {
-    filter: brightness(2.4) drop-shadow(0 0 30px #fff);
-  }
-  to {
-    filter: brightness(1) drop-shadow(0 0 18px var(--accent));
-  }
-}
-
 @keyframes bi-breathe {
   0%,
   100% {
@@ -1827,6 +1851,39 @@ body {
   }
   50% {
     scale: 1.025 1.04;
+  }
+}
+
+@keyframes bi-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes bi-blink {
+  from {
+    opacity: 0.95;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes bi-glow-in {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.75;
+  }
+}
+
+@keyframes bi-glow-pulse {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0.45;
   }
 }
 
@@ -1852,7 +1909,36 @@ body {
   }
 }
 
-/* Dust thrown up when it lands. */
+/* The shockwave: two pixel rings laid flat on the floor, so they read as ellipses. */
+.bi-ring {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: min(60vh, 58vw);
+  height: min(60vh, 58vw);
+  margin-left: calc(min(60vh, 58vw) / -2);
+  margin-bottom: calc(min(60vh, 58vw) / -2);
+  image-rendering: pixelated;
+  transform: rotateX(78deg) scale(0.2);
+  opacity: 0;
+}
+
+.landed .bi-ring {
+  animation: bi-ring 0.8s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes bi-ring {
+  from {
+    transform: rotateX(78deg) scale(0.2);
+    opacity: 1;
+  }
+  to {
+    transform: rotateX(78deg) scale(1.9);
+    opacity: 0;
+  }
+}
+
+/* Dust kicked up by the landing, as square pixels. */
 .bi-dust {
   position: absolute;
   left: 50%;
@@ -1861,10 +1947,9 @@ body {
 
 .bi-puff {
   position: absolute;
-  width: 14px;
-  height: 14px;
-  margin: -7px;
-  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
   background: color-mix(in srgb, var(--floor-near) 50%, #d8d2c0);
   opacity: 0;
 }
@@ -1884,7 +1969,7 @@ body {
   }
 }
 
-/* Near: motes drifting up close to the camera. */
+/* Embers close to the camera, drifting up. */
 .bi-motes {
   position: absolute;
   inset: 0;
@@ -1896,8 +1981,7 @@ body {
   position: absolute;
   width: 4px;
   height: 4px;
-  background: color-mix(in srgb, var(--accent) 60%, #fff);
-  box-shadow: 0 0 6px var(--accent);
+  background: color-mix(in srgb, var(--accent) 55%, #fff);
   opacity: 0;
   animation: bi-mote 3s linear infinite;
 }
@@ -1908,7 +1992,7 @@ body {
     translate: 0 30px;
   }
   30% {
-    opacity: 0.8;
+    opacity: 0.85;
   }
   100% {
     opacity: 0;
@@ -1916,7 +2000,14 @@ body {
   }
 }
 
-/* Letterbox bars, the landing flash, and the name card. */
+/* Darker corners keep the eye on the boss (painted once, never animated). */
+.bi-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(2, 3, 8, 0.7) 100%);
+}
+
 .bi-bars::before,
 .bi-bars::after {
   content: "";
@@ -1952,12 +2043,12 @@ body {
 }
 
 .landed .bi-flash {
-  animation: bi-flash 0.5s ease-out forwards;
+  animation: bi-flash 0.35s ease-out forwards;
 }
 
 @keyframes bi-flash {
   from {
-    opacity: 0.75;
+    opacity: 0.5;
   }
   to {
     opacity: 0;
@@ -2007,10 +2098,13 @@ body {
     0 3px 0 rgba(0, 0, 0, 0.6);
 }
 
+/* The gold rule under the name draws itself from the left (a scale, not a width change). */
 .bi-rule {
-  width: 0;
+  width: min(70vw, 420px);
   height: 2px;
   background: linear-gradient(90deg, var(--gold), transparent);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
 }
 
 .play .bi-rule {
@@ -2019,7 +2113,7 @@ body {
 
 @keyframes bi-rule {
   to {
-    width: min(70vw, 420px);
+    transform: none;
   }
 }
 
@@ -2033,7 +2127,7 @@ body {
   margin: 10px 0 0;
   padding: 6px 12px;
   border-radius: 8px;
-  background: rgba(8, 12, 24, 0.55);
+  background: rgba(8, 12, 24, 0.7);
   font: 600 clamp(12px, 1.8vw, 15px) / 1.3 var(--sans, system-ui);
   color: var(--gold);
 }
@@ -2048,43 +2142,54 @@ body {
   color: rgba(246, 240, 226, 0.55);
 }
 
-/* The end: the scene rushes past the camera and fades. */
+/* The way out: the world flies past the camera while the camera fades. The fade sits on the
+   camera, not on the 3D world, so the world is never flattened and painted again. */
 .boss-intro.out .bi-world {
-  transition:
-    transform 0.45s ease-in,
-    opacity 0.45s ease-in;
+  transition: transform 0.45s ease-in;
   animation: none;
   transform: rotateX(2deg) rotateY(-6deg) translateZ(420px);
-  opacity: 0;
 }
 
+.boss-intro.out .bi-camera,
 .boss-intro.out .bi-card,
 .boss-intro.out .bi-skip {
-  transition: opacity 0.3s ease;
+  transition: opacity 0.4s ease-in;
   opacity: 0;
 }
 
-/* Reduced motion: no camera move, no shake or flash; the boss and its card simply fade in. */
+/* Reduced motion: no camera move, no shake, no flashes; the boss and the card fade in. */
 .boss-intro.reduced .bi-world {
   animation: none;
   transform: none;
 }
 
-.boss-intro.reduced .bi-boss {
+.boss-intro.reduced .bi-body {
   animation: bi-fade 0.6s ease forwards;
   transform: none;
-  filter: drop-shadow(0 0 14px var(--accent));
+}
+
+.boss-intro.reduced .bi-dark {
+  display: none;
+}
+
+.boss-intro.reduced .bi-glow {
+  opacity: 0.6;
 }
 
 .boss-intro.reduced .bi-rays,
 .boss-intro.reduced .bi-mote,
 .boss-intro.reduced .bi-puff,
+.boss-intro.reduced .bi-ring,
 .boss-intro.reduced .bi-flash {
   display: none;
 }
 
 .boss-intro.reduced .bi-card {
   animation: bi-fade 0.6s ease 0.4s forwards;
+  transform: none;
+}
+
+.boss-intro.reduced .bi-rule {
   transform: none;
 }
 

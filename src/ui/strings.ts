@@ -79,6 +79,11 @@ export const T = {
   pausedBody: "Take a breath. The battle waits for you.",
   resume: "Resume",
   pause: "Pause",
+  /** Leaving a fight for the title screen. */
+  mainMenu: "Main menu",
+  leaveTitle: "Leave the fight?",
+  leaveBody: "You go back to the main menu. This level starts over when you play it again.",
+  keepPlaying: "Keep playing",
   finalWave: "Final wave",
   skipTutorial: "Skip",
   /** Tutorial cards. The game holds still while one is open. */

@@ -686,7 +686,7 @@ export class Hud {
     body: string,
     button: string,
     onClick: () => void,
-    secondary: PanelAction,
+    secondary: PanelAction | [PanelAction, PanelAction],
   ): void {
     this.showPanel(title, body, button, onClick, secondary);
     this.panelExtra.append(prismGem());
@@ -705,16 +705,17 @@ export class Hud {
       { label: T.guide, onClick: onGuide },
       { label: T.options, onClick: onOptions },
     ]);
-    this.addShapesButton(onShapes, onTutorial);
+    this.addShapesButton(onShapes, { label: T.tutorialReplay, onClick: onTutorial });
     const steps = el("div", "guide-shapes");
     for (const [label, text] of T.howTo) steps.append(guideLine(label, text));
     this.panelExtra.append(steps);
   }
 
   /**
-   * A row under the panel's own buttons: the shape guide, and on the title screen the tutorial.
+   * A row under the panel's own buttons: the shape guide, and one more button beside it (the
+   * tutorial on the title screen, the way back to the main menu on the pause screen).
    */
-  addShapesButton(onShapes: () => void, onTutorial?: () => void): void {
+  addShapesButton(onShapes: () => void, extra?: PanelAction): void {
     const row = el("div", "panel-buttons");
     const add = (label: string, onClick: () => void): void => {
       const b = el("button", "panel-secondary shapes-btn", label);
@@ -723,7 +724,7 @@ export class Hud {
       row.append(b);
     };
     add(T.shapes, onShapes);
-    if (onTutorial) add(T.tutorialReplay, onTutorial);
+    if (extra) add(extra.label, extra.onClick);
     this.panelExtra.prepend(row);
   }
 

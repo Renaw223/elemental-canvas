@@ -38,7 +38,7 @@ import { RunStats } from "./game/campaign/stats";
 import { DrawTime } from "./game/drawing/drawtime";
 import { EPILOGUE, REWARD, sceneBefore } from "./game/campaign/script";
 import { StoryDialog } from "./ui/dialog";
-import { BossIntro } from "./ui/bossintro";
+import { BossIntro, type BossIntroView } from "./ui/bossintro";
 import { bossSprite } from "./gfx/sprites";
 import { FixedStepper } from "./core/stepper";
 import { Tutorial, type Lesson } from "./game/campaign/tutorial";
@@ -142,31 +142,76 @@ function backdropCanvas(): HTMLCanvasElement {
   return c;
 }
 
-/** A packed pixel of the scenery (as the renderer stores it) as a CSS color. */
-function pixelColor(p: number): string {
-  return `rgb(${p & 255}, ${(p >> 8) & 255}, ${(p >> 16) & 255})`;
+/** A packed pixel of the scenery (as the renderer stores it) as 0xRRGGBB. */
+function pixelRgb(p: number): number {
+  return ((p & 255) << 16) | (((p >> 8) & 255) << 8) | ((p >> 16) & 255);
+}
+
+/** What the boss intro of the current level shows, or null when the level has no boss. */
+function bossIntroView(): BossIntroView | null {
+  const boss = battle.level.boss;
+  if (!boss) return null;
+  return {
+    key: `${battle.level.id}:${scenery.stage}`,
+    title: boss.title,
+    line: boss.line,
+    trait: TRAITS[ENEMIES[boss.kind].trait],
+    sprite: bossSprite(boss.kind, 0, false).canvas,
+    backdrop: backdropCanvas(),
+    floor: [pixelRgb(scenery.floor[0]!), pixelRgb(scenery.floor[width * 5]!)],
+    // The Ice Dragon glows ice blue, like its sprite; every other boss glows rose.
+    accent: boss.kind === "dragon" ? 0x9fe8ff : THEME.rose,
+    reduced: effects.reduced,
+  };
+}
+
+/**
+ * Gets the boss of this level ready long before it arrives: its sprites (the normal and the
+ * hit-flash frames) and every layer of its intro. It runs once per level, on the title screen or
+ * while the story scene before the level is read, in small pieces whenever the browser has a free
+ * moment, so nothing heavy is left for the moment the boss appears.
+ */
+let bossReadyFor = "";
+/** Runs `fn` in a free moment of the browser; `left()` tells how many milliseconds of it remain. */
+const whenIdle =
+  typeof requestIdleCallback === "function"
+    ? (fn: (left: () => number) => void): void =>
+        void requestIdleCallback((idle) => fn(() => idle.timeRemaining()), { timeout: 1500 })
+    : (fn: (left: () => number) => void): void => void window.setTimeout(() => fn(() => 0), 200);
+function prepareBoss(): void {
+  const boss = battle.level.boss;
+  const key = `${battle.level.id}:${scenery.stage}`;
+  if (!boss || bossReadyFor === key || battle.isBossWave) return;
+  bossReadyFor = key;
+  let view: BossIntroView | null = null;
+  // One layer of the intro per step at least, more while the free moment lasts.
+  const step = (left: () => number): void => {
+    if (`${battle.level.id}:${scenery.stage}` !== key) return;
+    view ??= bossIntroView();
+    if (!view) return;
+    do {
+      if (bossIntro.prepare(view)) return;
+    } while (left() > 8);
+    whenIdle(step);
+  };
+  whenIdle(() => {
+    for (const bob of [0, 1] as const) {
+      bossSprite(boss.kind, bob, false);
+      bossSprite(boss.kind, bob, true);
+    }
+    whenIdle(step);
+  });
 }
 
 /** Plays the boss intro for the current level, then shows the boss banner. */
 function playBossIntro(): void {
   const boss = battle.level.boss;
-  if (!boss) return;
-  bossIntro.play(
-    {
-      title: boss.title,
-      line: boss.line,
-      trait: TRAITS[ENEMIES[boss.kind].trait],
-      sprite: bossSprite(boss.kind, 0, false).canvas,
-      backdrop: backdropCanvas(),
-      floor: [pixelColor(scenery.floor[0]!), pixelColor(scenery.floor[width * 5]!)],
-      accent: cssColor(THEME.rose),
-      reduced: effects.reduced,
-    },
-    () => {
-      effects.showBanner(boss.title, TRAITS[ENEMIES[boss.kind].trait].tip);
-      lastTime = performance.now();
-    },
-  );
+  const view = bossIntroView();
+  if (!boss || !view) return;
+  bossIntro.play(view, () => {
+    effects.showBanner(boss.title, TRAITS[ENEMIES[boss.kind].trait].tip);
+    lastTime = performance.now();
+  });
 }
 
 const REWARD_KEY = "ec-prism-heart";
@@ -266,14 +311,46 @@ function setPaused(value: boolean): void {
   }
 }
 
-/** The pause screen: the reactions, and a way to read about the heroes. */
+/** The pause screen: the reactions, a way to read about the heroes, and the way out. */
 function showPausePanel(): void {
   const body = `${T.pausedBody}\n\n${reactionGuide()}`;
   hud.showPanel(T.pausedTitle, body, T.resume, () => setPaused(false), [
     { label: T.guide, onClick: () => hud.showGuide(showPausePanel) },
     { label: T.options, onClick: () => showOptions(showPausePanel) },
   ]);
-  hud.addShapesButton(() => hud.showShapes(showPausePanel));
+  hud.addShapesButton(() => hud.showShapes(showPausePanel), {
+    label: T.mainMenu,
+    onClick: confirmLeave,
+  });
+}
+
+/** Leaving drops the fight, so the pause screen asks once before it goes. */
+function confirmLeave(): void {
+  audio.play("tap");
+  hud.showPanel(T.leaveTitle, T.leaveBody, T.keepPlaying, showPausePanel, {
+    label: T.mainMenu,
+    onClick: backToMenu,
+  });
+}
+
+/** The main menu button: the fight is dropped and the title screen comes back, as at the start. */
+const MENU_BUTTON = { label: T.mainMenu, onClick: () => backToMenu() };
+function backToMenu(): void {
+  bossIntro.finish(false);
+  if (paused) {
+    paused = false;
+    audio.resume();
+  }
+  audio.play("tap");
+  waitingLesson = null;
+  cardWait = 0;
+  battle.reset();
+  abilities.reset();
+  effects.clear();
+  drawTime.reset();
+  parryHints = 0;
+  // The phase is "ready" again: the title screen and the menu music come back.
+  syncPhase();
 }
 
 /** The start screen, with a way to read about the heroes before playing. */
@@ -600,10 +677,10 @@ function syncPhase(): void {
       showLevelClear();
       break;
     case "lost":
-      hud.showPanel(T.lostTitle, T.lostBody(battle.wave, stats.summary()), T.tryAgain, restart, {
-        label: T.levels,
-        onClick: openLevels,
-      });
+      hud.showPanel(T.lostTitle, T.lostBody(battle.wave, stats.summary()), T.tryAgain, restart, [
+        { label: T.levels, onClick: openLevels },
+        MENU_BUTTON,
+      ]);
       break;
     default:
       hud.hidePanel();
@@ -661,7 +738,7 @@ function showLevelClear(): void {
       ),
       T.nextLevel,
       () => playLevel(next.id),
-      { label: T.levels, onClick: openLevels },
+      [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
     );
   } else {
     // The journey is over: the Herald falls, Lumi is saved, and the party wins the Prism Heart.
@@ -672,7 +749,7 @@ function showLevelClear(): void {
         T.rewardBody(REWARD.text, starText(stars), stats.summary()),
         T.playAgain,
         restart,
-        { label: T.levels, onClick: openLevels },
+        [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
       ),
     );
   }
@@ -925,6 +1002,7 @@ function tick(now: number): void {
     ink.update((Math.min(elapsed, 250) * timeScale * battle.pace) / 1000);
   syncScenery();
   syncPhase();
+  if (battle.phase === "ready" || battle.phase === "fighting") prepareBoss();
   if (paused && !canPause()) setPaused(false);
   hud.setPauseAvailable(canPause());
 
@@ -965,7 +1043,9 @@ function tick(now: number): void {
 
   const s = effects.shake;
   renderer.setShake(s ? (Math.random() * 2 - 1) * s : 0, s ? (Math.random() * 2 - 1) * s : 0);
-  renderer.draw(grid, battle, effects, { id: abilities.active.id, casting: effects.casting });
+  // While the boss intro covers the screen the field is frozen and hidden: no need to draw it.
+  if (!bossIntro.covering)
+    renderer.draw(grid, battle, effects, { id: abilities.active.id, casting: effects.casting });
 
   music.setFinalWave(battle.wave >= battle.waves);
   if (battle.phase === "fighting") {
@@ -1039,9 +1119,11 @@ requestAnimationFrame(frame);
 
 // With ?debug, `ec.advance(steps)` runs the game forward by hand and draws the result. Handy when
 // the page is in a background tab, where the browser stops calling requestAnimationFrame.
+// `ec.bossIntro()` plays the current level's boss intro, to check how smooth it runs.
 if (showFps) {
   Object.assign((window as unknown as { ec: object }).ec, {
     play: playLevel,
+    bossIntro: playBossIntro,
     advance: (steps: number): void => {
       for (let i = 0; i < steps && !hud.tutorialOpen; i++) simulateStep();
       tick(performance.now());
