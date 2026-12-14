@@ -2336,3 +2336,86 @@ body {
     height: 38px;
   }
 }
+
+/* Title scene: the main menu's own backdrop, hiding the battlefield ------------------------------ */
+
+.title-scene {
+  display: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #141a3a 0%, #2b2a5c 45%, #6b4a6e 78%, #c98a6a 100%);
+}
+
+.at-menu > .title-scene {
+  display: block;
+}
+
+/* Story scenes play over the battlefield itself, not over the title backdrop. */
+#hud:has(~ .story:not([hidden])) > .title-scene {
+  display: none;
+}
+
+.title-land {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  shape-rendering: crispEdges;
+}
+
+.title-motes .mote {
+  position: absolute;
+  left: var(--x);
+  bottom: -12px;
+  width: 6px;
+  height: 6px;
+  background: var(--c, #e8c987);
+  box-shadow: 0 0 10px 2px var(--c, #e8c987);
+  animation: mote-rise var(--d) linear var(--w) infinite;
+  opacity: 0;
+}
+
+.mote.pyro {
+  --c: #ff8a5c;
+}
+.mote.hydro {
+  --c: #6cc8ff;
+}
+.mote.electro {
+  --c: #c79bff;
+}
+.mote.geo {
+  --c: #f2c35b;
+}
+.mote.cryo {
+  --c: #a8f0ff;
+}
+
+@keyframes mote-rise {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate(24px, -50vh);
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(-12px, -100vh);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-motes .mote {
+    animation: none;
+    opacity: 0.6;
+    bottom: calc(var(--x) / 2 + 20%);
+  }
+}
