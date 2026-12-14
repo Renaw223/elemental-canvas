@@ -6,7 +6,8 @@
       "name": "tap",
       "seconds": 0.5,
       "variants": 2,
-      "prompt": "A soft wooden UI click with a tiny bright chime"
+      "prompt": "A soft wooden UI click with a tiny bright chime",
+      "library": "Kenney Interface Sounds"
     },
     {
       "name": "switch",
@@ -18,7 +19,8 @@
       "name": "hint",
       "seconds": 0.8,
       "variants": 1,
-      "prompt": "Two gentle ascending chime notes, a friendly tutorial prompt"
+      "prompt": "Two gentle ascending chime notes, a friendly tutorial prompt",
+      "library": "Kenney Interface Sounds"
     },
     {
       "name": "paintFire",
@@ -90,7 +92,8 @@
       "name": "shrineHit",
       "seconds": 1.2,
       "variants": 2,
-      "prompt": "A dull stone shrine cracking under a heavy hit, low rumble, short"
+      "prompt": "A dull stone shrine cracking under a heavy hit, low rumble, short",
+      "library": "Kenney Impact Sounds"
     },
     {
       "name": "projectileFired",

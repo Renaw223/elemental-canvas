@@ -1,13 +1,13 @@
 {
   "sfx": {
     "tap": {
-      "files": ["tap_1.mp3", "tap_2.mp3"],
+      "files": ["tap_1.mp3", "tap_2.mp3", "tap_3.mp3", "tap_4.mp3", "tap_5.mp3"],
       "gain": 0.7,
-      "prompt": "A soft wooden UI click with a tiny bright chime",
-      "generated": "2026-11-23",
-      "model": "eleven_text_to_sound_v2",
-      "gains": [2.535, 0.397],
-      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+      "gains": [0.616, 0.389, 0.35, 0.374, 0.247],
+      "source": "Kenney Interface Sounds by Kenney (kenney.nl), files click_001..005",
+      "license": "CC0 1.0",
+      "added": "2026-12-12",
+      "balance": "loudness matched to the ElevenLabs takes they replace"
     },
     "switch": {
       "files": ["switch_1.mp3", "switch_2.mp3"],
@@ -19,13 +19,13 @@
       "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
     },
     "hint": {
-      "files": ["hint_1.mp3"],
+      "files": ["hint_1.mp3", "hint_2.mp3", "hint_3.mp3", "hint_4.mp3"],
       "gain": 0.7,
-      "prompt": "Two gentle ascending chime notes, a friendly tutorial prompt",
-      "generated": "2026-11-23",
-      "model": "eleven_text_to_sound_v2",
-      "gains": [0.397],
-      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+      "gains": [0.374, 0.549, 0.574, 0.393],
+      "source": "Kenney Interface Sounds by Kenney (kenney.nl), files confirmation_001..004",
+      "license": "CC0 1.0",
+      "added": "2026-12-12",
+      "balance": "loudness matched to the ElevenLabs takes they replace"
     },
     "paintFire": {
       "files": ["paintFire_1.mp3", "paintFire_2.mp3", "paintFire_3.mp3"],
@@ -118,13 +118,19 @@
       "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
     },
     "shrineHit": {
-      "files": ["shrineHit_1.mp3", "shrineHit_2.mp3"],
+      "files": [
+        "shrineHit_1.mp3",
+        "shrineHit_2.mp3",
+        "shrineHit_3.mp3",
+        "shrineHit_4.mp3",
+        "shrineHit_5.mp3"
+      ],
       "gain": 1,
-      "prompt": "A dull stone shrine cracking under a heavy hit, low rumble, short",
-      "generated": "2026-11-23",
-      "model": "eleven_text_to_sound_v2",
-      "gains": [0.396, 0.442],
-      "balance": "take peaks set to -8 dBFS, quiet takes (< -24 dBFS) left out"
+      "gains": [0.259, 0.278, 0.334, 0.342, 0.239],
+      "source": "Kenney Impact Sounds by Kenney (kenney.nl), files impactMining_000..004",
+      "license": "CC0 1.0",
+      "added": "2026-12-12",
+      "balance": "loudness matched to the ElevenLabs takes they replace"
     },
     "projectileFired": {
       "files": ["projectileFired_1.mp3", "projectileFired_2.mp3"],

@@ -72,6 +72,8 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private sfxBus: GainNode | null = null;
+  /** Effects (not voices) enter here, so they can dip while a hero speaks. */
+  private fxIn: GainNode | null = null;
   private musicBus: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private lastPlayed = new Map<Sfx, number>();
@@ -140,7 +142,16 @@ export class AudioEngine {
       this.master.connect(this.ctx.destination);
       this.sfxBus = this.ctx.createGain();
       this.sfxBus.gain.value = CONFIG.audio.sfx * this.levels.sfx;
-      this.sfxBus.connect(this.master);
+      // A gentle compressor keeps stacked hits from getting loud and harsh.
+      const glue = this.ctx.createDynamicsCompressor();
+      glue.threshold.value = -18;
+      glue.knee.value = 12;
+      glue.ratio.value = 3;
+      glue.attack.value = 0.004;
+      glue.release.value = 0.18;
+      this.sfxBus.connect(glue).connect(this.master);
+      this.fxIn = this.ctx.createGain();
+      this.fxIn.connect(this.sfxBus);
       this.musicBus = this.ctx.createGain();
       this.musicBus.gain.value = CONFIG.audio.music * this.levels.music;
       this.musicBus.connect(this.master);
@@ -194,25 +205,33 @@ export class AudioEngine {
     const ctx = this.ctx;
     if (!ctx || this._muted || ctx.state !== "running") return;
     const sample = this.samples.pick(name);
-    if (sample) this.playSample(sample.buffer, sample.gain, false);
+    if (!sample || !this.sfxBus || !this.fxIn) return;
+    this.playSample(sample.buffer, sample.gain, false, this.sfxBus);
+    // Effects step back while the line plays, then return.
+    const t = ctx.currentTime;
+    const end = t + sample.buffer.duration;
+    const g = this.fxIn.gain;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(VOICE_DUCK, t, 0.04);
+    g.setTargetAtTime(1, Math.max(t + 0.1, end - 0.1), 0.15);
   }
 
   /** Plays a decoded file on the effects bus with a little random detune for variety. */
-  private playSample(buffer: AudioBuffer, gain: number, detune = true): void {
+  private playSample(buffer: AudioBuffer, gain: number, detune = true, out = this.fxIn): void {
     const ctx = this.ctx;
-    if (!ctx || !this.sfxBus) return;
+    if (!ctx || !out) return;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = detune ? 0.96 + Math.random() * 0.08 : 1;
     const g = ctx.createGain();
     g.gain.value = gain;
-    src.connect(g).connect(this.sfxBus);
+    src.connect(g).connect(out);
     src.start();
   }
 
   tone(o: ToneOptions): void {
     const ctx = this.ctx;
-    if (!ctx || !this.sfxBus) return;
+    if (!ctx || !this.fxIn) return;
     const t = ctx.currentTime + (o.delay ?? 0);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -223,14 +242,14 @@ export class AudioEngine {
     gain.gain.setValueAtTime(0.0001, t);
     gain.gain.exponentialRampToValueAtTime(v, t + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + o.duration);
-    osc.connect(gain).connect(this.sfxBus);
+    osc.connect(gain).connect(this.fxIn);
     osc.start(t);
     osc.stop(t + o.duration + 0.02);
   }
 
   noise(o: NoiseOptions): void {
     const ctx = this.ctx;
-    if (!ctx || !this.sfxBus || !this.noiseBuffer) return;
+    if (!ctx || !this.fxIn || !this.noiseBuffer) return;
     const t = ctx.currentTime + (o.delay ?? 0);
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
@@ -243,7 +262,7 @@ export class AudioEngine {
     gain.gain.setValueAtTime(0.0001, t);
     gain.gain.exponentialRampToValueAtTime(v, t + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + o.duration);
-    src.connect(filter).connect(gain).connect(this.sfxBus);
+    src.connect(filter).connect(gain).connect(this.fxIn);
     src.start(t, Math.random());
     src.stop(t + o.duration + 0.02);
   }
@@ -257,6 +276,9 @@ export class AudioEngine {
 }
 
 /** Minimum seconds between two plays of the same sound, so painting does not buzz. */
+/** How far effects dip (0..1) while a hero voice line plays. */
+const VOICE_DUCK = 0.6;
+
 const MIN_GAP: Partial<Record<Sfx, number>> = {
   paintFire: 0.07,
   paintWater: 0.06,

@@ -6,6 +6,8 @@
 //   node tools/generate-audio.mjs steamBurst     generate one sound (all its variants)
 //   node tools/generate-audio.mjs --force        regenerate files that already exist
 //
+// Entries with a "library" field use recorded CC0 files instead and are always skipped.
+//
 // Prompts live in tools/audio-prompts.json. Results go to public/audio/sfx and are listed in
 // public/audio/manifest.json, which the game reads at startup. Sounds with no file keep using the
 // built-in synthesized version. Log every generated file in ASSETS.md and check the plan terms.
@@ -43,6 +45,8 @@ manifest.sfx ??= {};
 
 const jobs = [];
 for (const item of items) {
+  // Sounds taken from a CC0 library (see ASSETS.md) are never regenerated, even with --force.
+  if (item.library) continue;
   for (let i = 1; i <= item.variants; i++) {
     const file = `${item.name}_${i}.mp3`;
     if (!force && (await exists(join(outDir, file)))) continue;
