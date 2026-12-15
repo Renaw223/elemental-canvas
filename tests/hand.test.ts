@@ -27,7 +27,7 @@ describe("Shapes drawn by a real hand", () => {
     expect(tally(kind, 1)[kind]).toBeGreaterThanOrEqual(0.95);
   });
 
-  it.each(["circle", "triangle", "square", "star", "sword"] as const)(
+  it.each(["circle", "triangle", "square", "star", "sword", "chevron"] as const)(
     "a sloppy %s still works 9 times in 10",
     (kind) => {
       expect(tally(kind, 1.5)[kind]).toBeGreaterThanOrEqual(0.9);
@@ -70,6 +70,11 @@ describe("Shapes drawn by a real hand", () => {
       x: 80 + Math.cos(t * 3 * Math.PI * 2) * 16 * t,
       y: 50 + Math.sin(t * 3 * Math.PI * 2) * 16 * t,
     }));
+    const backAndForth = cells(60, (t) => ({
+      x: 60 + t * 2,
+      y: 40 + 28 * (1 - Math.abs(2 * t - 1)),
+    }));
+    expect(recognizeShape(backAndForth)).toBeNull();
     expect(recognizeShape(eight)).toBeNull();
     expect(recognizeShape(wave)).toBeNull();
     expect(recognizeShape(coil)).toBeNull();

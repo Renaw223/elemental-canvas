@@ -246,10 +246,7 @@ const LINE_MIN = 16;
 const LINE_STRAY = 0.08;
 /** The arms of a V: each at least this long, and the angle between them within these degrees. */
 const ARM_MIN = 7;
-const V_MIN_DEG = 22;
-/** A narrow V leaves at least this gap (of the path length) and turns less than this in total. */
-const V_GAP = 0.06;
-const V_TURN_DEG = 205;
+const V_MIN_DEG = 16;
 /**
  * How far an arm may bow, as a fraction of its length. A wide V looks much like a piece of a circle,
  * so past WIDE_V_DEG its arms must be straighter.
@@ -633,11 +630,10 @@ function recognizePath(path: Pt[]): Recognized | null {
   const length = pathLength(path);
   // A stroke that does not come back to its start is a line or a V, or not a shape at all.
   if (!isClosed(path, length)) return recognizeOpen(path);
-  // A narrow V ends near its start too. It turns only once, and a triangle turns twice on its way.
-  if (dist(path[0]!, path[path.length - 1]!) > length * V_GAP && turned(path) < V_TURN_DEG) {
-    const v = recognizeOpen(path);
-    if (v?.shape === "chevron") return v;
-  }
+  // A narrow V ends near its start too. Both its arms are straight; a triangle always has a second
+  // bend in one of them, so the two never mix.
+  const v = recognizeOpen(path);
+  if (v?.shape === "chevron") return v;
   if (Math.max(w, h) < MIN_LONG) return null;
 
   const corners = findCorners(path);

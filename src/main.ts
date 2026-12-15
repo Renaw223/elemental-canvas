@@ -472,14 +472,18 @@ function settleStroke(): void {
   // unless it becomes a solid below (then the cells are taken back anyway).
   releaseStroke(grid, log);
   if (paused || battle.phase !== "fighting") return;
+  // A drawing that gives nothing returns its paint, minus a small fee, so it never empties the bar.
+  const takeBack = (x: number, y: number): void => {
+    const fee = Math.min(missedShapeInk(log.spent), log.spent);
+    undoStroke(grid, ink, element, log);
+    ink.drain(fee);
+    effects.inkChange(-fee, x, y);
+  };
   const shape = recognizeShape(points);
   if (!shape) {
-    // A closed stroke meant as a shape but not readable is taken back: its paint returns, minus a
-    // small fee, so a miss never empties the bar. Walls and open strokes stay as plain paint.
+    // A closed stroke meant as a shape but not readable is taken back. Walls and open strokes stay
+    // as plain paint.
     if (missedShape(points)) {
-      const fee = Math.min(missedShapeInk(log.spent), log.spent);
-      undoStroke(grid, ink, element, log);
-      ink.drain(fee);
       hud.flash("ink");
       let x = 0;
       let y = 0;
@@ -488,7 +492,7 @@ function settleStroke(): void {
         y += p.y / points.length;
       }
       effects.refuse(T.missed, x, y - 6);
-      effects.inkChange(-fee, x, y + 2);
+      takeBack(x, y + 2);
       audio.play("outOfInk");
     }
     return;
@@ -509,6 +513,7 @@ function settleStroke(): void {
     audio.play("outOfInk");
     hud.flash("ink");
     effects.refuse(T.noInk, shape.cx, shape.cy);
+    if (shape.shape !== "line") takeBack(shape.cx, shape.cy + 8);
     return;
   }
   const solid = battle.conjure(
@@ -522,8 +527,10 @@ function settleStroke(): void {
     shape.ends,
   );
   if (!solid) {
-    // Too soon after the last one: the strokes stay as plain paint, and the player is told why.
+    // Too soon after the last one: the player is told why, and a good drawing costs no more than a
+    // missed one. A line stays as plain paint.
     effects.refuse(T.tooSoon, shape.cx, shape.cy);
+    if (shape.shape !== "line") takeBack(shape.cx, shape.cy + 8);
     return;
   }
   effects.fuse(shape, points, SOLID_ELEMENT[abilities.active.id]);
