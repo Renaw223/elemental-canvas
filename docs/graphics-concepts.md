@@ -249,10 +249,15 @@ shape** and it becomes a **solid** of the active hero's element (`src/game/drawi
   once with its weight. A pyramid aims where its tip was drawn, with a little help when the tip is
   within about 16 degrees of the enemy. A bigger drawing makes a stronger solid and costs more ink.
 - **Recognition.** When the finger lifts, the path of the stroke is smoothed, resampled to equal
-  steps, and checked for corners by the turning angle. No corner is a circle, three a triangle, four
-  a square; anything else (a line, a zigzag, a star) stays plain paint. A triangle's tip is its
-  sharpest corner, or the corner where the stroke started when it is nearly even. A shape must be
-  closed and at least 10 by 7 cells.
+  steps, and wrapped in its convex hull. Then the largest triangle and the largest four-sided shape
+  inside the hull are measured. The triangle fills at least 0.61 of a drawn triangle; of the rest,
+  the four-sided shape fills at least 0.745 of a square (a perfect one 1.0) and less of a circle
+  (0.64). Each limit has one shape on each side, so a drawing is never two shapes, and a shaky line
+  or one sharp bend hardly moves the numbers. Sharp corners, found by the turning angle, only settle
+  a drawing right at a limit. A circle may stop early or run on past its start. A triangle's tip is
+  its sharpest corner, or the corner where the stroke started when it is nearly even. A shape must
+  be closed and at least 10 by 7 cells. `tests/hand.test.ts` draws hundreds of shaky shapes and
+  checks how often each is read right.
 - **Pixel changes.** The strokes that drew the shape are taken back out of the grid and their ink is
   refunded, then the solid costs ink by its size. The
   sphere stamps a filled disc of its element into the grid where it hits (a scanline fill with the

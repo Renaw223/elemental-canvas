@@ -297,15 +297,15 @@ export const CONFIG = {
   /** Energy rules. Each character has a bar of their own; costs and cooldowns are in characters.ts. */
   party: {
     energyMax: 100,
-    energyPerReaction: 6,
+    energyPerReaction: 7.5,
     /** Energy for each point of damage dealt to an enemy. */
-    energyPerDamage: 0.06,
-    energyPerSkill: 3,
+    energyPerDamage: 0.075,
+    energyPerSkill: 4,
     /**
      * Share of reaction and damage energy that the members off the field also get. With five
      * members the bench is bigger, so each gets less (the party earns about what four did).
      */
-    benchShare: 0.12,
+    benchShare: 0.15,
     /** Extra energy from each character's specialty (Character.charge). */
     specialty: {
       hitScale: 2,
@@ -316,7 +316,7 @@ export const CONFIG = {
       parry: 7,
     },
     /** Energy the hero on the field earns for each parry. */
-    energyPerParry: 5,
+    energyPerParry: 6,
     /** Seconds before another burst, of anyone, can start after one. */
     burstLockoutSec: 10,
     /** Seconds before a member can use their own burst again. */
