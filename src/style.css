@@ -2496,7 +2496,8 @@ body {
 .title-foot {
   position: absolute;
   left: max(6.5vw, calc(var(--safe-left) + 22px));
-  right: max(3vw, calc(var(--safe-right) + 16px));
+  /* Room for the full screen button that itch.io lays over the bottom right corner. */
+  right: max(5vw, calc(var(--safe-right) + 60px));
   bottom: max(16px, calc(var(--safe-bottom) + 10px));
   display: flex;
   justify-content: space-between;

@@ -4,7 +4,7 @@
 //   node tools/store-shots.mjs [outDir]
 //
 // It drives a headless Chrome through the DevTools protocol: opens the game with ?debug, plays
-// the scenes it needs (story, drawing, burst), freezes each moment, and saves PNG files.
+// the scenes it needs (story, drawing, burst, boss), freezes each moment, and saves PNG files.
 
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -94,7 +94,8 @@ const PAGE_HELPERS = `
   window.$stroke = (pts, lift) => {
     const c = document.getElementById("game");
     const r = c.getBoundingClientRect();
-    const s = r.width / c.width;
+    // Strokes are given in cells; the field is 192 cells wide.
+    const s = r.width / 192;
     const at = (p) => ({ clientX: r.left + (p[0] + 0.5) * s, clientY: r.top + (p[1] + 0.5) * s,
       pointerId: 1, bubbles: true, isPrimary: true, pointerType: "mouse", buttons: 1 });
     c.dispatchEvent(new PointerEvent("pointerdown", at(pts[0])));
@@ -147,23 +148,29 @@ try {
   console.log("saved cover.png");
   if (process.env.ONLY === "cover") throw new Error("done");
 
-  // 1. Title screen.
+  // 1. Title screen, at a moment when the eyes in the mist are open (see gaze() in titleart.ts).
+  await ev(`while ((performance.now() / 1000) % 13 < 6 || (performance.now() / 1000) % 13 > 6.3)
+    await new Promise((r) => setTimeout(r, 50)); return 1;`);
   await ev(`$key("Enter"); return 1;`);
   await sleep(1800);
   await shot("1-title.png");
 
   // 2. Story: the Herald arrives.
-  const LEVEL = Number(process.env.LEVEL ?? 1);
-  await ev(`ec.play(${LEVEL}); return 1;`);
+  await ev(`ec.play(1); return 1;`);
   await sleep(800);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     await ev(`$key("Enter"); return 1;`);
     await sleep(100);
     await ev(`$key("Enter"); return 1;`);
     await sleep(300);
   }
-  await sleep(1600);
+  await sleep(3200);
   await shot("2-story.png");
+  await ev(`document.querySelector(".story-skip").click(); return 1;`);
+  await sleep(400);
+  const LEVEL = Number(process.env.LEVEL ?? 4);
+  await ev(`ec.play(${LEVEL}); return 1;`);
+  await sleep(500);
   await ev(`document.querySelector(".story-skip").click(); return 1;`);
   await sleep(1500);
 
@@ -196,6 +203,12 @@ try {
   await sleep(200);
   await shot("5-burst.png");
   await ev(`$thaw(); return 1;`);
+  await sleep(1500);
+
+  // 6. The boss intro, with the name written.
+  await ev(`ec.bossIntro(); return 1;`);
+  await sleep(4700);
+  await shot("6-boss.png");
 } catch (e) {
   if (e.message !== "done") throw e;
 } finally {
