@@ -148,14 +148,14 @@ try {
   if (process.env.ONLY === "cover") throw new Error("done");
 
   // 1. Title screen.
+  await ev(`$key("Enter"); return 1;`);
+  await sleep(1800);
   await shot("1-title.png");
 
   // 2. Story: the Herald arrives.
   const LEVEL = Number(process.env.LEVEL ?? 1);
-  await ev(`$t("button", "Play").click(); return 1;`);
-  await sleep(400);
-  await ev(`[...document.querySelectorAll(".level-card")][${LEVEL - 1}].click(); return 1;`);
-  await sleep(400);
+  await ev(`ec.play(${LEVEL}); return 1;`);
+  await sleep(800);
   for (let i = 0; i < 2; i++) {
     await ev(`$key("Enter"); return 1;`);
     await sleep(100);

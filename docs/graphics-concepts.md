@@ -133,9 +133,8 @@ Enemies start with 1050 health and attack every 3.5 seconds; each level scales b
 A boss also has an ultimate (`ultimate` in `src/game/battle/enemies.ts`: Eclipse, Tempest, Cataclysm, Void
 Rift, Tsunami, Wildfire, Midnight Hex, Absolute Zero): the first after 12 seconds, then one every 26, a cut-in banner, the hero's burst cut-in seen from the other
 side (a dark red band from the right, the boss breaking out of it, the name landing with a shake),
-then six shapes in quick succession. Each boss has its own look (`bossSprite` in
-`src/gfx/sprites.ts`): the kind's sprite with horns, a crown or spikes, burning red eyes, and a
-red rim, so it is the same creature grown dangerous. The world reacts too (`Renderer.setMood`): in a
+then six shapes in quick succession. Each boss has a picture of its own (see
+"Enemy sprites"): the same creature as its lesser kind, grown larger, its white mask cracked. The world reacts too (`Renderer.setMood`): in a
 boss fight the sky is multiplied toward dark crimson, shadow creeps in from the edges, and red ash
 drifts; during an ultimate the red deepens and pulses, and a plain enemy winding up a burst dims it
 a little.
@@ -147,15 +146,48 @@ The last wave of every level is a boss (`boss` in `src/game/campaign/levels.ts`)
 faster attacks, every shape the level unlocks, and a dark red glow that breathes. It is knocked back
 only half as far. Its name stands over the health bar.
 
-Before a boss wave a short cutscene plays (`src/ui/bossintro.ts`), built like a paper theater, a
-2.5D diorama: flat layers stand at different depths in one CSS 3D scene. Far back is the level's own
-backdrop, then rays of light that turn, a floor plane tilted back with grid lines running into the
-distance (perspective), the boss in the middle, and motes of light close to the camera. The camera
-dollies in and turns a little, so near layers slide past far ones (parallax). The boss rises as a
-black silhouette, lands with a shake, a flash, and dust, lights up with a glow, and its name card
-slides in. Then the scene rushes past the camera and the fight goes on. It lasts about 4.5 seconds,
-a tap or a key skips it, and with reduced motion only the boss and its card fade in. The boss has
-its own theme (see `docs/audio.md`).
+Before a boss wave a short cutscene plays (`src/ui/bossintro.ts`, layers in `src/gfx/bossstage.ts`). The
+level's own backdrop goes dark, mist slides in, and two eyes open. An eclipse comes up behind them,
+so the boss first shows as a black shape with light along its upper edge (rim light: a pixel is lit
+when the pixel above it is empty). Then the light reaches the boss, and its name is written letter
+by letter. The techniques:
+
+- **Eclipse**: exponential falloff from the rim of a disc. The reach of the light is a sum of three
+  sines around the circle, so the streamers are soft and uneven.
+- **Mist**: four octaves of value noise that repeats across, on three strips that slide at different
+  speeds (parallax).
+- **Reflection**: the sprite mirrored, flattened, and faded with depth.
+- **Smoothness**: every layer is drawn once before the boss arrives, and the page only moves and
+  fades the finished canvases. Every move uses one long ease-out; nothing shakes or flashes.
+
+It lasts just under 6 seconds, a tap or a key skips it, and with reduced motion nothing moves. The
+boss has its own theme (see `docs/audio.md`).
+
+## Enemy sprites
+
+Every kind has two pictures (`src/gfx/enemypixels.ts`), the lesser rank and the boss, at four pixels
+per cell like the heroes. The pictures are still; the motion is an **image warp** (`src/gfx/foes.ts`):
+for each pixel of a frame the code looks up where it came from in the still picture (inverse
+mapping), shifted by a small sine wave that depends on the place. Cloth sways more toward the hem,
+wings beat, stone only breathes, and feet never move. Twelve frames make one loop.
+
+## Title screen
+
+The valley on the title screen has lost its colors (`src/gfx/titleart.ts`, `src/ui/titlescreen.ts`). The
+scene is drawn twice, in color and drained to a cold gray, and a mask picks which one shows:
+
+- **Mask**: a field of 384 x 216 numbers from gray to color. Around the shrine the color holds, and
+  every level won pushes it further out. The pointer is a brush that adds color, which then fades
+  exponentially.
+- **Ordered dithering**: the mask is cut with a 4 x 4 Bayer matrix mixed with noise, so color comes
+  and goes in pixels.
+- **Compositing**: the colored scene is cut by the mask (`destination-in`) and laid over the gray one.
+- **Parallax**: the grassy ridge is a layer of its own (`tools/title-art.py` cuts it out with a flood
+  fill) and follows the pointer further than the mountains.
+- **The brush stroke** behind the chosen line is made of 14 bristles, each with its own start, end,
+  and dry spots.
+
+The Herald stands in the mist, closer with every level, and is gone once the journey is won.
 
 ## Boss traits
 
@@ -182,8 +214,9 @@ free, her Inferno ends Absolute Zero at once, and Pyro hits the dragon for 1.5 t
 
 ## Story told through movement
 
-The game has a small story (a dark herald and its host come to erase the shrine, and the heroes
-hold it for eight levels), and the way everyone moves carries it. Each level has a one line `story`
+The game has a small story (the painter who gave the world its colors is taking them back, because
+gray cannot be lost, and every boss is a person he once painted; see `src/game/campaign/script.ts`),
+and the way everyone moves carries it. Each level has a one line `story`
 shown on its banner and an `ending` on the level clear panel (`src/game/campaign/levels.ts`).
 
 - **Arrival.** A wave starts with an entrance of about 1.2 seconds (`enterPose` in

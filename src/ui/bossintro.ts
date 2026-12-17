@@ -1,70 +1,94 @@
 /**
- * The boss intro: a short cutscene before a boss wave, built like a paper theater (a 2.5D
- * diorama). Flat layers stand at different depths in one CSS 3D scene: the level's own backdrop
- * far away, turning rays of light, a checkered floor tilted back in perspective, the boss in the
- * middle, and drifting motes close to the camera. The camera dollies in and turns a little, so
- * the near layers slide past the far ones (parallax). The boss rises as a dark silhouette, lands
- * with a shake, a flash, and a shockwave ring, lights up, and its name card slides in. A tap or a
- * key skips it.
+ * The boss intro: one slow breath before a boss wave. The level's own backdrop goes dark and out of
+ * focus, mist slides in, and two eyes open. An eclipse brightens behind them, so the boss first
+ * shows as a black shape with light along its edge. Then the light reaches its face, the mist
+ * parts, and its name and one line about who it used to be are written underneath. Nothing shakes
+ * and nothing flashes: every move starts quickly and takes a long time to settle. A tap or a key
+ * skips it.
  *
  * Smooth on slow phones: every layer is drawn once into a small canvas (gfx/bossstage.ts), ahead
- * of time with prepare(), and the animations only move and fade those canvases. No filter, mask,
- * or layout change runs while it plays.
+ * of time with prepare(), and the animations only move and fade those canvases. The boss's own
+ * idle motion is copied from ready frames.
  *
- * The timing lives in BOSS_INTRO below so the game and the tests agree on it.
+ * The timing lives in BOSS_INTRO below so the game and the tests agree on it. The keyframes in
+ * style.css read the same numbers through CSS variables.
  */
 
-import { css } from "../gfx/color";
+import type { EnemyKind } from "../game/battle/enemies";
 import {
-  floorCanvas,
+  coronaCanvas,
+  eyesCanvas,
   glowCanvas,
   gradedSky,
-  raysCanvas,
-  ringCanvas,
-  silhouette,
+  mistCanvas,
+  reflectionCanvas,
+  rimCanvas,
 } from "../gfx/bossstage";
+import { css, mix } from "../gfx/color";
+import { BOSS_EYES, FOE_FRAMES, FOE_MARGIN, foeSprite } from "../gfx/foes";
 import { T } from "./strings";
 
 /** When each beat of the cutscene happens, in milliseconds from the start. */
 export const BOSS_INTRO = {
-  /** The boss starts to rise out of the dark. */
-  rise: 450,
-  /** It lands: shake, flash, shockwave. */
-  land: 1450,
-  /** Its name card slides in. */
-  name: 1900,
-  /** Everything rushes past the camera... */
-  out: 4100,
+  /** Two eyes open in the dark. */
+  eyes: 500,
+  /** The eclipse comes up behind the boss: a black shape with a lit edge. */
+  rise: 1250,
+  /** The light reaches it. */
+  light: 2250,
+  /** Its name is written. */
+  name: 2750,
+  /** The scene sinks back into the dark... */
+  out: 5300,
   /** ...and the fight goes on. */
-  end: 4550,
-  /** With reduced motion: no camera move, no shake, a shorter hold. */
-  reducedEnd: 2600,
+  end: 5950,
+  /** With reduced motion: nothing moves, a shorter hold. */
+  reducedEnd: 3200,
   /** A tap this soon after the start is ignored, so a tap meant for the field does not skip it. */
   skipGuard: 500,
   /** After this long the cutscene covers the whole screen, so the field need not be drawn. */
-  covered: 300,
+  covered: 700,
 } as const;
 
-/** Room around the boss sprite for its glow, in sprite pixels. */
-const GLOW_PAD = 6;
+/** Milliseconds between two frames of the boss's idle motion. */
+const FRAME_MS = 110;
 
-export type BossBeat = "start" | "rise" | "land" | "name";
+export type BossBeat = "start" | "eyes" | "rise" | "light" | "name";
+
+/** The light each boss brings with it: its eclipse, the edge of its shape, and its name line. */
+export const BOSS_LIGHT: Record<EnemyKind, number> = {
+  herald: 0xd8384f,
+  wisp: 0xa685ff,
+  brute: 0xff6a36,
+  drake: 0xff8f3a,
+  phantom: 0xcdbff5,
+  slime: 0x58cfc2,
+  witch: 0xb063ee,
+  dragon: 0x8fdcff,
+};
+
+/** Where each boss comes from, in percent of its size: down from the sky, or up off its knees. */
+const ENTRANCE: Record<EnemyKind, { x: number; y: number }> = {
+  herald: { x: 0, y: -7 },
+  wisp: { x: 5, y: -10 },
+  brute: { x: 0, y: 8 },
+  drake: { x: 9, y: 0 },
+  phantom: { x: 12, y: -2 },
+  slime: { x: 0, y: 16 },
+  witch: { x: 6, y: -4 },
+  dragon: { x: 8, y: -12 },
+};
 
 export interface BossIntroView {
   /** Names the stage the layers are baked for (the level), so prepared layers can be reused. */
   key: string;
+  kind: EnemyKind;
   title: string;
   line: string;
   /** The rule this boss adds and what to do about it (traits.ts). */
   trait: { name: string; tip: string };
-  /** The boss sprite (read only: the layers are baked from it). */
-  sprite: HTMLCanvasElement;
   /** The level's backdrop, drawn far behind. */
   backdrop: HTMLCanvasElement;
-  /** Floor colors of the stage as 0xRRGGBB: near (grass) and far (dirt). */
-  floor: [number, number];
-  /** The glow of the boss, its rays, and its ring, as 0xRRGGBB. */
-  accent: number;
   reduced: boolean;
 }
 
@@ -79,25 +103,29 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** A copy of a canvas, so the page can show it without moving the original. */
-function copyCanvas(src: HTMLCanvasElement): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  c.width = src.width;
-  c.height = src.height;
-  c.getContext("2d")?.drawImage(src, 0, 0);
-  return c;
-}
+/** Room around the eyes for their glow, in sprite pixels. */
+const GLOW_PAD = 9;
+
+const still = (v: BossIntroView) => foeSprite(v.kind, "boss", 0);
+const eyesOf = (v: BossIntroView): HTMLCanvasElement => {
+  const s = still(v).canvas;
+  const at = BOSS_EYES[v.kind];
+  return eyesCanvas(
+    s,
+    FOE_MARGIN + at.x * (s.width - FOE_MARGIN * 2),
+    FOE_MARGIN + at.y * (s.height - FOE_MARGIN * 2),
+    BOSS_LIGHT[v.kind],
+  );
+};
 
 /** How each layer of the stage is baked. Each one is a small piece of work of its own. */
 const LAYERS = {
   sky: (v: BossIntroView) => gradedSky(v.backdrop),
-  glow: (v: BossIntroView) => glowCanvas(v.sprite, v.accent, GLOW_PAD),
-  rays: (v: BossIntroView) => raysCanvas(v.accent),
-  floor: (v: BossIntroView) => floorCanvas(v.floor[0], v.floor[1]),
-  ring: (v: BossIntroView) => ringCanvas(v.accent),
-  boss: (v: BossIntroView) => copyCanvas(v.sprite),
-  dark: (v: BossIntroView) => silhouette(v.sprite, "#06070c"),
-  white: (v: BossIntroView) => silhouette(v.sprite, "#fff8ee"),
+  corona: (v: BossIntroView) => coronaCanvas(BOSS_LIGHT[v.kind]),
+  mist: (v: BossIntroView) => mistCanvas(mix(0x8b93b8, BOSS_LIGHT[v.kind], 0.22)),
+  eyes: eyesOf,
+  glare: (v: BossIntroView) => glowCanvas(eyesOf(v), BOSS_LIGHT[v.kind], GLOW_PAD),
+  mirror: (v: BossIntroView) => reflectionCanvas(still(v).canvas, still(v).baseY),
 };
 type Layer = keyof typeof LAYERS;
 /** The baked canvases of one stage. */
@@ -110,13 +138,36 @@ function layer(canvas: HTMLCanvasElement, className: string): HTMLCanvasElement 
   return canvas;
 }
 
+/** The boss's name, one element per letter: they come out of the dark from the middle outward. */
+function nameOf(title: string): HTMLElement {
+  const name = el("h2", "bi-name");
+  name.setAttribute("aria-label", title);
+  const letters = [...title];
+  let word = el("span", "bi-word");
+  letters.forEach((ch, i) => {
+    if (ch === " ") {
+      name.append(word, " ");
+      word = el("span", "bi-word");
+      return;
+    }
+    const s = el("span", "bi-letter", ch);
+    s.style.setProperty("--i", String(Math.abs(i - (letters.length - 1) / 2)));
+    word.append(s);
+  });
+  name.append(word);
+  return name;
+}
+
 export class BossIntro {
   private root: HTMLElement | null = null;
   private timers: number[] = [];
+  private frames: number | null = null;
   private onDone: (() => void) | null = null;
   private startedAt = 0;
   /** The layers baked so far, for the stage named by `stageKey`. */
   private layers: Partial<Stage> = {};
+  /** The black, edge-lit version of each idle frame. */
+  private dark: HTMLCanvasElement[] = [];
   private stageKey = "";
 
   constructor(
@@ -128,14 +179,22 @@ export class BossIntro {
     return this.root !== null;
   }
 
-  /** True once the cutscene covers the whole screen: the field behind it need not be drawn. */
+  /** True while the cutscene covers the whole screen: the field behind it need not be drawn. */
   get covering(): boolean {
-    return this.root !== null && performance.now() - this.startedAt >= BOSS_INTRO.covered;
+    return (
+      this.root !== null &&
+      performance.now() - this.startedAt >= BOSS_INTRO.covered &&
+      !this.root.classList.contains("out")
+    );
   }
 
   /** True when every layer of this stage is already baked. */
   isPrepared(key: string): boolean {
-    return this.stageKey === key && LAYER_NAMES.every((name) => this.layers[name]);
+    return (
+      this.stageKey === key &&
+      this.dark.length >= FOE_FRAMES &&
+      LAYER_NAMES.every((name) => this.layers[name])
+    );
   }
 
   /** Starts over when the layers on hand belong to another stage. */
@@ -143,6 +202,7 @@ export class BossIntro {
     if (this.stageKey === key) return;
     this.stageKey = key;
     this.layers = {};
+    this.dark = [];
   }
 
   /**
@@ -154,6 +214,10 @@ export class BossIntro {
     this.useStage(view.key);
     const next = LAYER_NAMES.find((name) => !this.layers[name]);
     if (next) this.layers[next] = LAYERS[next](view);
+    else if (this.dark.length < FOE_FRAMES) {
+      const lit = foeSprite(view.kind, "boss", this.dark.length).canvas;
+      this.dark.push(rimCanvas(lit, BOSS_LIGHT[view.kind]));
+    }
     return this.isPrepared(view.key);
   }
 
@@ -161,8 +225,7 @@ export class BossIntro {
     this.finish(false);
     // Whatever was not baked ahead of time is baked now. The canvases are kept afterwards: a
     // retry of the level shows the same ones again.
-    this.useStage(view.key);
-    for (const name of LAYER_NAMES) this.layers[name] ??= LAYERS[name](view);
+    while (!this.prepare(view));
     const stage = this.layers as Stage;
     this.onDone = onDone;
     this.startedAt = performance.now();
@@ -170,74 +233,62 @@ export class BossIntro {
     const root = el("div", "boss-intro");
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-label", `${T.bossTag}: ${view.title}`);
-    root.style.setProperty("--accent", css(view.accent));
-    root.style.setProperty("--floor-near", css(view.floor[0]));
     if (view.reduced) root.classList.add("reduced");
 
-    // The diorama: every layer sits at its own depth inside one 3D world.
-    const camera = el("div", "bi-camera");
-    const world = el("div", "bi-world");
-    const stand = el("div", "bi-stand");
-    const shadow = el("div", "bi-shadow");
+    const { figure, draw, w, h, centerX, baseY } = this.buildFigure(view, stage);
+    const vars: Record<string, string> = {
+      "--accent": css(BOSS_LIGHT[view.kind]),
+      "--ratio": String(w / h),
+      // Small creatures stay smaller than tall ones, but never too small for the stage.
+      "--tall": String(Math.min(1, Math.max(0.66, h / 176))),
+      // Halfway between the middle of the body and the middle of the picture: a long train or a
+      // wing does not push the face off center.
+      "--center": String((centerX / w + 0.5) / 2),
+      "--base": String(1 - baseY / h),
+      "--from-x": `${ENTRANCE[view.kind].x}%`,
+      "--from-y": `${ENTRANCE[view.kind].y}%`,
+    };
+    for (const beat of ["eyes", "rise", "light", "name", "end"] as const)
+      vars[`--${beat}`] = `${BOSS_INTRO[beat]}ms`;
+    for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
 
-    // The boss: its glow, the sprite, and two silhouettes over it (dark while it rises, white for
-    // the flash as it lands). Fading those in and out replaces brightness filters.
-    const body = el("div", "bi-body");
-    const glow = layer(stage.glow, "bi-glow");
-    const w = stage.boss.width;
-    const h = stage.boss.height;
-    glow.style.left = `${(-GLOW_PAD / w) * 100}%`;
-    glow.style.top = `${(-GLOW_PAD / h) * 100}%`;
-    glow.style.width = `${((w + GLOW_PAD * 2) / w) * 100}%`;
-    glow.style.height = `${((h + GLOW_PAD * 2) / h) * 100}%`;
-    body.append(
-      glow,
-      layer(stage.boss, "bi-boss"),
-      layer(stage.white, "bi-white"),
-      layer(stage.dark, "bi-dark"),
-    );
-
-    const dust = el("div", "bi-dust");
-    for (let i = 0; i < 10; i++) {
-      const d = el("span", "bi-puff");
-      const side = i % 2 ? 1 : -1;
-      d.style.setProperty("--dx", `${side * (20 + ((i * 37) % 60))}px`);
-      d.style.setProperty("--dy", `${-10 - ((i * 23) % 40)}px`);
-      d.style.setProperty("--s", `${0.6 + ((i * 13) % 10) / 10}`);
-      dust.append(d);
+    // Three strips of the same mist: behind the boss, around its feet, and close to the camera.
+    const url = stage.mist.toDataURL();
+    const mist = (depth: string): HTMLElement => {
+      const strip = el("div", `bi-mist ${depth}`);
+      const slide = el("div", "bi-slide");
+      slide.style.backgroundImage = `url(${url})`;
+      strip.append(slide);
+      return strip;
+    };
+    const ash = el("div", "bi-ash");
+    for (let i = 0; i < 12; i++) {
+      const a = el("i", "");
+      a.style.left = `${(i * 53 + 7) % 100}%`;
+      a.style.top = `${(i * 31) % 70}%`;
+      a.style.animationDelay = `${-((i * 1.37) % 7)}s`;
+      a.style.animationDuration = `${6 + (i % 4) * 1.3}s`;
+      ash.append(a);
     }
-    stand.append(shadow, layer(stage.ring, "bi-ring"), body, dust);
-    const motes = el("div", "bi-motes");
-    for (let i = 0; i < 14; i++) {
-      const m = el("span", "bi-mote");
-      m.style.left = `${(i * 53) % 100}%`;
-      m.style.top = `${20 + ((i * 31) % 70)}%`;
-      m.style.animationDelay = `${-((i * 0.37) % 3)}s`;
-      motes.append(m);
-    }
-    world.append(
+    const scene = el("div", "bi-scene");
+    scene.append(
       layer(stage.sky, "bi-sky"),
-      layer(stage.rays, "bi-rays"),
-      layer(stage.floor, "bi-floor"),
-      stand,
-      motes,
+      layer(stage.corona, "bi-corona"),
+      mist("back"),
+      el("div", "bi-water"),
+      figure,
+      mist("feet"),
+      ash,
+      mist("front"),
     );
-    camera.append(world);
-
-    const vignette = el("div", "bi-vignette");
-    const bars = el("div", "bi-bars");
-    const flash = el("div", "bi-flash");
     const card = el("div", "bi-card");
     card.append(
-      el("span", "bi-tag", T.bossTag),
-      el("h2", "bi-name", view.title),
       el("span", "bi-rule"),
+      nameOf(view.title),
       el("p", "bi-line", view.line),
       el("p", "bi-trait", `${view.trait.name}: ${view.trait.tip}`),
     );
-    const skip = el("div", "bi-skip", T.bossSkip);
-    // The flash sits under the letterbox bars, so they stay black while it lights the scene.
-    root.append(camera, flash, vignette, bars, card, skip);
+    root.append(scene, el("div", "bi-vignette"), card, el("div", "bi-skip", T.bossSkip));
 
     root.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -253,18 +304,45 @@ export class BossIntro {
       this.timers.push(window.setTimeout(fn, ms));
     };
     if (view.reduced) {
-      at(BOSS_INTRO.rise, () => this.onBeat("name"));
+      at(BOSS_INTRO.eyes, () => this.onBeat("name"));
       at(BOSS_INTRO.reducedEnd, () => this.finish(true));
       return;
     }
-    at(BOSS_INTRO.rise, () => this.onBeat("rise"));
-    at(BOSS_INTRO.land, () => {
-      root.classList.add("landed");
-      this.onBeat("land");
-    });
-    at(BOSS_INTRO.name, () => this.onBeat("name"));
+    let frame = 0;
+    this.frames = window.setInterval(() => draw(++frame), FRAME_MS);
+    for (const beat of ["eyes", "rise", "light", "name"] as const)
+      at(BOSS_INTRO[beat], () => this.onBeat(beat));
     at(BOSS_INTRO.out, () => root.classList.add("out"));
     at(BOSS_INTRO.end, () => this.finish(true));
+  }
+
+  /** The boss itself: its reflection, the black shape, the lit sprite, and its eyes on top. */
+  private buildFigure(view: BossIntroView, stage: Stage) {
+    const { canvas, centerX, baseY } = still(view);
+    const { width: w, height: h } = canvas;
+    const figure = el("div", "bi-figure");
+    const lit = el("canvas", "bi-lit");
+    const dark = el("canvas", "bi-dark");
+    for (const c of [lit, dark]) {
+      c.width = w;
+      c.height = h;
+    }
+    const glare = layer(stage.glare, "bi-glare");
+    glare.style.left = `${(-GLOW_PAD / w) * 100}%`;
+    glare.style.top = `${(-GLOW_PAD / h) * 100}%`;
+    glare.style.width = `${((w + GLOW_PAD * 2) / w) * 100}%`;
+    glare.style.height = `${((h + GLOW_PAD * 2) / h) * 100}%`;
+    figure.append(layer(stage.mirror, "bi-mirror"), dark, lit, glare, layer(stage.eyes, "bi-eyes"));
+    const litCtx = lit.getContext("2d");
+    const darkCtx = dark.getContext("2d");
+    const draw = (frame: number): void => {
+      litCtx?.clearRect(0, 0, w, h);
+      litCtx?.drawImage(foeSprite(view.kind, "boss", frame).canvas, 0, 0);
+      darkCtx?.clearRect(0, 0, w, h);
+      darkCtx?.drawImage(this.dark[frame % FOE_FRAMES]!, 0, 0);
+    };
+    draw(0);
+    return { figure, draw, w, h, centerX, baseY };
   }
 
   /** A tap or a key: jump to the end (after a short guard, so a stray tap does not skip it). */
@@ -277,6 +355,8 @@ export class BossIntro {
   finish(report = true): void {
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
+    if (this.frames !== null) window.clearInterval(this.frames);
+    this.frames = null;
     this.root?.remove();
     this.root = null;
     const done = this.onDone;

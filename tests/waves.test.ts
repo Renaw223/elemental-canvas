@@ -111,7 +111,8 @@ describe("Bosses", () => {
     for (const l of LEVELS) {
       expect(l.boss, l.name).toBeDefined();
       expect(l.boss!.title).toMatch(/^[A-Za-z0-9 !-]+$/);
-      expect(l.boss!.line).toMatch(/^[A-Za-z0-9 !-]+$/);
+      // The line is page text (the intro card), short enough for one or two rows on a phone.
+      expect(l.boss!.line.length).toBeLessThanOrEqual(64);
     }
   });
 
@@ -146,14 +147,15 @@ describe("Bosses", () => {
 
   it("plays its intro beats in order and lets the fight go on soon after", () => {
     const beats = [
+      BOSS_INTRO.eyes,
       BOSS_INTRO.rise,
-      BOSS_INTRO.land,
+      BOSS_INTRO.light,
       BOSS_INTRO.name,
       BOSS_INTRO.out,
       BOSS_INTRO.end,
     ];
     for (let i = 1; i < beats.length; i++) expect(beats[i]!).toBeGreaterThan(beats[i - 1]!);
-    expect(BOSS_INTRO.end).toBeLessThanOrEqual(5000);
+    expect(BOSS_INTRO.end).toBeLessThanOrEqual(6000);
     expect(BOSS_INTRO.reducedEnd).toBeLessThan(BOSS_INTRO.end);
   });
 });

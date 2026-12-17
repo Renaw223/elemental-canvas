@@ -1,8 +1,8 @@
 import { PARTY } from "../game/party/characters";
 import type { Speaker, StoryLine } from "../game/campaign/script";
-import { drawPortrait } from "../gfx/heroes";
+import { BOSS_EYES, FOE_MARGIN, foeSprite } from "../gfx/foes";
+import { heroSprite } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
-import { enemySprite } from "../gfx/sprites";
 import { T } from "./strings";
 
 /** How a speaker looks on the dialog: name, color, side of the screen, and portrait. */
@@ -13,62 +13,75 @@ interface Look {
   portrait: () => HTMLCanvasElement;
 }
 
-const SIZE = 48;
+/** Portraits are squares of this many art pixels: the head and shoulders. */
+const SIZE = 56;
+/** The Herald is larger than anyone in the party, so his picture holds more of him. */
+const TALL = 92;
 
-function canvas(): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
+function canvas(size = SIZE): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
   const c = document.createElement("canvas");
-  c.width = SIZE;
-  c.height = SIZE;
+  c.width = size;
+  c.height = size;
   const ctx = c.getContext("2d");
   if (ctx) ctx.imageSmoothingEnabled = false;
   return [c, ctx];
 }
 
-/** Lumi has no body: a glowing orb of light, filled disc by disc (circle equation scanlines). */
+/**
+ * Lumi has no body: a point of light with a glow that falls off with the square of the distance,
+ * drawn in a few flat steps with ordered dithering between them.
+ */
 function lumiPortrait(): HTMLCanvasElement {
   const [c, ctx] = canvas();
   if (!ctx) return c;
-  ctx.fillStyle = cssColor(THEME.ui.navy);
-  ctx.fillRect(0, 0, SIZE, SIZE);
-  const rings: [number, string][] = [
-    [18, "#5a4a2a"],
-    [15, cssColor(THEME.ui.gold)],
-    [11, "#f6e2a8"],
-    [7, "#ffffff"],
-  ];
-  for (const [r, color] of rings) {
-    ctx.fillStyle = color;
-    for (let dy = -r; dy <= r; dy++) {
-      const half = Math.floor(Math.sqrt(r * r - dy * dy));
-      ctx.fillRect(24 - half, 25 + dy, half * 2 + 1, 1);
+  const steps = ["#3b2f4a", "#7a5a52", "#c99a5e", "#f0cf8e", "#fff0c8", "#ffffff"];
+  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const mid = SIZE / 2 - 0.5;
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const d = Math.hypot(x - mid, y - mid);
+      // Four soft rays, like light seen through wet eyes.
+      const ray = 1 + 0.35 * Math.cos(4 * Math.atan2(y - mid, x - mid));
+      const light = (ray * 120) / (d * d + 14) - 0.12 - d * 0.004;
+      const level = Math.min(steps.length, light * 3.2) + bayer[(y & 3) * 4 + (x & 3)]! / 16 - 0.5;
+      const i = Math.floor(level);
+      if (i < 0) continue;
+      ctx.fillStyle = steps[Math.min(steps.length - 1, i)]!;
+      ctx.fillRect(x, y, 1, 1);
     }
-  }
-  // Two soft eyes and sparkles around the orb.
-  ctx.fillStyle = "#8a6a2a";
-  ctx.fillRect(20, 24, 2, 3);
-  ctx.fillRect(27, 24, 2, 3);
-  ctx.fillStyle = "#ffffff";
-  for (const [x, y] of [
-    [6, 8],
-    [41, 12],
-    [8, 40],
-    [40, 39],
-  ]) {
-    ctx.fillRect(x!, y! - 1, 1, 3);
-    ctx.fillRect(x! - 1, y!, 3, 1);
   }
   return c;
 }
 
+/** The Herald from the shoulders up: horns, hood, and the white mask. */
 function heraldPortrait(): HTMLCanvasElement {
-  const [c, ctx] = canvas();
+  const [c, ctx] = canvas(TALL);
   if (!ctx) return c;
-  ctx.fillStyle = "#1a0f1e";
-  ctx.fillRect(0, 0, SIZE, SIZE);
-  const sprite = enemySprite("herald", 6, null, 0);
-  // Scaled up twice and moved so the hood and face fill the frame.
-  const w = sprite.width * 2;
-  ctx.drawImage(sprite, Math.round((SIZE - w) / 2), 2, w, sprite.height * 2);
+  const sprite = foeSprite("herald", "boss", 0);
+  ctx.drawImage(sprite.canvas, FOE_MARGIN, FOE_MARGIN, TALL, TALL, 0, 0, TALL, TALL);
+  return c;
+}
+
+/** The same man with the mask off: where the porcelain was, a tired face in the hood's shade. */
+function orinPortrait(): HTMLCanvasElement {
+  const c = heraldPortrait();
+  const ctx = c.getContext("2d");
+  if (!ctx) return c;
+  const eyes = { x: BOSS_EYES.herald.x * 104, y: BOSS_EYES.herald.y * 160 };
+  const image = ctx.getImageData(0, 0, TALL, TALL);
+  const d = image.data;
+  for (let y = 0; y < TALL; y++) {
+    for (let x = 0; x < TALL; x++) {
+      const i = (y * TALL + x) * 4;
+      if (!d[i + 3] || Math.hypot((x - eyes.x) * 1.3, y - eyes.y) > 14) continue;
+      const [r, g, b] = [d[i]!, d[i + 1]!, d[i + 2]!];
+      const light = (r + g + b) / 765;
+      if (r > 130 && g < 110) [d[i], d[i + 1], d[i + 2]] = [52, 34, 40];
+      else if (light > 0.42)
+        [d[i], d[i + 1], d[i + 2]] = [70 + light * 160, 40 + light * 140, 36 + light * 112];
+    }
+  }
+  ctx.putImageData(image, 0, 0);
   return c;
 }
 
@@ -84,6 +97,9 @@ function lookOf(who: Speaker): Look {
       portrait: heraldPortrait,
     };
   }
+  if (who === "orin") {
+    return { name: "Orin", color: "#c9a27a", side: "right", portrait: orinPortrait };
+  }
   const hero = PARTY.find((c) => c.id === who)!;
   return {
     name: hero.name,
@@ -91,22 +107,30 @@ function lookOf(who: Speaker): Look {
     side: "left",
     portrait: () => {
       const [c, ctx] = canvas();
-      if (!ctx) return c;
-      ctx.fillStyle = cssColor(THEME.ui.navy);
-      ctx.fillRect(0, 0, SIZE, SIZE);
-      ctx.fillStyle = cssColor(hero.tone.deep);
-      ctx.fillRect(0, 24, SIZE, 24);
-      drawPortrait(ctx, hero.id, 0, 2, SIZE);
+      if (ctx) ctx.drawImage(heroSprite(hero.id, false, 0), 1, 0, SIZE, SIZE, 0, 0, SIZE, SIZE);
       return c;
     },
   };
 }
 
+/** How fast the words appear, in milliseconds: a letter, and the breath after a comma or a stop. */
+const PACE = { letter: 22, comma: 130, stop: 260 } as const;
+
+/** The wait after showing `text` up to `shown` letters. */
+export function typingDelay(text: string, shown: number): number {
+  if (shown >= text.length) return 0;
+  const last = text[shown - 1] ?? "";
+  // A full stop inside an ellipsis runs on; the pause comes after the last one.
+  if (".?!".includes(last) && last !== "" && text[shown] === " ") return PACE.stop;
+  if (last === ",") return PACE.comma;
+  return PACE.letter;
+}
+
 /**
- * The story scenes between fights, drawn like a manga page: focus lines behind, a slanted white
- * speech panel with a hard shadow, the speaker's big portrait sliding in from their side, the text
- * typed out letter by letter. A tap, Space, or Enter
- * finishes the line or moves on; Skip ends the scene.
+ * The story scenes between fights, staged like a quiet film: the field sinks into the dark, the
+ * speaker stands large at their own side, and the words are written out at the pace of speech. The
+ * portrait only moves when someone else begins to speak. A tap, Space, or Enter finishes the line
+ * or moves on; Skip ends the scene.
  */
 export class StoryDialog {
   private readonly root: HTMLElement;
@@ -117,6 +141,7 @@ export class StoryDialog {
   private index = 0;
   private shown = 0;
   private timer: number | null = null;
+  private speaker: Speaker | null = null;
   private onDone: () => void = () => {};
 
   constructor(
@@ -129,8 +154,8 @@ export class StoryDialog {
     this.root.hidden = true;
     this.root.setAttribute("role", "dialog");
 
-    const lines = document.createElement("div");
-    lines.className = "story-lines";
+    const shade = document.createElement("div");
+    shade.className = "story-shade";
     this.portraitBox = document.createElement("div");
     this.portraitBox.className = "story-portrait";
 
@@ -154,7 +179,7 @@ export class StoryDialog {
       this.finish();
     });
 
-    this.root.append(lines, this.portraitBox, box, skip);
+    this.root.append(shade, this.portraitBox, box, skip);
     this.root.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       this.advance();
@@ -171,6 +196,7 @@ export class StoryDialog {
     this.lines = lines;
     this.onDone = onDone;
     this.index = 0;
+    this.speaker = null;
     if (lines.length === 0) {
       onDone();
       return;
@@ -209,29 +235,33 @@ export class StoryDialog {
     const look = lookOf(line.who);
     this.root.dataset.side = look.side;
     this.root.style.setProperty("--speaker", look.color);
-    this.nameTag.textContent = look.name;
-
-    // Restart the slide-in animation by replacing the portrait.
-    const art = look.portrait();
-    art.className = "story-art";
-    this.portraitBox.replaceChildren(art);
-    this.portraitBox.classList.remove("enter");
-    void this.portraitBox.offsetWidth;
-    this.portraitBox.classList.add("enter");
+    if (line.who !== this.speaker) {
+      this.speaker = line.who;
+      this.root.dataset.who = line.who;
+      this.nameTag.textContent = look.name;
+      // Restart the entrance by replacing the portrait.
+      const art = look.portrait();
+      art.className = "story-art";
+      this.portraitBox.replaceChildren(art);
+    }
 
     this.shown = 0;
     this.text.textContent = "";
     this.stopTyping();
-    this.timer = window.setInterval(() => {
-      this.shown = Math.min(line.text.length, this.shown + 2);
+    this.root.classList.add("typing");
+    const type = (): void => {
+      this.shown++;
       this.text.textContent = line.text.slice(0, this.shown);
       if (this.shown >= line.text.length) this.stopTyping();
-    }, 24);
+      else this.timer = window.setTimeout(type, typingDelay(line.text, this.shown));
+    };
+    this.timer = window.setTimeout(type, PACE.letter);
     this.onLine(line);
   }
 
   private stopTyping(): void {
-    if (this.timer !== null) window.clearInterval(this.timer);
+    if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = null;
+    this.root.classList.remove("typing");
   }
 }

@@ -1,0 +1,224 @@
+import type { EnemyKind } from "../game/battle/enemies";
+import { ENEMY_PIXELS, type EnemyPixels } from "./enemypixels";
+import { PIXEL_ALPHABET } from "./heropixels";
+
+/**
+ * The enemies as pixel sprites at four pixels per cell, the same as the heroes, from the pixel art
+ * in enemypixels.ts. Each kind has two pictures: the lesser rank, and the boss at the size it has
+ * on the field, so neither is stretched.
+ *
+ * The art is one still picture. The motion is made here by an image warp: every pixel of a frame
+ * looks up where it came from in the still picture (an inverse mapping), shifted by a small sine
+ * wave. Cloth sways more toward the hem, flames lean, wings beat, stone only breathes. One loop is
+ * FOE_FRAMES frames, each baked once into a canvas and reused.
+ */
+
+/** Pixels per cell of the art. */
+export const FOE_PX = 4;
+/** Frames in one loop of the idle motion. */
+export const FOE_FRAMES = 12;
+/** Empty pixels around the art, so the warp and the outline have room. */
+export const FOE_MARGIN = 8;
+
+export type FoeRank = "lesser" | "boss";
+
+/** Where the middle of the creature's body is across its picture, 0 to 1. */
+const CENTER: Record<EnemyKind, Record<FoeRank, number>> = {
+  herald: { lesser: 0.46, boss: 0.42 },
+  wisp: { lesser: 0.45, boss: 0.45 },
+  brute: { lesser: 0.5, boss: 0.5 },
+  phantom: { lesser: 0.5, boss: 0.52 },
+  slime: { lesser: 0.5, boss: 0.5 },
+  drake: { lesser: 0.42, boss: 0.4 },
+  witch: { lesser: 0.55, boss: 0.42 },
+  dragon: { lesser: 0.42, boss: 0.42 },
+};
+
+/** Where the eyes are in the boss picture (a share of its width and height), for the intro. */
+export const BOSS_EYES: Record<EnemyKind, { x: number; y: number }> = {
+  herald: { x: 0.25, y: 0.18 },
+  wisp: { x: 0.31, y: 0.44 },
+  brute: { x: 0.39, y: 0.21 },
+  phantom: { x: 0.49, y: 0.15 },
+  slime: { x: 0.35, y: 0.69 },
+  drake: { x: 0.03, y: 0.45 },
+  witch: { x: 0.31, y: 0.22 },
+  dragon: { x: 0.04, y: 0.53 },
+};
+
+/**
+ * The idle motion of a kind: how far the picture is shifted, in pixels, at a point of it. `u` and
+ * `v` run from 0 to 1 across and down the picture; `phase` runs from 0 to 2 pi over one loop.
+ */
+export function foeShift(
+  kind: EnemyKind,
+  u: number,
+  v: number,
+  phase: number,
+): { dx: number; dy: number } {
+  const wave = (k: number): number => Math.sin(phase - k);
+  switch (kind) {
+    case "herald":
+    case "witch": {
+      // The gown: still at the shoulders, swaying at the hem, the train a little behind the rest.
+      const cloth = Math.max(0, v - 0.35) / 0.65;
+      return { dx: 3.2 * cloth * cloth * wave(v * 3 + u * 2), dy: v < 0.5 ? wave(0) * 0.8 : 0 };
+    }
+    case "phantom": {
+      // Veil and mist: the whole ghost drifts, the frayed end most of all.
+      const free = v * v + u * 0.35;
+      return { dx: 3.4 * free * wave(v * 5), dy: wave(0.6) };
+    }
+    case "wisp": {
+      // Smoke: the mask holds still while the tails curl.
+      const away = Math.min(1, Math.hypot(u - 0.3, v - 0.4) * 1.5);
+      return { dx: 2.6 * away * wave(v * 5), dy: 1.8 * away * wave(u * 5 + 1) };
+    }
+    case "brute":
+      // Stone: the chest rises and falls, the feet never move.
+      return { dx: 0, dy: v < 0.62 ? 1.5 * wave(0) * (1 - v * 0.8) : 0 };
+    case "slime":
+      // Water: the dome sinks and swells, and a slow wave runs through it.
+      return { dx: (u - 0.5) * 5 * wave(0) * v, dy: (1 - v) * 3.2 * wave(Math.PI) };
+    case "drake": {
+      // Flames lean back along the spine, the tail swings, the legs stay planted.
+      const tail = Math.max(0, u - 0.55) / 0.45;
+      const flame = Math.max(0, 0.45 - v);
+      return { dx: 5 * flame * wave(u * 9), dy: 3.5 * tail * tail * wave(u * 3) };
+    }
+    case "dragon": {
+      // The wings beat: the higher above the back, the further they travel. The neck and the tail
+      // answer half a beat later.
+      const wing = u > 0.24 && u < 0.92 ? Math.max(0, 0.62 - v) / 0.62 : 0;
+      const tail = Math.max(0, u - 0.72) / 0.28;
+      const neck = Math.max(0, 0.22 - u) / 0.22;
+      return {
+        dx: 2 * wing * wave(1),
+        dy: 11 * wing * wing * wave(0) + 3 * tail * wave(2.2) + 2 * neck * wave(1.6),
+      };
+    }
+  }
+}
+
+interface Still {
+  width: number;
+  height: number;
+  /** One packed RGBA pixel each (little-endian), 0 where it is empty. */
+  px: Uint32Array;
+}
+
+const stills = new Map<string, Still>();
+
+/** Unpacks the run-length rows of a picture. */
+export function decodePixels(art: EnemyPixels): Still {
+  const rows = art.rows.split("/");
+  const colors: number[] = [];
+  for (let i = 0; i < art.palette.length; i += 6) {
+    const rgb = parseInt(art.palette.slice(i, i + 6), 16);
+    const bgr = ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >> 16);
+    colors.push((0xff000000 | bgr) >>> 0);
+  }
+  const px = new Uint32Array(art.width * rows.length);
+  rows.forEach((row, y) => {
+    let x = 0;
+    for (const [, count, ch] of row.matchAll(/(\d*)([a-zA-Z.])/g)) {
+      const run = count ? Number(count) : 1;
+      if (ch !== ".") {
+        const at = y * art.width + x;
+        px.fill(colors[PIXEL_ALPHABET.indexOf(ch!)]!, at, at + run);
+      }
+      x += run;
+    }
+  });
+  return { width: art.width, height: rows.length, px };
+}
+
+function still(kind: EnemyKind, rank: FoeRank): Still {
+  const key = `${kind}:${rank}`;
+  let s = stills.get(key);
+  if (!s) stills.set(key, (s = decodePixels(ENEMY_PIXELS[kind][rank])));
+  return s;
+}
+
+export interface FoeSprite {
+  canvas: HTMLCanvasElement;
+  /** The column of the canvas that stands over the middle of the enemy's box. */
+  centerX: number;
+  /** The row of the canvas that rests on the bottom of the enemy's box. */
+  baseY: number;
+}
+
+const cache = new Map<string, HTMLCanvasElement>();
+
+/** Every empty pixel next to the figure, as a one pixel ring in `color` (packed). */
+function outline(px: Uint32Array, w: number, h: number, color: number): void {
+  const src = px.slice();
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (src[i]) continue;
+      if (src[i - 1] || src[i + 1] || src[i - w] || src[i + w]) px[i] = color;
+    }
+  }
+}
+
+/**
+ * One frame of an enemy. `glow` (0xRRGGBB) rings it with the color of the element it carries;
+ * `flash` fills it with white for the moment it is hit.
+ */
+export function foeSprite(
+  kind: EnemyKind,
+  rank: FoeRank,
+  frame: number,
+  glow: number | null = null,
+  flash = false,
+): FoeSprite {
+  const art = still(kind, rank);
+  const at = {
+    centerX: FOE_MARGIN + art.width * CENTER[kind][rank],
+    baseY: FOE_MARGIN + art.height,
+  };
+  // A flash lasts a few frames: one white picture is enough for it.
+  const f = flash ? 0 : ((frame % FOE_FRAMES) + FOE_FRAMES) % FOE_FRAMES;
+  const key = `${kind}:${rank}:${f}:${flash ? "flash" : (glow ?? "")}`;
+  let canvas = cache.get(key);
+  if (canvas) return { canvas, ...at };
+
+  const w = art.width + FOE_MARGIN * 2;
+  const h = art.height + FOE_MARGIN * 2;
+  canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("2D canvas is not supported");
+  const image = ctx.createImageData(w, h);
+  const px = new Uint32Array(image.data.buffer);
+  const phase = (f / FOE_FRAMES) * Math.PI * 2;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const sx = x - FOE_MARGIN;
+      const sy = y - FOE_MARGIN;
+      const u = Math.min(1, Math.max(0, sx / art.width));
+      const v = Math.min(1, Math.max(0, sy / art.height));
+      const { dx, dy } = foeShift(kind, u, v, phase);
+      const ax = Math.round(sx - dx);
+      const ay = Math.round(sy - dy);
+      if (ax < 0 || ay < 0 || ax >= art.width || ay >= art.height) continue;
+      const p = art.px[ay * art.width + ax]!;
+      if (p) px[y * w + x] = flash ? 0xffffffff : p;
+    }
+  }
+  if (glow !== null) {
+    const bgr = ((glow & 255) << 16) | (glow & 0xff00) | (glow >> 16);
+    outline(px, w, h, (0xff000000 | bgr) >>> 0);
+  }
+  ctx.putImageData(image, 0, 0);
+  cache.set(key, canvas);
+  return { canvas, ...at };
+}
+
+/** The frame of the idle loop at a tick: wings beat faster than cloth, stone breathes slowest. */
+export function foeFrame(kind: EnemyKind, tick: number): number {
+  const ticks = kind === "brute" ? 14 : kind === "dragon" || kind === "wisp" ? 7 : 10;
+  return Math.floor(tick / ticks) % FOE_FRAMES;
+}

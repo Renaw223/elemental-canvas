@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { blurAlpha, floorShade, gradePixel, rayAlpha, RAYS } from "../src/gfx/bossstage";
+import {
+  blurAlpha,
+  coronaAlpha,
+  CORONA_RADIUS,
+  gradePixel,
+  mistAt,
+  rimAt,
+} from "../src/gfx/bossstage";
 
 describe("boss stage: night grade of the backdrop", () => {
   it("keeps black black and turns white into a darker gray", () => {
@@ -34,76 +41,66 @@ describe("boss stage: night grade of the backdrop", () => {
   });
 });
 
-describe("boss stage: light rays", () => {
-  /** The angle of a point `t` of the way across the first slice. */
-  const inSlice = (t: number, radius: number): [number, number] => {
-    const a = (t / RAYS) * Math.PI * 2;
-    return [Math.cos(a) * radius, Math.sin(a) * radius];
-  };
-
-  it("lights the middle of a ray and leaves the gap dark", () => {
-    const ray = rayAlpha(...inSlice(1 / 6, 0.2));
-    const gap = rayAlpha(...inSlice(2 / 3, 0.2));
-    expect(ray).toBeGreaterThan(0.6);
-    expect(gap).toBe(0);
+describe("boss stage: the eclipse", () => {
+  it("is dark inside, brightest at the rim, and gone before the edge of the canvas", () => {
+    expect(coronaAlpha(0, 0)).toBeLessThan(0.001);
+    const rim = coronaAlpha(CORONA_RADIUS, 0);
+    expect(rim).toBeGreaterThan(0.6);
+    expect(coronaAlpha(CORONA_RADIUS + 0.2, 0)).toBeLessThan(rim);
+    expect(coronaAlpha(1, 0)).toBe(0);
+    expect(coronaAlpha(0.9, 0.9)).toBe(0);
   });
 
-  it("fades out before the rim of the disc", () => {
-    expect(rayAlpha(...inSlice(1 / 6, 0.1))).toBeGreaterThan(rayAlpha(...inSlice(1 / 6, 0.5)));
-    expect(rayAlpha(...inSlice(1 / 6, 0.78))).toBeCloseTo(0, 6);
-    expect(rayAlpha(0.9, 0.9)).toBe(0);
-  });
-
-  it("looks the same turned a quarter turn (only a quarter of the disc is computed)", () => {
-    expect(RAYS % 4).toBe(0);
-    for (const [x, y] of [
-      [0.1, 0.05],
-      [0.3, -0.2],
-      [-0.45, 0.12],
-      [0.02, 0.6],
-    ] as const) {
-      expect(rayAlpha(-y, x)).toBeCloseTo(rayAlpha(x, y), 6);
+  it("fades outward without a step, in every direction", () => {
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      let last = 1;
+      for (let r = CORONA_RADIUS + 0.005; r < 1; r += 0.02) {
+        const v = coronaAlpha(Math.cos(a) * r, Math.sin(a) * r);
+        expect(v).toBeLessThanOrEqual(last);
+        last = v;
+      }
     }
+  });
+
+  it("has soft, uneven streamers: no straight ray and no jump around the circle", () => {
+    const ring = Array.from({ length: 360 }, (_, i) => {
+      const a = (i / 180) * Math.PI;
+      return coronaAlpha(Math.cos(a) * 0.62, Math.sin(a) * 0.62);
+    });
+    expect(Math.max(...ring) / Math.min(...ring)).toBeGreaterThan(1.5);
+    ring.forEach((v, i) => expect(Math.abs(v - ring[(i + 1) % 360]!)).toBeLessThan(0.02));
   });
 });
 
-describe("boss stage: checkered floor", () => {
-  const w = 160;
-  const h = 60;
-
-  it("is clear at the far edge and solid near the camera", () => {
-    expect(floorShade(10, 0, w, h).alpha).toBe(0);
-    expect(floorShade(10, h - 1, w, h).alpha).toBe(1);
-  });
-
-  it("blends from the far color to the near color going forward", () => {
-    let last = -1;
-    for (let y = 0; y < h; y += 5) {
-      const { near } = floorShade(0, y, w, h);
-      expect(near).toBeGreaterThanOrEqual(last);
-      last = near;
+describe("boss stage: mist", () => {
+  it("stays between 0 and 1 and repeats across without a seam", () => {
+    for (let i = 0; i < 200; i++) {
+      const x = (i * 0.137) % 8;
+      const y = (i * 0.071) % 3;
+      const v = mistAt(x, y, 8);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(1);
+      expect(mistAt(x + 8, y, 8)).toBeCloseTo(v, 9);
     }
-    expect(floorShade(0, 0, w, h).near).toBe(0);
-    expect(floorShade(0, h - 1, w, h).near).toBe(1);
   });
 
-  it("alternates light and dark tiles", () => {
-    const a = floorShade(0, 0, w, h).shade;
-    const right = floorShade(8, 0, w, h).shade;
-    const below = floorShade(0, 6, w, h).shade;
-    const diagonal = floorShade(8, 6, w, h).shade;
-    expect(right).not.toBe(a);
-    expect(below).not.toBe(a);
-    expect(diagonal).toBe(a);
+  it("is smooth: near points are nearly the same", () => {
+    for (let x = 0; x < 8; x += 0.1)
+      expect(Math.abs(mistAt(x, 1.3, 8) - mistAt(x + 0.01, 1.3, 8))).toBeLessThan(0.05);
   });
+});
 
-  it("puts the boss in a pool of light, dimmer toward the sides", () => {
-    const under = floorShade(w / 2, Math.round(h * 0.78), w, h).light;
-    const side = floorShade(4, Math.round(h * 0.78), w, h).light;
-    const back = floorShade(w / 2, 2, w, h).light;
-    expect(under).toBeGreaterThan(1);
-    expect(side).toBeCloseTo(0.6, 5);
-    expect(back).toBeLessThan(under);
+describe("boss stage: light along the edge", () => {
+  const solid = (x: number, y: number): boolean => x >= 2 && x <= 8 && y >= 2 && y <= 8;
+
+  it("lights the top most, the sides less, and leaves the inside and the underside black", () => {
+    expect(rimAt(solid, 5, 2)).toBe(1);
+    expect(rimAt(solid, 2, 5)).toBeGreaterThan(0);
+    expect(rimAt(solid, 2, 5)).toBeLessThan(1);
+    expect(rimAt(solid, 5, 5)).toBe(0);
+    expect(rimAt(solid, 5, 8)).toBe(0);
+    expect(rimAt(solid, 0, 0)).toBe(0);
   });
 });
 

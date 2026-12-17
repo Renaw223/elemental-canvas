@@ -7,6 +7,7 @@ import { bezier, swoopControl } from "../game/battle/actions";
 import { defeatPose, enemyOffset, enterPose } from "../game/battle/motion";
 import { ELEMENTS, Element, isSolidCell } from "../core/elements";
 import {
+  BOSS_SCALE,
   ENTER_STEPS,
   FALL_STEPS,
   beamAngles,
@@ -34,7 +35,8 @@ import {
   translate2d,
 } from "./shapes";
 import { drawSolids } from "./solidfx";
-import { bossSprite, enemySprite, shrineSprite } from "./sprites";
+import { shrineSprite } from "./sprites";
+import { FOE_PX, foeFrame, foeSprite, type FoeSprite } from "./foes";
 import { drawComboPips, drawHeroShots, drawHeroWeapon } from "./weaponfx";
 
 const AURA_ELEMENT = {
@@ -222,38 +224,42 @@ function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number)
 }
 
 function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
-  const bob = (tick >> 5) & 1 ? 1 : 0;
   // The one at the back first, so the front one stands over it.
   const order = [...battle.foes].sort((a, b) => b.slot - a.slot);
   for (const e of order) {
+    const frame = foeFrame(e.kind, tick + e.slot * 41);
     if (e.dead) {
-      if (e.fallen < FALL_STEPS) drawFallingEnemy(ctx, battle, e, bob);
+      if (e.fallen < FALL_STEPS) drawFallingEnemy(ctx, battle, e, frame);
     } else {
-      drawFoe(ctx, battle, e, tick, bob);
+      drawFoe(ctx, battle, e, tick, frame);
     }
   }
 }
 
-/** A sprite drawn `scale` times bigger with its outline, its top-left corner at the hitbox. */
-function drawScaled(
+/** How much a picture of this rank is enlarged: the boss art is already drawn at boss size. */
+function foeZoom(enemy: Enemy): { rank: "lesser" | "boss"; zoom: number } {
+  const big = enemy.boss || enemy.mini;
+  return { rank: big ? "boss" : "lesser", zoom: enemy.scale / (big ? BOSS_SCALE : 1) / FOE_PX };
+}
+
+/** Draws a foe standing on the bottom middle of its box. Positions snap to the art's own pixels. */
+function drawFoeSprite(
   ctx: CanvasRenderingContext2D,
-  sprite: HTMLCanvasElement,
+  sprite: FoeSprite,
   x: number,
   y: number,
-  scale: number,
+  zoom: number,
 ): void {
-  if (scale === 1) {
-    ctx.drawImage(sprite, x - 1, y - 1);
-    return;
-  }
   const smooth = ctx.imageSmoothingEnabled;
-  ctx.imageSmoothingEnabled = false;
+  // Only a mini boss is drawn smaller than its art: smoothing keeps its thin lines whole.
+  ctx.imageSmoothingEnabled = zoom < 1 / FOE_PX;
+  const snap = (v: number): number => Math.round(v * FOE_PX) / FOE_PX;
   ctx.drawImage(
-    sprite,
-    Math.round(x - scale),
-    Math.round(y - scale),
-    Math.round(sprite.width * scale),
-    Math.round(sprite.height * scale),
+    sprite.canvas,
+    snap(x - sprite.centerX * zoom),
+    snap(y - sprite.baseY * zoom),
+    sprite.canvas.width * zoom,
+    sprite.canvas.height * zoom,
   );
   ctx.imageSmoothingEnabled = smooth;
 }
@@ -263,7 +269,7 @@ function drawFoe(
   battle: Battle,
   enemy: Enemy,
   tick: number,
-  bob: 0 | 1,
+  frame: number,
 ): void {
   const glow = enemy.aura ? auraColor(enemy.aura) : null;
   const def = ENEMIES[enemy.kind];
@@ -334,25 +340,14 @@ function drawFoe(
     ctx.globalAlpha = 1;
   }
   ctx.globalAlpha = gone ? 0.12 : (arriving?.alpha ?? 1);
-  if (enemy.boss || enemy.mini) {
-    // A boss has its own look: horns or a crown, spikes, and burning eyes (see bossSprite).
-    const b = bossSprite(enemy.kind, bob, flash);
-    drawScaled(
-      ctx,
-      b.canvas,
-      r.x + move.dx + (arriving?.dx ?? 0) - b.ox * enemy.scale,
-      r.y + move.dy + (arriving?.dy ?? 0) - b.oy * enemy.scale,
-      enemy.scale,
-    );
-  } else {
-    drawScaled(
-      ctx,
-      enemySprite(enemy.kind, battle.wave, glow, bob, flash),
-      r.x + move.dx + (arriving?.dx ?? 0),
-      r.y + move.dy + (arriving?.dy ?? 0),
-      enemy.scale,
-    );
-  }
+  const { rank, zoom } = foeZoom(enemy);
+  drawFoeSprite(
+    ctx,
+    foeSprite(enemy.kind, rank, frame, glow, flash),
+    r.x + r.w / 2 + move.dx + (arriving?.dx ?? 0),
+    r.y + r.h + move.dy + (arriving?.dy ?? 0),
+    zoom,
+  );
   ctx.globalAlpha = 1;
   if (enemy.armor > 0 && !gone && !arriving) {
     // Rock armor: a stone-colored bar over the foe that shrinks as it cracks.
@@ -537,23 +532,23 @@ function drawFallingEnemy(
   ctx: CanvasRenderingContext2D,
   battle: Battle,
   enemy: Enemy,
-  bob: 0 | 1,
+  frame: number,
 ): void {
   const t = enemy.fallen / FALL_STEPS;
   const gap = Math.max(0, battle.groundY - (enemy.rect.y + enemy.rect.h));
   const pose = defeatPose(enemy.kind, t, gap);
-  const boss = enemy.boss || enemy.mini ? bossSprite(enemy.kind, bob, t < 0.12) : null;
-  const sprite = boss?.canvas ?? enemySprite(enemy.kind, battle.wave, null, bob, t < 0.12);
-  const w = sprite.width * enemy.scale;
-  const h = sprite.height * enemy.scale;
-  const cx = enemy.rect.x - enemy.scale * (1 + (boss?.ox ?? 0)) + pose.dx + w / 2;
-  const cy = enemy.rect.y - enemy.scale * (1 + (boss?.oy ?? 0)) + pose.dy + h / 2;
+  const { rank, zoom } = foeZoom(enemy);
+  const sprite = foeSprite(enemy.kind, rank, frame, null, t < 0.12);
+  const w = sprite.canvas.width * zoom;
+  const h = sprite.canvas.height * zoom;
+  const cx = enemy.rect.x + enemy.rect.w / 2 - sprite.centerX * zoom + pose.dx + w / 2;
+  const cy = enemy.rect.y + enemy.rect.h - sprite.baseY * zoom + pose.dy + h / 2;
   ctx.globalAlpha = Math.max(0, Math.min(1, pose.alpha));
   ctx.save();
   ctx.translate(Math.round(cx), Math.round(cy));
   if (pose.rot !== 0) ctx.rotate(pose.rot);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(sprite, -Math.round(w / 2), -Math.round(h / 2), Math.round(w), Math.round(h));
+  ctx.drawImage(sprite.canvas, -w / 2, -h / 2, w, h);
   ctx.restore();
   ctx.globalAlpha = 1;
 }

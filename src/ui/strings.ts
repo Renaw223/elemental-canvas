@@ -1,7 +1,6 @@
 /** All text shown to the player. Keep new strings here so translating later is one file. */
 export const T = {
   title: "Elemental Canvas",
-  intro: "Protect the shrine from every wave.",
 
   options: "Options",
   shapes: "Shapes",
@@ -42,7 +41,18 @@ export const T = {
   shrine: "Shrine",
   clear: "Clear",
   credit: "Sound effects and voices generated with elevenlabs.io",
-  play: "Play",
+  /** The title screen. */
+  titlePress: "Press any key, or touch the picture",
+  titleKeys: "Arrow keys to choose, Enter to confirm. Your pointer is a brush.",
+  titleBegin: "Begin",
+  titleContinue: "Continue",
+  titleAt: (id: number, name: string) => `Level ${id}, ${name}`,
+  titleJourney: "Journey",
+  titleJourneyNote: "Go back to any place you have already seen.",
+  titleHeroesNote: "Five painters, and what each of them can do.",
+  titleShapesNote: "Draw one of these, and it becomes real.",
+  titleTutorialNote: "The first steps, one at a time.",
+  titleOptionsNote: "Sound, screen, and keys.",
   levelsTitle: "Choose a level",
   /** What each star asks for (see progress.ts). */
   starRules: (two: number, three: number) => `★ Win   ★★ Shrine ${two}%+   ★★★ Shrine ${three}%+`,
@@ -153,7 +163,6 @@ export const T = {
   rewardBody: (text: string, stars: string, stats: string) => `${text}
 ${stars}
 ${stats}`,
-  introSaved: "The shrine is safe, and the Prism Heart shines in your hands. Play again any time.",
   soundOn: "Sound on",
   soundOff: "Sound off",
 } as const;

@@ -10,6 +10,7 @@ import { LESSONS, type Lesson } from "../game/campaign/tutorial";
 import { drawPortrait } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
 import { shrineSprite } from "../gfx/sprites";
+import { TitleScreen, type TitleView } from "./titlescreen";
 import { TutorialCard } from "./tutorialcard";
 import { Joystick } from "../input/joystick";
 import { T } from "./strings";
@@ -23,6 +24,8 @@ export interface HudHandlers {
   onToggleSound(): void;
   onSkipTutorial(): void;
   onTogglePause(): void;
+  /** Another line of the title menu was chosen. */
+  onMenuMove(): void;
 }
 
 export interface PanelAction {
@@ -403,7 +406,8 @@ export class Hud {
   private onSecondaryClick: () => void = () => {};
   private readonly panelExtra: HTMLElement;
   /** The sound credit: shown on the title screen only. */
-  private readonly panelCredit: HTMLElement;
+  /** The title screen: shown while the HUD is in menu mode. */
+  readonly title: TitleScreen;
   private readonly panelSecondary: HTMLButtonElement;
   private readonly panelThird: HTMLButtonElement;
   private onThirdClick: () => void = () => {};
@@ -417,7 +421,8 @@ export class Hud {
     this.root = root;
     applyTheme();
     root.replaceChildren();
-    root.append(titleScene());
+    this.title = new TitleScreen(handlers.onMenuMove);
+    root.append(this.title.root);
 
     const ink = bar("ink");
     this.inkFill = ink.fill;
@@ -529,14 +534,12 @@ export class Hud {
     this.panelThird.addEventListener("click", () => this.onThirdClick());
     const buttons = el("div", "panel-buttons");
     buttons.append(this.panelButton, this.panelSecondary, this.panelThird);
-    this.panelCredit = el("p", "panel-credit", T.credit);
     this.panel.append(
       this.panelTitle,
       el("div", "ornament"),
       this.panelBody,
       this.panelExtra,
       buttons,
-      this.panelCredit,
     );
     this.panel.hidden = true;
 
@@ -689,7 +692,7 @@ export class Hud {
       this.onThirdClick = quiet[1].onClick;
     }
     this.panelExtra.replaceChildren();
-    this.panelCredit.hidden = true;
+    this.title.hide();
     this.panel.classList.remove("wide", "guide", "menu");
     this.panel.hidden = false;
   }
@@ -728,10 +731,15 @@ export class Hud {
     this.panelExtra.append(prismGem());
   }
 
-  /** The start screen: the name, one line of purpose, Play, and the other screens. */
-  showTitle(intro: string, onPlay: () => void, choices: PanelAction[]): void {
-    this.showMenu(T.title, intro, { label: T.play, onClick: onPlay }, choices);
-    this.panelCredit.hidden = false;
+  /** The start screen: the valley with the menu on it, and no panel in front. */
+  showTitle(view: TitleView): void {
+    this.hidePanel();
+    this.title.show(view);
+  }
+
+  /** Escape on a screen opened from the title: its button leads back. */
+  closePanel(): void {
+    if (!this.panel.hidden) this.onPanelClick();
   }
 
   /** True while a tutorial card is open: the game holds still. */
@@ -892,57 +900,4 @@ export class Hud {
     this.fpsLabel.hidden = fps === null;
     if (fps !== null) this.fpsLabel.textContent = `${Math.round(fps)} fps`;
   }
-}
-
-/**
- * The title screen's own backdrop: a dusk valley with the shrine on a hill and element motes
- * drifting up. It covers the battlefield while the main menu is open (see .at-menu in style.css).
- */
-function titleScene(): HTMLElement {
-  const scene = el("div", "title-scene");
-  scene.setAttribute("aria-hidden", "true");
-  scene.innerHTML = `
-<svg class="title-land" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
-  <defs>
-    <radialGradient id="ts-moon" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#fff4d6"/><stop offset="0.55" stop-color="#f3d79a" stop-opacity="0.5"/>
-      <stop offset="1" stop-color="#f3d79a" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="ts-glow" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#e8c987" stop-opacity="0.55"/><stop offset="1" stop-color="#e8c987" stop-opacity="0"/>
-    </linearGradient>
-  </defs>
-  <circle cx="1180" cy="250" r="190" fill="url(#ts-moon)"/>
-  <circle cx="1180" cy="250" r="62" fill="#fff1cf"/>
-  <path fill="#3a3560" d="M0 560 L120 470 L230 520 L360 400 L470 480 L600 380 L720 470 L840 420 L960 500 L1090 390 L1220 470 L1350 410 L1480 480 L1600 430 L1600 900 L0 900Z"/>
-  <path fill="#262447" d="M0 650 L140 590 L260 630 L420 560 L560 640 L700 600 L1000 640 L1150 580 L1300 640 L1460 590 L1600 630 L1600 900 L0 900Z"/>
-  <path fill="#171a33" d="M0 760 Q400 700 640 700 Q800 610 960 700 Q1200 700 1600 760 L1600 900 L0 900Z"/>
-  <rect x="770" y="560" width="60" height="150" fill="url(#ts-glow)"/>
-  <g fill="#0e1124">
-    <rect x="752" y="612" width="96" height="10"/><rect x="744" y="602" width="112" height="10"/>
-    <rect x="764" y="622" width="12" height="78"/><rect x="824" y="622" width="12" height="78"/>
-    <rect x="740" y="696" width="120" height="10"/>
-  </g>
-  <rect x="790" y="640" width="20" height="20" fill="#e8c987" transform="rotate(45 800 650)"/>
-</svg>
-<div class="title-motes">${[
-    "pyro",
-    "hydro",
-    "electro",
-    "geo",
-    "cryo",
-    "pyro",
-    "hydro",
-    "electro",
-    "geo",
-    "cryo",
-    "electro",
-    "pyro",
-  ]
-    .map(
-      (e, i) =>
-        `<i class="mote ${e}" style="--x:${(i * 83) % 100}%;--d:${9 + (i % 5) * 2}s;--w:${-(i * 1.7)}s"></i>`,
-    )
-    .join("")}</div>`;
-  return scene;
 }

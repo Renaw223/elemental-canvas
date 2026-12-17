@@ -440,10 +440,6 @@ body {
   width: 100%;
 }
 
-.panel.menu .panel-credit {
-  order: 3;
-}
-
 .menu-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -688,13 +684,6 @@ body {
   .guide-line {
     font-size: 10px;
   }
-}
-
-.panel-credit {
-  margin: 4px 0 0;
-  font: 400 10px/1.3 var(--serif);
-  letter-spacing: 0.06em;
-  color: rgba(246, 240, 226, 0.5);
 }
 
 .panel-button:hover {
@@ -1518,162 +1507,175 @@ body {
   overflow: hidden;
   pointer-events: auto;
   cursor: pointer;
-  background: rgba(5, 7, 15, 0.72);
+  background: rgba(5, 6, 13, 0.6);
+  animation: story-open 0.7s ease;
   --speaker: var(--gold);
 }
 
-/* Focus lines: thin rays from the middle, cleared in the centre, turning slowly. */
-.story-lines {
-  position: absolute;
-  inset: -40%;
-  background: repeating-conic-gradient(
-    from 0deg,
-    rgba(255, 255, 255, 0.12) 0deg 1.2deg,
-    transparent 1.2deg 7deg
-  );
-  -webkit-mask-image: radial-gradient(circle, transparent 18%, #000 52%);
-  mask-image: radial-gradient(circle, transparent 18%, #000 52%);
-  animation: story-spin 24s linear infinite;
+@keyframes story-open {
+  from {
+    opacity: 0;
+  }
 }
 
-@keyframes story-spin {
-  to {
-    transform: rotate(360deg);
-  }
+/* The dark rises from below, so the words rest on it and the sky stays visible. */
+.story-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 60% 90% at 14% 100%,
+      color-mix(in srgb, var(--speaker) 20%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(0deg, rgba(4, 5, 11, 0.98) 22%, rgba(4, 5, 11, 0.72) 46%, transparent 82%);
+}
+
+.story[data-side="right"] .story-shade {
+  transform: scaleX(-1);
 }
 
 .story-portrait {
   position: absolute;
-  bottom: calc(118px + var(--safe-bottom));
-  left: max(5%, var(--safe-left));
-  width: min(30vh, 200px);
+  bottom: calc(112px + var(--safe-bottom));
+  left: max(6%, calc(var(--safe-left) + 20px));
+  width: min(52vh, 34vw);
   aspect-ratio: 1;
 }
 
 .story[data-side="right"] .story-portrait {
   left: auto;
-  right: max(5%, var(--safe-right));
+  right: max(6%, calc(var(--safe-right) + 20px));
 }
 
+/* The figure fades into the dark at the shoulders instead of ending in a frame. */
 .story-art {
+  display: block;
   width: 100%;
   height: 100%;
   image-rendering: pixelated;
-  border: 4px solid #0b0f1a;
-  outline: 3px solid var(--speaker);
-  box-shadow: 8px 8px 0 #000;
-  transform: rotate(-3deg);
-  background: #0e1424;
+  -webkit-mask-image: linear-gradient(0deg, transparent 2%, #000 34%);
+  mask-image: linear-gradient(0deg, transparent 2%, #000 34%);
+  animation: story-in 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  --from: -26px;
 }
 
 .story[data-side="right"] .story-art {
-  transform: rotate(3deg) scaleX(-1);
+  --from: 26px;
 }
 
-.story-portrait.enter {
-  animation: story-in-left 0.28s cubic-bezier(0.2, 1.6, 0.4, 1);
-}
-
-.story[data-side="right"] .story-portrait.enter {
-  animation-name: story-in-right;
-}
-
-@keyframes story-in-left {
+@keyframes story-in {
   from {
-    transform: translateX(-120%) skewX(-12deg);
+    transform: translateX(var(--from));
     opacity: 0;
   }
 }
 
-@keyframes story-in-right {
-  from {
-    transform: translateX(120%) skewX(12deg);
-    opacity: 0;
-  }
-}
-
-/* The speech panel: white, slanted, with a hard black shadow like a manga frame. */
 .story-box {
   position: absolute;
   left: 50%;
-  bottom: calc(18px + var(--safe-bottom));
-  width: min(92vw, 760px);
-  min-height: 96px;
-  padding: 22px 26px 18px;
-  transform: translateX(-50%) skewX(-6deg);
-  background: #fbf8ef;
-  color: #111;
-  border: 4px solid #0b0f1a;
-  box-shadow: 9px 9px 0 #000;
+  bottom: calc(22px + var(--safe-bottom));
+  width: min(88vw, 820px);
+  min-height: 104px;
+  padding-top: 16px;
+  transform: translateX(-50%);
+  color: var(--cream);
 }
 
-.story-box > * {
-  transform: skewX(6deg);
+/* A hairline in the speaker's color. */
+.story-box::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, var(--speaker), transparent 85%);
 }
 
 .story-name {
-  position: absolute;
-  top: -20px;
-  left: 18px;
-  padding: 4px 16px;
-  font:
-    900 italic 17px/1 system-ui,
-    sans-serif;
-  letter-spacing: 0.12em;
+  font: 600 clamp(12px, 1.7vw, 15px) / 1 var(--serif);
+  letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: #fff;
-  background: var(--speaker);
-  border: 3px solid #0b0f1a;
-  text-shadow: 2px 2px 0 #000;
-}
-
-.story[data-side="right"] .story-name {
-  left: auto;
-  right: 18px;
+  color: color-mix(in srgb, var(--speaker) 78%, #fff);
 }
 
 .story-text {
-  margin: 0;
-  min-height: 2.6em;
-  font:
-    800 clamp(15px, 2.4vw, 21px) / 1.35 system-ui,
-    sans-serif;
-  letter-spacing: 0.01em;
+  margin: 12px 0 0;
+  min-height: 2.9em;
+  font: 400 clamp(16px, 2.5vw, 23px) / 1.45 var(--serif);
+  text-wrap: pretty;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+
+/* The Herald speaks softly, and everyone can tell. */
+.story[data-who="herald"] .story-text {
+  font-style: italic;
+  color: #e9dfe4;
 }
 
 .story-next {
-  margin-top: 6px;
-  text-align: right;
-  font:
-    700 12px/1 system-ui,
-    sans-serif;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #6b6458;
-  animation: story-blink 1s steps(2, start) infinite;
+  position: absolute;
+  right: 0;
+  bottom: -6px;
+  font: 400 12px/1 var(--serif);
+  letter-spacing: 0.12em;
+  color: rgba(246, 240, 226, 0.6);
+  transition: opacity 0.4s ease 0.2s;
 }
 
-@keyframes story-blink {
-  to {
-    visibility: hidden;
-  }
+.story.typing .story-next {
+  opacity: 0;
+  transition: none;
 }
 
 .story-skip {
   position: absolute;
-  top: calc(12px + var(--safe-top));
-  right: calc(14px + var(--safe-right));
+  top: calc(10px + var(--safe-top));
+  right: calc(12px + var(--safe-right));
+  min-width: 64px;
+  min-height: 40px;
   padding: 6px 14px;
-  font:
-    800 13px/1 system-ui,
-    sans-serif;
+  font: 600 13px/1 var(--serif);
   letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.55);
-  border: 2px solid rgba(255, 255, 255, 0.6);
-  border-radius: 4px;
+  color: rgba(246, 240, 226, 0.75);
+  background: rgba(5, 7, 15, 0.5);
+  border: 1px solid rgba(246, 240, 226, 0.25);
+  border-radius: 999px;
   cursor: pointer;
+}
+
+.story-skip:hover,
+.story-skip:focus-visible {
+  color: #fff;
+  border-color: var(--gold);
+}
+
+@media (max-height: 480px) {
+  .story-portrait {
+    bottom: calc(92px + var(--safe-bottom));
+    width: min(62vh, 30vw);
+  }
+
+  .story-box {
+    bottom: calc(14px + var(--safe-bottom));
+    min-height: 86px;
+    padding-top: 12px;
+  }
+
+  .story-text {
+    margin-top: 8px;
+  }
+}
+
+/* A phone held upright: the speaker stands larger over the words. */
+@media (orientation: portrait) {
+  .story-portrait {
+    bottom: calc(140px + var(--safe-bottom));
+    width: min(66vw, 40vh);
+  }
+
+  .story-box {
+    min-height: 132px;
+  }
 }
 
 /* The reward at the end: a gem that glows on the final panel. */
@@ -1693,8 +1695,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .story-lines,
-  .story-portrait.enter,
+  .story,
+  .story-art,
   .reward-gem,
   .member-energy.full {
     animation: none;
@@ -1718,372 +1720,332 @@ body {
   }
 }
 
-/* Boss intro: a 2.5D diorama (see src/ui/bossintro.ts) ------------------------------------------ */
+/* Boss intro: one slow breath before the fight (see src/ui/bossintro.ts) ------------------------ */
 /*
  * Every layer is a small canvas baked before the boss arrives. The animations below only change
- * transform and opacity, which the GPU does on its own: nothing is painted again while it plays.
+ * transform and opacity, which the GPU does on its own. The beats (--eyes, --rise, --light,
+ * --name, --end) come from BOSS_INTRO, and nearly everything uses one long, soft ease-out.
  */
 
 .boss-intro {
-  --accent: #e0607e;
-  --floor-near: #3c5a2e;
+  --settle: cubic-bezier(0.16, 1, 0.3, 1);
+  /* The line the boss stands on, from the bottom of the window. */
+  --ground: 31%;
+  --height: calc(min(60vh, 84vw / var(--ratio)) * var(--tall));
   position: absolute;
   inset: 0;
   z-index: 30;
   overflow: hidden;
-  background: #05070d;
+  background: #04050a;
   pointer-events: auto;
   touch-action: none;
   opacity: 0;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.65s ease;
 }
 
 .boss-intro.play {
   opacity: 1;
 }
 
-.boss-intro canvas {
-  display: block;
+.boss-intro.out {
+  opacity: 0;
 }
 
-.bi-camera {
+/* The camera leans in, and is still leaning in when the scene ends. */
+.bi-scene {
   position: absolute;
   inset: 0;
-  perspective: 700px;
-  perspective-origin: 50% 42%;
-}
-
-.bi-world {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  transform: rotateX(12deg) rotateY(9deg) translateZ(-180px);
+  transform-origin: 50% 46%;
   will-change: transform;
 }
 
-.play .bi-world {
-  animation: bi-dolly 4.6s cubic-bezier(0.45, 0, 0.2, 1) forwards;
+.play .bi-scene {
+  animation: bi-lean var(--end) cubic-bezier(0.3, 0, 0.4, 1) forwards;
 }
 
-/* The landing shakes the camera, not the world: the dolly of the world keeps running untouched
-   (changing its animation list would make it jump). */
-.play.landed .bi-camera {
-  animation: bi-shake 0.45s steps(9) 1;
-}
-
-@keyframes bi-dolly {
-  from {
-    transform: rotateX(12deg) rotateY(9deg) translateZ(-180px);
-  }
+@keyframes bi-lean {
   to {
-    transform: rotateX(3deg) rotateY(-5deg) translateZ(40px);
+    transform: scale(1.07);
   }
 }
 
-@keyframes bi-shake {
-  0%,
-  100% {
-    translate: 0 0;
-  }
-  20% {
-    translate: -7px 4px;
-  }
-  40% {
-    translate: 6px -5px;
-  }
-  60% {
-    translate: -4px 3px;
-  }
-  80% {
-    translate: 3px -2px;
-  }
-}
-
-/* The level's own backdrop, far behind, with the night grade baked into its pixels. */
+/* The level's own backdrop, dark and out of focus (a small canvas stretched with smoothing). */
 .bi-sky {
   position: absolute;
-  left: -75%;
-  top: -55%;
-  width: 250%;
-  height: 200%;
-  image-rendering: pixelated;
-  transform: translateZ(-520px);
+  left: -6%;
+  top: -6%;
+  width: 112%;
+  height: 86%;
+  object-fit: cover;
+  object-position: 50% 100%;
+  opacity: 0;
 }
 
-/* Light rays turning behind the boss (a 160 pixel disc, shown large and soft). */
-.bi-rays {
+.play .bi-sky {
+  animation: bi-fade 2.6s ease 0.2s forwards;
+}
+
+/* The eclipse. */
+.bi-corona {
+  --size: min(96vh, 92vw);
   position: absolute;
   left: 50%;
-  top: 46%;
-  width: 150vmax;
-  height: 150vmax;
-  margin: -75vmax 0 0 -75vmax;
-  transform: translateZ(-300px);
+  bottom: calc(var(--ground) + var(--height) * 0.56 - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
+  margin-left: calc(var(--size) / -2);
   opacity: 0;
+  transform: scale(0.9);
   will-change: transform, opacity;
 }
 
-.play .bi-rays {
+.play .bi-corona {
   animation:
-    bi-rays-in 1.2s ease 0.3s forwards,
-    bi-spin 16s linear infinite;
+    bi-corona-in 2.8s var(--settle) var(--rise) forwards,
+    bi-corona-breathe 5s ease-in-out calc(var(--rise) + 2.8s) infinite alternate;
 }
 
-@keyframes bi-rays-in {
+@keyframes bi-corona-in {
   to {
-    opacity: 1;
+    opacity: 0.92;
+    transform: none;
   }
 }
 
-@keyframes bi-spin {
+@keyframes bi-corona-breathe {
+  from {
+    opacity: 0.92;
+    transform: none;
+  }
   to {
-    rotate: 360deg;
+    opacity: 0.7;
+    transform: none;
   }
 }
 
-/* The floor: a checkerboard in the stage's colors, tilted back in perspective. */
-.bi-floor {
+/* Still black water from the line the boss stands on down to the edge of the screen. */
+.bi-water {
   position: absolute;
-  left: -80%;
-  width: 260%;
-  bottom: 4%;
-  height: 90%;
-  image-rendering: pixelated;
-  transform-origin: 50% 100%;
-  transform: rotateX(78deg);
+  left: 0;
+  right: 0;
+  bottom: -4%;
+  height: calc(var(--ground) + 4%);
+  background: linear-gradient(180deg, #090b15, #04050a 60%);
 }
 
-/* Where the boss stands. */
-.bi-stand {
+/* The light of the eclipse on the water, once there is one. */
+.bi-water::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 42% 60% at 50% 0%,
+    color-mix(in srgb, var(--accent) 26%, transparent),
+    transparent 72%
+  );
+  opacity: 0;
+}
+
+.play .bi-water::after {
+  animation: bi-fade 2.4s ease var(--rise) forwards;
+}
+
+.bi-figure {
   position: absolute;
   left: 50%;
-  bottom: 21%;
-  transform-style: preserve-3d;
-  transform: translateX(-50%) translateZ(0);
+  bottom: calc(var(--ground) - var(--height) * var(--base));
+  width: calc(var(--height) * var(--ratio));
+  height: var(--height);
+  margin-left: calc(var(--height) * var(--ratio) * var(--center) * -1);
+  transform: translate(var(--from-x), var(--from-y));
+  will-change: transform;
 }
 
-.bi-body {
-  position: relative;
-  transform-origin: 50% 100%;
-  transform: translateY(40%) scale(0.82);
+.play .bi-figure {
+  animation: bi-arrive 3.6s var(--settle) var(--rise) forwards;
+}
+
+@keyframes bi-arrive {
+  to {
+    transform: none;
+  }
+}
+
+.bi-figure > canvas {
+  position: absolute;
   opacity: 0;
-  will-change: transform, opacity;
-}
-
-/* Positioned, so it is painted over the glow behind it (in page order) and not under it. */
-.bi-boss {
-  position: relative;
-  height: min(54vh, 52vw);
-  width: auto;
   image-rendering: pixelated;
 }
 
-.bi-white,
-.bi-dark {
-  position: absolute;
+.bi-lit,
+.bi-dark,
+.bi-eyes {
   inset: 0;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
 }
 
-.bi-white {
-  opacity: 0;
+.bi-mirror {
+  left: 0;
+  top: calc(100% - 100% * var(--base));
+  width: 100%;
+  height: calc(50% * (1 - var(--base)));
 }
 
-.bi-glow {
-  position: absolute;
-  opacity: 0;
+.bi-figure > .bi-glare {
+  image-rendering: auto;
 }
 
-.play .bi-body {
+.play .bi-dark {
+  animation: bi-fade 1.4s ease-out var(--rise) forwards;
+}
+
+.play .bi-lit {
+  animation: bi-fade 1.7s ease-in-out var(--light) forwards;
+}
+
+.play .bi-mirror {
+  animation: bi-fade 2.2s ease-out var(--light) forwards;
+}
+
+/* The eyes open, blink once, and burn down when the light comes. */
+.play .bi-eyes {
+  animation: bi-open 1.1s ease-out var(--eyes) forwards;
+}
+
+.play .bi-glare {
   animation:
-    bi-rise 1s cubic-bezier(0.2, 0.9, 0.3, 1.25) 0.45s forwards,
-    bi-breathe 2.4s ease-in-out 2.4s infinite;
+    bi-open 1.1s ease-out var(--eyes) forwards,
+    bi-dim 2.4s ease-in-out var(--light) forwards;
 }
 
-/* It lands: the dark silhouette gives way, a white flash fades, and the glow comes on. */
-.landed .bi-dark {
-  animation: bi-out 0.5s ease forwards;
-}
-
-.landed .bi-white {
-  animation: bi-blink 0.5s ease-out forwards;
-}
-
-.landed .bi-glow {
-  animation:
-    bi-glow-in 0.6s ease forwards,
-    bi-glow-pulse 2.4s ease-in-out 0.6s infinite alternate;
-}
-
-@keyframes bi-rise {
-  from {
-    transform: translateY(40%) scale(0.82);
+@keyframes bi-open {
+  0% {
     opacity: 0;
   }
-  35% {
+  45% {
     opacity: 1;
   }
-  to {
-    transform: translateY(0) scale(1);
-    opacity: 1;
+  58% {
+    opacity: 0.1;
   }
-}
-
-@keyframes bi-breathe {
-  0%,
+  72%,
   100% {
-    scale: 1;
-  }
-  50% {
-    scale: 1.025 1.04;
-  }
-}
-
-@keyframes bi-out {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes bi-blink {
-  from {
-    opacity: 0.95;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes bi-glow-in {
-  from {
     opacity: 1;
   }
-  to {
-    opacity: 0.75;
-  }
 }
 
-@keyframes bi-glow-pulse {
+@keyframes bi-dim {
   from {
-    opacity: 0.75;
+    opacity: 1;
   }
   to {
     opacity: 0.45;
   }
 }
 
-.bi-shadow {
+/* Mist: strips that repeat across and slide at different speeds. */
+.bi-mist {
   position: absolute;
-  left: 50%;
-  bottom: -3%;
-  width: 80%;
-  height: 8%;
-  translate: -50% 0;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.75), transparent);
-  scale: 0.3;
-}
-
-.play .bi-shadow {
-  animation: bi-shadow-in 1s ease 0.45s forwards;
-}
-
-@keyframes bi-shadow-in {
-  to {
-    scale: 1.1;
-  }
-}
-
-/* The shockwave: two pixel rings laid flat on the floor, so they read as ellipses. */
-.bi-ring {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: min(60vh, 58vw);
-  height: min(60vh, 58vw);
-  margin-left: calc(min(60vh, 58vw) / -2);
-  margin-bottom: calc(min(60vh, 58vw) / -2);
-  image-rendering: pixelated;
-  transform: rotateX(78deg) scale(0.2);
+  left: 0;
+  right: 0;
+  overflow: hidden;
   opacity: 0;
 }
 
-.landed .bi-ring {
-  animation: bi-ring 0.8s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+.bi-slide {
+  position: absolute;
+  inset: 0 -100% 0 0;
+  background-size: 50% 100%;
+  background-repeat: repeat-x;
+  will-change: transform;
+  animation: bi-slide 46s linear infinite;
 }
 
-@keyframes bi-ring {
+@keyframes bi-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.bi-mist.back {
+  bottom: calc(var(--ground) - 9%);
+  height: 34%;
+}
+
+.bi-mist.feet {
+  bottom: calc(var(--ground) - 10%);
+  height: 20%;
+}
+
+.bi-mist.feet .bi-slide {
+  animation-duration: 30s;
+  animation-direction: reverse;
+}
+
+.bi-mist.front {
+  bottom: 4%;
+  height: 78%;
+}
+
+.bi-mist.front .bi-slide {
+  animation-duration: 21s;
+}
+
+.play .bi-mist.back {
+  animation: bi-mist-in 2.4s ease 0.2s forwards;
+  --to: 0.55;
+}
+
+.play .bi-mist.feet {
+  animation: bi-mist-in 2.6s ease 0.6s forwards;
+  --to: 0.5;
+}
+
+/* The veil in front of the boss thins out as the light arrives. */
+.play .bi-mist.front {
+  animation:
+    bi-mist-in 1.4s ease forwards,
+    bi-part 2.4s ease-in-out calc(var(--light) - 0.3s) forwards;
+  --to: 0.34;
+}
+
+@keyframes bi-mist-in {
+  to {
+    opacity: var(--to);
+  }
+}
+
+@keyframes bi-part {
   from {
-    transform: rotateX(78deg) scale(0.2);
-    opacity: 1;
+    opacity: var(--to);
   }
   to {
-    transform: rotateX(78deg) scale(1.9);
-    opacity: 0;
+    opacity: 0.06;
   }
 }
 
-/* Dust kicked up by the landing, as square pixels. */
-.bi-dust {
+/* Ash sinks through the light. */
+.bi-ash i {
   position: absolute;
-  left: 50%;
-  bottom: 0;
-}
-
-.bi-puff {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  margin: -6px;
-  background: color-mix(in srgb, var(--floor-near) 50%, #d8d2c0);
+  width: 3px;
+  height: 3px;
+  background: color-mix(in srgb, var(--accent) 45%, #cfc8d8);
   opacity: 0;
+  animation: bi-ash 7s linear infinite;
 }
 
-.landed .bi-puff {
-  animation: bi-puff 0.9s ease-out forwards;
-}
-
-@keyframes bi-puff {
-  from {
-    opacity: 0.8;
-    transform: translate(0, 0) scale(var(--s));
-  }
-  to {
-    opacity: 0;
-    transform: translate(calc(var(--dx) * 2.4), var(--dy)) scale(calc(var(--s) * 2.2));
-  }
-}
-
-/* Embers close to the camera, drifting up. */
-.bi-motes {
-  position: absolute;
-  inset: 0;
-  transform: translateZ(220px);
-  pointer-events: none;
-}
-
-.bi-mote {
-  position: absolute;
-  width: 4px;
-  height: 4px;
-  background: color-mix(in srgb, var(--accent) 55%, #fff);
-  opacity: 0;
-  animation: bi-mote 3s linear infinite;
-}
-
-@keyframes bi-mote {
+@keyframes bi-ash {
   0% {
     opacity: 0;
-    translate: 0 30px;
+    transform: translate(0, -20px);
   }
-  30% {
-    opacity: 0.85;
+  25% {
+    opacity: 0.55;
   }
   100% {
     opacity: 0;
-    translate: 12px -90px;
+    transform: translate(-34px, 150px);
   }
 }
 
@@ -2092,197 +2054,136 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(2, 3, 8, 0.7) 100%);
-}
-
-.bi-bars::before,
-.bi-bars::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 11%;
-  background: #000;
-  transition: transform 0.45s cubic-bezier(0.3, 0.8, 0.3, 1);
-}
-
-.bi-bars::before {
-  top: 0;
-  transform: translateY(-100%);
-}
-
-.bi-bars::after {
-  bottom: 0;
-  transform: translateY(100%);
-}
-
-.play .bi-bars::before,
-.play .bi-bars::after {
-  transform: none;
-}
-
-.bi-flash {
-  position: absolute;
-  inset: 0;
-  background: #fff;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.landed .bi-flash {
-  animation: bi-flash 0.35s ease-out forwards;
-}
-
-@keyframes bi-flash {
-  from {
-    opacity: 0.5;
-  }
-  to {
-    opacity: 0;
-  }
+  background:
+    linear-gradient(0deg, rgba(3, 4, 9, 0.92) 8%, transparent 34%),
+    radial-gradient(ellipse at 50% 45%, transparent 42%, rgba(3, 4, 9, 0.8) 100%);
 }
 
 .bi-card {
   position: absolute;
-  left: max(6%, calc(var(--safe-left) + 16px));
-  bottom: 15%;
+  left: 5%;
+  right: 5%;
+  bottom: max(5%, calc(var(--safe-bottom) + 14px));
   display: grid;
-  justify-items: start;
-  gap: 4px;
-  max-width: 60%;
-  opacity: 0;
-  transform: translateX(-40px);
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
 }
 
-.play .bi-card {
-  animation: bi-card-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 1.9s forwards;
-}
-
-@keyframes bi-card-in {
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.bi-tag {
-  padding: 3px 10px;
-  background: var(--accent);
-  color: #12060b;
-  font: 700 12px/1 var(--serif);
-  letter-spacing: 0.4em;
-  text-transform: uppercase;
-}
-
-.bi-name {
-  margin: 0;
-  font: 600 clamp(26px, 6.4vw, 58px) / 1 var(--serif);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--cream);
-  text-shadow:
-    0 0 18px var(--accent),
-    0 3px 0 rgba(0, 0, 0, 0.6);
-}
-
-/* The gold rule under the name draws itself from the left (a scale, not a width change). */
+/* A hairline that opens from the middle (a scale, not a width change). */
 .bi-rule {
-  width: min(70vw, 420px);
-  height: 2px;
-  background: linear-gradient(90deg, var(--gold), transparent);
-  transform-origin: 0 50%;
+  width: min(64vw, 520px);
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--accent) 80%, #fff),
+    transparent
+  );
   transform: scaleX(0);
 }
 
 .play .bi-rule {
-  animation: bi-rule 0.7s ease 2.2s forwards;
+  animation: bi-arrive 1.8s var(--settle) calc(var(--name) - 0.35s) forwards;
 }
 
-@keyframes bi-rule {
+.bi-name {
+  margin: 4px 0 0;
+  font: 400 clamp(26px, 6vw, 54px) / 1.05 var(--serif);
+  letter-spacing: 0.2em;
+  /* The spacing after the last letter would push the name off center. */
+  margin-right: -0.2em;
+  text-transform: uppercase;
+  color: #f7f0ea;
+}
+
+.bi-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.bi-letter {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.22em);
+}
+
+.play .bi-letter {
+  animation: bi-letter 1.5s var(--settle) calc(var(--name) + var(--i) * 55ms) forwards;
+}
+
+@keyframes bi-letter {
   to {
+    opacity: 1;
     transform: none;
   }
 }
 
 .bi-line {
   margin: 0;
-  font: italic 400 clamp(13px, 2.2vw, 18px) / 1.3 var(--serif);
-  color: rgba(246, 240, 226, 0.85);
+  font: italic 400 clamp(14px, 2.2vw, 19px) / 1.35 var(--serif);
+  color: rgba(246, 240, 226, 0.86);
+  opacity: 0;
+}
+
+.play .bi-line {
+  animation: bi-fade 1.2s ease calc(var(--name) + 0.65s) forwards;
 }
 
 .bi-trait {
-  margin: 10px 0 0;
-  padding: 6px 12px;
-  border-radius: 8px;
-  background: rgba(8, 12, 24, 0.7);
-  font: 600 clamp(12px, 1.8vw, 15px) / 1.3 var(--sans, system-ui);
-  color: var(--gold);
+  margin: 0;
+  font: 400 clamp(12px, 1.7vw, 15px) / 1.35 var(--serif);
+  color: color-mix(in srgb, var(--accent) 45%, #f6f0e2);
+  opacity: 0;
+}
+
+.play .bi-trait {
+  animation: bi-fade 1.2s ease calc(var(--name) + 1s) forwards;
 }
 
 .bi-skip {
   position: absolute;
   right: max(16px, calc(var(--safe-right) + 16px));
-  bottom: 3.5%;
-  font: 600 11px/1 var(--serif);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: rgba(246, 240, 226, 0.55);
-}
-
-/* The way out: the world flies past the camera while the camera fades. The fade sits on the
-   camera, not on the 3D world, so the world is never flattened and painted again. */
-.boss-intro.out .bi-world {
-  transition: transform 0.45s ease-in;
-  animation: none;
-  transform: rotateX(2deg) rotateY(-6deg) translateZ(420px);
-}
-
-.boss-intro.out .bi-camera,
-.boss-intro.out .bi-card,
-.boss-intro.out .bi-skip {
-  transition: opacity 0.4s ease-in;
-  opacity: 0;
-}
-
-/* Reduced motion: no camera move, no shake, no flashes; the boss and the card fade in. */
-.boss-intro.reduced .bi-world {
-  animation: none;
-  transform: none;
-}
-
-.boss-intro.reduced .bi-body {
-  animation: bi-fade 0.6s ease forwards;
-  transform: none;
-}
-
-.boss-intro.reduced .bi-dark {
-  display: none;
-}
-
-.boss-intro.reduced .bi-glow {
-  opacity: 0.6;
-}
-
-.boss-intro.reduced .bi-rays,
-.boss-intro.reduced .bi-mote,
-.boss-intro.reduced .bi-puff,
-.boss-intro.reduced .bi-ring,
-.boss-intro.reduced .bi-flash {
-  display: none;
-}
-
-.boss-intro.reduced .bi-card {
-  animation: bi-fade 0.6s ease 0.4s forwards;
-  transform: none;
-}
-
-.boss-intro.reduced .bi-rule {
-  transform: none;
+  top: max(14px, calc(var(--safe-top) + 14px));
+  font: 400 12px/1 var(--serif);
+  letter-spacing: 0.1em;
+  color: rgba(246, 240, 226, 0.5);
 }
 
 @keyframes bi-fade {
   to {
     opacity: 1;
+  }
+}
+
+/* Reduced motion: nothing moves; the boss and its name are simply there. */
+.boss-intro.reduced * {
+  animation: none !important;
+  transform: none;
+}
+
+.boss-intro.reduced
+  :is(.bi-sky, .bi-figure > .bi-lit, .bi-corona, .bi-letter, .bi-line, .bi-trait) {
+  opacity: 1;
+}
+
+.boss-intro.reduced .bi-ash {
+  display: none;
+}
+
+/* A phone on its side: the boss stands higher, so the name has room under it. */
+@media (max-height: 470px) {
+  .boss-intro {
+    --ground: 43%;
+    --height: calc(min(52vh, 84vw / var(--ratio)) * var(--tall));
+  }
+
+  .bi-card {
+    gap: 5px;
+  }
+
+  .bi-name {
+    font-size: clamp(24px, 9vh, 36px);
   }
 }
 
@@ -2337,85 +2238,361 @@ body {
   }
 }
 
-/* Title scene: the main menu's own backdrop, hiding the battlefield ------------------------------ */
+/* Title screen: a picture that fills the window, with the menu written on it (titlescreen.ts) ------ */
 
 .title-scene {
   display: none;
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: linear-gradient(180deg, #141a3a 0%, #2b2a5c 45%, #6b4a6e 78%, #c98a6a 100%);
+  background: linear-gradient(180deg, #14172a 0%, #2b2d44 55%, #14151f 100%);
+  pointer-events: auto;
+  cursor: crosshair;
 }
 
 .at-menu > .title-scene {
   display: block;
 }
 
-/* Story scenes play over the battlefield itself, not over the title backdrop. */
-#hud:has(~ .story:not([hidden])) > .title-scene {
+/* Story scenes play over the battlefield itself, not over the title picture. */
+#hud:has(~ .story:not([hidden])) > :is(.title-scene, .sound-btn) {
   display: none;
 }
 
-.title-land {
+.title-canvas {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  shape-rendering: crispEdges;
+  left: 0;
+  top: 0;
+  width: 768px;
+  height: 432px;
+  transform-origin: 0 0;
+  image-rendering: pixelated;
+  opacity: 0;
+  transition: opacity 1.2s ease;
 }
 
-.title-motes .mote {
+.title-canvas.ready {
+  opacity: 1;
+}
+
+.title-shade {
   position: absolute;
-  left: var(--x);
-  bottom: -12px;
-  width: 6px;
-  height: 6px;
-  background: var(--c, #e8c987);
-  box-shadow: 0 0 10px 2px var(--c, #e8c987);
-  animation: mote-rise var(--d) linear var(--w) infinite;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(8, 9, 20, 0.78), rgba(8, 9, 20, 0.34) 30%, transparent 52%),
+    linear-gradient(0deg, rgba(6, 7, 14, 0.6), transparent 22%);
+}
+
+.title-shade::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 7, 15, 0.62);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.quiet > .title-shade::after {
+  opacity: 1;
+}
+
+.title-menu {
+  position: absolute;
+  left: max(6.5vw, calc(var(--safe-left) + 22px));
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(40vw, 460px);
+}
+
+.quiet > .title-menu,
+.quiet > .title-foot {
+  visibility: hidden;
+}
+
+.title-name {
+  position: relative;
+  margin: 0;
+  font: 400 10px/1 var(--serif);
+  text-transform: uppercase;
+  color: #fbf6ea;
+  text-shadow: 0 2px 22px rgba(6, 7, 15, 0.7);
+}
+
+.title-first,
+.title-second {
+  display: block;
+}
+
+.title-first {
+  font-size: clamp(13px, min(2vw, 3.6vh), 25px);
+  letter-spacing: 0.62em;
+  color: rgba(251, 246, 234, 0.82);
+}
+
+.title-second {
+  margin: 0.12em 0 0 -0.04em;
+  font-size: clamp(44px, min(8.2vw, 14.5vh), 104px);
+  letter-spacing: 0.07em;
+  line-height: 0.98;
+}
+
+/* The line under the name is painted once, in the five colors of the party. */
+.title-stroke {
+  display: block;
+  width: 100%;
+  height: clamp(9px, 2.3vh, 17px);
+  margin-top: 0.4em;
+  background: linear-gradient(
+    90deg,
+    var(--pyro),
+    var(--geo) 22%,
+    var(--cryo) 42%,
+    var(--hydro) 58%,
+    var(--electro) 76%
+  );
+  -webkit-mask: var(--brush) 0 0 / 100% 100% no-repeat;
+  mask: var(--brush) 0 0 / 100% 100% no-repeat;
+  clip-path: inset(0 100% 0 0);
+  animation: title-paint 1.8s cubic-bezier(0.6, 0, 0.2, 1) 0.7s forwards;
+}
+
+@keyframes title-paint {
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.title-press {
+  position: absolute;
+  margin: clamp(18px, 6vh, 46px) 0 0;
+  font: italic 400 clamp(15px, 2.6vh, 19px) / 1 var(--serif);
+  letter-spacing: 0.06em;
+  color: rgba(251, 246, 234, 0.85);
+  animation: title-breathe 3.4s ease-in-out infinite;
+  transition: opacity 0.3s ease;
+}
+
+@keyframes title-breathe {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.started > .title-menu .title-press {
+  animation: none;
   opacity: 0;
 }
 
-.mote.pyro {
-  --c: #ff8a5c;
-}
-.mote.hydro {
-  --c: #6cc8ff;
-}
-.mote.electro {
-  --c: #c79bff;
-}
-.mote.geo {
-  --c: #f2c35b;
-}
-.mote.cryo {
-  --c: #a8f0ff;
+.title-list {
+  display: grid;
+  justify-items: start;
+  margin-top: clamp(12px, 5vh, 40px);
 }
 
-@keyframes mote-rise {
-  0% {
-    transform: translate(0, 0);
-    opacity: 0;
+/* Isolated, so the stroke behind the word stays in front of the picture. */
+.title-item {
+  position: relative;
+  isolation: isolate;
+  min-width: 210px;
+  padding: clamp(6px, 1.35vh, 12px) 26px clamp(6px, 1.35vh, 12px) 0;
+  border: 0;
+  background: none;
+  font: 400 clamp(17px, 3.1vh, 23px) / 1.15 var(--serif);
+  letter-spacing: 0.05em;
+  text-align: left;
+  color: rgba(251, 246, 234, 0.72);
+  text-shadow: 0 1px 10px rgba(6, 7, 15, 0.9);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: manipulation;
+  transform: translateX(-10px);
+  --c: var(--gold);
+}
+
+.started > .title-menu .title-item {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition:
+    opacity 0.7s ease calc(0.35s + var(--i) * 70ms),
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) calc(0.35s + var(--i) * 70ms),
+    color 0.2s ease;
+}
+
+.title-item[data-element="pyro"] {
+  --c: var(--pyro);
+}
+.title-item[data-element="hydro"] {
+  --c: var(--hydro);
+}
+.title-item[data-element="electro"] {
+  --c: var(--electro);
+}
+.title-item[data-element="geo"] {
+  --c: var(--geo);
+}
+.title-item[data-element="cryo"] {
+  --c: var(--cryo);
+}
+
+/* The chosen line: a stroke of paint sweeps in behind the word. */
+.title-item::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -22px;
+  right: -8px;
+  top: 12%;
+  bottom: 8%;
+  background: var(--c);
+  -webkit-mask: var(--brush) 0 0 / 100% 100% no-repeat;
+  mask: var(--brush) 0 0 / 100% 100% no-repeat;
+  opacity: 0;
+  clip-path: inset(0 100% 0 0);
+  transition:
+    clip-path 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.25s ease;
+}
+
+.title-item.on::before {
+  opacity: 0.62;
+  clip-path: inset(0);
+}
+
+.title-label {
+  display: inline-block;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.title-item.on {
+  color: #fff;
+}
+
+.title-item.on .title-label {
+  transform: translateX(7px);
+}
+
+/* The stroke of paint is the focus mark. Where colors are forced, the plain outline is back. */
+.title-item:focus {
+  outline: 2px solid transparent;
+}
+
+.title-note {
+  min-height: 1.3em;
+  margin: clamp(8px, 2.4vh, 20px) 0 0;
+  font: italic 400 clamp(13px, 2.1vh, 16px) / 1.3 var(--serif);
+  color: rgba(251, 246, 234, 0.7);
+  text-shadow: 0 1px 8px rgba(6, 7, 15, 0.9);
+  opacity: 0;
+}
+
+.started > .title-menu .title-note {
+  opacity: 1;
+  transition: opacity 0.8s ease 0.9s;
+}
+
+.title-foot {
+  position: absolute;
+  left: max(6.5vw, calc(var(--safe-left) + 22px));
+  right: max(3vw, calc(var(--safe-right) + 16px));
+  bottom: max(16px, calc(var(--safe-bottom) + 10px));
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  font: 400 12px/1.3 var(--serif);
+  letter-spacing: 0.04em;
+  color: rgba(251, 246, 234, 0.62);
+  pointer-events: none;
+}
+
+.title-credit {
+  margin-left: auto;
+  text-align: right;
+}
+
+@media (pointer: coarse) {
+  .title-keys {
+    display: none;
   }
-  15% {
-    opacity: 0.9;
+}
+
+/* Short landscape windows (a phone on its side): the menu in two columns. */
+@media (max-height: 470px) and (orientation: landscape) {
+  .title-menu {
+    width: 47vw;
+    top: 46%;
   }
-  50% {
-    transform: translate(24px, -50vh);
+
+  .title-list {
+    grid-template-columns: repeat(2, max-content);
+    column-gap: 34px;
   }
-  85% {
-    opacity: 0.7;
+
+  .title-item {
+    min-width: 128px;
+    min-height: 40px;
   }
-  100% {
-    transform: translate(-12px, -100vh);
-    opacity: 0;
+}
+
+/* The hint to turn the phone is about the fight, so it waits until the title is gone. */
+#app:has(.at-menu) #rotate-hint {
+  display: none;
+}
+
+/* Tall windows (a phone held upright): the name above, the menu below, the shrine between. */
+@media (orientation: portrait) {
+  .title-menu {
+    top: calc(var(--safe-top) + 7vh);
+    bottom: calc(var(--safe-bottom) + 58px);
+    right: 22px;
+    width: auto;
+    transform: none;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .title-second {
+    font-size: min(17vw, 104px);
+  }
+
+  .title-first {
+    font-size: min(4.6vw, 25px);
+  }
+
+  .title-press {
+    top: 60%;
+  }
+
+  .title-keys {
+    display: none;
+  }
+
+  .title-list {
+    margin-top: auto;
+  }
+
+  .title-shade {
+    background:
+      linear-gradient(0deg, rgba(6, 7, 14, 0.94) 12%, rgba(6, 7, 14, 0.5) 46%, transparent 62%),
+      linear-gradient(180deg, rgba(8, 9, 20, 0.6), transparent 30%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .title-motes .mote {
+  .title-press {
     animation: none;
-    opacity: 0.6;
-    bottom: calc(var(--x) / 2 + 20%);
+  }
+
+  .title-stroke {
+    animation: none;
+    clip-path: none;
+  }
+
+  .started > .title-menu .title-item,
+  .title-item::before,
+  .title-label {
+    transition: none;
   }
 }

@@ -83,9 +83,13 @@ export const LEVELS: readonly LevelDef[] = [
     maxVolley: 1,
     attacks: ["bolt"],
     roster: ["herald"],
-    boss: { kind: "herald", title: "Dark Herald", line: "It came to erase the shrine" },
+    boss: {
+      kind: "herald",
+      title: "Dark Herald",
+      line: "He painted the first dawn. He has come to take it back.",
+    },
     story: "A dark herald comes to erase the shrine",
-    ending: "The herald flees, but the shrine's light shows more of them on the road ahead.",
+    ending: "The Herald walks away without hurrying. Behind him, the meadow keeps its green.",
   },
   {
     id: 2,
@@ -99,9 +103,14 @@ export const LEVELS: readonly LevelDef[] = [
     attacks: ["bolt", "triangle", "star", "swoop", "slam"],
     roster: ["wisp", ["slime", "herald"]],
     minis: ["herald"],
-    boss: { kind: "wisp", title: "Storm Wisp", line: "Queen of the swarm at the falls" },
+    boss: {
+      kind: "wisp",
+      title: "Storm Wisp",
+      line: "She sang the rain down. No one remembers the song.",
+    },
     story: "Wisps swarm the falls to snuff out the light",
-    ending: "The falls run clear again. At sunset, heavy footsteps shake the road.",
+    ending:
+      "The falls are singing again. At sunset, something heavy is still standing at the old gate.",
   },
   {
     id: 3,
@@ -118,9 +127,14 @@ export const LEVELS: readonly LevelDef[] = [
       ["wisp", "slime"],
     ],
     minis: ["wisp"],
-    boss: { kind: "brute", title: "Dusk Brute", line: "Its rock armor shrugs off blows" },
+    boss: {
+      kind: "brute",
+      title: "Dusk Brute",
+      line: "He held this gate a hundred years. Nobody came home.",
+    },
     story: "At dusk an armored brute marches on the shrine",
-    ending: "The brute's armor lies in pieces. Smoke rises from the fields beyond.",
+    ending:
+      "The gate is open for the first time in a hundred years. Beyond it, the fields glow red.",
   },
   {
     id: 4,
@@ -137,9 +151,14 @@ export const LEVELS: readonly LevelDef[] = [
       ["slime", "herald"],
     ],
     minis: ["brute"],
-    boss: { kind: "drake", title: "Ember Drake", line: "Fire only makes it stronger" },
+    boss: {
+      kind: "drake",
+      title: "Ember Drake",
+      line: "It kept a village warm. Then it kept nothing.",
+    },
     story: "The fields burn as a fire drake wakes",
-    ending: "The drake's flames gutter out. Something pale slips through the moonlit vale.",
+    ending:
+      "One small flame follows Ember down the road. In the vale, someone in white is waiting.",
   },
   {
     id: 5,
@@ -153,10 +172,13 @@ export const LEVELS: readonly LevelDef[] = [
     attacks: ["bolt", "square", "wheel", "cube", "pyramid", "star", "slam", "charge", "slash"],
     roster: ["drake", ["brute", "phantom"], ["slime", "herald"]],
     minis: ["drake"],
-    boss: { kind: "phantom", title: "Pale Phantom", line: "Now you see it - now you do not" },
+    boss: {
+      kind: "phantom",
+      title: "Pale Phantom",
+      line: "She waited so long that waiting is all she is.",
+    },
     story: "Phantoms slip through the dark vale",
-    ending:
-      "The phantoms scatter. Below the falls the tide rises, and something big rises with it.",
+    ending: "The veil lies folded on the grass. Far below, the tide has begun to rise.",
   },
   {
     id: 6,
@@ -181,9 +203,13 @@ export const LEVELS: readonly LevelDef[] = [
     ],
     roster: ["phantom", ["slime", "wisp"], ["brute", "phantom"]],
     minis: ["phantom"],
-    boss: { kind: "slime", title: "Tide King", line: "One king - and a sea of slimes" },
+    boss: {
+      kind: "slime",
+      title: "Tide King",
+      line: "He gave the sea his crown. The sea kept the rest.",
+    },
     story: "The tide rises and a slime king with it",
-    ending: "The tide falls back. Under the new moon, a witch is weaving hexes.",
+    ending: "The sea is only the sea again. Under the new moon, somebody is sewing in the dark.",
   },
   {
     id: 7,
@@ -214,9 +240,13 @@ export const LEVELS: readonly LevelDef[] = [
       ["herald", "brute"],
     ],
     minis: ["slime"],
-    boss: { kind: "witch", title: "Hex Witch", line: "Her curse falls on whoever fights" },
+    boss: {
+      kind: "witch",
+      title: "Hex Witch",
+      line: "She wove a charm for every child. One did not hold.",
+    },
     story: "A witch weaves hexes under the new moon",
-    ending: "The hex breaks. A cold wind howls down from the frozen peak.",
+    ending: "The thread points uphill, to the snow. Rime is already walking.",
   },
   {
     id: 8,
@@ -243,9 +273,13 @@ export const LEVELS: readonly LevelDef[] = [
     ],
     roster: [["wisp", "witch"], "brute", ["phantom", "drake"], ["witch", "slime"]],
     minis: ["witch"],
-    boss: { kind: "dragon", title: "Ice Dragon", line: "Winter itself takes wing" },
+    boss: {
+      kind: "dragon",
+      title: "Ice Dragon",
+      line: "The last picture he ever finished. It is still cold.",
+    },
     story: "On the frozen peak the ice dragon wakes",
-    ending: "The dragon falls and the long winter breaks. The four elements rest at last.",
+    ending: "The dragon settles into the snow like a held breath. The long winter is over.",
   },
 ];
 

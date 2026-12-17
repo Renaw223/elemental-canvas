@@ -36,10 +36,10 @@ import {
 } from "./game/campaign/progress";
 import { RunStats } from "./game/campaign/stats";
 import { DrawTime } from "./game/drawing/drawtime";
-import { EPILOGUE, REWARD, sceneBefore } from "./game/campaign/script";
+import { EPILOGUE, REWARD, sceneAfter, sceneBefore } from "./game/campaign/script";
 import { StoryDialog } from "./ui/dialog";
 import { BossIntro, type BossIntroView } from "./ui/bossintro";
-import { bossSprite } from "./gfx/sprites";
+import { FOE_FRAMES, foeSprite } from "./gfx/foes";
 import { FixedStepper } from "./core/stepper";
 import { Tutorial, type Lesson } from "./game/campaign/tutorial";
 import { Effects } from "./gfx/effects";
@@ -119,12 +119,23 @@ function syncScenery(): void {
 // Story scenes before each level and after the last one. A line with a sound effect hits harder.
 const story = new StoryDialog(hudRoot.parentElement ?? document.body, () => audio.play("tap"));
 
-// The boss intro: a short 2.5D cutscene before every boss wave. The fight waits while it plays.
+// The boss intro: a short, quiet cutscene before every boss wave. The fight waits while it plays.
+// Its sounds are low and few: a drone under the dark, one thin note for the eyes, a swell of air
+// as the shape appears, and a deep note when the light reaches it.
 const bossIntro = new BossIntro(hudRoot.parentElement ?? document.body, (beat) => {
-  if (beat === "start") audio.play("warning");
-  else if (beat === "rise") audio.play("projectileFired");
-  else if (beat === "land") audio.play("heavyHit");
-  else audio.play("waveStart");
+  if (beat === "start") {
+    audio.tone({ freq: 55, endFreq: 41, duration: 4.2, type: "sine", volume: 0.3 });
+    audio.tone({ freq: 82, endFreq: 77, duration: 3.6, type: "sine", volume: 0.1, delay: 0.3 });
+  } else if (beat === "eyes") {
+    audio.tone({ freq: 1245, endFreq: 1175, duration: 1.4, type: "sine", volume: 0.05 });
+  } else if (beat === "rise") {
+    audio.noise({ duration: 1.8, filter: "lowpass", freq: 160, endFreq: 620, volume: 0.12 });
+  } else if (beat === "light") {
+    audio.tone({ freq: 65, endFreq: 32, duration: 2.4, type: "sine", volume: 0.4 });
+    audio.tone({ freq: 155.6, duration: 2.6, type: "triangle", volume: 0.07, delay: 0.1 });
+  } else {
+    audio.play("waveStart");
+  }
 });
 
 /** The level's backdrop and floor as a small canvas, for the far layer of the boss intro. */
@@ -142,25 +153,17 @@ function backdropCanvas(): HTMLCanvasElement {
   return c;
 }
 
-/** A packed pixel of the scenery (as the renderer stores it) as 0xRRGGBB. */
-function pixelRgb(p: number): number {
-  return ((p & 255) << 16) | (((p >> 8) & 255) << 8) | ((p >> 16) & 255);
-}
-
 /** What the boss intro of the current level shows, or null when the level has no boss. */
 function bossIntroView(): BossIntroView | null {
   const boss = battle.level.boss;
   if (!boss) return null;
   return {
     key: `${battle.level.id}:${scenery.stage}`,
+    kind: boss.kind,
     title: boss.title,
     line: boss.line,
     trait: TRAITS[ENEMIES[boss.kind].trait],
-    sprite: bossSprite(boss.kind, 0, false).canvas,
     backdrop: backdropCanvas(),
-    floor: [pixelRgb(scenery.floor[0]!), pixelRgb(scenery.floor[width * 5]!)],
-    // The Ice Dragon glows ice blue, like its sprite; every other boss glows rose.
-    accent: boss.kind === "dragon" ? 0x9fe8ff : THEME.rose,
     reduced: effects.reduced,
   };
 }
@@ -195,11 +198,16 @@ function prepareBoss(): void {
     whenIdle(step);
   };
   whenIdle(() => {
-    for (const bob of [0, 1] as const) {
-      bossSprite(boss.kind, bob, false);
-      bossSprite(boss.kind, bob, true);
-    }
-    whenIdle(step);
+    // One frame of the idle loop per free moment, then the layers of the intro.
+    let frame = 0;
+    const bake = (left: () => number): void => {
+      do foeSprite(boss.kind, "boss", frame++);
+      while (frame < FOE_FRAMES && left() > 8);
+      if (frame < FOE_FRAMES) return whenIdle(bake);
+      foeSprite(boss.kind, "boss", 0, null, true);
+      whenIdle(step);
+    };
+    whenIdle(bake);
   });
 }
 
@@ -242,6 +250,7 @@ const hud = new Hud(hudRoot, {
   onToggleSound: toggleSound,
   onSkipTutorial: skipTutorial,
   onTogglePause: () => setPaused(!paused),
+  onMenuMove: () => audio.tone({ freq: 620, duration: 0.07, type: "sine", volume: 0.035 }),
 });
 
 function skipTutorial(): void {
@@ -350,14 +359,57 @@ function backToMenu(): void {
   syncPhase();
 }
 
-/** The start screen: Play, and the screens a player may want before a fight. */
+/**
+ * The start screen. A new player begins with the first level; after that, the first line goes on
+ * where the journey stands.
+ */
 function showTitlePanel(): void {
-  hud.showTitle(rewardWon() ? T.introSaved : T.intro, openLevels, [
-    { label: T.guide, onClick: () => hud.showGuide(showTitlePanel, T.mainMenu) },
-    { label: T.shapes, onClick: () => hud.showShapes(showTitlePanel, T.mainMenu) },
-    { label: T.tutorialReplay, onClick: replayTutorial },
-    { label: T.options, onClick: () => showOptions(showTitlePanel, T.mainMenu) },
-  ]);
+  const saved = rewardWon();
+  const fresh = progress.unlocked <= 1 && !progress.stars[1];
+  const at = levelById(Math.min(progress.unlocked, LEVELS.length));
+  hud.showTitle({
+    progress: saved ? 1 : (at.id - 1) / LEVELS.length,
+    saved,
+    items: [
+      {
+        label: fresh ? T.titleBegin : T.titleContinue,
+        note: T.titleAt(at.id, at.name),
+        color: "pyro",
+        onClick: () => playLevel(at.id),
+      },
+      { label: T.titleJourney, note: T.titleJourneyNote, color: "geo", onClick: openLevels },
+      {
+        label: T.guide,
+        note: T.titleHeroesNote,
+        color: "hydro",
+        onClick: () => openScreen(() => hud.showGuide(showTitlePanel, T.mainMenu)),
+      },
+      {
+        label: T.shapes,
+        note: T.titleShapesNote,
+        color: "cryo",
+        onClick: () => openScreen(() => hud.showShapes(showTitlePanel, T.mainMenu)),
+      },
+      {
+        label: T.tutorialReplay,
+        note: T.titleTutorialNote,
+        color: "geo",
+        onClick: replayTutorial,
+      },
+      {
+        label: T.options,
+        note: T.titleOptionsNote,
+        color: "electro",
+        onClick: () => openScreen(() => showOptions(showTitlePanel, T.mainMenu)),
+      },
+    ],
+  });
+}
+
+/** Opens one of the title's screens with a soft tap. */
+function openScreen(show: () => void): void {
+  audio.play("tap");
+  show();
 }
 
 /** The options screen. Volume changes are heard at once, so the first touch also wakes the audio. */
@@ -628,6 +680,13 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     return;
   }
+  if (battle.phase === "ready" && key !== "m" && key !== "f") {
+    // The title menu, and Escape back to it from the screens it opens.
+    if (hud.title.menuOpen) {
+      if (hud.title.key(key, e.repeat)) e.preventDefault();
+    } else if (key === "escape") hud.closePanel();
+    return;
+  }
   if (key === "p" || key === "escape") {
     setPaused(!paused);
     return;
@@ -728,20 +787,22 @@ function showLevelClear(): void {
   effects.showBanner(T.levelClearTitle.replace("!", ""), level.name);
   const next = nextLevel(level.id);
   if (next) {
-    hud.showMenu(
-      T.levelClearTitle,
-      T.levelClearBody(
-        level.name,
-        starText(stars),
-        T.nextStar(stars, Math.round((stars === 1 ? STAR_SHRINE.two : STAR_SHRINE.three) * 100)),
-        stats.summary(),
-        level.ending,
-      ),
-      { label: T.nextLevel, onClick: () => playLevel(next.id) },
-      [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
-    );
+    const results = (): void =>
+      hud.showMenu(
+        T.levelClearTitle,
+        T.levelClearBody(
+          level.name,
+          starText(stars),
+          T.nextStar(stars, Math.round((stars === 1 ? STAR_SHRINE.two : STAR_SHRINE.three) * 100)),
+          stats.summary(),
+          level.ending,
+        ),
+        { label: T.nextLevel, onClick: () => playLevel(next.id) },
+        [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
+      );
+    story.play(sceneAfter(level.id), results);
   } else {
-    // The journey is over: the Herald falls, Lumi is saved, and the party wins the Prism Heart.
+    // The journey is over: the mask comes off, and the party wins the Prism Heart.
     saveReward();
     story.play(EPILOGUE, () =>
       hud.showReward(
@@ -1044,7 +1105,10 @@ function tick(now: number): void {
   const s = effects.shake;
   renderer.setShake(s ? (Math.random() * 2 - 1) * s : 0, s ? (Math.random() * 2 - 1) * s : 0);
   // While the boss intro covers the screen the field is frozen and hidden: no need to draw it.
-  if (!bossIntro.covering)
+  // The same goes for the title, which has a picture of its own.
+  const title = battle.phase === "ready" && hud.title.visible;
+  if (title) hud.title.tick(performance.now());
+  else if (!bossIntro.covering)
     renderer.draw(grid, battle, effects, { id: abilities.active.id, casting: effects.casting });
 
   music.setFinalWave(battle.wave >= battle.waves);

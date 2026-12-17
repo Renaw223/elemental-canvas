@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { PARTY } from "../src/game/party/characters";
 import { LEVELS } from "../src/game/campaign/levels";
-import { EPILOGUE, REWARD, sceneBefore, type StoryLine } from "../src/game/campaign/script";
+import {
+  EPILOGUE,
+  REWARD,
+  sceneAfter,
+  sceneBefore,
+  type StoryLine,
+} from "../src/game/campaign/script";
 
-const SPEAKERS = new Set<string>([...PARTY.map((c) => c.id), "herald", "lumi"]);
-const all = (): StoryLine[] => [...LEVELS.flatMap((l) => sceneBefore(l.id)), ...EPILOGUE];
+const SPEAKERS = new Set<string>([...PARTY.map((c) => c.id), "herald", "orin", "lumi"]);
+const all = (): StoryLine[] => [
+  ...LEVELS.flatMap((l) => [...sceneBefore(l.id), ...sceneAfter(l.id)]),
+  ...EPILOGUE,
+];
 
 describe("Story", () => {
   it("every level opens with a scene, and level 1 with the full prologue", () => {
@@ -20,6 +29,27 @@ describe("Story", () => {
     expect(prologue).toContain("Lumi");
     expect(prologue).toMatch(/shrine/i);
     expect(EPILOGUE.some((l) => l.text.includes(REWARD.name))).toBe(true);
+  });
+
+  it("every boss but the last gets a few words when it falls; the last one gets the epilogue", () => {
+    const last = LEVELS[LEVELS.length - 1]!.id;
+    for (const level of LEVELS) {
+      const n = sceneAfter(level.id).length;
+      if (level.id === last) expect(n).toBe(0);
+      else expect(n).toBeGreaterThanOrEqual(2);
+      expect(n).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it("the Herald's name is kept until the last level, and his face until the epilogue", () => {
+    const early = LEVELS.slice(0, -1).flatMap((l) => [...sceneBefore(l.id), ...sceneAfter(l.id)]);
+    expect(early.some((l) => /Orin/.test(l.text))).toBe(false);
+    const before = LEVELS.flatMap((l) => [...sceneBefore(l.id), ...sceneAfter(l.id)]);
+    expect(before.some((l) => l.who === "orin")).toBe(false);
+    const face = EPILOGUE.findIndex((l) => l.who === "orin");
+    expect(face).toBeGreaterThan(0);
+    // Once the mask is off, the Herald does not speak again.
+    expect(EPILOGUE.slice(face).some((l) => l.who === "herald")).toBe(false);
   });
 
   it("only known characters speak, and every hero gets a line", () => {

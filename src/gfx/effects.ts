@@ -10,7 +10,7 @@ import type { Battle, BattleEvent, Aura } from "../game/battle/battle";
 import type { Character, CharacterId } from "../game/party/characters";
 import { drawText, textWidth } from "./font";
 import { drawPortrait } from "./heroes";
-import { bossSprite } from "./sprites";
+import { foeSprite } from "./foes";
 import type { EnemyKind } from "../game/battle/enemies";
 import { ATTACKS } from "../game/battle/attacks";
 import { HIT_STOP_COOLDOWN } from "../game/battle/impact";
@@ -1706,7 +1706,7 @@ export class Effects {
     }
 
     // The boss breaks out of the band on the right, scaled up.
-    const sprite = bossSprite(cut.enemy, 0, false).canvas;
+    const sprite = foeSprite(cut.enemy, "boss", Math.floor(age / 6)).canvas;
     const scale = 68 / sprite.height;
     const sw = Math.round(sprite.width * scale);
     const sh = Math.round(sprite.height * scale);

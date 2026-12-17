@@ -1,23 +1,16 @@
-import { circlePixels } from "./shapes";
-
 /**
  * The layers of the boss intro, each drawn once into a small canvas before the boss arrives.
  *
- * The cutscene is a paper theater: flat layers at different depths in one CSS 3D scene. The page
- * only moves, turns, and fades these canvases (transform and opacity), which the browser hands to
- * the GPU as finished textures. Nothing is painted again while the camera moves. CSS filters,
- * masks, and large gradients on moving layers are painted again on every frame, and that is what
- * made the old intro stutter on slower phones.
+ * The page only moves and fades these canvases (transform and opacity), which the browser hands to
+ * the GPU as finished textures. Nothing is painted again while the scene plays, apart from the
+ * boss itself, whose idle frames are copied from ready canvases about ten times a second.
  *
- * The pixel math sits in small pure functions (gradePixel, rayAlpha, floorShade, blurAlpha), so it
- * can be tested without a canvas.
+ * The pixel math sits in small pure functions (gradePixel, coronaAlpha, mistAt, blurAlpha, rimAt),
+ * so it can be tested without a canvas.
  */
 
-/** The far backdrop is graded darker, a little richer, and a little harder, like a stage at night. */
-export const SKY_GRADE = { brightness: 0.45, saturate: 1.2, contrast: 1.1 } as const;
-
-/** Number of light rays turning behind the boss. */
-export const RAYS = 24;
+/** The far backdrop is graded dark and nearly drained of color. */
+export const SKY_GRADE = { brightness: 0.27, saturate: 0.75, contrast: 1.05 } as const;
 
 const clamp = (v: number): number => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
 
@@ -37,50 +30,72 @@ export function gradePixel(r: number, g: number, b: number): [number, number, nu
   return [con(sr), con(sg), con(sb)];
 }
 
+/** The radius of the dark disc inside the corona, as a share of half the canvas. */
+export const CORONA_RADIUS = 0.46;
+
 /**
- * How strongly a point of the ray disc is lit, 0 to 1. `x` and `y` run from -1 to 1 across the
- * disc. Each ray covers a third of its slice with soft edges, and the light fades with distance
- * from the center, gone before the rim.
+ * The light of an eclipse, 0 to 1, at a point of a square from -1 to 1. The disc itself is dark.
+ * Its rim is a thin bright line, and outside it the light falls off exponentially, reaching
+ * further in some directions than in others. The reach is a sum of a few sines around the circle,
+ * so the streamers are soft and uneven, with no straight ray anywhere.
  */
-export function rayAlpha(x: number, y: number): number {
+export function coronaAlpha(x: number, y: number): number {
   const r = Math.hypot(x, y);
-  if (r >= 0.78) return 0;
-  const fade = r < 0.31 ? 1 - (r / 0.31) * 0.4 : 0.6 * (1 - (r - 0.31) / 0.47);
-  const slice = ((((Math.atan2(y, x) / (Math.PI * 2)) * RAYS) % 1) + 1) % 1;
-  // A ray is lit across [0, 1/3) of its slice; the edges blend over a few hundredths of it.
-  const edge = 0.04;
-  const lit =
-    slice < 1 / 3
-      ? Math.min(1, slice / edge + 0.5, (1 / 3 - slice) / edge + 0.5)
-      : Math.max(0, 0.5 - Math.min(slice - 1 / 3, 1 - slice) / edge);
-  return Math.max(0, Math.min(1, lit)) * fade;
+  if (r >= 1) return 0;
+  if (r < CORONA_RADIUS) return 0.95 * Math.exp((r - CORONA_RADIUS) / 0.012);
+  const a = Math.atan2(y, x);
+  const reach =
+    1 + 0.34 * Math.sin(3 * a + 0.6) + 0.24 * Math.sin(5 * a + 2.1) + 0.14 * Math.sin(9 * a + 4);
+  const out = r - CORONA_RADIUS;
+  const light = 0.5 * Math.exp(-out / 0.016) + 0.45 * Math.exp(-out / (0.13 * reach));
+  // Everything is gone before the edge of the canvas, so no square shows.
+  return light * Math.min(1, (1 - r) / 0.3);
+}
+
+/** A repeatable value from 0 to 1 for a lattice point. */
+function lattice(x: number, y: number): number {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 
 /**
- * The floor, a checkerboard of tiles running into the dark (a Mode 7 style floor once the page
- * tilts it back in perspective). `v` is 0 at the far edge and 1 at the near edge. Returns how much
- * of the near color to use (the rest is the far color), the tile shade, the light of the spotlight
- * the boss stands in, and the opacity.
+ * Mist, 0 to 1: four octaves of value noise, blended with smooth steps. It repeats every `period`
+ * lattice cells across, so a strip of it can slide past forever without a seam.
  */
-export function floorShade(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-): { near: number; shade: number; light: number; alpha: number } {
-  const v = (y + 0.5) / height;
-  const tile = (Math.floor(x / 8) + Math.floor(y / 6)) % 2 === 0;
-  // The spotlight: an oval pool of light where the boss lands, dim toward the sides.
-  const dx = ((x + 0.5) / width - 0.5) / 0.16;
-  const dy = (v - 0.78) / 0.3;
-  const pool = Math.max(0, 1 - (dx * dx + dy * dy));
-  return {
-    near: Math.min(1, Math.max(0, (v - 0.05) / 0.75)),
-    shade: tile ? 1.08 : 0.9,
-    light: 0.6 + 0.55 * pool * pool * (3 - 2 * pool),
-    // Solid near the camera, fading out toward the back.
-    alpha: v >= 0.7 ? 1 : v <= 0.05 ? 0 : (v - 0.05) / 0.65,
-  };
+export function mistAt(x: number, y: number, period: number): number {
+  let sum = 0;
+  let weight = 0.5;
+  for (let o = 0; o < 4; o++) {
+    const f = 1 << o;
+    const px = x * f;
+    const py = y * f;
+    const ix = Math.floor(px);
+    const iy = Math.floor(py);
+    const sx = (px - ix) ** 2 * (3 - 2 * (px - ix));
+    const sy = (py - iy) ** 2 * (3 - 2 * (py - iy));
+    const wrap = period * f;
+    const at = (dx: number, dy: number): number =>
+      lattice((((ix + dx) % wrap) + wrap) % wrap, iy + dy + o * 57);
+    const top = at(0, 0) + (at(1, 0) - at(0, 0)) * sx;
+    const low = at(0, 1) + (at(1, 1) - at(0, 1)) * sx;
+    sum += (top + (low - top) * sy) * weight;
+    weight /= 2;
+  }
+  return sum / 0.9375;
+}
+
+/**
+ * How much light from behind catches the edge at a pixel, 0 to 1. `solid` tells whether a pixel
+ * belongs to the figure. The light comes from above, so edges that face up shine and edges that
+ * face down stay black.
+ */
+export function rimAt(solid: (x: number, y: number) => boolean, x: number, y: number): number {
+  if (!solid(x, y)) return 0;
+  if (!solid(x, y - 1)) return 1;
+  if (!solid(x - 1, y - 1) || !solid(x + 1, y - 1)) return 0.7;
+  if (!solid(x - 1, y) || !solid(x + 1, y)) return 0.45;
+  return solid(x, y - 2) ? 0 : 0.3;
 }
 
 /** A box blur of an alpha map, run three times (close to a Gaussian). Returns a new map. */
@@ -163,61 +178,130 @@ export function gradedSky(backdrop: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
-/**
- * The disc of light rays in the boss's color, at 28% strength like stage lights through haze.
- * With 24 rays the disc looks the same turned a quarter turn, so only one quarter is computed and
- * the other three are that quarter rotated by 90, 180, and 270 degrees.
- */
-export function raysCanvas(accent: number, size = 128): HTMLCanvasElement {
-  const n = size - (size % 2);
-  const { canvas, ctx } = canvasOf(n, n);
-  const image = ctx.createImageData(n, n);
-  const px = new Uint32Array(image.data.buffer);
+/** The eclipse behind the boss, in its color: white-hot at the rim, the boss's color further out. */
+export function coronaCanvas(accent: number, size = 320): HTMLCanvasElement {
+  const { canvas, ctx } = canvasOf(size, size);
+  const image = ctx.createImageData(size, size);
   const [r, g, b] = rgbOf(accent);
-  const rgb = (b << 16) | (g << 8) | r;
-  const half = n / 2;
-  for (let y = 0; y < half; y++) {
-    for (let x = 0; x < half; x++) {
-      const a = rayAlpha(((x + 0.5) / n) * 2 - 1, ((y + 0.5) / n) * 2 - 1);
-      const p = ((clamp(a * 0.28 * 255) << 24) | rgb) >>> 0;
-      // A quarter turn about the center maps pixel (x, y) to (n - 1 - y, x).
-      px[y * n + x] = p;
-      px[x * n + (n - 1 - y)] = p;
-      px[(n - 1 - y) * n + (n - 1 - x)] = p;
-      px[(n - 1 - x) * n + y] = p;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = ((x + 0.5) / size) * 2 - 1;
+      const v = ((y + 0.5) / size) * 2 - 1;
+      const a = coronaAlpha(u, v);
+      // The disc itself hides the sky behind it: nearly black, laid under the light of the rim.
+      const disc = Math.hypot(u, v) < CORONA_RADIUS ? 0.86 * (1 - a) : 0;
+      if (a + disc <= 0) continue;
+      const hot = Math.max(0, a - 0.45) * 1.3;
+      const lit = a / (a + disc);
+      const i = (y * size + x) * 4;
+      image.data[i] = clamp((r + (255 - r) * hot) * lit + 6 * (1 - lit));
+      image.data[i + 1] = clamp((g + (255 - g) * hot) * lit + 5 * (1 - lit));
+      image.data[i + 2] = clamp((b + (255 - b) * hot) * lit + 12 * (1 - lit));
+      image.data[i + 3] = clamp((a + disc) * 255);
     }
   }
   ctx.putImageData(image, 0, 0);
   return canvas;
 }
 
-/** The checkered floor in the stage's own colors: near (grass) and far (dirt). */
-export function floorCanvas(near: number, far: number, w = 160, h = 60): HTMLCanvasElement {
+/** A strip of mist that repeats across: thin at the top, gone again at the bottom edge. */
+export function mistCanvas(tint: number, w = 256, h = 80): HTMLCanvasElement {
   const { canvas, ctx } = canvasOf(w, h);
   const image = ctx.createImageData(w, h);
-  const d = image.data;
-  const n = rgbOf(near);
-  const f = rgbOf(far);
+  const [r, g, b] = rgbOf(tint);
+  const period = 8;
   for (let y = 0; y < h; y++) {
+    const v = y / (h - 1);
+    const band = Math.sin(Math.PI * v) ** 1.4;
     for (let x = 0; x < w; x++) {
-      const s = floorShade(x, y, w, h);
+      const n = mistAt((x / w) * period, v * 3, period);
+      const t = Math.min(1, Math.max(0, (n - 0.34) / 0.42));
       const i = (y * w + x) * 4;
-      const lit = s.shade * s.light;
-      for (let k = 0; k < 3; k++) d[i + k] = clamp((f[k]! + (n[k]! - f[k]!) * s.near) * lit);
-      d[i + 3] = clamp(s.alpha * 255);
+      image.data[i] = r;
+      image.data[i + 1] = g;
+      image.data[i + 2] = b;
+      image.data[i + 3] = clamp(t * t * (3 - 2 * t) * band * 235);
     }
   }
   ctx.putImageData(image, 0, 0);
   return canvas;
 }
 
-/** The sprite's own shape filled with one color (a silhouette, or the white of a flash). */
-export function silhouette(sprite: HTMLCanvasElement, color: string): HTMLCanvasElement {
-  const { canvas, ctx } = canvasOf(sprite.width, sprite.height);
+/** The sprite as a black shape with the light of the eclipse along its upper edges. */
+export function rimCanvas(sprite: HTMLCanvasElement, accent: number): HTMLCanvasElement {
+  const { width: w, height: h } = sprite;
+  const { canvas, ctx } = canvasOf(w, h);
   ctx.drawImage(sprite, 0, 0);
-  ctx.globalCompositeOperation = "source-in";
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const image = ctx.getImageData(0, 0, w, h);
+  const src = image.data.slice();
+  const solid = (x: number, y: number): boolean =>
+    x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3]! > 0;
+  const dark = [5, 5, 11];
+  const lit = rgbOf(accent).map((c) => c * 0.8 + 50);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!solid(x, y)) continue;
+      const t = rimAt(solid, x, y) * 0.9;
+      const i = (y * w + x) * 4;
+      for (let k = 0; k < 3; k++) image.data[i + k] = clamp(dark[k]! + (lit[k]! - dark[k]!) * t);
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
+/**
+ * Only the eyes of the sprite: the strongly colored, bright pixels around (cx, cy). A mask with no
+ * lit eyes of its own gets two small slits there.
+ */
+export function eyesCanvas(
+  sprite: HTMLCanvasElement,
+  cx: number,
+  cy: number,
+  accent: number,
+): HTMLCanvasElement {
+  const { width: w, height: h } = sprite;
+  const { canvas, ctx } = canvasOf(w, h);
+  const from = canvasOf(w, h).ctx;
+  from.drawImage(sprite, 0, 0);
+  const image = from.getImageData(0, 0, w, h);
+  const d = image.data;
+  let lit = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const high = Math.max(d[i]!, d[i + 1]!, d[i + 2]!);
+      const low = Math.min(d[i]!, d[i + 1]!, d[i + 2]!);
+      const keep =
+        d[i + 3]! > 0 && Math.hypot(x - cx, (y - cy) * 1.6) < 11 && high > 140 && high - low > 85;
+      if (keep) lit++;
+      else d[i + 3] = 0;
+    }
+  }
+  if (lit >= 3) ctx.putImageData(image, 0, 0);
+  else {
+    ctx.fillStyle = `rgb(${rgbOf(accent).join(",")})`;
+    ctx.fillRect(Math.round(cx) - 4, Math.round(cy), 3, 1);
+    ctx.fillRect(Math.round(cx) + 2, Math.round(cy), 3, 1);
+  }
+  return canvas;
+}
+
+/** The boss mirrored in still, black water: upside down, flattened, fading with depth. */
+export function reflectionCanvas(sprite: HTMLCanvasElement, baseY: number): HTMLCanvasElement {
+  const h = Math.round(baseY * 0.5);
+  const { canvas, ctx } = canvasOf(sprite.width, h);
+  ctx.imageSmoothingEnabled = false;
+  ctx.save();
+  ctx.scale(1, -1);
+  ctx.drawImage(sprite, 0, 0, sprite.width, baseY, 0, -h, sprite.width, h);
+  ctx.restore();
+  ctx.globalCompositeOperation = "destination-in";
+  const fade = ctx.createLinearGradient(0, 0, 0, h);
+  fade.addColorStop(0, "rgba(0, 0, 0, 0.4)");
+  fade.addColorStop(0.75, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, sprite.width, h);
   return canvas;
 }
 
@@ -243,20 +327,5 @@ export function glowCanvas(sprite: HTMLCanvasElement, accent: number, pad = 6): 
     out.data[i * 4 + 3] = clamp(Math.min(1, soft[i]! * 1.6) * 255);
   }
   ctx.putImageData(out, 0, 0);
-  return canvas;
-}
-
-/**
- * The shockwave of the landing: two pixel rings by the midpoint circle algorithm. Laid flat on the
- * floor, the perspective turns them into ellipses.
- */
-export function ringCanvas(accent: number, size = 64): HTMLCanvasElement {
-  const { canvas, ctx } = canvasOf(size, size);
-  const c = size / 2 - 0.5;
-  const [r, g, b] = rgbOf(accent);
-  ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-  for (const [x, y] of circlePixels(c, c, size / 2 - 2)) ctx.fillRect(x, y, 1, 1);
-  ctx.fillStyle = "rgba(255, 244, 228, 0.85)";
-  for (const [x, y] of circlePixels(c, c, size / 2 - 5)) ctx.fillRect(x, y, 1, 1);
   return canvas;
 }
