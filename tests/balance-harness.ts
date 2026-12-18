@@ -5,6 +5,7 @@ import { Rng } from "../src/core/rng";
 import { Simulation } from "../src/core/simulation";
 import { Abilities } from "../src/game/party/abilities";
 import { Battle } from "../src/game/battle/battle";
+import { HERO_WIDTH } from "../src/game/battle/hero";
 import { paintStroke } from "../src/game/drawing/brush";
 import { PARTY, SOLID_ELEMENT } from "../src/game/party/characters";
 import type { ShapeKind } from "../src/game/drawing/gesture";
@@ -53,6 +54,14 @@ function indexOfCharacter(id: string): number {
  *
  * Weapons attack by themselves, so even the idle bot's active hero fires if it can reach.
  */
+/** Where a player with a bow or orb stands: out of reach of stomps and swipes, still in range. */
+function rangedSpot(battle: Battle): number {
+  const { min, max } = battle.heroBounds;
+  return Math.max(min, Math.min(max, battle.enemy.rect.x - HERO_WIDTH - RANGED_GAP));
+}
+/** Cells a ranged hero keeps between itself and the enemy. */
+const RANGED_GAP = 44;
+
 export function play(
   skill: Skill,
   seed: number,
@@ -122,14 +131,14 @@ export function play(
         if (abilities.useBurst()) bursts++;
       }
       const hero = battle.hero;
-      const goal = battle.heroBounds.max;
+      const goal = abilities.active.weapon.melee ? battle.heroBounds.max : rangedSpot(battle);
       hero.dir = Math.abs(hero.x - goal) < 1.5 ? 0 : hero.x < goal ? 1 : -1;
     } else if (skill !== "idle") {
-      // Walk toward a good spot: right next to the enemy for a sword or hammer, as far forward
-      // as allowed for a bow or orb.
+      // Walk toward a good spot: right next to the enemy for a sword or hammer, a safe distance
+      // away for a bow or orb.
       const hero = battle.hero;
       const melee = abilities.active.weapon.melee;
-      const goal = melee ? battle.enemy.rect.x - 26 : battle.heroBounds.max;
+      const goal = melee ? battle.enemy.rect.x - 26 : rangedSpot(battle);
       hero.dir = Math.abs(hero.x - goal) < 1.5 ? 0 : hero.x < goal ? 1 : -1;
       if (
         skill === "good" &&

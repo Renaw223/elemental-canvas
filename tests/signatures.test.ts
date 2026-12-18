@@ -192,7 +192,8 @@ describe("Signature attacks", () => {
       let goal = hero.x;
       let best = Infinity;
       for (let x = heroBounds.min; x <= heroBounds.max; x++) {
-        const safe = rings.every((m) => Math.abs(x + HERO_WIDTH / 2 - m.x) > m.half + 7);
+        // Clear of the frozen ground (the inner part of the ring), with a cell to spare.
+        const safe = rings.every((m) => x + HERO_WIDTH < m.x - m.half + 2 || x > m.x + m.half - 2);
         if (safe && Math.abs(x - hero.x) < best) {
           best = Math.abs(x - hero.x);
           goal = x;

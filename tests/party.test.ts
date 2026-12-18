@@ -56,6 +56,19 @@ describe("Party", () => {
 });
 
 describe("Skills", () => {
+  it("Cryo's Frost Spire hits hard, pins the enemy in focus, and stands as ice under it", () => {
+    const { battle, abilities, grid } = setup();
+    battle.skipEntrance();
+    selectById(abilities, "cryo");
+    const e = battle.enemy;
+    const hp = e.hp;
+    expect(abilities.useSkill()).toBe(true);
+    expect(e.hp).toBeLessThan(hp);
+    expect(e.frozen).toBe(Math.round(CONFIG.party.spireFreezeSec * CONFIG.loop.simHz));
+    const cx = Math.round(e.rect.x + e.rect.w / 2);
+    expect(grid.get(cx, battle.groundY - 1)).toBe(Element.Ice);
+  });
+
   it("Pyro scorches the enemy, puts an aura on it, and goes on cooldown", () => {
     const { battle, abilities } = setup();
     expect(abilities.useSkill()).toBe(true);
@@ -174,7 +187,7 @@ describe("Energy and bursts", () => {
   it("gives each member a bar of their own: full energy on the field, a share off it", () => {
     const { abilities } = setup();
     const p = CONFIG.party;
-    abilities.observe([{ kind: "reaction", name: "Overloaded", x: 0, y: 0 }]);
+    abilities.observe([{ kind: "reaction", name: "Overloaded", x: 0, y: 0, w: 1, h: 1 }]);
     expect(abilities.energy).toBe(p.energyPerReaction);
     // Marin charges from every reaction even off the field; Terra only gets the share.
     selectById(abilities, "hydro");

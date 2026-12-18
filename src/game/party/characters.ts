@@ -161,7 +161,8 @@ export const PARTY: readonly Character[] = [
     skillName: "Frost Spire",
     burstName: "Permafrost",
     technique: "Flood Fill",
-    skillText: "An ice wall rises in front of her, and every enemy shot nearby freezes and drops.",
+    skillText:
+      "A spire of ice bursts up under the enemy: a heavy hit that pins it in place. An ice wall rises in front of her, and shots nearby freeze and drop.",
     burstText:
       "Every enemy freezes solid for a few seconds, and all water on the field turns to ice.",
     perk: {
@@ -171,7 +172,7 @@ export const PARTY: readonly Character[] = [
       text: "Ice stops shots like stone and lasts 30% longer, then melts into water. Shapes cost 5% less.",
     },
     weapon: WEAPONS.cryo,
-    skillCooldownSec: 11,
+    skillCooldownSec: 9,
     burstCost: 80,
     charge: "parries",
     chargeText: "Charges fastest from parries.",

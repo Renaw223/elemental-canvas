@@ -5,6 +5,7 @@ import { Grid } from "../src/core/grid";
 import { ATTACKS, type AttackKind } from "../src/game/battle/attacks";
 import { BEAM_STEPS, Battle, type BattleEvent } from "../src/game/battle/battle";
 import { ENEMIES, attackPool, type EnemyKind } from "../src/game/battle/enemies";
+import { HERO_WIDTH } from "../src/game/battle/hero";
 import { DEFAULT_LEVEL, LEVELS, waveKinds, type LevelDef } from "../src/game/campaign/levels";
 import { PARTY } from "../src/game/party/characters";
 import { WEAPONS } from "../src/game/battle/weapons";
@@ -116,18 +117,18 @@ describe("Weapons", () => {
     expect(battle.enemy.hp).toBe(start);
   });
 
-  it("melee heroes may walk up to the enemy, ranged ones keep their distance", () => {
+  it("every hero, melee or ranged, may walk right up to the enemy", () => {
     const battle = arena();
     battle.setWeapon(WEAPONS.pyro);
     const melee = battle.heroBounds.max;
+    for (const weapon of Object.values(WEAPONS)) {
+      battle.setWeapon(weapon);
+      expect(battle.heroBounds.max, weapon.name).toBe(melee);
+    }
     battle.setWeapon(WEAPONS.hydro);
-    const ranged = battle.heroBounds.max;
-    expect(melee).toBeGreaterThan(ranged);
-    expect(battle.enemy.rect.x - melee).toBeLessThan(CONFIG.battle.heroReach);
-    expect(battle.enemy.rect.x - ranged).toBeGreaterThanOrEqual(CONFIG.battle.heroReach);
     battle.hero.dir = 1;
     run(battle, 600);
-    expect(battle.hero.x).toBeLessThanOrEqual(ranged);
+    expect(battle.enemy.rect.x - battle.hero.x).toBeLessThan(HERO_WIDTH + 8);
   });
 
   it("a high enemy is out of reach of a sword until the hero jumps", () => {

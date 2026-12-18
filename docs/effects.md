@@ -60,7 +60,14 @@ screen they wait behind it and go on afterwards.
 | Shatter         | `#7dffb8` |
 | Crystallize     | `#ffe14d` |
 
-- A new number looks for a free spot over the enemy, then beside it, and always stays on the screen.
+- A new number starts over the enemy's head, so the sprite and what happens to it stay in sight. It
+  looks for a spot no other number holds, then beside the enemy, and always stays on the screen. A
+  reaction's name keeps room for the number that follows it.
+- Each reaction also washes the enemy in its color for a moment and has a look of its own: steam
+  rising (Vaporize), pink drops falling (Melt), a second blast wave (Overloaded), arcs crawling over
+  the body (Electro-Charged), ice settling (Freeze), a burst of shards (Shatter), and a gold crystal
+  (Crystallize).
+- The skill banner runs across the sky at the top, so it never covers the enemies below.
 - It pops in large, settles, rises with an ease-out, and fades. `WEAK` stands over a strong hit with
   the element the enemy fears.
 

@@ -55,25 +55,24 @@ describe("The hero can always move", () => {
     }
   });
 
-  it("swapping to a ranged hero next to the enemy steps back, without a jump or a lock", () => {
-    const battle = closeFight("herald");
-    const { hero } = battle;
-    battle.setWeapon(WEAPONS.pyro);
-    hero.x = battle.heroBounds.max;
-    const from = hero.x;
-    battle.setWeapon(WEAPONS.hydro);
-    let last = from;
-    for (let i = 0; i < 20; i++) {
-      run(battle, 1);
-      expect(Math.abs(hero.x - last)).toBeLessThanOrEqual(2);
-      last = hero.x;
+  it("swapping next to the enemy keeps the hero where it stands, free to walk both ways", () => {
+    for (const weapon of Object.values(WEAPONS)) {
+      const battle = closeFight("herald");
+      const { hero } = battle;
+      battle.setWeapon(WEAPONS.pyro);
+      hero.x = battle.heroBounds.max - 6;
+      const from = hero.x;
+      battle.setWeapon(weapon);
+      run(battle, 20);
+      expect(hero.x, weapon.name).toBe(from);
+      hero.dir = 1;
+      run(battle, 8);
+      expect(hero.x, weapon.name).toBeGreaterThan(from + 2);
+      hero.dir = -1;
+      const before = hero.x;
+      run(battle, 8);
+      expect(hero.x, weapon.name).toBeLessThan(before - 2);
     }
-    expect(hero.x).toBeLessThan(from);
-    // Walking away works at once, even while it is still too close.
-    hero.dir = -1;
-    const before = hero.x;
-    run(battle, 5);
-    expect(hero.x).toBeLessThan(before - 2);
   });
 
   it("an enemy that rushes the shrine does not shove the hero aside before it hits", () => {

@@ -33,11 +33,11 @@ Each hero has their own skill cooldown, burst cost, and way of charging the burs
 
 | Hero  | Element | Role          | Skill (E)                  | Burst (Q)                           | Burst charges from   |
 | ----- | ------- | ------------- | -------------------------- | ----------------------------------- | -------------------- |
-| Ember | Pyro    | Damage        | Flame Arc, 6 s: heavy hit  | Inferno, 100: a sun falls on all    | Her own hits (x2)    |
-| Marin | Hydro   | Support       | Downpour, 4 s: soak all    | Deluge, 60: rain, slower attacks    | Every reaction       |
-| Terra | Geo     | Defense       | Geo Spikes, 9 s: blockers  | Crystal Ring, 70: dome, heal        | Walls blocking shots |
-| Volt  | Electro | Crowd control | Thunderfall, 7 s: chains   | Storm Surge, 90: bolts zap shots    | Shocks and sparks    |
-| Rime  | Cryo    | Control       | Frost Spire, 8 s: ice wall | Permafrost, 80: freezes every enemy | Parries              |
+| Ember | Pyro    | Damage        | Flame Arc, 8 s: heavy hit  | Inferno, 100: a sun falls on all    | Her own hits (x2)    |
+| Marin | Hydro   | Support       | Downpour, 6 s: soak all    | Deluge, 60: rain, slower attacks    | Every reaction       |
+| Terra | Geo     | Defense       | Geo Spikes, 12 s: blockers | Crystal Ring, 70: dome, heal        | Walls blocking shots |
+| Volt  | Electro | Crowd control | Thunderfall, 10 s: chains  | Storm Surge, 90: bolts zap shots    | Shocks and sparks    |
+| Rime  | Cryo    | Control       | Frost Spire, 9 s: pins foe | Permafrost, 80: freezes every enemy | Parries              |
 
 A burst plays its cut-in first while the world stands still, then lands on an open field.
 Cryo adds three reactions: Melt (with Pyro), Freeze (with Hydro), and Shatter (with Electro).

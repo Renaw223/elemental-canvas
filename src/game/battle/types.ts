@@ -258,7 +258,7 @@ export type BattleEvent =
       combo: number;
       finisher: boolean;
     }
-  | { kind: "reaction"; name: ReactionName; x: number; y: number }
+  | { kind: "reaction"; name: ReactionName; x: number; y: number; w: number; h: number }
   | { kind: "heroHurt"; x: number; y: number }
   | { kind: "enemyBlink"; x: number; y: number; appear: boolean }
   | { kind: "solidMade"; solid: SolidKind; element: SolidElement; x: number; y: number }

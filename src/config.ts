@@ -96,12 +96,6 @@ export const CONFIG = {
     groundHeight: 8,
     /** Waves to clear to win. */
     waves: 5,
-    /**
-     * A ranged hero keeps this many cells from the enemy (melee heroes walk right up to it), but
-     * always has at least `heroRoom` cells to walk in, however close the enemy has come.
-     */
-    heroReach: 44,
-    heroRoom: 46,
     /** Damage multiplier when Geo hits an enemy that carries an aura (it uses the aura up). */
     crystallizeMultiplier: 1.8,
     /** Tuning for the shape attacks (see src/game/battle/attacks.ts). */
@@ -337,6 +331,8 @@ export const CONFIG = {
     skillGapSec: 2,
     /** Shrine health Terra's Crystal Ring mends. */
     domeHeal: 20,
+    /** Seconds Rime's Frost Spire pins the enemy in focus (a boss for half as long). */
+    spireFreezeSec: 1.6,
   },
 
   /** Slow motion while a stroke is being drawn (see game/drawing/drawtime.ts). */

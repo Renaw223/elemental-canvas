@@ -13,6 +13,7 @@ import { drawPortrait } from "./heroes";
 import { FOE_PX, foeSprite } from "./foes";
 import type { EnemyKind } from "../game/battle/enemies";
 import { ATTACKS, type SignatureAttack } from "../game/battle/attacks";
+import type { ReactionName } from "../game/battle/reactions";
 import { HIT_STOP_COOLDOWN } from "../game/battle/impact";
 import type { Recognized, ShapeKind } from "../game/drawing/gesture";
 import { SOLIDS, type SolidElement } from "../game/drawing/solids";
@@ -102,6 +103,8 @@ const BROKEN_WORD: Record<SignatureAttack, readonly [word: string, color: string
 
 const CUT_IN_STEPS = 48;
 const SKILL_BANNER_STEPS = 46;
+/** Steps a reaction's colored wash stays on the enemy. */
+const GLOW_STEPS = 16;
 const BANNER_STEPS = 110;
 
 const PALETTE: string[] = Object.values(COLOR);
@@ -357,6 +360,9 @@ export class Effects {
   private fusions: Fusion[] = [];
   /** Lightning from painted sparks to the shots they struck. */
   private zaps: Zap[] = [];
+  /** A reaction lights the enemy up in its color for a moment (see handleBattle). */
+  private glows: { x: number; y: number; rx: number; ry: number; color: string; age: number }[] =
+    [];
   private skillBanner: { character: Character; age: number } | null = null;
   /** 0 (calm) to 1 (the shrine is about to fall): drives the red edge pulse. */
   private urgency = 0;
@@ -393,6 +399,7 @@ export class Effects {
     this.sigils = [];
     this.fusions = [];
     this.zaps = [];
+    this.glows = [];
     this.skillBanner = null;
     this.urgency = 0;
     this.pulse = 0;
@@ -597,7 +604,16 @@ export class Effects {
             shake: 2,
           },
         }[e.name];
-        this.numbers.word(e.name, { x: e.x - 8, y: e.y - 8, w: 16, h: 16 });
+        this.numbers.word(e.name, { x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w, h: e.h });
+        this.glows.push({
+          x: e.x,
+          y: e.y,
+          rx: e.w / 2 + 5,
+          ry: e.h / 2 + 4,
+          color: look.ring,
+          age: 0,
+        });
+        this.reactionLook(e.name, e.x, e.y, e.w, e.h);
         if (e.name === "Freeze") this.addSigil("flake", e.x, e.y, 30, 0.8, false);
         if (e.name === "Shatter") this.shards(e.x, e.y, 16);
         this.ring(e.x, e.y, e.name === "Overloaded" ? 20 : 14, look.ring);
@@ -1130,11 +1146,137 @@ export class Effects {
         this.column(x, 0, y, [COLOR.electroHi, COLOR.white, COLOR.electro]);
         this.addFlash(COLOR.electroHi, 0.18);
         break;
-      case "cryo": // frost bursting up out of the ground where the wall rises
-        this.shards(x, battle.groundY - 2, 16);
-        this.burst(x, y, 12, [COLOR.iceMain, COLOR.iceHi, COLOR.white], 0.8, 24, -0.02);
-        this.ring(x, y, 10, COLOR.iceHi);
-        this.addFlash(COLOR.iceHi, 0.14);
+      case "cryo": {
+        // Frost runs along the ground from Rime to the enemy, the spire bursts up under it with a
+        // spray of shards, and the wall by her side sparkles as it rises.
+        const g = battle.groundY;
+        const from = battle.hero.centerX + 14;
+        for (let i = 0; i <= 24; i++) {
+          const fx = from + ((x - from) * i) / 24;
+          this.spawn(
+            fx,
+            g - 1,
+            0,
+            -0.15 - this.rng.next() * 0.2,
+            18 + i,
+            i & 1 ? COLOR.iceHi : COLOR.white,
+            0,
+            1,
+          );
+        }
+        for (let k = 0; k < 18; k++) {
+          // The spire itself, as a column of glints from the ground up to the enemy.
+          const t = k / 17;
+          this.spawn(
+            x + (this.rng.next() - 0.5) * 8 * (1 - t),
+            g - (g - y) * t,
+            0,
+            -0.1,
+            34,
+            k & 1 ? COLOR.iceHi : COLOR.white,
+            0,
+            2,
+          );
+        }
+        this.shards(x, g - 2, 22);
+        this.shards(from, g - 4, 8);
+        this.burst(x, y, 18, [COLOR.iceMain, COLOR.iceHi, COLOR.white], 1.1, 28, -0.02);
+        this.ring(x, y, 18, COLOR.iceHi);
+        this.ring(x, g - 2, 26, COLOR.iceMain);
+        this.addFlash(COLOR.iceHi, 0.22);
+        this.addShake(1.5);
+        if (battle.enemy.frozen > 0)
+          this.addText("PINNED", x, Math.max(4, y - 26), COLOR.iceHi, 50);
+        break;
+      }
+    }
+  }
+
+  /**
+   * What each reaction looks like on the enemy, so it reads at a glance even under the numbers:
+   * steam rising for Vaporize, pink drops falling for Melt, a second blast wave for Overloaded,
+   * arcs crawling over the body for Electro-Charged, ice settling for Freeze, a burst of shards
+   * for Shatter, and a gold crystal for Crystallize.
+   */
+  private reactionLook(name: ReactionName, x: number, y: number, w: number, h: number): void {
+    const left = x - w / 2;
+    const top = y - h / 2;
+    switch (name) {
+      case "Vaporize":
+        for (let i = 0; i < 22; i++) {
+          const sx = left + this.rng.next() * w;
+          const sy = top + this.rng.next() * h;
+          const color = this.rng.chance(0.5) ? COLOR.steam : COLOR.vaporize;
+          this.spawn(
+            sx,
+            sy,
+            (this.rng.next() - 0.5) * 0.3,
+            -0.35 - this.rng.next() * 0.4,
+            40,
+            color,
+            -0.004,
+            2,
+          );
+        }
+        break;
+      case "Melt":
+        for (let i = 0; i < 18; i++) {
+          const sx = left + this.rng.next() * w;
+          const color = this.rng.chance(0.6) ? COLOR.melt : COLOR.iceHi;
+          this.spawn(
+            sx,
+            top + this.rng.next() * (h / 2),
+            0,
+            0.1 + this.rng.next() * 0.3,
+            34,
+            color,
+            0.05,
+            this.rng.chance(0.4) ? 2 : 1,
+          );
+        }
+        break;
+      case "Overloaded":
+        this.ring(x, y, Math.max(w, h) / 2 + 22, COLOR.fireHi);
+        this.addFlash(COLOR.overloaded, 0.22);
+        break;
+      case "Electro-Charged":
+        for (let k = 0; k < 3; k++) {
+          const ax = left + this.rng.next() * w;
+          const bx = left + this.rng.next() * w;
+          this.zaps.push({
+            path: lightningPath(
+              [ax, top + this.rng.next() * 4],
+              [bx, top + h - this.rng.next() * 4],
+              () => this.rng.next(),
+              0.4,
+              3,
+            ),
+            age: -k * 2,
+          });
+        }
+        break;
+      case "Freeze":
+        this.shards(x, top, 10);
+        this.ring(x, y, Math.max(w, h) / 2 + 8, COLOR.white);
+        break;
+      case "Shatter":
+        this.shards(x, y, 24);
+        this.addFlash(COLOR.white, 0.25);
+        break;
+      case "Crystallize":
+        this.addSigil("crystal", x, y, Math.max(16, Math.min(34, h)), 1, false);
+        for (let i = 0; i < 12; i++) {
+          this.spawn(
+            left + this.rng.next() * w,
+            top + h,
+            0,
+            -0.3 - this.rng.next() * 0.3,
+            36,
+            this.rng.chance(0.5) ? COLOR.crystallize : COLOR.white,
+            0,
+            1,
+          );
+        }
         break;
     }
   }
@@ -1538,6 +1680,8 @@ export class Effects {
     for (const f of this.fusions) f.age++;
     this.fusions = this.fusions.filter((f) => f.age < FUSION_STEPS);
     for (const z of this.zaps) z.age++;
+    for (const g of this.glows) g.age++;
+    this.glows = this.glows.filter((g) => g.age < GLOW_STEPS);
     this.zaps = this.zaps.filter((z) => z.age < ZAP_STEPS);
     this.pulse++;
     // Urgency follows the shrine's health: nothing above 40%, full at 10%.
@@ -1557,6 +1701,20 @@ export class Effects {
 
   draw(ctx: CanvasRenderingContext2D): void {
     for (const g of this.ghosts) drawGhost(ctx, g);
+    ctx.globalAlpha = 1;
+    for (const g of this.glows) {
+      // A soft wash of the reaction's color over the enemy, filled row by row as an ellipse.
+      const t = g.age / GLOW_STEPS;
+      ctx.globalAlpha = 0.5 * (1 - t) * (g.age < 2 ? 1.4 : 1);
+      ctx.fillStyle = g.color;
+      const grow = 1 + t * 0.25;
+      const rx = g.rx * grow;
+      const ry = g.ry * grow;
+      for (let dy = -Math.floor(ry); dy <= ry; dy++) {
+        const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry))));
+        ctx.fillRect(Math.round(g.x) - half, Math.round(g.y) + dy, half * 2 + 1, 1);
+      }
+    }
     ctx.globalAlpha = 1;
     for (const r of this.rings) {
       ctx.globalAlpha = Math.max(0.15, 1 - r.radius / r.maxRadius);
@@ -1633,14 +1791,15 @@ export class Effects {
     // Ease out back: shoots a bit past the end, then comes back to it.
     const back = 1 + 2.7 * (inT - 1) ** 3 + 1.7 * (inT - 1) ** 2;
     const dx = Math.round((back - 1) * 230 + outT * outT * 240);
-    const top = 60;
+    // High up, over the sky, so the fight below (and every reaction in it) stays in view.
+    const top = 9;
     const h = 22;
-    const tilt = 7;
+    const tilt = 5;
 
-    // The scene behind darkens a little so the band reads.
-    ctx.globalAlpha = 0.25 * (1 - outT);
+    // The sky behind the band darkens a little so it reads; the field stays as it is.
+    ctx.globalAlpha = 0.22 * (1 - outT);
     ctx.fillStyle = "#070a14";
-    ctx.fillRect(0, 0, w, CONFIG.grid.height);
+    ctx.fillRect(0, 0, w, top + h + 12);
 
     const band = (grow: number): [number, number][] => [
       [-20 + dx, top + tilt - grow],

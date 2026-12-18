@@ -81,8 +81,8 @@ export class Hero {
 
   /**
    * One simulation step. The hero stays inside [min, max]; `pace` below 1 slows walking. When max
-   * moves in behind the hero (an enemy came closer, or a member who fights from afar stepped in)
-   * the hero steps back to it instead of jumping there, and can always walk away from it.
+   * moves in behind the hero (an enemy came closer) the hero steps back to it instead of jumping
+   * there, and can always walk away from it.
    */
   update(min: number, max: number, pace = 1): void {
     if (this.stagger > 0) this.stagger--;

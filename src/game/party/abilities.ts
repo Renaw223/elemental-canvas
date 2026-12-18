@@ -374,13 +374,14 @@ export class Abilities {
         return this.enemyCenter();
       }
       case "cryo": {
-        // Frost Spire: an ice wall springs up in front of Rime, shots nearby freeze and drop, and
-        // a lance of cold hits the enemy in focus.
-        const x = Math.round(hero.centerX + 14);
-        this.battle.raiseIceWall(x, 12, 2);
-        this.battle.freezeShotsNear(hero.centerX, groundY - 12, 38);
-        this.hit("ice", 20);
-        return { x, y: groundY - 8 };
+        // Frost Spire: an ice wall springs up in front of Rime and shots near her freeze and drop;
+        // a spire of ice bursts up under the enemy in focus, hits hard, and pins it in place.
+        this.battle.raiseIceWall(Math.round(hero.centerX + 14), 12, 2);
+        this.battle.freezeShotsNear(hero.centerX, groundY - 12, 48);
+        const focus = this.battle.enemy;
+        this.hit("ice", 32, focus);
+        this.battle.spireUnder(focus, sec(CONFIG.party.spireFreezeSec));
+        return this.enemyCenter();
       }
     }
   }

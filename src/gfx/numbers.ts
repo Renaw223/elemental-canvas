@@ -61,7 +61,8 @@ function labelOf(n: DamageNumber): string {
 function boxOf(n: DamageNumber): { half: number; up: number; down: number } {
   const { scale } = RANKS[n.rank];
   const label = labelOf(n);
-  const tall = n.amount > 0 ? GLYPH_HEIGHT * scale : 0;
+  // A reaction's name keeps room for the number that follows it, so the two never cover others.
+  const tall = n.amount > 0 || n.rank === "reaction" ? GLYPH_HEIGHT * scale : 0;
   const wide = Math.max(textWidth(label), textWidth(String(Math.round(n.amount)), scale));
   return {
     half: wide / 2 + 1,
@@ -104,8 +105,8 @@ export class DamageNumbers {
       element,
       weak: h.weak ?? false,
       x: cx,
-      // Over the chest of a boss, over the head of something small.
-      y: h.rect.y + (h.rect.h > 34 ? h.rect.h * 0.3 : -3),
+      // Over its head, so the enemy and what happens to it stay in sight.
+      y: h.rect.y - 4,
       age: 0,
       fresh: 0,
     };
@@ -144,7 +145,7 @@ export class DamageNumbers {
       n.x = x + dx;
       n.y = y + dy;
       this.keepInside(n);
-      if (!this.list.some((o) => o.age < 40 && overlaps(n, o))) return;
+      if (!this.list.some((o) => o.age < RANKS[o.rank].life - 8 && overlaps(n, o))) return;
     }
     n.x = x;
     n.y = y;

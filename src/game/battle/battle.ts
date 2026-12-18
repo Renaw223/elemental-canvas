@@ -375,8 +375,8 @@ export class Battle {
   }
 
   /**
-   * How far left and right the hero may walk. Melee heroes may walk right up to the enemy; the
-   * others keep their distance, but never end up with no room to walk at all. An enemy that rushes
+   * How far left and right the hero may walk: from the shrine right up to the nearest enemy, the
+   * same for every member, so a swap never takes ground away from the player. An enemy that rushes
    * or dives counts where it started from, and one that has vanished where it belongs, so a rush
    * never squeezes the hero against the shrine.
    */
@@ -387,10 +387,7 @@ export class Battle {
     let front = Infinity;
     for (const e of this.foes) if (!e.dead) front = Math.min(front, place(e));
     if (front === Infinity) front = place(this.enemy);
-    const touching = front - HERO_WIDTH - 3;
-    if (this.weapon.melee) return { min, max: touching };
-    const far = front - HERO_WIDTH - CONFIG.battle.heroReach;
-    return { min, max: Math.max(far, Math.min(touching, min + CONFIG.battle.heroRoom)) };
+    return { min, max: front - HERO_WIDTH - 3 };
   }
 
   /** Where the hero's hand is, for spawning shots and drawing the weapon. */
@@ -1039,7 +1036,14 @@ export class Battle {
       default:
         break;
     }
-    this.events.push({ kind: "reaction", name, x: r.x + r.w / 2, y: r.y + r.h / 2 });
+    this.events.push({
+      kind: "reaction",
+      name,
+      x: r.x + r.w / 2,
+      y: r.y + r.h / 2,
+      w: r.w,
+      h: r.h,
+    });
   }
 
   /**
@@ -2154,6 +2158,31 @@ export class Battle {
   /** Rime's Permafrost: every enemy freezes (a boss for half as long). */
   freezeAll(steps: number): void {
     for (const e of this.alive) this.freezeFoe(e, steps, true);
+  }
+
+  /**
+   * Rime's Frost Spire on one enemy: a spike of ice bursts up from the ground under it and locks it
+   * in place (a boss for half as long; the Ice Dragon is winter itself and only takes the hit).
+   * Returns whether it froze.
+   */
+  spireUnder(e: Enemy, steps: number): boolean {
+    const r = e.rect;
+    const cx = Math.round(r.x + r.w / 2);
+    const top = Math.min(this.groundY - 4, r.y + r.h - 2);
+    const height = this.groundY - top;
+    for (let row = 0; row < height; row++) {
+      const half = Math.max(0, Math.round(4 * (1 - row / height)));
+      for (let dx = -half; dx <= half; dx++) {
+        const x = cx + dx;
+        const y = this.groundY - 1 - row;
+        if (this.grid.inBounds(x, y) && this.grid.get(x, y) === Element.Empty) {
+          this.grid.set(x, y, Element.Ice);
+        }
+      }
+    }
+    if (e.dead || traitOf(e) === "frost") return false;
+    this.freezeFoe(e, steps, true);
+    return e.frozen > 0;
   }
 
   /** Rime's Frost Spire: enemy shots within `radius` cells of (x, y) freeze and drop. */

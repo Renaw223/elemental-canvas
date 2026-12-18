@@ -444,7 +444,7 @@ function drawAuraMark(
   y: number,
   tick: number,
 ): void {
-  const age = AURA_STEPS - stepsLeft;
+  const age = Math.max(0, AURA_STEPS - stepsLeft);
   const s = age < 6 ? 2 - age / 6 : 1;
   if (stepsLeft < 60 && (tick >> 3) & 1) return;
   const bob = (tick >> 4) & 1;
