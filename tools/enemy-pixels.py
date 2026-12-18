@@ -1,8 +1,10 @@
 """Turns the enemy pictures in art/enemies/ into the pixel art in src/gfx/enemypixels.ts.
 
-Each picture holds one creature at two ranks on a flat background: the lesser one (left or top)
-and the boss (right or bottom); the dragon is drawn once. A figure is cut out, scaled to the size
-it has on the field at four pixels per cell, and reduced to a small palette.
+A boss picture holds the creature at two ranks on a flat background: the lesser one (left or top)
+and the boss (right or bottom); the dragon is drawn once. Only the Tide King keeps his lesser rank:
+the Tide Slimes are his people. The servants of the other bosses have pictures of their own, two to
+a file. A figure is cut out, scaled to the size it has on the field at four pixels per cell, and
+reduced to a small palette.
 
 Usage: python -I tools/enemy-pixels.py [preview.png]
 """
@@ -18,16 +20,27 @@ COLORS = 46
 # Printable characters that need no escaping in a template string, without the dot (empty).
 ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
-# How tall the figure is in pixels: the lesser rank, then the boss. Wide creatures go by width.
-SIZES = {
-    "herald": ("h", 100, 160),
-    "wisp": ("h", 62, 112),
-    "brute": ("h", 114, 178),
-    "phantom": ("h", 100, 160),
-    "slime": ("h", 46, 92),
-    "drake": ("w", 138, 216),
-    "witch": ("h", 96, 154),
-    "dragon": ("w", 150, 236),
+# How tall the boss is in pixels. Wide creatures go by width.
+BOSSES = {
+    "herald": ("h", 160),
+    "wisp": ("h", 112),
+    "brute": ("h", 178),
+    "phantom": ("h", 160),
+    "slime": ("h", 92),
+    "drake": ("w", 216),
+    "witch": ("h", 154),
+    "dragon": ("w", 236),
+}
+# The small ones: the picture, which half of it (None: all of it), and the size.
+SERVANTS = {
+    "slime": ("slime", 0, "h", 46),
+    "blot": ("blot-chime", 0, "h", 76),
+    "chime": ("blot-chime", 1, "h", 88),
+    "gatehand": ("gatehand-hearth", 0, "h", 84),
+    "hearth": ("gatehand-hearth", 1, "h", 88),
+    "veil": ("veil-doll", 0, "h", 92),
+    "doll": ("veil-doll", 1, "h", 104),
+    "crow": ("crow", None, "w", 88),
 }
 
 
@@ -122,6 +135,30 @@ def sample(img: np.ndarray, mask: np.ndarray, by: str, size: int) -> np.ndarray:
     return out
 
 
+def trim(px: np.ndarray) -> np.ndarray:
+    """Keeps the largest connected piece, without stray threads, and crops to it."""
+    h, w = px.shape[:2]
+    left = {(y, x) for y, x in zip(*np.nonzero(px[..., 3]))}
+    best: set[tuple[int, int]] = set()
+    while left:
+        stack, piece = [left.pop()], set()
+        while stack:
+            y, x = stack.pop()
+            piece.add((y, x))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    n = (y + dy, x + dx)
+                    if n in left:
+                        left.remove(n)
+                        stack.append(n)
+        best = max(best, piece, key=len)
+    out = np.zeros_like(px)
+    for y, x in best:
+        out[y, x] = px[y, x]
+    ys, xs = np.nonzero(out[..., 3])
+    return out[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+
+
 def encode(px: np.ndarray) -> str:
     """Run-length rows: a letter per palette entry, a count before it when it repeats."""
     rows = []
@@ -144,21 +181,29 @@ def encode(px: np.ndarray) -> str:
 
 
 def main() -> None:
-    blocks, shots = [], []
-    for kind, (by, small, big) in SIZES.items():
+    art: dict[str, dict[str, np.ndarray]] = {}
+    for kind, (by, size) in BOSSES.items():
         img, mask = cut(ROOT / "art" / "enemies" / f"{kind}.png")
-        parts = [mask, mask] if kind == "dragon" else halves(mask)
-        lesser, boss = sample(img, parts[0], by, small), sample(img, parts[1], by, big)
-        shots += [lesser, boss]
-        print(kind, lesser.shape[:2], boss.shape[:2])
-        blocks.append(f"  {kind}: {{\n    lesser: {encode(lesser)},\n    boss: {encode(boss)},\n  }},")
+        art[kind] = {"boss": sample(img, mask if kind == "dragon" else halves(mask)[1], by, size)}
+    for kind, (name, half, by, size) in SERVANTS.items():
+        img, mask = cut(ROOT / "art" / "enemies" / f"{name}.png")
+        part = mask if half is None else halves(mask)[half]
+        px = sample(img, part, by, size)
+        art[kind] = {"lesser": trim(px) if kind == "doll" else px, **art.get(kind, {})}
+    blocks, shots = [], []
+    for kind, ranks in art.items():
+        print(kind, {r: px.shape[:2] for r, px in ranks.items()})
+        shots += ranks.values()
+        inner = "\n".join(f"    {rank}: {encode(px)}," for rank, px in ranks.items())
+        blocks.append(f"  {kind}: {{\n{inner}\n  }},")
     text = (
         "// Made by tools/enemy-pixels.py from the pictures in art/enemies/. Do not edit by hand.\n"
         "// Rows are run-length coded and split by a slash: a count (left out when it is 1), then a\n"
         "// letter for the palette entry (a is the first) or a dot for empty.\n\n"
         'import type { EnemyKind } from "../game/battle/enemies";\n\n'
         "export interface EnemyPixels {\n  width: number;\n  /** Six hex digits per color. */\n  palette: string;\n  rows: string;\n}\n\n"
-        "export const ENEMY_PIXELS: Record<EnemyKind, { lesser: EnemyPixels; boss: EnemyPixels }> = {\n"
+        "/** A boss has only its boss picture, a servant only the lesser one; the slime has both. */\n"
+        "export const ENEMY_PIXELS: Record<EnemyKind, { lesser?: EnemyPixels; boss?: EnemyPixels }> = {\n"
         + "\n".join(blocks) + "\n};\n"
     )
     (ROOT / "src" / "gfx" / "enemypixels.ts").write_text(text, encoding="utf-8")

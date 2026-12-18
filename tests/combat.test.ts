@@ -194,21 +194,17 @@ describe("Hero hits", () => {
 });
 
 describe("Enemy kinds", () => {
-  it("has eight kinds with different sizes, moves, and boss traits", () => {
-    const kinds = Object.keys(ENEMIES) as EnemyKind[];
-    expect(kinds.sort()).toEqual([
-      "brute",
-      "dragon",
-      "drake",
-      "herald",
-      "phantom",
-      "slime",
-      "wisp",
-      "witch",
-    ]);
-    expect(new Set(Object.values(ENEMIES).map((d) => d.move)).size).toBe(7);
-    expect(new Set(Object.values(ENEMIES).map((d) => `${d.w}x${d.h}`)).size).toBe(8);
-    expect(new Set(Object.values(ENEMIES).map((d) => d.trait)).size).toBe(8);
+  it("has eight bosses with a trait and a signature attack each, and seven servants", () => {
+    const defs = Object.values(ENEMIES);
+    const bosses = defs.filter((d) => d.trait);
+    expect(bosses).toHaveLength(8);
+    expect(defs).toHaveLength(15);
+    expect(new Set(bosses.map((d) => d.trait)).size).toBe(8);
+    expect(new Set(bosses.map((d) => d.signature)).size).toBe(8);
+    expect(bosses.every((d) => d.signature)).toBe(true);
+    expect(new Set(bosses.map((d) => d.move)).size).toBe(7);
+    expect(new Set(defs.map((d) => `${d.w}x${d.h}`)).size).toBeGreaterThan(11);
+    for (const d of defs) if (!d.trait) expect(d.serves).toBeDefined();
     for (const def of Object.values(ENEMIES)) {
       expect(def.name).toMatch(/^[A-Za-z ]+$/);
       expect(def.tagline).toMatch(/^[A-Za-z ]+$/);

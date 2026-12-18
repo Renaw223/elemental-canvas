@@ -10,6 +10,7 @@ import { Element, type ElementId } from "./core/elements";
 import { Grid } from "./core/grid";
 import { Rng } from "./core/rng";
 import { Simulation } from "./core/simulation";
+import type { SignatureAttack } from "./game/battle/attacks";
 import { ENEMIES } from "./game/battle/enemies";
 import type { ReactionName } from "./game/battle/reactions";
 import { Abilities } from "./game/party/abilities";
@@ -25,7 +26,7 @@ import { PARTY, SOLID_ELEMENT } from "./game/party/characters";
 import { missedShape, recognizeShape, type Pt } from "./game/drawing/gesture";
 import { SHAPE_INK_REWARD, drawnSolid, missedShapeInk, solidInk } from "./game/drawing/solids";
 import { Ink } from "./game/drawing/ink";
-import { LEVELS, bossTitleOf, levelById, nextLevel } from "./game/campaign/levels";
+import { LEVELS, levelById, nextLevel } from "./game/campaign/levels";
 import { TRAITS } from "./game/battle/traits";
 import {
   STAR_SHRINE,
@@ -50,7 +51,6 @@ import { attachStrokeInput } from "./input/pointer";
 import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "./ui/fullscreen";
 import { Hud, starText } from "./ui/hud";
 import { T } from "./ui/strings";
-import { textWidth } from "./gfx/font";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
 const hudRoot = document.querySelector<HTMLElement>("#hud");
@@ -162,7 +162,7 @@ function bossIntroView(): BossIntroView | null {
     kind: boss.kind,
     title: boss.title,
     line: boss.line,
-    trait: TRAITS[ENEMIES[boss.kind].trait],
+    trait: TRAITS[ENEMIES[boss.kind].trait!],
     backdrop: backdropCanvas(),
     reduced: effects.reduced,
   };
@@ -217,7 +217,7 @@ function playBossIntro(): void {
   const view = bossIntroView();
   if (!boss || !view) return;
   bossIntro.play(view, () => {
-    effects.showBanner(boss.title, TRAITS[ENEMIES[boss.kind].trait].tip);
+    effects.showBanner(boss.title, TRAITS[ENEMIES[boss.kind].trait!].tip);
     lastTime = performance.now();
   });
 }
@@ -641,6 +641,8 @@ window.addEventListener("keydown", unlockAudio);
 
 // Walking: A and D (or the arrow keys) move, W, Space, or Up jump. The joystick does the same.
 const held = new Set<string>();
+/** Which way the last pressed walking key points. */
+let lastSide: -1 | 1 = 1;
 let keyJump = false;
 const LEFT_KEYS = ["a", "arrowleft"];
 const RIGHT_KEYS = ["d", "arrowright"];
@@ -654,6 +656,8 @@ function inputDir(): -1 | 0 | 1 {
   const left = LEFT_KEYS.some((k) => held.has(k));
   const right = RIGHT_KEYS.some((k) => held.has(k));
   if (left !== right) return left ? -1 : 1;
+  // Both ways at once: the key pressed last wins, so turning around never stops the hero.
+  if (left) return lastSide;
   return hud.joystick.dir;
 }
 
@@ -693,6 +697,10 @@ window.addEventListener("keydown", (e) => {
   }
   if (paused || e.target instanceof HTMLInputElement) return;
   if ([...LEFT_KEYS, ...RIGHT_KEYS, ...JUMP_KEYS].includes(key)) {
+    if (!held.has(key)) {
+      if (LEFT_KEYS.includes(key)) lastSide = -1;
+      else if (RIGHT_KEYS.includes(key)) lastSide = 1;
+    }
     held.add(key);
     if (JUMP_KEYS.includes(key) && !e.repeat) keyJump = true;
     e.preventDefault();
@@ -855,8 +863,22 @@ const BATTLE_SOUND: Partial<Record<BattleEvent["kind"], Sfx>> = {
   heroFrozen: "crystal",
   heroThawed: "paintFire",
   absoluteZero: "thunder",
+  flashStep: "swing",
+  signatureBroken: "parry",
   won: "levelClear",
   lost: "defeat",
+};
+
+/** What a boss's signature attack sounds like where it lands. */
+const SIGNATURE_SOUND: Record<SignatureAttack, Sfx> = {
+  erase: "shrineHit",
+  thunder: "thunder",
+  quake: "slam",
+  scorch: "overblast",
+  flash: "finisher",
+  tide: "steamBurst",
+  thread: "switch",
+  snap: "freeze",
 };
 
 const REACTION_SOUND: Record<ReactionName, Sfx> = {
@@ -934,14 +956,15 @@ function simulateStep(): void {
     } else if (e.kind === "waveStarted") {
       const last = e.wave >= battle.waves;
       const foe = ENEMIES[e.enemy];
-      // A mini boss (last level's boss come back) is named on the banner.
-      const mini = battle.foes.find((f) => f.mini);
-      const miniTitle = mini ? bossTitleOf(mini.kind) : null;
-      const line = miniTitle
-        ? T.miniLine(miniTitle)
-        : e.enemies.length > 1
-          ? T.groupLine(e.enemies.map((k) => ENEMIES[k].name))
-          : T.foeLine(foe.name, foe.tagline);
+      // The first servants of a level say who sent them: the boss at the end of it.
+      const master = e.enemies.map((k) => ENEMIES[k].serves).find((k) => k !== undefined);
+      const boss = battle.level.boss;
+      const line =
+        boss && master === boss.kind && e.enemies.length === 1
+          ? T.servantLine(foe.name, boss.title)
+          : e.enemies.length > 1
+            ? T.groupLine(e.enemies.map((k) => ENEMIES[k].name))
+            : T.foeLine(foe.name, foe.tagline);
       if (e.boss) {
         // The boss gets its own entrance: a short cutscene, then its banner.
         playBossIntro();
@@ -967,14 +990,12 @@ function simulateStep(): void {
       parryHints++;
       parryHintCool = 5 * CONFIG.loop.simHz;
       const text = TOUCH ? T.parryHintTouch : T.parryHintKeys;
-      // Floating text is centered on x; keep the whole line on screen.
-      const half = textWidth(text) / 2;
-      const x = Math.max(half + 2, Math.min(width - half - 2, battle.hero.centerX + 10));
-      effects.addText(text, x, battle.groundY - 48, "#e8c987", 80);
+      effects.addText(text, battle.hero.centerX + 10, battle.groundY - 48, "#e8c987", 80);
     }
     if (e.kind === "parried") audio.play(e.guardBreak ? "guardBreak" : "parry");
     else if (e.kind === "wallSplat") audio.play("solidBreak");
     else if (e.kind === "runeErupt") audio.play("slam");
+    else if (e.kind === "signature") audio.play(SIGNATURE_SOUND[e.attack]);
     else if (e.kind === "bodyAttack" && e.attack === "slam") audio.play("slam");
   }
 
@@ -1144,6 +1165,7 @@ function tick(now: number): void {
     enemy: foeMax > 0 ? foeHp / foeMax : 0,
     shrine: battle.baseHp / CONFIG.base.hp,
     aura: battle.enemy.aura,
+    weakness: battle.phase === "fighting" ? (ENEMIES[battle.enemy.kind].weakness ?? null) : null,
   });
   // Keep the party column in step with the active character, however it was changed.
   if (abilities.activeIndex !== shownMember) {

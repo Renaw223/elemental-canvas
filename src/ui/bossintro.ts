@@ -14,7 +14,7 @@
  * style.css read the same numbers through CSS variables.
  */
 
-import type { EnemyKind } from "../game/battle/enemies";
+import type { BossKind } from "../game/battle/enemies";
 import {
   coronaCanvas,
   eyesCanvas,
@@ -56,7 +56,7 @@ const FRAME_MS = 110;
 export type BossBeat = "start" | "eyes" | "rise" | "light" | "name";
 
 /** The light each boss brings with it: its eclipse, the edge of its shape, and its name line. */
-export const BOSS_LIGHT: Record<EnemyKind, number> = {
+export const BOSS_LIGHT: Record<BossKind, number> = {
   herald: 0xd8384f,
   wisp: 0xa685ff,
   brute: 0xff6a36,
@@ -68,7 +68,7 @@ export const BOSS_LIGHT: Record<EnemyKind, number> = {
 };
 
 /** Where each boss comes from, in percent of its size: down from the sky, or up off its knees. */
-const ENTRANCE: Record<EnemyKind, { x: number; y: number }> = {
+const ENTRANCE: Record<BossKind, { x: number; y: number }> = {
   herald: { x: 0, y: -7 },
   wisp: { x: 5, y: -10 },
   brute: { x: 0, y: 8 },
@@ -82,7 +82,7 @@ const ENTRANCE: Record<EnemyKind, { x: number; y: number }> = {
 export interface BossIntroView {
   /** Names the stage the layers are baked for (the level), so prepared layers can be reused. */
   key: string;
-  kind: EnemyKind;
+  kind: BossKind;
   title: string;
   line: string;
   /** The rule this boss adds and what to do about it (traits.ts). */

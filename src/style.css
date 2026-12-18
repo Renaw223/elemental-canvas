@@ -154,6 +154,28 @@ body {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 
+/* The element the enemy in front fears, in that element's color. */
+.weak-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  font: 600 11px/1 var(--serif);
+  letter-spacing: 0.08em;
+  color: var(--weak);
+  background: rgba(11, 15, 26, 0.72);
+  border: 1px solid color-mix(in srgb, var(--weak) 55%, transparent);
+  border-radius: 999px;
+}
+
+.weak-chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  rotate: 45deg;
+  background: var(--weak);
+}
+
 .aura-dot {
   width: 8px;
   height: 8px;

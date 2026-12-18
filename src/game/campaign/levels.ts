@@ -1,14 +1,14 @@
 import { CONFIG } from "../../config";
 import type { Stage } from "../../gfx/scenery";
 import type { AttackKind } from "../battle/attacks";
-import type { EnemyKind } from "../battle/enemies";
+import type { BossKind, EnemyKind } from "../battle/enemies";
 
 /** One enemy, or a group that comes together. */
 export type WaveEntry = EnemyKind | readonly EnemyKind[];
 
 /** The boss of a level. Names use letters, digits, spaces, - and ! only (the pixel font). */
 export interface BossDef {
-  kind: EnemyKind;
+  kind: BossKind;
   /** Its name on the intro card and over the health bar. */
   title: string;
   /** One line under its name on the intro card. */
@@ -43,8 +43,6 @@ export interface LevelDef {
   roster: readonly WaveEntry[];
   /** The boss that ends the level: it takes the last wave, with its own intro and music. */
   boss?: BossDef;
-  /** Kinds in the roster that come as mini bosses: the last level's boss, with a lighter trait. */
-  minis?: readonly EnemyKind[];
   /** The story of the level in one line, shown when it starts. Letters, digits, - and ! only. */
   story: string;
   /** What happens after the last wave, shown on the level clear panel. */
@@ -82,7 +80,7 @@ export const LEVELS: readonly LevelDef[] = [
     attackScale: 1.3,
     maxVolley: 1,
     attacks: ["bolt"],
-    roster: ["herald"],
+    roster: ["blot"],
     boss: {
       kind: "herald",
       title: "Dark Herald",
@@ -101,8 +99,7 @@ export const LEVELS: readonly LevelDef[] = [
     attackScale: 1.1,
     maxVolley: 1,
     attacks: ["bolt", "triangle", "star", "swoop", "slam"],
-    roster: ["wisp", ["slime", "herald"]],
-    minis: ["herald"],
+    roster: ["chime", ["slime", "blot"]],
     boss: {
       kind: "wisp",
       title: "Storm Wisp",
@@ -123,10 +120,9 @@ export const LEVELS: readonly LevelDef[] = [
     maxVolley: 2,
     attacks: ["bolt", "triangle", "square", "star", "swoop", "slam", "charge"],
     roster: [
-      ["herald", "slime"],
-      ["wisp", "slime"],
+      ["gatehand", "blot"],
+      ["slime", "chime"],
     ],
-    minis: ["wisp"],
     boss: {
       kind: "brute",
       title: "Dusk Brute",
@@ -147,10 +143,9 @@ export const LEVELS: readonly LevelDef[] = [
     maxVolley: 2,
     attacks: ["bolt", "triangle", "square", "wheel", "cube", "star", "swoop", "slam", "charge"],
     roster: [
-      ["brute", "wisp"],
-      ["slime", "herald"],
+      ["gatehand", "chime"],
+      ["hearth", "blot"],
     ],
-    minis: ["brute"],
     boss: {
       kind: "drake",
       title: "Ember Drake",
@@ -170,8 +165,7 @@ export const LEVELS: readonly LevelDef[] = [
     attackScale: 0.8,
     maxVolley: 2,
     attacks: ["bolt", "square", "wheel", "cube", "pyramid", "star", "slam", "charge", "slash"],
-    roster: ["drake", ["brute", "phantom"], ["slime", "herald"]],
-    minis: ["drake"],
+    roster: ["hearth", ["gatehand", "veil"], ["slime", "veil"]],
     boss: {
       kind: "phantom",
       title: "Pale Phantom",
@@ -186,7 +180,7 @@ export const LEVELS: readonly LevelDef[] = [
     subtitle: "One king, many slimes",
     stage: "night",
     waves: 4,
-    hpScale: 1.75,
+    hpScale: 1.85,
     attackScale: 0.75,
     maxVolley: 2,
     attacks: [
@@ -201,8 +195,7 @@ export const LEVELS: readonly LevelDef[] = [
       "charge",
       "slash",
     ],
-    roster: ["phantom", ["slime", "wisp"], ["brute", "phantom"]],
-    minis: ["phantom"],
+    roster: ["veil", ["slime", "chime"], ["slime", "gatehand"]],
     boss: {
       kind: "slime",
       title: "Tide King",
@@ -235,11 +228,10 @@ export const LEVELS: readonly LevelDef[] = [
       "rune",
     ],
     roster: [
-      ["slime", "slime"],
-      ["drake", "phantom"],
-      ["herald", "brute"],
+      ["doll", "slime"],
+      ["hearth", "veil"],
+      ["doll", "gatehand"],
     ],
-    minis: ["slime"],
     boss: {
       kind: "witch",
       title: "Hex Witch",
@@ -271,8 +263,7 @@ export const LEVELS: readonly LevelDef[] = [
       "slash",
       "rune",
     ],
-    roster: [["wisp", "witch"], "brute", ["phantom", "drake"], ["witch", "slime"]],
-    minis: ["witch"],
+    roster: [["doll", "crow"], "gatehand", ["hearth", "crow"], ["doll", "veil"]],
     boss: {
       kind: "dragon",
       title: "Ice Dragon",
@@ -282,11 +273,6 @@ export const LEVELS: readonly LevelDef[] = [
     ending: "The dragon settles into the snow like a held breath. The long winter is over.",
   },
 ];
-
-/** The title a kind wears as the boss of some level (for its mini boss banner). */
-export function bossTitleOf(kind: EnemyKind): string | null {
-  return LEVELS.find((l) => l.boss?.kind === kind)?.boss?.title ?? null;
-}
 
 export function levelById(id: number): LevelDef {
   return LEVELS.find((l) => l.id === id) ?? LEVELS[0]!;

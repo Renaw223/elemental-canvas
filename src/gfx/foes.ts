@@ -1,11 +1,11 @@
-import type { EnemyKind } from "../game/battle/enemies";
+import type { BossKind, EnemyKind } from "../game/battle/enemies";
 import { ENEMY_PIXELS, type EnemyPixels } from "./enemypixels";
 import { PIXEL_ALPHABET } from "./heropixels";
 
 /**
  * The enemies as pixel sprites at four pixels per cell, the same as the heroes, from the pixel art
- * in enemypixels.ts. Each kind has two pictures: the lesser rank, and the boss at the size it has
- * on the field, so neither is stretched.
+ * in enemypixels.ts. A boss has a picture at the size it has on the field, and each servant its own;
+ * only the Tide King shares his kind with lesser slimes.
  *
  * The art is one still picture. The motion is made here by an image warp: every pixel of a frame
  * looks up where it came from in the still picture (an inverse mapping), shifted by a small sine
@@ -23,19 +23,26 @@ export const FOE_MARGIN = 8;
 export type FoeRank = "lesser" | "boss";
 
 /** Where the middle of the creature's body is across its picture, 0 to 1. */
-const CENTER: Record<EnemyKind, Record<FoeRank, number>> = {
-  herald: { lesser: 0.46, boss: 0.42 },
-  wisp: { lesser: 0.45, boss: 0.45 },
-  brute: { lesser: 0.5, boss: 0.5 },
-  phantom: { lesser: 0.5, boss: 0.52 },
-  slime: { lesser: 0.5, boss: 0.5 },
-  drake: { lesser: 0.42, boss: 0.4 },
-  witch: { lesser: 0.55, boss: 0.42 },
-  dragon: { lesser: 0.42, boss: 0.42 },
+const CENTER: Record<EnemyKind, number> = {
+  herald: 0.42,
+  wisp: 0.45,
+  brute: 0.5,
+  phantom: 0.52,
+  slime: 0.5,
+  drake: 0.4,
+  witch: 0.42,
+  dragon: 0.42,
+  blot: 0.55,
+  chime: 0.4,
+  gatehand: 0.5,
+  hearth: 0.5,
+  veil: 0.58,
+  doll: 0.62,
+  crow: 0.45,
 };
 
 /** Where the eyes are in the boss picture (a share of its width and height), for the intro. */
-export const BOSS_EYES: Record<EnemyKind, { x: number; y: number }> = {
+export const BOSS_EYES: Record<BossKind, { x: number; y: number }> = {
   herald: { x: 0.25, y: 0.18 },
   wisp: { x: 0.31, y: 0.44 },
   brute: { x: 0.39, y: 0.21 },
@@ -64,6 +71,7 @@ export function foeShift(
       const cloth = Math.max(0, v - 0.35) / 0.65;
       return { dx: 3.2 * cloth * cloth * wave(v * 3 + u * 2), dy: v < 0.5 ? wave(0) * 0.8 : 0 };
     }
+    case "veil":
     case "phantom": {
       // Veil and mist: the whole ghost drifts, the frayed end most of all.
       const free = v * v + u * 0.35;
@@ -74,6 +82,27 @@ export function foeShift(
       const away = Math.min(1, Math.hypot(u - 0.3, v - 0.4) * 1.5);
       return { dx: 2.6 * away * wave(v * 5), dy: 1.8 * away * wave(u * 5 + 1) };
     }
+    case "blot": {
+      // Ink: the hood sways, the puddle stays where it was spilled.
+      const up = 1 - v;
+      return { dx: 2.4 * up * wave(v * 3), dy: 1.2 * up * wave(1) };
+    }
+    case "chime":
+      // A bell swings about its crown, and the spark under it swings further.
+      return { dx: 3.4 * v * v * wave(0), dy: 0.8 * wave(1.5) };
+    case "hearth": {
+      // Iron stands still; only the flame over the chimney moves.
+      const flame = Math.max(0, 0.35 - v) / 0.35;
+      return { dx: 2.6 * flame * wave(v * 9), dy: 0 };
+    }
+    case "doll":
+      // Cloth on a string: the head nods, the feet dangle a little late.
+      return { dx: 3.6 * wave(v * 4) * Math.abs(v - 0.45), dy: 1.2 * wave(0) };
+    case "crow": {
+      const wing = Math.max(0, 0.55 - v) / 0.55;
+      return { dx: 1.5 * wing * wave(1), dy: 6.5 * wing * wing * wave(0) + 1.2 * wave(2) };
+    }
+    case "gatehand":
     case "brute":
       // Stone: the chest rises and falls, the feet never move.
       return { dx: 0, dy: v < 0.62 ? 1.5 * wave(0) * (1 - v * 0.8) : 0 };
@@ -136,7 +165,10 @@ export function decodePixels(art: EnemyPixels): Still {
 function still(kind: EnemyKind, rank: FoeRank): Still {
   const key = `${kind}:${rank}`;
   let s = stills.get(key);
-  if (!s) stills.set(key, (s = decodePixels(ENEMY_PIXELS[kind][rank])));
+  if (!s) {
+    const art = ENEMY_PIXELS[kind];
+    stills.set(key, (s = decodePixels((art[rank] ?? art.boss ?? art.lesser)!)));
+  }
   return s;
 }
 
@@ -175,7 +207,7 @@ export function foeSprite(
 ): FoeSprite {
   const art = still(kind, rank);
   const at = {
-    centerX: FOE_MARGIN + art.width * CENTER[kind][rank],
+    centerX: FOE_MARGIN + art.width * CENTER[kind],
     baseY: FOE_MARGIN + art.height,
   };
   // A flash lasts a few frames: one white picture is enough for it.
@@ -219,6 +251,7 @@ export function foeSprite(
 
 /** The frame of the idle loop at a tick: wings beat faster than cloth, stone breathes slowest. */
 export function foeFrame(kind: EnemyKind, tick: number): number {
-  const ticks = kind === "brute" ? 14 : kind === "dragon" || kind === "wisp" ? 7 : 10;
+  const slow = kind === "brute" || kind === "gatehand";
+  const ticks = slow ? 14 : kind === "crow" ? 5 : kind === "dragon" || kind === "wisp" ? 7 : 10;
   return Math.floor(tick / ticks) % FOE_FRAMES;
 }

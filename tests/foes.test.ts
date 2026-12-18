@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { BOSS_SCALE } from "../src/game/battle/battle";
-import { ENEMIES, type EnemyKind } from "../src/game/battle/enemies";
+import { ENEMIES, type BossKind, type EnemyKind } from "../src/game/battle/enemies";
 import { ENEMY_PIXELS } from "../src/gfx/enemypixels";
 import { BOSS_EYES, FOE_FRAMES, FOE_MARGIN, FOE_PX, decodePixels, foeShift } from "../src/gfx/foes";
 
 const KINDS = Object.keys(ENEMIES) as EnemyKind[];
 const RANKS = ["lesser", "boss"] as const;
+const BOSSES = Object.keys(BOSS_EYES) as BossKind[];
+/** Every picture there is: a boss has the boss rank, a servant the lesser, the slime both. */
+const PICTURES = KINDS.flatMap((kind) =>
+  RANKS.flatMap((rank) => {
+    const art = ENEMY_PIXELS[kind][rank];
+    return art ? [{ kind, rank, art }] : [];
+  }),
+);
 const phases = Array.from({ length: FOE_FRAMES }, (_, k) => (k / FOE_FRAMES) * Math.PI * 2);
 
 describe("Enemy art", () => {
@@ -15,30 +23,32 @@ describe("Enemy art", () => {
   });
 
   it("every row of every picture unpacks to the full width", () => {
-    for (const kind of KINDS) {
-      for (const rank of RANKS) {
-        const art = ENEMY_PIXELS[kind][rank];
-        expect(art.palette.length % 6).toBe(0);
-        for (const row of art.rows.split("/")) {
-          let width = 0;
-          for (const [, n] of row.matchAll(/(\d*)([a-zA-Z.])/g)) width += n ? Number(n) : 1;
-          expect(width).toBe(art.width);
-        }
-        const still = decodePixels(art);
-        const solid = still.px.filter((p) => p !== 0).length;
-        expect(solid / still.px.length).toBeGreaterThan(0.2);
+    for (const { art } of PICTURES) {
+      expect(art.palette.length % 6).toBe(0);
+      for (const row of art.rows.split("/")) {
+        let width = 0;
+        for (const [, n] of row.matchAll(/(\d*)([a-zA-Z.])/g)) width += n ? Number(n) : 1;
+        expect(width).toBe(art.width);
       }
+      const still = decodePixels(art);
+      const solid = still.px.filter((p) => p !== 0).length;
+      expect(solid / still.px.length).toBeGreaterThan(0.2);
+    }
+  });
+
+  it("every boss has a boss picture, and every servant one of its own", () => {
+    for (const kind of KINDS) {
+      if (BOSSES.includes(kind as BossKind)) expect(ENEMY_PIXELS[kind].boss, kind).toBeDefined();
+      else expect(ENEMY_PIXELS[kind].lesser, kind).toBeDefined();
     }
   });
 
   it("is about as tall as the box it is hit in", () => {
-    for (const kind of KINDS) {
-      for (const rank of RANKS) {
-        const tall = decodePixels(ENEMY_PIXELS[kind][rank]).height / FOE_PX;
-        const box = ENEMIES[kind].h * (rank === "boss" ? BOSS_SCALE : 1);
-        expect(tall / box, `${kind} ${rank}`).toBeGreaterThan(0.7);
-        expect(tall / box, `${kind} ${rank}`).toBeLessThan(1.5);
-      }
+    for (const { kind, rank, art } of PICTURES) {
+      const tall = decodePixels(art).height / FOE_PX;
+      const box = ENEMIES[kind].h * (rank === "boss" ? BOSS_SCALE : 1);
+      expect(tall / box, `${kind} ${rank}`).toBeGreaterThan(0.7);
+      expect(tall / box, `${kind} ${rank}`).toBeLessThan(1.5);
     }
   });
 });
@@ -68,7 +78,7 @@ describe("Enemy motion", () => {
   });
 
   it("keeps the feet of walkers on the ground", () => {
-    for (const kind of ["brute", "drake"] as const)
+    for (const kind of ["brute", "drake", "gatehand", "hearth"] as const)
       for (const phase of phases) {
         const s = foeShift(kind, 0.4, 1, phase);
         expect(Math.abs(s.dx) + Math.abs(s.dy)).toBeLessThan(0.01);
@@ -76,7 +86,7 @@ describe("Enemy motion", () => {
   });
 
   it("every boss has its eyes marked inside its picture", () => {
-    for (const kind of KINDS) {
+    for (const kind of BOSSES) {
       expect(BOSS_EYES[kind].x).toBeGreaterThan(0);
       expect(BOSS_EYES[kind].x).toBeLessThan(1);
       expect(BOSS_EYES[kind].y).toBeGreaterThan(0);

@@ -49,6 +49,31 @@ export function regularPolygon(
   return points;
 }
 
+/**
+ * The Koch snowflake: every side of a triangle gets a smaller triangle on its middle third, and the
+ * same again on every new side, `depth` times.
+ */
+export function kochSnowflake(
+  cx: number,
+  cy: number,
+  radius: number,
+  depth: number,
+  angle = -Math.PI / 2,
+): Point[] {
+  let points = regularPolygon(cx, cy, radius, 3, angle);
+  for (let d = 0; d < depth; d++) {
+    points = points.flatMap((a, i) => {
+      const b = points[(i + 1) % points.length]!;
+      const third: Point = [(b[0] - a[0]) / 3, (b[1] - a[1]) / 3];
+      const p = translate2d(a, third[0], third[1]);
+      // The middle third turned 60 degrees outward is the tip of the new triangle.
+      const tip = rotate2d(third, -Math.PI / 3);
+      return [a, p, translate2d(p, tip[0], tip[1]), translate2d(p, third[0], third[1])];
+    });
+  }
+  return points;
+}
+
 /** A star: points alternate between the outer radius and the inner radius. */
 export function starPolygon(
   cx: number,

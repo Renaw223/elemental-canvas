@@ -15,6 +15,7 @@ import {
   rotate2d,
   rotate3d,
   scale2d,
+  kochSnowflake,
   starPolygon,
   translate2d,
 } from "../src/gfx/shapes";
@@ -43,6 +44,23 @@ describe("2D transforms", () => {
     for (const [x, y] of regularPolygon(5, 5, 10, 7)) {
       expect(Math.hypot(x - 5, y - 5)).toBeCloseTo(10);
     }
+  });
+});
+
+describe("Koch snowflake", () => {
+  it("has four times the corners with every step and stays inside its circle", () => {
+    for (const [depth, corners] of [
+      [0, 3],
+      [1, 12],
+      [2, 48],
+    ] as const) {
+      const flake = kochSnowflake(0, 0, 10, depth);
+      expect(flake).toHaveLength(corners);
+      for (const [x, y] of flake) expect(Math.hypot(x, y)).toBeLessThanOrEqual(10.001);
+    }
+    // The new corners stand outward: the first step makes a star with six tips.
+    const tips = kochSnowflake(0, 0, 10, 1).filter(([x, y]) => Math.hypot(x, y) > 9.9);
+    expect(tips).toHaveLength(6);
   });
 });
 

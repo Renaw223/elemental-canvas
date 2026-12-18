@@ -134,7 +134,7 @@ try {
   await send("Page.navigate", { url: URL });
   await sleep(1500);
   await ev(
-    `localStorage.setItem("ec-progress", JSON.stringify({ unlocked: 6, stars: {} })); return 1;`,
+    `localStorage.setItem("ec-progress", JSON.stringify({ unlocked: 8, stars: {} })); return 1;`,
   );
   await send("Page.navigate", { url: URL });
   await sleep(2000);
@@ -142,7 +142,7 @@ try {
 
   // The cover, drawn by tools/store-cover.ts with the game's own pixel graphics.
   const cover = await ev(
-    `const m = await import("/tools/store-cover.ts"); return m.drawCover().toDataURL("image/png");`,
+    `const m = await import("/tools/store-cover.ts"); return (await m.drawCover()).toDataURL("image/png");`,
   );
   writeFileSync(join(OUT, "cover.png"), Buffer.from(cover.split(",")[1], "base64"));
   console.log("saved cover.png");
@@ -209,11 +209,46 @@ try {
   await ev(`ec.bossIntro(); return 1;`);
   await sleep(4700);
   await shot("6-boss.png");
+
+  // 7 and 8. Two signature attacks, stepped by hand so the picture is the same every time.
+  for (const [level, kind, steps, name] of [
+    [6, "tide", 92, "7-tide.png"],
+    [8, "snap", 40, "8-cold-snap.png"],
+  ]) {
+    await send("Page.navigate", { url: URL });
+    await sleep(1500);
+    await ev(PAGE_HELPERS);
+    await ev(`ec.play(${level}); return 1;`);
+    await sleep(900);
+    await ev(`document.querySelector(".story-skip")?.click(); return 1;`);
+    await sleep(900);
+    await ev(`const b = ec.battle; b.wave = b.waves - 1; for (const f of b.foes) f.hp = 0;
+      for (let k = 0; k < 40 && !b.isBossWave; k++) ec.advance(20); return 1;`);
+    await sleep(600);
+    for (let i = 0; i < 2; i++) {
+      await ev(`$key("Enter"); return 1;`);
+      await sleep(400);
+    }
+    await sleep(1200);
+    await ev(`document.querySelector(".story-skip")?.click(); return 1;`);
+    await sleep(500);
+    await ev(`window.requestAnimationFrame = () => 0; const b = ec.battle; b.skipEntrance();
+      b.enemy.attackSteps = 1e6; b.enemy.burstIn = 1e6; b.enemy.ultIn = -1;
+      ec.effects.clear(); ec.advance(130); ec.hero.x = 62;
+      b.startSignature(b.enemy, "${kind}"); ec.advance(${steps}); return 1;`);
+    await shot(name);
+  }
 } catch (e) {
   if (e.message !== "done") throw e;
 } finally {
+  // Closing through the protocol ends every process of the browser, so the profile can be removed.
+  void send("Browser.close");
+  await sleep(1500);
   ws.close();
   chrome.kill();
-  await sleep(500);
-  rmSync(profile, { recursive: true, force: true });
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  } catch {
+    // The browser still holds a file; the system clears its temporary folder by itself.
+  }
 }

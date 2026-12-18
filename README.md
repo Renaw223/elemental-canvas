@@ -57,19 +57,21 @@ so it never stands in a pool.
 
 ## Levels and bosses
 
-Every level ends with a boss that adds one rule to the fight. Later levels bring earlier bosses
-back as lighter mini bosses.
+Every level ends with a boss that adds one rule to the fight and has one signature attack out of its
+own story. A boss is met once: the waves before it are its servants (an ink blot, a storm chime, a
+gate hand, a lost hearth, a waiting veil, a charm doll, a frost crow). A shield has the color and
+the mark of the element that cracks it, and the top of the screen names that element too.
 
-| Level | Name           | Boss         | Its rule                                              |
-| ----- | -------------- | ------------ | ----------------------------------------------------- |
-| 1     | Meadow Shrine  | Dark Herald  | Backs away from blades: shoot it                      |
-| 2     | Spire Falls    | Storm Wisp   | Storm shield halves damage until a reaction strips it |
-| 3     | Golden Hour    | Dusk Brute   | Rock armor soaks hits, Geo cracks it                  |
-| 4     | Ember Fields   | Ember Drake  | Pyro heals it, Hydro douses it                        |
-| 5     | Moonlit Vale   | Pale Phantom | Slips away after a few hits: hit hard                 |
-| 6     | Tidal Shrine   | Tide King    | Splits into slimes as it weakens                      |
-| 7     | Witching Night | Hex Witch    | Hexes lock the skills of the hero on the field: swap  |
-| 8     | Frozen Peak    | Ice Dragon   | Absolute Zero freezes the hero and slows time         |
+| Level | Name           | Boss         | Its rule                                             | Signature attack                            |
+| ----- | -------------- | ------------ | ---------------------------------------------------- | ------------------------------------------- |
+| 1     | Meadow Shrine  | Dark Herald  | Backs away from blades: shoot it                     | Painted Out: a brush stroke wipes the field |
+| 2     | Spire Falls    | Storm Wisp   | Storm shield halves damage until Hydro grounds it    | Thunder Song: bolts where she passes        |
+| 3     | Golden Hour    | Dusk Brute   | Rock armor soaks hits, Geo cracks it                 | Breaking Ground: the field splits open      |
+| 4     | Ember Fields   | Ember Drake  | Pyro heals it, Hydro douses it                       | Burning Field: the ground stays on fire     |
+| 5     | Moonlit Vale   | Pale Phantom | Slips away when hit, Electro pins her                | Flash Step: she is there before you see her |
+| 6     | Tidal Shrine   | Tide King    | Splits into slimes as it weakens, Cryo bites deep    | Rising Tide: the sea draws back, then comes |
+| 7     | Witching Night | Hex Witch    | Hexes lock the skills of the hero on the field: swap | Binding Thread: walk until it snaps         |
+| 8     | Frozen Peak    | Ice Dragon   | Absolute Zero freezes the hero and slows time        | Cold Snap: whoever is in the ring freezes   |
 
 ## Graphics concepts
 

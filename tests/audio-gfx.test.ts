@@ -281,9 +281,10 @@ describe("Effects", () => {
       );
       effects.step(battle);
     }
-    // The first number is shown right away; the rest are folded into the next one.
-    const texts = (effects as unknown as { texts: unknown[] }).texts;
-    expect(texts.length).toBe(1);
+    // The first hit shows right away; the rest are added to the same number.
+    const { list } = effects.numbers;
+    expect(list).toHaveLength(1);
+    expect(list[0]!.amount).toBe(10);
   });
 });
 

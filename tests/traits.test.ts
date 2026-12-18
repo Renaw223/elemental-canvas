@@ -3,16 +3,16 @@ import { CONFIG } from "../src/config";
 import { Element } from "../src/core/elements";
 import { Grid } from "../src/core/grid";
 import { Abilities, BURST_WINDUP_STEPS } from "../src/game/party/abilities";
-import { Battle, type BattleEvent } from "../src/game/battle/battle";
+import { Battle, shieldOf, type BattleEvent } from "../src/game/battle/battle";
 import { PARTY } from "../src/game/party/characters";
-import type { EnemyKind } from "../src/game/battle/enemies";
+import { ENEMIES, type BossKind } from "../src/game/battle/enemies";
 import { DEFAULT_LEVEL, LEVELS, type LevelDef } from "../src/game/campaign/levels";
-import { TRAIT_POWER, TRAITS } from "../src/game/battle/traits";
+import { TRAIT_POWER, TRAITS, WARD } from "../src/game/battle/traits";
 
 const STEPS = CONFIG.loop.simHz;
 
 /** A one-wave level whose only wave is the boss of this kind, ready to fight. */
-function bossFight(kind: EnemyKind): { battle: Battle; abilities: Abilities } {
+function bossFight(kind: BossKind): { battle: Battle; abilities: Abilities } {
   const level: LevelDef = {
     ...DEFAULT_LEVEL,
     waves: 1,
@@ -54,7 +54,7 @@ describe("Boss traits", () => {
     const { battle } = bossFight("brute");
     const e = battle.enemy;
     const P = TRAIT_POWER.armor;
-    expect(e.armor).toBe(Math.round(e.maxHp * P.boss));
+    expect(e.armor).toBe(Math.round(e.maxHp * P.share));
     battle.strikeEnemy("geo", 20);
     expect(e.maxHp - e.hp).toBeCloseTo(20 * P.through);
     expect(e.armorMax - e.armor).toBeCloseTo(20 * P.geo);
@@ -73,7 +73,7 @@ describe("Boss traits", () => {
     const e = battle.enemy;
     expect(e.aura).toBe("electro");
     battle.strikeEnemy("electro", 20);
-    expect(e.maxHp - e.hp).toBeCloseTo(20 * TRAIT_POWER.storm.boss);
+    expect(e.maxHp - e.hp).toBeCloseTo(20 * TRAIT_POWER.storm.charged);
     battle.strikeEnemy("water", 1); // Electro-Charged uses the aura up
     expect(e.aura).toBeNull();
     const hp = e.hp;
@@ -86,7 +86,7 @@ describe("Boss traits", () => {
     const e = battle.enemy;
     e.hp = e.maxHp - 50;
     battle.strikeEnemy("fire", 40);
-    expect(e.hp).toBe(e.maxHp - 50 + 40 * TRAIT_POWER.feeds.boss);
+    expect(e.hp).toBe(e.maxHp - 50 + 40 * TRAIT_POWER.feeds.heal);
     const hp = e.hp;
     battle.strikeEnemy("water", 10);
     expect(hp - e.hp).toBeGreaterThan(10); // Vaporize on its own fire
@@ -94,7 +94,7 @@ describe("Boss traits", () => {
 
   it("the phantom slips away after a few hits", () => {
     const { battle } = bossFight("phantom");
-    for (let i = 0; i < TRAIT_POWER.phase.boss - 1; i++) battle.strikeEnemy("geo", 1);
+    for (let i = 0; i < TRAIT_POWER.phase.hits - 1; i++) battle.strikeEnemy("geo", 1);
     expect(battle.enemy.vanish).toBe(0);
     battle.strikeEnemy("geo", 1);
     expect(battle.enemy.vanish).toBeGreaterThan(0);
@@ -105,10 +105,10 @@ describe("Boss traits", () => {
     const king = battle.enemy;
     king.hp = Math.round(king.maxHp * 0.6);
     run(battle, 1);
-    expect(battle.foes).toHaveLength(1 + TRAIT_POWER.split.children.boss);
+    expect(battle.foes).toHaveLength(1 + TRAIT_POWER.split.children);
     king.hp = Math.round(king.maxHp * 0.3);
     run(battle, 1);
-    expect(battle.foes).toHaveLength(1 + TRAIT_POWER.split.children.boss * 2);
+    expect(battle.foes).toHaveLength(1 + TRAIT_POWER.split.children * 2);
     // The wave only ends once the children are beaten too.
     king.hp = 0;
     run(battle, 2);
@@ -170,13 +170,44 @@ describe("The Ice Dragon", () => {
   });
 });
 
-describe("Mini bosses and party kits", () => {
-  it("brings back the last level's boss as a lighter mini boss", () => {
-    const level = LEVELS.find((l) => l.minis?.includes("brute"))!;
-    const battle = new Battle(new Grid(CONFIG.grid.width, CONFIG.grid.height), 1, level);
-    const mini = battle.foes.find((f) => f.kind === "brute")!;
-    expect(mini.mini).toBe(true);
-    expect(mini.armor).toBe(Math.round(mini.maxHp * TRAIT_POWER.armor.mini));
+describe("Servants and party kits", () => {
+  /** A lone servant, ready to be hit. */
+  function servant(kind: keyof typeof ENEMIES): Battle {
+    const level: LevelDef = { ...DEFAULT_LEVEL, roster: [kind] };
+    const battle = new Battle(new Grid(CONFIG.grid.width, CONFIG.grid.height), 2, level);
+    battle.start();
+    battle.skipEntrance();
+    battle.enemy.attackSteps = 1_000_000;
+    return battle;
+  }
+
+  it("a servant's shield shows its weakness, and that element cracks it fastest", () => {
+    for (const kind of Object.keys(ENEMIES) as (keyof typeof ENEMIES)[]) {
+      const def = ENEMIES[kind];
+      if (!def.ward || !def.weakness) continue;
+      const battle = servant(kind);
+      const e = battle.enemy;
+      expect(shieldOf(e), kind).toEqual({ element: def.weakness, left: 1 });
+      e.aura = null;
+      battle.strikeEnemy(def.weakness, 4);
+      const weak = e.armorMax - e.armor;
+      const before = e.armor;
+      // An element that neither cracks the shield nor reacts with what the last hit left.
+      e.aura = null;
+      battle.strikeEnemy(def.weakness === "geo" ? "electro" : "geo", 4);
+      expect(weak, kind).toBeCloseTo(4 * WARD.weak);
+      expect(before - e.armor, kind).toBeLessThan(weak);
+      battle.strikeEnemy(def.weakness, 1000);
+      expect(shieldOf(e), kind).toBeNull();
+    }
+  });
+
+  it("every boss but the Herald fears an element", () => {
+    for (const l of LEVELS) {
+      const kind = l.boss!.kind;
+      if (kind === "herald") expect(ENEMIES[kind].weakness).toBeUndefined();
+      else expect(ENEMIES[kind].weakness, kind).toBeDefined();
+    }
   });
 
   it("Marin's soak slows the enemy's attacks", () => {

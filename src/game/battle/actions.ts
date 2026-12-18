@@ -1,4 +1,4 @@
-import type { BodyAttack } from "./attacks";
+import type { BodyAttack, SignatureAttack } from "./attacks";
 
 /**
  * Attacks an enemy makes with its own body, so not every attack is a thrown shape:
@@ -15,7 +15,8 @@ import type { BodyAttack } from "./attacks";
  * Battle runs the moves; this file holds the state and the pure path math.
  */
 export interface BodyAction {
-  kind: BodyAttack;
+  /** "flash" and "thunder" are moved by their hazard (see signatures.ts). */
+  kind: BodyAttack | SignatureAttack;
   /** Steps since the move started (or since its current phase started). */
   t: number;
   /** "go" on the way in, "strike" for the blow of a slash, "back" on the way home. */

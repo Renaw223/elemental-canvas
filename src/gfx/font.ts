@@ -76,3 +76,36 @@ export function drawText(
     }
   }
 }
+
+/**
+ * Draws text with a dark edge on every side, so it reads on any background: each pixel of a letter
+ * is first drawn one cell larger all around in the dark color, then the letter goes on top.
+ */
+export function drawOutlined(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  color: string,
+  scale = 1,
+  edge = "#0b0f1a",
+): void {
+  const upper = text.toUpperCase();
+  for (const grow of [0.75, 0]) {
+    ctx.fillStyle = grow ? edge : color;
+    for (let i = 0; i < upper.length; i++) {
+      const rows = ROWS[upper[i]!] ?? ROWS[" "]!;
+      for (let r = 0; r < GLYPH_HEIGHT; r++) {
+        for (let c = 0; c < 3; c++) {
+          if (rows[r]![c] !== "1") continue;
+          ctx.fillRect(
+            x + (i * 4 + c) * scale - grow,
+            y + r * scale - grow,
+            scale + grow * 2,
+            scale + grow * 2,
+          );
+        }
+      }
+    }
+  }
+}

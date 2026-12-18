@@ -3,12 +3,13 @@
 
 import { Element, type ElementId } from "../core/elements";
 import type { Aura } from "../game/battle/battle";
+import type { WeaponElement } from "../game/battle/weapons";
 import { PARTY, type Character } from "../game/party/characters";
 import { STAR_SHRINE } from "../game/campaign/progress";
 import { SOLIDS, type SolidKind } from "../game/drawing/solids";
 import { LESSONS, type Lesson } from "../game/campaign/tutorial";
 import { drawPortrait } from "../gfx/heroes";
-import { THEME, cssColor } from "../gfx/palette";
+import { THEME, TONE_OF, cssColor } from "../gfx/palette";
 import { shrineSprite } from "../gfx/sprites";
 import { TitleScreen, type TitleView } from "./titlescreen";
 import { TutorialCard } from "./tutorialcard";
@@ -52,6 +53,8 @@ export interface BattleView {
   /** 0..1 */
   shrine: number;
   aura: Aura | null;
+  /** The element the enemy in front fears. */
+  weakness: WeaponElement | null;
 }
 
 /** One party member's bar under the portrait. */
@@ -379,6 +382,8 @@ export class Hud {
   private readonly shrineFill: HTMLElement;
   private readonly enemyFill: HTMLElement;
   private readonly auraDot: HTMLElement;
+  private readonly weakChip: HTMLElement;
+  private shownWeakness: WeaponElement | null = null;
   private readonly waveLabel: HTMLElement;
   private readonly members: HTMLButtonElement[] = [];
   private readonly memberEnergy: HTMLElement[] = [];
@@ -474,7 +479,9 @@ export class Hud {
     this.enemyFill = enemy.fill;
     this.auraDot = el("span", "aura-dot");
     this.auraDot.hidden = true;
-    top.append(this.waveLabel, enemy.root, this.auraDot);
+    this.weakChip = el("div", "weak-chip");
+    this.weakChip.hidden = true;
+    top.append(this.waveLabel, enemy.root, this.weakChip, this.auraDot);
 
     // Ability buttons (right thumb): burst above, skill below
     this.actions = el("div", "actions");
@@ -617,6 +624,15 @@ export class Hud {
     setBar(this.enemyFill, view.enemy);
     setBar(this.shrineFill, view.shrine);
     if (this.waveLabel.textContent !== view.waveText) this.waveLabel.textContent = view.waveText;
+    if (view.weakness !== this.shownWeakness) {
+      this.shownWeakness = view.weakness;
+      this.weakChip.hidden = view.weakness === null;
+      if (view.weakness) {
+        const hero = PARTY.find((c) => c.weapon.element === view.weakness);
+        this.weakChip.textContent = T.weakTo(hero?.elementName ?? "");
+        this.weakChip.style.setProperty("--weak", cssColor(TONE_OF[view.weakness].main));
+      }
+    }
     this.auraDot.hidden = view.aura === null;
     if (view.aura) this.auraDot.style.background = AURA_VAR[view.aura];
   }

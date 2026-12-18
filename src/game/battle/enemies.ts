@@ -1,14 +1,24 @@
 import type { AttackKind } from "./attacks";
 import type { Aura } from "./reactions";
 import type { TraitId } from "./traits";
+import type { WeaponElement } from "./weapons";
+
+/** The bosses. Each one is met once, at the end of its level, and never comes back as a foe. */
+export type BossKind =
+  "herald" | "wisp" | "brute" | "phantom" | "slime" | "drake" | "witch" | "dragon";
 
 /**
- * The kinds of enemy. Each moves its own way and has its own mix of attacks: only the Herald
- * throws nothing but shapes, the others also rush, dive, slam, strike, or call runes, so no two
- * waves feel the same. A level lists which kinds appear, wave by wave (see levels.ts).
+ * The ordinary enemies: the people, the belongings, and the broken-off pieces of the bosses. They
+ * come before their master and stay on the road after it is gone. The Tide Slimes are the people
+ * the Tide King gave his crown for, so they share his kind.
  */
-export type EnemyKind =
-  "herald" | "wisp" | "brute" | "phantom" | "slime" | "drake" | "witch" | "dragon";
+export type ServantKind = "blot" | "chime" | "gatehand" | "hearth" | "veil" | "doll" | "crow";
+
+/**
+ * The kinds of enemy. Each moves its own way and has its own mix of attacks, so no two waves feel
+ * the same. A level lists which kinds appear, wave by wave (see levels.ts).
+ */
+export type EnemyKind = BossKind | ServantKind;
 
 export type MovePattern =
   /** Floats in place and lunges as it fires. */
@@ -49,9 +59,17 @@ export interface EnemyDef {
    */
   burst: { name: string; attacks: readonly AttackKind[] };
   /** As a boss, its ultimate: a cut-in banner, then a long barrage. */
-  ultimate: { name: string; attacks: readonly AttackKind[] };
-  /** The rule it adds as a boss (full) or a mini boss (lighter). See traits.ts. */
-  trait: TraitId;
+  ultimate?: { name: string; attacks: readonly AttackKind[] };
+  /** The rule it adds as a boss. See traits.ts. */
+  trait?: TraitId;
+  /** The attack only this boss has, out of its own story (see signatures.ts). */
+  signature?: AttackKind;
+  /** The element it fears. Shields, rings, and hit numbers show it in that element's color. */
+  weakness?: WeaponElement;
+  /** A servant's shield, as a share of its health. Its weakness cracks it fast. */
+  ward?: number;
+  /** The boss a servant belongs to. */
+  serves?: BossKind;
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -66,6 +84,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     attacks: ["bolt", "triangle", "square", "cube", "pyramid"],
     tagline: "Throws shapes from afar",
     trait: "retreat",
+    signature: "erase",
     burst: { name: "Shadow Rain", attacks: ["pyramid", "bolt", "pyramid"] },
     ultimate: {
       name: "Eclipse",
@@ -83,6 +102,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     attacks: ["swoop", "star", "triangle", "bolt"],
     tagline: "Dives at the shrine from the sky",
     trait: "storm",
+    signature: "thunder",
+    weakness: "water",
     burst: { name: "Star Storm", attacks: ["swoop", "nova", "star"] },
     ultimate: { name: "Tempest", attacks: ["nova", "swoop", "star", "nova", "swoop", "star"] },
   },
@@ -97,11 +118,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     attacks: ["charge", "slam", "square", "wheel"],
     tagline: "Rushes the shrine head on",
     trait: "armor",
+    signature: "quake",
+    weakness: "geo",
     burst: { name: "Earthquake", attacks: ["slam", "charge", "slam"] },
-    ultimate: {
-      name: "Cataclysm",
-      attacks: ["slam", "charge", "square", "slam", "charge", "square"],
-    },
+    ultimate: { name: "Cataclysm", attacks: ["slam", "charge", "square", "slam", "quake"] },
   },
   phantom: {
     kind: "phantom",
@@ -114,8 +134,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     attacks: ["slash", "star", "triangle", "cube"],
     tagline: "Blinks in and strikes from the shadows",
     trait: "phase",
+    signature: "flash",
+    weakness: "electro",
     burst: { name: "Shadow Step", attacks: ["slash", "nova", "slash"] },
-    ultimate: { name: "Void Rift", attacks: ["beam", "slash", "nova", "beam", "slash", "star"] },
+    ultimate: { name: "Void Rift", attacks: ["beam", "nova", "star", "beam", "flash"] },
   },
   slime: {
     kind: "slime",
@@ -129,11 +151,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     tagline: "Rises from the water as Hydro",
     innate: "water",
     trait: "split",
+    signature: "tide",
+    weakness: "ice",
     burst: { name: "Tidal Burst", attacks: ["slam", "bolt", "slam"] },
-    ultimate: {
-      name: "Tsunami",
-      attacks: ["slam", "triangle", "slam", "wheel", "slam", "bolt"],
-    },
+    ultimate: { name: "Tsunami", attacks: ["slam", "triangle", "slam", "bolt", "tide"] },
   },
   drake: {
     kind: "drake",
@@ -147,6 +168,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     tagline: "A lizard of living flame",
     innate: "fire",
     trait: "feeds",
+    signature: "scorch",
+    weakness: "water",
     burst: { name: "Fire Breath", attacks: ["beam", "charge", "wheel"] },
     ultimate: {
       name: "Wildfire",
@@ -164,6 +187,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     attacks: ["rune", "pyramid", "bolt", "triangle"],
     tagline: "Curses whoever stands on the field",
     trait: "hex",
+    signature: "thread",
+    weakness: "fire",
     burst: { name: "Witch Fire", attacks: ["rune", "nova", "rune"] },
     ultimate: {
       name: "Midnight Hex",
@@ -181,11 +206,118 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     attacks: ["swoop", "pyramid", "rune", "cube"],
     tagline: "Winter given wings",
     trait: "frost",
+    signature: "snap",
+    weakness: "fire",
     burst: { name: "Frost Breath", attacks: ["beam", "swoop", "beam"] },
     ultimate: {
       name: "Absolute Zero",
       attacks: ["pyramid", "swoop", "rune", "pyramid", "nova", "rune"],
     },
+  },
+
+  blot: {
+    kind: "blot",
+    name: "Ink Blot",
+    w: 14,
+    h: 18,
+    move: "hover",
+    hpScale: 1,
+    intervalScale: 1,
+    attacks: ["bolt", "triangle", "square", "cube", "pyramid"],
+    tagline: "Paint the Herald spilled and left behind",
+    serves: "herald",
+    burst: { name: "Spilled Ink", attacks: ["pyramid", "bolt", "pyramid"] },
+  },
+  chime: {
+    kind: "chime",
+    name: "Storm Chime",
+    w: 12,
+    h: 18,
+    move: "drift",
+    hpScale: 0.6,
+    intervalScale: 0.8,
+    attacks: ["star", "triangle", "bolt"],
+    tagline: "A bell still ringing her song",
+    weakness: "water",
+    ward: 0.2,
+    serves: "wisp",
+    burst: { name: "Last Toll", attacks: ["nova", "star", "nova"] },
+  },
+  gatehand: {
+    kind: "gatehand",
+    name: "Gate Hand",
+    w: 18,
+    h: 18,
+    move: "march",
+    hpScale: 1.15,
+    intervalScale: 1.25,
+    attacks: ["slam", "charge", "square"],
+    tagline: "The hand that held the gate shut",
+    weakness: "geo",
+    ward: 0.25,
+    serves: "brute",
+    burst: { name: "Iron Grip", attacks: ["slam", "charge", "slam"] },
+  },
+  hearth: {
+    kind: "hearth",
+    name: "Lost Hearth",
+    w: 13,
+    h: 19,
+    move: "march",
+    hpScale: 1,
+    intervalScale: 1.05,
+    attacks: ["bolt", "wheel", "triangle"],
+    tagline: "A stove from the burned village",
+    innate: "fire",
+    weakness: "water",
+    ward: 0.2,
+    serves: "drake",
+    burst: { name: "Open Grate", attacks: ["beam", "wheel", "triangle"] },
+  },
+  veil: {
+    kind: "veil",
+    name: "Waiting Veil",
+    w: 13,
+    h: 22,
+    move: "blink",
+    hpScale: 0.85,
+    intervalScale: 0.9,
+    attacks: ["star", "triangle", "slash"],
+    tagline: "It looks down the road with her",
+    weakness: "electro",
+    ward: 0.2,
+    serves: "phantom",
+    burst: { name: "Long Wait", attacks: ["star", "nova", "slash"] },
+  },
+  doll: {
+    kind: "doll",
+    name: "Charm Doll",
+    w: 12,
+    h: 19,
+    move: "hop",
+    hpScale: 0.8,
+    intervalScale: 0.9,
+    attacks: ["rune", "triangle", "bolt"],
+    tagline: "One charm for every child",
+    weakness: "fire",
+    ward: 0.2,
+    serves: "witch",
+    burst: { name: "Needle Work", attacks: ["triangle", "rune", "triangle"] },
+  },
+  crow: {
+    kind: "crow",
+    name: "Frost Crow",
+    w: 18,
+    h: 15,
+    move: "fly",
+    hpScale: 0.75,
+    intervalScale: 0.85,
+    attacks: ["swoop", "pyramid", "triangle"],
+    tagline: "A sketch of winter never finished",
+    weakness: "fire",
+    ward: 0.25,
+    serves: "dragon",
+    burst: { name: "First Snow", attacks: ["pyramid", "swoop", "pyramid"] },
   },
 };
 

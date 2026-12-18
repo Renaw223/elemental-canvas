@@ -13,6 +13,7 @@ import {
   beamAngles,
   type Aura,
   type Battle,
+  shieldOf,
   type Enemy,
 } from "../game/battle/battle";
 import type { CharacterId } from "../game/party/characters";
@@ -30,10 +31,12 @@ import {
   plotPolyline,
   projectShape,
   rotate2d,
-  scale2d,
   starPolygon,
   translate2d,
 } from "./shapes";
+import { ENEMY_PIXELS } from "./enemypixels";
+import { drawHazards } from "./hazards";
+import { drawElementMark, drawShield, fillDisc } from "./marks";
 import { drawSolids } from "./solidfx";
 import { shrineSprite } from "./sprites";
 import { FOE_PX, foeFrame, foeSprite, type FoeSprite } from "./foes";
@@ -66,6 +69,7 @@ export function drawBattle(
   drawEnemy(ctx, battle, tick);
   drawWarning(ctx, battle, tick);
   drawSolids(ctx, battle, tick);
+  drawHazards(ctx, battle, tick, "behind");
   if (hero) {
     drawHero(ctx, battle, tick, hero);
     drawHeroWeapon(ctx, battle, tick);
@@ -74,6 +78,7 @@ export function drawBattle(
   drawHeroShots(ctx, battle, tick);
   drawProjectiles(ctx, battle, tick);
   drawFrostShots(ctx, battle, tick);
+  drawHazards(ctx, battle, tick, "front");
   drawAbsoluteZero(ctx, battle, tick);
 }
 
@@ -236,10 +241,13 @@ function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number):
   }
 }
 
-/** How much a picture of this rank is enlarged: the boss art is already drawn at boss size. */
+/**
+ * The picture of a foe and how much it is enlarged: the boss art is already drawn at boss size.
+ * Only the Tide King and his slimes share a kind with two pictures.
+ */
 function foeZoom(enemy: Enemy): { rank: "lesser" | "boss"; zoom: number } {
-  const big = enemy.boss || enemy.mini;
-  return { rank: big ? "boss" : "lesser", zoom: enemy.scale / (big ? BOSS_SCALE : 1) / FOE_PX };
+  const rank = enemy.boss || !ENEMY_PIXELS[enemy.kind].lesser ? "boss" : "lesser";
+  return { rank, zoom: enemy.scale / (rank === "boss" ? BOSS_SCALE : 1) / FOE_PX };
 }
 
 /** Draws a foe standing on the bottom middle of its box. Positions snap to the art's own pixels. */
@@ -251,7 +259,7 @@ function drawFoeSprite(
   zoom: number,
 ): void {
   const smooth = ctx.imageSmoothingEnabled;
-  // Only a mini boss is drawn smaller than its art: smoothing keeps its thin lines whole.
+  // Art drawn smaller than it is made gets smoothing, which keeps its thin lines whole.
   ctx.imageSmoothingEnabled = zoom < 1 / FOE_PX;
   const snap = (v: number): number => Math.round(v * FOE_PX) / FOE_PX;
   ctx.drawImage(
@@ -349,24 +357,20 @@ function drawFoe(
     zoom,
   );
   ctx.globalAlpha = 1;
-  if (enemy.armor > 0 && !gone && !arriving) {
-    // Rock armor: a stone-colored bar over the foe that shrinks as it cracks.
-    const bw = Math.max(8, r.w);
-    const bx = Math.round(r.x + r.w / 2 - bw / 2 + move.dx);
-    const by = Math.round(r.y - 11 + move.dy);
-    ctx.fillStyle = "rgba(8, 12, 24, 0.7)";
-    ctx.fillRect(bx - 1, by - 1, bw + 2, 3);
-    ctx.fillStyle = "#d8cfb8";
-    ctx.fillRect(bx, by, Math.max(1, Math.round((bw * enemy.armor) / enemy.armorMax)), 1);
+  // Its shield, in the color of the element that cracks it.
+  const shield = shieldOf(enemy);
+  if (shield && !gone && !arriving) {
+    drawShield(ctx, shield, { x: r.x + move.dx, y: r.y + move.dy, w: r.w, h: r.h }, tick);
   }
   if (enemy.aura && !gone && !arriving) {
     drawAuraMark(
       ctx,
       enemy.aura,
       // An innate aura never runs out, so its mark never blinks.
-      enemy.aura === enemy.innate ? AURA_STEPS : enemy.auraSteps,
-      r.x + r.w / 2 + move.dx,
-      r.y - 7 + move.dy,
+      enemy.aura === enemy.innate ? AURA_STEPS - 6 : enemy.auraSteps,
+      // Beside the shield's bar when there is one, so the two never lie on each other.
+      shieldOf(enemy) ? r.x + r.w / 2 + Math.max(14, r.w) / 2 + 6 : r.x + r.w / 2 + move.dx,
+      shieldOf(enemy) ? r.y - 12 : r.y - 7 + move.dy,
       tick,
     );
   }
@@ -424,29 +428,13 @@ function drawFoe(
   }
 }
 
-/** A filled disc, one row at a time: each row spans the circle equation x² + y² <= r². */
-function fillDisc(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  color: string,
-): void {
-  ctx.fillStyle = color;
-  for (let dy = -r; dy <= r; dy++) {
-    const half = Math.floor(Math.sqrt(r * r - dy * dy));
-    ctx.fillRect(cx - half, cy + dy, half * 2 + 1, 1);
-  }
-}
-
 /** Steps an aura lasts on the enemy, the same number battle.ts uses. */
 const AURA_STEPS = Math.round(CONFIG.battle.auraSec * CONFIG.loop.simHz);
 
 /**
- * The element now on the enemy, as a small mark over its head: a flame (a triangle) for Pyro, a
- * drop (a circle under a small triangle) for Hydro, and a turning diamond for Electro. The mark
- * pops in big (a scale about its middle), and blinks in its last second as a warning that the
- * aura is about to fade.
+ * The element now on the enemy, as a small mark over its head (see marks.ts). The mark pops in big
+ * (a scale about its middle), and blinks in its last second as a warning that the aura is about to
+ * fade.
  */
 function drawAuraMark(
   ctx: CanvasRenderingContext2D,
@@ -462,69 +450,7 @@ function drawAuraMark(
   const bob = (tick >> 4) & 1;
   const cx = Math.round(x);
   const cy = Math.round(y) - bob;
-  const at = (pts: readonly (readonly [number, number])[]) =>
-    pts.map((p) => translate2d(scale2d(p, s), cx, cy));
-  // A dark backing disc keeps the mark readable on any backdrop.
-  fillDisc(ctx, cx, cy, Math.round(4.5 * s), "#0b0f1a");
-  const tone = aura === "fire" ? THEME.pyro : aura === "water" ? THEME.hydro : THEME.electro;
-  const main = cssColor(tone.main);
-  const hi = cssColor(tone.hi);
-  if (aura === "fire") {
-    fillPolygon(
-      ctx,
-      at([
-        [0, -4],
-        [3, 3],
-        [-3, 3],
-      ]),
-      main,
-    );
-    fillPolygon(
-      ctx,
-      at([
-        [0, -1],
-        [1.5, 3],
-        [-1.5, 3],
-      ]),
-      hi,
-    );
-  } else if (aura === "water") {
-    fillPolygon(
-      ctx,
-      at([
-        [0, -4],
-        [2, -1],
-        [-2, -1],
-      ]),
-      main,
-    );
-    fillDisc(ctx, cx, cy + Math.round(s), Math.round(2.5 * s), main);
-    ctx.fillStyle = hi;
-    ctx.fillRect(cx - 1, cy, 1, 1);
-  } else {
-    // The diamond turns: its width follows a cosine, like a square spinning in 3D.
-    const w = 3 * Math.abs(Math.cos(tick * 0.12)) + 0.6;
-    fillPolygon(
-      ctx,
-      at([
-        [0, -4],
-        [w, 0],
-        [0, 4],
-        [-w, 0],
-      ]),
-      main,
-    );
-    fillPolygon(
-      ctx,
-      at([
-        [0, -2],
-        [w * 0.5, 0],
-        [0, 2],
-        [-w * 0.5, 0],
-      ]),
-      hi,
-    );
-  }
+  drawElementMark(ctx, aura, cx, cy, s, tick);
 }
 
 /** A beaten enemy falls apart in its own way (see defeatPose) instead of blinking out. */
@@ -769,6 +695,13 @@ const SHOT_LOOKS: Record<EnemyKind, ShotLook> = {
   drake: { main: "#ff8a3a", deep: "#9a2e10", hi: "#fff0a0", tint: "#ffc070" },
   witch: { main: "#c86ae0", deep: "#4a1a5e", hi: "#b8ff8a", tint: "#e6a8f2" },
   dragon: { main: "#8fd8ee", deep: "#2a6a8e", hi: "#ffffff", tint: "#d0f4ff" },
+  blot: { main: "#c0426e", deep: "#1a1638", hi: "#f2d8ff", tint: "#8a5a9e" },
+  chime: { main: "#c9a66a", deep: "#4a3a78", hi: "#f6f0ff", tint: "#d6c4ff" },
+  gatehand: { main: "#b08a5a", deep: "#3a3440", hi: "#ffd890", tint: "#d8b888" },
+  hearth: { main: "#ff9a4a", deep: "#7a2a14", hi: "#fff0b0", tint: "#ffc88a" },
+  veil: { main: "#b8a8e0", deep: "#4a3f70", hi: "#ffffff", tint: "#e0d8f6" },
+  doll: { main: "#a860c8", deep: "#3a1a44", hi: "#ffe0f4", tint: "#d8a8e8" },
+  crow: { main: "#a4d8f0", deep: "#1e3a5a", hi: "#ffffff", tint: "#d8f2ff" },
 };
 
 function shotLook(p: Projectile): ShotLook {

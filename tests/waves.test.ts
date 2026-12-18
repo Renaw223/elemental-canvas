@@ -9,7 +9,7 @@ import {
   GROUP_HP_SHARE,
   type BattleEvent,
 } from "../src/game/battle/battle";
-import { ENEMIES, type EnemyKind } from "../src/game/battle/enemies";
+import { ENEMIES, type BossKind, type EnemyKind } from "../src/game/battle/enemies";
 import { Ink } from "../src/game/drawing/ink";
 import { DEFAULT_LEVEL, LEVELS, type LevelDef, type WaveEntry } from "../src/game/campaign/levels";
 import {
@@ -117,7 +117,7 @@ describe("Bosses", () => {
   });
 
   it("takes the last wave: bigger, tougher, and announced as a boss", () => {
-    const boss = { kind: "brute" as EnemyKind, title: "Test Brute", line: "Big" };
+    const boss = { kind: "brute" as BossKind, title: "Test Brute", line: "Big" };
     const battle = fight(["herald", "wisp"], { boss });
     expect(battle.isBossWave).toBe(false);
     for (const f of battle.foes) f.hp = 0;
@@ -346,15 +346,16 @@ describe("Missed shapes and drying water", () => {
 });
 
 describe("Boss ultimates", () => {
-  it("every kind has a named ultimate, longer than its burst", () => {
-    for (const def of Object.values(ENEMIES)) {
-      expect(def.ultimate.name).toMatch(/^[A-Za-z ]+$/);
-      expect(def.ultimate.attacks.length).toBeGreaterThan(def.burst.attacks.length);
+  it("every boss has a named ultimate, longer than its burst", () => {
+    for (const { boss } of LEVELS) {
+      const def = ENEMIES[boss!.kind];
+      expect(def.ultimate!.name).toMatch(/^[A-Za-z ]+$/);
+      expect(def.ultimate!.attacks.length).toBeGreaterThan(def.burst.attacks.length);
     }
   });
 
   it("a boss unleashes its ultimate after the cut-in, and plain enemies never do", () => {
-    const boss = { kind: "herald" as EnemyKind, title: "Test", line: "Big" };
+    const boss = { kind: "herald" as BossKind, title: "Test", line: "Big" };
     const battle = fight(["wisp", "herald"], { boss });
     expect(battle.enemy.ultIn).toBe(-1);
     for (const f of battle.foes) f.hp = 0;
@@ -367,6 +368,6 @@ describe("Boss ultimates", () => {
     const ult = events.findIndex((e) => e.kind === "bossUltimate");
     expect(ult).toBeGreaterThanOrEqual(0);
     const fired = events.slice(ult).filter((e) => e.kind === "projectileFired");
-    expect(fired.length).toBeGreaterThanOrEqual(ENEMIES.herald.ultimate.attacks.length);
+    expect(fired.length).toBeGreaterThanOrEqual(ENEMIES.herald.ultimate!.attacks.length);
   });
 });

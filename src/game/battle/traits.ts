@@ -1,13 +1,9 @@
 /**
  * Boss traits: the one rule each boss adds to the fight, which the player has to play around.
- * A boss has its trait at full strength, a mini boss (the last level's boss come back as a
- * regular foe) has a lighter version, and ordinary foes have none. Battle applies the rules;
+ * Only a boss has one; servants carry at most a plain shield (see WARD). Battle applies the rules;
  * this file only holds the numbers and the one-line tips shown on the boss intro card.
  */
 export type TraitId = "retreat" | "storm" | "armor" | "feeds" | "phase" | "split" | "hex" | "frost";
-
-/** How strong a foe's trait is. */
-export type Tier = "mob" | "mini" | "boss";
 
 export interface TraitInfo {
   /** Short name of the rule, shown on the boss intro card. */
@@ -18,23 +14,32 @@ export interface TraitInfo {
 
 export const TRAITS: Record<TraitId, TraitInfo> = {
   retreat: { name: "Keeps its distance", tip: "It backs away from blades - shoot it" },
-  storm: { name: "Storm shield", tip: "Half damage while charged - react to strip it" },
+  storm: { name: "Storm shield", tip: "Half damage while charged - Hydro grounds it" },
   armor: { name: "Rock armor", tip: "Armor soaks hits - Geo cracks it fast" },
   feeds: { name: "Feeds on fire", tip: "Pyro heals it - douse it with Hydro" },
-  phase: { name: "Phase step", tip: "It slips away after a few hits - hit hard" },
-  split: { name: "Splits apart", tip: "It splits as it weakens - chain your hits" },
-  hex: { name: "Hex", tip: "Hexes lock skills - switch members" },
+  phase: { name: "Phase step", tip: "It slips away when hit - Electro pins it" },
+  split: { name: "Splits apart", tip: "It splits as it weakens - Cryo bites deep" },
+  hex: { name: "Hex", tip: "Hexes lock skills - Pyro burns her thread" },
   frost: { name: "Absolute zero", tip: "Its cold freezes and slows - Pyro melts it" },
 };
 
-/** The numbers behind each trait, for a boss and for a mini boss. */
+/**
+ * A servant's shield, in the color of the element that cracks it: that element wears it down this
+ * many times faster, and this share of any hit still gets through.
+ */
+export const WARD = { weak: 3, through: 0.5, stunSec: 1.2 } as const;
+
+/** The numbers behind each trait. */
 export const TRAIT_POWER = {
   /** Damage taken while it carries its own Electro. */
-  storm: { boss: 0.5, mini: 0.7 },
+  storm: {
+    charged: 0.5,
+    /** Stripped by Hydro, it stays off this many seconds longer. */
+    groundedSec: 2.5,
+  },
   armor: {
     /** Armor as a share of max health. */
-    boss: 0.4,
-    mini: 0.2,
+    share: 0.4,
     /** Share of a hit that still reaches health while armor holds. */
     through: 0.25,
     /** Geo hits wear armor this many times faster, Overloaded twice as fast. */
@@ -44,20 +49,27 @@ export const TRAIT_POWER = {
     stunSec: 2.5,
     regrowSec: 14,
   },
-  /** Share of a Pyro hit that heals it instead (a mini boss just shrugs Pyro off). */
-  feeds: { boss: 0.5, mini: 0 },
-  /** Hits it takes before it slips away. */
-  phase: { boss: 4, mini: 6 },
+  /** Share of a Pyro hit that heals it instead. */
+  feeds: { heal: 0.5 },
+  /** Hits it takes before it slips away (Electro hits do not count). */
+  phase: { hits: 4 },
   split: {
     /** Health fractions where it splits. */
-    boss: [0.66, 0.33],
-    mini: [0.5],
+    at: [0.66, 0.33],
     /** Slimes per split, and each one's health as a share of the parent's max health. */
-    children: { boss: 2, mini: 1 },
+    children: 2,
     share: 0.16,
+    /** Cryo hits do this much more. */
+    cryo: 1.3,
   },
   /** Seconds between hexes, and how long a hex locks a member. */
-  hex: { bossEverySec: 13, miniEverySec: 20, bossSec: 6, miniSec: 3.5, warnSec: 1.2 },
+  hex: {
+    everySec: 13,
+    sec: 6,
+    warnSec: 1.2,
+    /** Pyro hits do this much more: cloth and thread. */
+    pyro: 1.3,
+  },
   frost: {
     /** Seconds the hero is frozen by an icy shot, by the breath, and by Absolute Zero. */
     shotSec: 1.2,

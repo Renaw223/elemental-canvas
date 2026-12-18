@@ -7,7 +7,15 @@ import { CELL_OF, ELEMENTS, Element, isSolidCell, type ElementId } from "../../c
 import type { Grid } from "../../core/grid";
 import { Rng } from "../../core/rng";
 import type { ReactionEvent, ReactionKind } from "../../core/simulation";
-import { ATTACKS, chooseAttack, isBodyAttack, type AttackKind, type BodyAttack } from "./attacks";
+import {
+  ATTACKS,
+  chooseAttack,
+  isBodyAttack,
+  isSignature,
+  type AttackKind,
+  type BodyAttack,
+  type SignatureAttack,
+} from "./attacks";
 import { bezier, smooth, swoopControl } from "./actions";
 import { ENEMIES, attackPool, type EnemyKind } from "./enemies";
 import type { ShapeKind } from "../drawing/gesture";
@@ -61,9 +69,17 @@ import {
   type Solid,
   type SolidElement,
 } from "../drawing/solids";
-import { TRAIT_POWER, type Tier } from "./traits";
+import {
+  SIGNATURE,
+  freezeTide,
+  startHazard,
+  stepHazard,
+  type Hazard,
+  type HazardWorld,
+} from "./signatures";
+import { TRAIT_POWER, WARD } from "./traits";
 import { PaintedStone } from "../drawing/walls";
-import { COMBO_RESET_STEPS, WEAPONS, type Weapon } from "./weapons";
+import { COMBO_RESET_STEPS, WEAPONS, type Weapon, type WeaponElement } from "./weapons";
 import type { BattleEvent, Enemy, HeroShot, Phase, Projectile, Rect } from "./types";
 
 export * from "./types";
@@ -92,17 +108,23 @@ const GROUP_GAP = 26;
 export const BOSS_SCALE = 1.5;
 export const BOSS_HP = 1.15;
 export const BOSS_INTERVAL = 1;
-/** A mini boss is a little bigger and sturdier than its kind. */
-export const MINI_SCALE = 1.2;
-export const MINI_HP = 1.3;
 /** Ember's Blazing Blade after her burst: sword damage up, and swings come faster. */
 const BLAZE = { damage: 1.6, haste: 0.65 };
 
 const sec = (s: number): number => Math.round(s * CONFIG.loop.simHz);
 
-/** How strong a foe's trait is: full on a boss, lighter on a mini boss, none on a regular foe. */
-export function tierOf(e: Enemy): Tier {
-  return e.boss ? "boss" : e.mini ? "mini" : "mob";
+/** The rule this foe adds to the fight. Only a boss has one. */
+function traitOf(e: Enemy) {
+  return e.boss ? ENEMIES[e.kind].trait : undefined;
+}
+
+/** A foe's shield, for drawing: the element that cracks it, and how much of it is left (0 to 1). */
+export function shieldOf(e: Enemy): { element: WeaponElement; left: number } | null {
+  const element = ENEMIES[e.kind].weakness;
+  if (!element || e.dead) return null;
+  if (e.armor > 0) return { element, left: e.armor / e.armorMax };
+  if (traitOf(e) === "storm" && e.aura === "electro") return { element, left: 1 };
+  return null;
 }
 /** Steps before a slime's Hydro aura comes back after a reaction used it. */
 const INNATE_BACK_STEPS = 150;
@@ -161,6 +183,9 @@ export class Battle {
   /** The solids the player drew (cubes, pyramids, spheres). */
   readonly solids: Solid[] = [];
   private solidCool = 0;
+  /** The signature attacks under way (see signatures.ts). */
+  readonly hazards: Hazard[] = [];
+  private readonly world: HazardWorld;
   /** Steps left of a melee swing and its length, for drawing. */
   swingLeft = 0;
   swingLen = 1;
@@ -205,6 +230,24 @@ export class Battle {
     const s = CONFIG.battle.shrine;
     this.shrine = { x: s.x, y: this.groundY - s.h, w: s.w, h: s.h };
     this.hero = new Hero(s.x + s.w + 4);
+    this.world = {
+      grid,
+      hero: this.hero,
+      shrine: this.shrine,
+      groundY: this.groundY,
+      element: () => this.weapon.element,
+      parrying: () => this.parryLeft > 0,
+      parry: (x, y) => {
+        if (this.parryLeft <= 0) return false;
+        this.parrySucceeded(x, y, false);
+        return true;
+      },
+      guardBreak: (e) => this.guardBreak(e),
+      hurtHero: () => this.hurtHero(),
+      freezeHero: (steps) => this.freezeHero(steps),
+      hitShrine: (amount) => this.hitShrine(amount),
+      emit: (e) => this.events.push(e),
+    };
     this.reset();
   }
 
@@ -294,6 +337,7 @@ export class Battle {
     this.projectiles.length = 0;
     this.shots.length = 0;
     this.solids.length = 0;
+    this.hazards.length = 0;
     this.solidCool = 0;
     this.swingLeft = 0;
     this.swingHitAt = -1;
@@ -330,13 +374,23 @@ export class Battle {
     this.comboStep = 0;
   }
 
-  /** How far left and right the hero may walk: melee heroes may walk right up to the enemy. */
+  /**
+   * How far left and right the hero may walk. Melee heroes may walk right up to the enemy; the
+   * others keep their distance, but never end up with no room to walk at all. An enemy that rushes
+   * or dives counts where it started from, and one that has vanished where it belongs, so a rush
+   * never squeezes the hero against the shrine.
+   */
   get heroBounds(): { min: number; max: number } {
     const min = this.shrine.x + this.shrine.w + 2;
-    const gap = this.weapon.melee ? 3 : CONFIG.battle.heroReach;
-    let front = this.enemy.rect.x;
-    for (const e of this.foes) if (!e.dead) front = Math.min(front, e.rect.x);
-    return { min, max: front - HERO_WIDTH - gap };
+    const place = (e: Enemy) =>
+      e.act ? Math.max(e.act.homeX, e.rect.x) : e.vanish > 0 ? e.anchorX : e.rect.x;
+    let front = Infinity;
+    for (const e of this.foes) if (!e.dead) front = Math.min(front, place(e));
+    if (front === Infinity) front = place(this.enemy);
+    const touching = front - HERO_WIDTH - 3;
+    if (this.weapon.melee) return { min, max: touching };
+    const far = front - HERO_WIDTH - CONFIG.battle.heroReach;
+    return { min, max: Math.max(far, Math.min(touching, min + CONFIG.battle.heroRoom)) };
   }
 
   /** Where the hero's hand is, for spawning shots and drawing the weapon. */
@@ -462,29 +516,32 @@ export class Battle {
       // the attack before it, of any enemy, has had its room.
       const announceAt = e.bursting ? burstWarnAt : warnAt;
       if (this.turnWait > 0 && (e.attackSteps === announceAt + 1 || e.ultIn === 1)) continue;
-      if (e.ultIn > 0 && --e.ultIn === 0 && !e.bursting) {
+      const ultimate = ENEMIES[e.kind].ultimate;
+      if (ultimate && e.ultIn > 0 && --e.ultIn === 0 && !e.bursting) {
         // A boss's ultimate: the cut-in plays, then the barrage comes shape after shape.
         const u = CONFIG.enemy.ultimate;
         const r = e.rect;
         this.events.push({
           kind: "bossUltimate",
-          name: ENEMIES[e.kind].ultimate.name,
+          name: ultimate.name,
           enemy: e.kind,
           x: r.x + r.w / 2,
           y: r.y + r.h / 2,
         });
-        e.queue = [...ENEMIES[e.kind].ultimate.attacks];
+        e.queue = [...ultimate.attacks];
         e.queueGap = Math.round(u.cutInSec * STEPS_PER_SECOND);
         e.queueEvery = Math.round(u.gapSec * STEPS_PER_SECOND);
         // The whole barrage is its turn.
         this.turnWait = e.queueGap + e.queue.length * e.queueEvery + sec(CONFIG.enemy.burstTurnSec);
+        for (const k of e.queue) if (isSignature(k)) this.turnWait += SIGNATURE.turn[k];
         e.ultIn = Math.round(u.everySec * STEPS_PER_SECOND);
         e.attackSteps = Math.max(e.attackSteps, e.attackInterval);
-        if (ENEMIES[e.kind].trait === "frost") this.absoluteZero();
+        if (traitOf(e) === "frost") this.absoluteZero();
         continue;
       }
       if (e.ultIn === 0) e.ultIn = 1; // waits for the burst to finish first
       if (e.burstIn > 0) e.burstIn--;
+      if (e.signIn > 0) e.signIn--;
       if (--e.attackSteps <= 0) {
         if (e.bursting) {
           // The burst lets go: its first shape now, the others right after.
@@ -524,7 +581,9 @@ export class Battle {
           boss: e.boss,
         });
       } else if (!e.bursting && e.attackSteps === warnAt) {
-        this.turnWait = warnAt + this.turnGap;
+        // A signature attack keeps the turn until it is over.
+        this.turnWait =
+          warnAt + this.turnGap + (isSignature(e.nextAttack) ? SIGNATURE.turn[e.nextAttack] : 0);
         const m = this.muzzleOf(e);
         this.events.push({
           kind: "warning",
@@ -536,6 +595,9 @@ export class Battle {
       }
     }
     this.moveProjectiles();
+    for (let i = this.hazards.length - 1; i >= 0; i--) {
+      if (stepHazard(this.hazards[i]!, this.world)) this.hazards.splice(i, 1);
+    }
 
     if (this.baseHp <= 0) {
       this.baseHp = 0;
@@ -558,27 +620,18 @@ export class Battle {
     this.turnWait = 0;
     const entry = boss && lv.boss ? lv.boss.kind : (lv.roster[w % lv.roster.length] ?? "herald");
     const kinds = waveKinds(entry);
-    const minis = lv.minis ?? [];
-    this.foes = kinds.map((kind, slot) =>
-      this.makeFoe(kind, slot, kinds.length, boss, !boss && minis.includes(kind)),
-    );
+    this.foes = kinds.map((kind, slot) => this.makeFoe(kind, slot, kinds.length, boss));
     this.enemy = this.foes[0]!;
     this.refocus();
   }
 
-  private makeFoe(
-    kind: EnemyKind,
-    slot: number,
-    count: number,
-    boss: boolean,
-    mini = false,
-  ): Enemy {
+  private makeFoe(kind: EnemyKind, slot: number, count: number, boss: boolean): Enemy {
     const e = CONFIG.battle.enemy;
     const w = this.wave - 1;
     const lv = this.levelDef;
     const def = ENEMIES[kind];
     const group = count > 1;
-    const scale = boss ? BOSS_SCALE : mini ? MINI_SCALE : 1;
+    const scale = boss ? BOSS_SCALE : 1;
     const bw = Math.round(def.w * scale);
     const bh = Math.round(def.h * scale);
     const maxHp = Math.round(
@@ -587,7 +640,7 @@ export class Battle {
         CONFIG.enemy.hpGrowthPerWave ** w *
         def.hpScale *
         (group ? GROUP_HP_SHARE : 1) *
-        (boss ? BOSS_HP : mini ? MINI_HP : 1),
+        (boss ? BOSS_HP : 1),
     );
     const interval = Math.round(
       CONFIG.enemy.attackIntervalSec *
@@ -614,16 +667,13 @@ export class Battle {
     // The herald waits a few cells closer than its limit and backs away when the hero comes near.
     // A soaring dragon loops around a point well inside the field.
     const startX = def.move === "hover" ? x - HERALD_RETREAT : def.move === "soar" ? x - 26 : x;
-    const tier: Tier = boss ? "boss" : mini ? "mini" : "mob";
-    const storm = def.trait === "storm" && tier !== "mob";
-    const innate = def.innate ?? (storm ? "electro" : null);
-    const armor =
-      def.trait === "armor" && tier !== "mob" ? Math.round(maxHp * TRAIT_POWER.armor[tier]) : 0;
-    const hex = TRAIT_POWER.hex;
+    const innate = def.innate ?? (boss && def.trait === "storm" ? "electro" : null);
+    const share = boss && def.trait === "armor" ? TRAIT_POWER.armor.share : (def.ward ?? 0);
+    const armor = Math.round(maxHp * share);
+    const sign = CONFIG.enemy.signature;
     const foe: Enemy = {
       kind,
-      // A boss knows every shape the level has unlocked.
-      pool: boss ? lv.attacks : attackPool(def, lv.attacks),
+      pool: attackPool(def, lv.attacks),
       rect: { x: startX, y, w: bw, h: bh },
       anchorX: def.move === "soar" ? startX : x,
       anchorY: y,
@@ -644,13 +694,13 @@ export class Battle {
       stun: 0,
       act: null,
       boss,
-      mini,
+      signIn: boss && def.signature ? sec(sign.firstSec) : -1,
       armor,
       armorMax: armor,
       armorBack: 0,
       hits: 0,
       splits: 0,
-      hexIn: sec(tier === "boss" ? hex.bossEverySec * 0.6 : hex.miniEverySec * 0.6),
+      hexIn: sec(TRAIT_POWER.hex.everySec * 0.6),
       soaked: 0,
       soakSlow: 0,
       slowAcc: 0,
@@ -700,7 +750,7 @@ export class Battle {
     if (e.stompCool > 0) e.stompCool--;
     if (e.enter > 0) {
       // A phantom appears in a ring of light as it arrives.
-      if (e.enter === ENTER_STEPS && e.kind === "phantom") {
+      if (e.enter === ENTER_STEPS && ENEMIES[e.kind].move === "blink") {
         this.events.push({
           kind: "enemyBlink",
           x: r.x + r.w / 2,
@@ -836,6 +886,13 @@ export class Battle {
    * land. Choosing early is what lets the screen warn the player before it happens.
    */
   private pickNextAttack(e: Enemy, first = false): void {
+    // A boss's signature attack comes round on its own clock.
+    const signature = ENEMIES[e.kind].signature;
+    if (signature && e.signIn === 0) {
+      e.signIn = sec(CONFIG.enemy.signature.everySec);
+      e.nextAttack = signature;
+      return;
+    }
     // The very first attack of a level is the plain bolt (when this enemy has it), so a new player
     // sees it first.
     e.nextAttack =
@@ -888,6 +945,7 @@ export class Battle {
     this.projectiles.length = 0;
     this.shots.length = 0;
     this.solids.length = 0;
+    this.hazards.length = 0;
     if (this.wave >= this.levelDef.waves) {
       this.phase = "won";
       this.events.push({ kind: "won" });
@@ -1028,7 +1086,7 @@ export class Battle {
       if (--e.chargeNext <= 0) {
         e.chargeNext = Math.round(CONFIG.battle.electroCharged.everySec * STEPS_PER_SECOND);
         const amount = Math.round(e.chargeDamage);
-        this.damageEnemy(e, amount, null);
+        this.damageEnemy(e, amount, null, "Electro-Charged");
         const r = e.rect;
         this.events.push({
           kind: "shock",
@@ -1046,8 +1104,9 @@ export class Battle {
     e: Enemy,
     amount: number,
     aura: Aura | null,
-    reaction?: string,
-    element?: Aura | "geo",
+    reaction?: ReactionName,
+    element?: WeaponElement,
+    heavy = false,
   ): void {
     if (!this.canHit(e)) return;
     // Open after a combo: every hit lands harder.
@@ -1068,21 +1127,28 @@ export class Battle {
       y: rect.y,
       aura,
       reaction,
+      element,
+      weak: element !== undefined && element === ENEMIES[e.kind].weakness,
+      heavy,
       impact,
       rect: { ...rect },
     });
-    this.countPhaseHit(e);
+    this.countPhaseHit(e, element);
   }
 
   /**
    * A direct hit from a skill, a burst, the weapon, or a solid. It reacts with the enemy's aura
    * exactly like painted cells do: a different element in a pair multiplies the damage and uses up
-   * the aura. Without `foe` it hits the enemy in focus.
+   * the aura. Without `foe` it hits the enemy in focus. `heavy` is false for plain weapon hits.
    */
-  strikeEnemy(element: Aura | "geo", amount: number, foe: Enemy = this.enemy): void {
+  strikeEnemy(element: WeaponElement, amount: number, foe: Enemy = this.enemy, heavy = true): void {
     if (this.phase !== "fighting" || !this.canHit(foe)) return;
     const r = this.applyAura(foe, element);
     if (element === "fire" && !r.reaction && this.feedsOnFire(foe, amount)) return;
+    // Hydro grounds the storm: the shield stays off longer.
+    if (r.reaction && element === "water" && traitOf(foe) === "storm") {
+      foe.innateBack = -sec(TRAIT_POWER.storm.groundedSec);
+    }
     const bonus = r.reaction ? CONFIG.battle.reactionFlat : 0;
     this.damageEnemy(
       foe,
@@ -1090,6 +1156,7 @@ export class Battle {
       element === "geo" ? null : element,
       r.reaction ?? undefined,
       element,
+      heavy,
     );
     if (r.reaction) this.afterReaction(foe, r.reaction);
   }
@@ -1151,8 +1218,32 @@ export class Battle {
     };
   }
 
+  /** Starts a boss's signature attack. Flash steps and thunder carry the boss itself along. */
+  private startSignature(e: Enemy, kind: SignatureAttack): void {
+    const h = startHazard(kind, e, this.world);
+    this.hazards.push(h);
+    if (kind === "flash" || kind === "thunder") {
+      e.vanish = 0;
+      e.act = {
+        kind,
+        t: 0,
+        phase: "go",
+        homeX: h.homeX,
+        homeY: h.homeY,
+        tx: h.homeX,
+        ty: h.homeY,
+        atShrine: false,
+        hitHero: false,
+      };
+    } else e.recoil = 12;
+  }
+
   /** Throws the attack the enemy has been charging. */
   private fire(e: Enemy, kind: AttackKind = e.nextAttack): void {
+    if (isSignature(kind)) {
+      this.startSignature(e, kind);
+      return;
+    }
     if (isBodyAttack(kind)) {
       this.startBody(e, kind);
       return;
@@ -1282,7 +1373,7 @@ export class Battle {
       const p = this.projectiles[i]!;
       p.look = e.kind;
       p.owner ??= e;
-      if (ENEMIES[e.kind].trait === "frost" && tierOf(e) !== "mob") p.frost = true;
+      if (traitOf(e) === "frost") p.frost = true;
     }
     e.recoil = 12;
     this.events.push({ kind: "projectileFired", x: m.x, y: m.y, attack: kind });
@@ -1764,6 +1855,9 @@ export class Battle {
         }
         break;
       }
+      case "flash":
+      case "thunder":
+        break; // the hazard moves it (signatures.ts)
       default:
         e.act = null;
     }
@@ -2048,9 +2142,9 @@ export class Battle {
    * needs a long pause between.
    */
   private freezeFoe(e: Enemy, steps: number, force = false): void {
-    if (ENEMIES[e.kind].trait === "frost") return;
-    // A boss or mini boss shrugs off the Freeze reaction; only Permafrost holds it.
-    if (!force && (e.boss || e.mini)) return;
+    if (traitOf(e) === "frost") return;
+    // A boss shrugs off the Freeze reaction; only Permafrost holds it.
+    if (!force && e.boss) return;
     if (e.frozenCool > 0 && !force) return;
     const n = e.boss ? Math.round(steps / 2) : steps;
     e.frozen = Math.max(e.frozen, n);
@@ -2064,12 +2158,19 @@ export class Battle {
 
   /** Rime's Frost Spire: enemy shots within `radius` cells of (x, y) freeze and drop. */
   freezeShotsNear(x: number, y: number, radius: number): void {
+    this.freezeSea(x, radius);
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i]!;
       if (p.kind === "beam" || p.kind === "rune" || Math.hypot(p.x - x, p.y - y) > radius) continue;
       this.projectiles.splice(i, 1);
       this.events.push({ kind: "shotStopped", x: p.x, y: p.y, by: "ice", fromX: x, fromY: y });
     }
+  }
+
+  /** Cryo stops the Tide King's wave if it is within `radius` cells of x. */
+  private freezeSea(x: number, radius: number): void {
+    const i = this.hazards.findIndex((h) => freezeTide(h, this.world, x, radius));
+    if (i >= 0) this.hazards.splice(i, 1);
   }
 
   /** An ice wall standing on the ground at x, with a jagged top (never over the hero). */
@@ -2090,6 +2191,7 @@ export class Battle {
 
   /** Permafrost: all water on the field turns to ice. Returns how many cells froze. */
   freezeField(): number {
+    this.freezeSea(this.grid.width / 2, this.grid.width);
     let n = 0;
     const g = this.grid;
     for (let y = 0; y < this.groundY; y++) {
@@ -2169,9 +2271,9 @@ export class Battle {
     if (this.phase !== "fighting") return;
     const F = TRAIT_POWER.frost;
     const n = Math.round(steps * (this.weapon === WEAPONS.pyro ? F.pyroResist : 1));
-    if (n <= this.hero.frozen) return;
     const was = this.hero.frozen > 0;
-    this.hero.frozen = n;
+    if (n <= this.hero.frozen || (!was && this.hero.grace > 0)) return;
+    this.hero.freeze(n);
     this.swingLeft = 0;
     this.swingHitAt = -1;
     this.comboStep = 0;
@@ -2201,12 +2303,22 @@ export class Battle {
     element: Aura | "geo" | undefined,
     reaction?: string,
   ): number {
-    const tier = tierOf(e);
-    if (tier === "mob") return amount;
     const P = TRAIT_POWER;
-    switch (ENEMIES[e.kind].trait) {
+    if (!e.boss) {
+      // A servant's shield: its weakness cracks it fast, the rest only wears it down.
+      if (e.armor <= 0) return amount;
+      const weak = element !== undefined && element === ENEMIES[e.kind].weakness;
+      e.armor = Math.max(0, e.armor - amount * (weak ? WARD.weak : 1));
+      if (e.armor === 0) this.breakArmor(e);
+      return amount * (weak ? 1 : WARD.through);
+    }
+    switch (traitOf(e)) {
       case "storm":
-        return e.aura === "electro" ? amount * P.storm[tier] : amount;
+        return e.aura === "electro" ? amount * P.storm.charged : amount;
+      case "split":
+        return element === "ice" ? amount * P.split.cryo : amount;
+      case "hex":
+        return element === "fire" ? amount * P.hex.pyro : amount;
       case "frost":
         return element === "fire"
           ? amount * P.frost.melt
@@ -2229,29 +2341,28 @@ export class Battle {
   /** The armor shatters: the foe reels, and a boss grows it back later. */
   private breakArmor(e: Enemy): void {
     const P = TRAIT_POWER.armor;
-    e.attackSteps = Math.min(e.attackInterval + sec(P.stunSec), e.attackSteps + sec(P.stunSec));
+    const stun = sec(e.boss ? P.stunSec : WARD.stunSec);
+    e.attackSteps = Math.min(e.attackInterval + stun, e.attackSteps + stun);
     e.recoil = -14;
     e.armorBack = e.boss ? sec(P.regrowSec) : 0;
     const r = e.rect;
     this.events.push({ kind: "armorBroke", x: r.x + r.w / 2, y: r.y + r.h / 2, w: r.w, h: r.h });
   }
 
-  /** The drake feeds on fire: a Pyro hit heals a boss and does nothing to a mini boss. */
+  /** The drake feeds on fire: a Pyro hit heals it. */
   private feedsOnFire(e: Enemy, amount: number): boolean {
-    const tier = tierOf(e);
-    if (tier === "mob" || ENEMIES[e.kind].trait !== "feeds") return false;
-    const heal = Math.round(amount * TRAIT_POWER.feeds[tier]);
+    if (traitOf(e) !== "feeds") return false;
+    const heal = Math.round(amount * TRAIT_POWER.feeds.heal);
     e.hp = Math.min(e.maxHp, e.hp + heal);
     const r = e.rect;
     this.events.push({ kind: "healed", x: r.x + r.w / 2, y: r.y, amount: heal });
     return true;
   }
 
-  /** The phantom slips away after a few hits. */
-  private countPhaseHit(e: Enemy): void {
-    const tier = tierOf(e);
-    if (tier === "mob" || ENEMIES[e.kind].trait !== "phase" || e.vanish > 0 || e.dead) return;
-    if (++e.hits < TRAIT_POWER.phase[tier]) return;
+  /** The phantom slips away after a few hits, unless light (Electro) keeps finding her. */
+  private countPhaseHit(e: Enemy, element?: WeaponElement): void {
+    if (traitOf(e) !== "phase" || e.vanish > 0 || e.dead || e.act || element === "electro") return;
+    if (++e.hits < TRAIT_POWER.phase.hits) return;
     e.hits = 0;
     e.vanish = 30;
     const r = e.rect;
@@ -2261,18 +2372,16 @@ export class Battle {
   /** Per-step trait timers: soak, armor regrowth, splitting, and the hex. */
   private tickTrait(e: Enemy): void {
     if (e.soaked > 0) e.soaked--;
-    const tier = tierOf(e);
-    if (tier === "mob") return;
     const P = TRAIT_POWER;
-    switch (ENEMIES[e.kind].trait) {
+    switch (traitOf(e)) {
       case "armor":
         if (e.armor === 0 && e.armorBack > 0 && --e.armorBack === 0) e.armor = e.armorMax;
         break;
       case "split": {
-        const at = P.split[tier];
+        const at = P.split.at;
         while (e.splits < at.length && e.hp > 0 && e.hp / e.maxHp <= at[e.splits]!) {
           e.splits++;
-          this.split(e, P.split.children[tier]);
+          this.split(e, P.split.children);
         }
         break;
       }
@@ -2283,8 +2392,8 @@ export class Battle {
           this.events.push({ kind: "hexWarn", x: h.centerX, y: this.groundY - 12 });
         }
         if (e.hexIn <= 0) {
-          e.hexIn = sec(tier === "boss" ? P.hex.bossEverySec : P.hex.miniEverySec);
-          const steps = sec(tier === "boss" ? P.hex.bossSec : P.hex.miniSec);
+          e.hexIn = sec(P.hex.everySec);
+          const steps = sec(P.hex.sec);
           this.events.push({ kind: "hex", steps, x: h.centerX, y: this.groundY - 12 });
         }
         break;
@@ -2457,7 +2566,7 @@ export class Battle {
     // A swing cuts every enemy in its reach, so two enemies side by side are both hit.
     for (const e of this.foes) {
       if (this.canHit(e) && this.inMeleeReach(e)) {
-        this.strikeEnemy(w.element, w.damage * this.swingPower, e);
+        this.strikeEnemy(w.element, w.damage * this.swingPower, e, false);
       }
     }
     if (!this.swingFinisher) return;
@@ -2530,7 +2639,8 @@ export class Battle {
       });
       const hit = target !== undefined;
       if (target) {
-        this.strikeEnemy(s.element, s.damage, target);
+        const plain = s.style === "arrow" || s.style === "orb";
+        this.strikeEnemy(s.element, s.damage, target, !plain);
         this.events.push({
           kind: "shotLanded",
           x: Math.round(s.x),

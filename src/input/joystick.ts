@@ -21,7 +21,7 @@ export class Joystick {
 
     const el = this.element;
     el.addEventListener("pointerdown", (e) => {
-      if (this.pointer !== null) return;
+      // A new touch always takes over: the last one may have ended unseen (the stick was hidden).
       this.pointer = e.pointerId;
       try {
         el.setPointerCapture(e.pointerId);
@@ -41,6 +41,7 @@ export class Joystick {
     };
     el.addEventListener("pointerup", release);
     el.addEventListener("pointercancel", release);
+    el.addEventListener("lostpointercapture", release);
     el.addEventListener("contextmenu", (e) => e.preventDefault());
   }
 
@@ -53,6 +54,7 @@ export class Joystick {
 
   /** Lets go of the stick (for example when the game pauses). */
   reset(): void {
+    this.pointer = null;
     this.dir = 0;
     this.jumpLatched = false;
     this.knob.style.transform = "translate(0px, 0px)";

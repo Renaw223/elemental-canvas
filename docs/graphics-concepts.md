@@ -192,25 +192,64 @@ The Herald stands in the mist, closer with every level, and is gone once the jou
 ## Boss traits
 
 Each boss adds one rule the player has to play around (`src/game/battle/traits.ts`). The rule is shown on
-the boss intro card. From level 2 on, the previous level's boss also comes back in the waves as a
-mini boss: a little bigger and sturdier than its kind, with a lighter version of the same rule.
+the boss intro card. A boss is met only once. The waves before it are made of its servants, smaller
+things out of the same story, and they come back in later levels (see "Servants and shields").
 
-| Boss         | Trait         | The rule                                                           | Counter                      |
-| ------------ | ------------- | ------------------------------------------------------------------ | ---------------------------- |
-| Dark Herald  | Keeps away    | Backs off from blades                                              | Shoot it (Marin, Volt)       |
-| Storm Wisp   | Storm shield  | Takes half damage while it carries Electro                         | A reaction strips the shield |
-| Dusk Brute   | Rock armor    | Armor soaks most of a hit; breaking it stuns, a boss grows it back | Geo cracks armor fast        |
-| Ember Drake  | Feeds on fire | Pyro heals it                                                      | Hydro (Vaporize)             |
-| Pale Phantom | Phase step    | Slips away after a few hits                                        | Fewer, bigger hits           |
-| Tide King    | Splits apart  | Throws off slimes at two thirds and one third of its health        | Chain hits (Volt)            |
-| Hex Witch    | Hex           | Seals the skill and burst of the hero on the field                 | Swap to another hero         |
-| Ice Dragon   | Absolute Zero | Its ultimate freezes the hero, shatters water, and halves time     | Pyro melts it and the cold   |
+| Boss         | Trait         | The rule                                                           | Counter                        |
+| ------------ | ------------- | ------------------------------------------------------------------ | ------------------------------ |
+| Dark Herald  | Keeps away    | Backs off from blades                                              | Shoot it (Marin, Volt)         |
+| Storm Wisp   | Storm shield  | Takes half damage while it carries Electro                         | Hydro grounds it for longest   |
+| Dusk Brute   | Rock armor    | Armor soaks most of a hit; breaking it stuns, a boss grows it back | Geo cracks armor fast          |
+| Ember Drake  | Feeds on fire | Pyro heals it                                                      | Hydro (Vaporize)               |
+| Pale Phantom | Phase step    | Slips away after a few hits                                        | Electro does not scare her off |
+| Tide King    | Splits apart  | Throws off slimes at two thirds and one third of its health        | Cryo bites deep                |
+| Hex Witch    | Hex           | Seals the skill and burst of the hero on the field                 | Swap to another hero           |
+| Ice Dragon   | Absolute Zero | Its ultimate freezes the hero, shatters water, and halves time     | Pyro melts it and the cold     |
 
 **Absolute Zero.** The dragon's shots freeze the hero instead of knocking it back. Its ultimate
 turns the field pale (frost creeps in from the edges, snow falls), freezes the hero in a block of
 ice, shatters painted water into ice shards, and for nine seconds slows the hero, cooldowns, and
 ink to half speed. Ember is the answer: she resists the freeze, swapping her in melts the hero
 free, her Inferno ends Absolute Zero at once, and Pyro hits the dragon for 1.5 times the damage.
+
+## Servants and shields
+
+| Servant      | Serves  | What it is                                  | Shield cracked by |
+| ------------ | ------- | ------------------------------------------- | ----------------- |
+| Ink Blot     | Herald  | Ink he spilled, wearing half a mask         | none              |
+| Storm Chime  | Wisp    | The bell that called her village in         | Hydro             |
+| Gate Hand    | Brute   | One gauntlet of the gate he held            | Geo               |
+| Lost Hearth  | Drake   | A village stove that will not go out        | Hydro             |
+| Waiting Veil | Phantom | The veil, still waiting with a lantern      | Electro           |
+| Charm Doll   | Witch   | One of the charms she sewed for a child     | Pyro              |
+| Frost Crow   | Dragon  | A bird from the same sketch, never finished | Pyro              |
+
+A shield is always drawn in the color of the element that cracks it (`src/gfx/marks.ts`): a ring of
+plates around the body that go out as it wears down, a bar, and the mark of the element. That
+element wears it down three times faster and goes through at full strength; every other hit does
+half damage while the shield holds. The HUD names the weakness of the enemy in front, also for a
+boss that has no shield.
+
+## Signature attacks
+
+One for each boss, about every 17 seconds (`src/game/battle/signatures.ts`, drawn in
+`src/gfx/hazards.ts`). Each one shows on the field where and when it lands, at least half a second
+before, and each has an answer that fits it.
+
+| Boss    | Attack          | Technique             | Why                                            | The answer                               |
+| ------- | --------------- | --------------------- | ---------------------------------------------- | ---------------------------------------- |
+| Herald  | Painted Out     | Alpha mask            | He takes his colors back                       | Jump, parry, or let paint drink it up    |
+| Wisp    | Thunder Song    | Midpoint displacement | She is faster than her own thunder             | Step aside, or a stone roof              |
+| Brute   | Breaking Ground | Random walk           | The crack he held shut for a hundred years     | Stand between the fissures, jump, Terra  |
+| Drake   | Burning Field   | Summed sines          | The fire that never went out                   | Water, or Marin walks through            |
+| Phantom | Flash Step      | Motion trail          | She has walked this road in her head for years | Step out of reach, or parry to catch her |
+| Slime   | Rising Tide     | Summed waves          | The sea that took his kingdom                  | Stone, ice, a Cryo skill, or jump        |
+| Witch   | Binding Thread  | Catenary curve        | The thread she tied on every child             | Walk until it snaps, or Ember burns it   |
+| Dragon  | Cold Snap       | Koch snowflake        | It is winter itself                            | Walk out of the ring; Ember resists      |
+
+The Phantom and the Wisp move in a flash step: they are gone from one place and stand in the next
+within one step, with pictures of themselves fading along the way. A thin cross of light shows
+where the Phantom will stand more than half a second before she cuts.
 
 ## Story told through movement
 
@@ -250,7 +289,7 @@ gold), so the player can build a wall in time.
 | Bouncing Star   | Star polygon | Reflection      | Spins and bounces along the ground, bursts on walls |
 
 Every attack is a shape, flat or solid, and there are no lasers. (The nova fan and the sweeping
-beam are still in the engine, but no level or enemy uses them any more.) Levels introduce the
+beam are still in the engine, for bursts and ultimates.) Levels introduce the
 attacks gradually: level 1 only has the orb, level 2 adds triangles and the bouncing star, level 3
 the square, level 4 the wheel and the cube, level 5 the pyramid, and level 6 uses all seven.
 

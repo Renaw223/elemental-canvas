@@ -5,6 +5,9 @@
  * The look: soft, slightly desaturated hues with a pale highlight and a deeper shade for each
  * element, warm gold for UI frames, and a cool navy for panels.
  */
+
+import type { ReactionName } from "../game/battle/reactions";
+
 export interface Tone {
   main: number;
   /** Highlight: surfaces, sparks, glints. */
@@ -45,3 +48,17 @@ export const TONE_OF = {
 export function cssColor(rgb: number): string {
   return `#${rgb.toString(16).padStart(6, "0")}`;
 }
+
+/**
+ * One color for each reaction, spread around the color wheel so no two look alike. The word, the
+ * number, the ring, and the sparks all use it.
+ */
+export const REACTION_COLOR: Record<ReactionName, string> = {
+  Vaporize: "#ff9f43",
+  Melt: "#ff8fd8",
+  Overloaded: "#ff4f5e",
+  "Electro-Charged": "#b98cff",
+  Freeze: "#6fe3ff",
+  Shatter: "#7dffb8",
+  Crystallize: "#ffe14d",
+};

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { Grid } from "../src/core/grid";
 import { ENTER_STEPS, FALL_STEPS, Battle, type BattleEvent } from "../src/game/battle/battle";
-import type { EnemyKind } from "../src/game/battle/enemies";
+import { ENEMIES, type EnemyKind } from "../src/game/battle/enemies";
 import { DEFAULT_LEVEL, LEVELS, type LevelDef } from "../src/game/campaign/levels";
 import { defeatPose, enterPose } from "../src/game/battle/motion";
 
@@ -155,9 +155,22 @@ describe("Level stories", () => {
     expect(bosses[bosses.length - 1]).toBe("dragon");
   });
 
-  it("a level's mini bosses are the boss of the level before", () => {
+  it("a boss is met once: waves are made of servants, and of slimes before their king", () => {
+    const bosses = new Set<string>(LEVELS.map((l) => l.boss!.kind));
+    for (const l of LEVELS) {
+      for (const kind of l.roster.flat()) {
+        if (kind !== "slime") expect(bosses.has(kind), `${l.name}: ${kind}`).toBe(false);
+      }
+    }
+  });
+
+  it("servants only come to a level of the boss they serve, or to a later one", () => {
     LEVELS.forEach((l, i) => {
-      for (const kind of l.minis ?? []) expect(LEVELS[i - 1]!.boss!.kind).toBe(kind);
+      for (const kind of l.roster.flat()) {
+        const master = ENEMIES[kind].serves;
+        if (!master) continue;
+        expect(LEVELS.findIndex((m) => m.boss!.kind === master)).toBeLessThanOrEqual(i);
+      }
     });
   });
 

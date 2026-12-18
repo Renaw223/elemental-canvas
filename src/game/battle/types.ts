@@ -1,7 +1,7 @@
 import type { ReactionKind } from "../../core/simulation";
 import type { BodyAction } from "./actions";
 import type { SolidElement, SolidKind } from "../drawing/solids";
-import type { AttackKind } from "./attacks";
+import type { AttackKind, SignatureAttack } from "./attacks";
 import type { EnemyKind } from "./enemies";
 import type { Impact } from "./impact";
 import type { Aura, ReactionName } from "./reactions";
@@ -53,10 +53,10 @@ export interface Enemy {
   gridCool: Record<ReactionKind, number>;
   /** A boss: drawn bigger, with its own name, intro, and music. */
   boss: boolean;
-  /** A mini boss: the last level's boss back as a regular foe, with a lighter trait. */
-  mini: boolean;
-  /** Trait state (traits.ts): armor left and its regrow timer, hits toward a phase step, splits
-   * done so far, and steps to the next hex. */
+  /** Steps until a boss's signature attack is its next one (-1 for other enemies). */
+  signIn: number;
+  /** Trait state (traits.ts): armor left (a servant's shield counts too) and its regrow timer,
+   * hits toward a phase step, splits done so far, and steps to the next hex. */
   armor: number;
   armorMax: number;
   armorBack: number;
@@ -174,7 +174,12 @@ export type BattleEvent =
       x: number;
       y: number;
       aura: Aura | null;
-      reaction?: string;
+      reaction?: ReactionName;
+      /** The element of the hit (a weapon, a skill, a solid), and whether the enemy fears it. */
+      element?: WeaponElement;
+      weak?: boolean;
+      /** A skill, a burst, or a drawn solid: its number stands on its own. */
+      heavy?: boolean;
       /** How hard the hit feels: flash, knockback, sparks, shake, and freeze (game/impact.ts). */
       impact: Impact;
       /** The body of the enemy that was hit, where the sparks fly from. */
@@ -206,6 +211,12 @@ export type BattleEvent =
   | { kind: "bodyAttack"; attack: AttackKind; x: number; y: number; rect: Rect }
   /** A rush or a dive slammed into a painted wall: the wall breaks and the enemy is stunned. */
   | { kind: "wallSplat"; x: number; y: number }
+  /** A boss crosses the field faster than the eye: from one middle point to another. */
+  | { kind: "flashStep"; enemy: EnemyKind; x0: number; y0: number; x1: number; y1: number }
+  /** A signature attack lands (lightning, a fissure, a cut, the frost), for effects and sound. */
+  | { kind: "signature"; attack: SignatureAttack; x: number; y: number; w: number }
+  /** The player undid one: put out, frozen, worn down, or broken free of. */
+  | { kind: "signatureBroken"; attack: SignatureAttack; x: number; y: number }
   /** A rune burst out of the ground in a pillar between x0 and x1. */
   | { kind: "runeErupt"; x0: number; x1: number; y: number }
   /** One of the hero's shots reached the enemy. */

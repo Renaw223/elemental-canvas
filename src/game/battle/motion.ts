@@ -26,17 +26,26 @@ export function enterPose(kind: EnemyKind, left: number): Pose {
     case "herald":
       return { dx: Math.round(70 * p * p), dy: 0 - Math.round(18 * p), rot: 0, alpha: 1 };
     case "wisp":
+    case "crow":
       return { dx: Math.round(80 * p), dy: 0 - Math.round(44 * p * p), rot: 0, alpha: 1 };
     case "brute":
+    case "gatehand":
+    case "hearth":
     case "drake":
       return { dx: Math.round(70 * p), dy: Math.floor(p * 14) % 2 ? -1 : 0, rot: 0, alpha: 1 };
+    case "chime":
+      // A bell let down on a rope that is not there.
+      return { dx: 0, dy: -Math.round(70 * p * p), rot: 0, alpha: 1 };
+    case "doll":
     case "witch":
       return { dx: Math.round(40 * p), dy: -Math.round(30 * p * p), rot: 0, alpha: 1 - p * 0.6 };
     case "dragon":
       // It dives in from high above the far side.
       return { dx: Math.round(110 * p), dy: -Math.round(60 * p * p), rot: 0, alpha: 1 };
+    case "veil":
     case "phantom":
       return { dx: 0, dy: 0, rot: 0, alpha: 1 - p };
+    case "blot":
     case "slime":
       // It rises out of a puddle: it starts sunk below the ground and wobbles up.
       return { dx: 0, dy: Math.round(14 * p * p), rot: 0, alpha: Math.min(1, 1.6 - p) };
@@ -53,6 +62,7 @@ export function defeatPose(kind: EnemyKind, t: number, gap: number): Pose {
   const shake = Math.floor(p * 48) & 1 ? 1 : -1;
   const fade = p > 0.65 ? 1 - (p - 0.65) / 0.35 : 1;
   switch (kind) {
+    case "chime":
     case "herald": {
       const drop = Math.min(1, Math.max(0, (p - 0.2) / 0.5));
       return {
@@ -63,6 +73,7 @@ export function defeatPose(kind: EnemyKind, t: number, gap: number): Pose {
         alpha: fade,
       };
     }
+    case "crow":
     case "wisp":
     case "dragon":
       return {
@@ -71,6 +82,8 @@ export function defeatPose(kind: EnemyKind, t: number, gap: number): Pose {
         rot: p * (kind === "dragon" ? 3 : 9),
         alpha: fade,
       };
+    case "gatehand":
+    case "hearth":
     case "brute":
     case "drake":
       return {
@@ -79,6 +92,8 @@ export function defeatPose(kind: EnemyKind, t: number, gap: number): Pose {
         rot: 0,
         alpha: fade,
       };
+    case "veil":
+    case "doll":
     case "phantom":
     case "witch":
       return {
@@ -87,6 +102,7 @@ export function defeatPose(kind: EnemyKind, t: number, gap: number): Pose {
         rot: 0,
         alpha: (Math.floor(p * 40) & 1 ? 0.7 : 0.3) * (1 - p),
       };
+    case "blot":
     case "slime":
       // It melts back into the ground as a puddle.
       return { dx: 0, dy: Math.round(Math.max(gap, 0) + 10 * p * p), rot: 0, alpha: fade };

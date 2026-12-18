@@ -42,9 +42,27 @@ once the enemy system exists).
 
 ## Damage numbers
 
-- Floating text that rises about 12 px and fades over 0.7 s.
-- Colored by element; a reaction adds a small label above the number, for example `STEAM BURST`.
-- Bigger font for reactions, smaller for plain hits. Numbers snap to whole pixels.
+`src/gfx/numbers.ts` keeps them, and `Renderer.draw` draws them last of all, with a dark edge on every
+side, so no sprite, skill banner, flash, or letterbox covers one. While a hero's cut-in fills the
+screen they wait behind it and go on afterwards.
+
+- **Small hits** (weapon swings, painted cells) add up into one small number in the element's color.
+- **Skills, bursts, and drawn shapes** get their own number, twice as large.
+- **Reactions** get their own large number with the name over it, each in its own color:
+
+| Reaction        | Color     |
+| --------------- | --------- |
+| Vaporize        | `#ff9f43` |
+| Melt            | `#ff8fd8` |
+| Overloaded      | `#ff4f5e` |
+| Electro-Charged | `#b98cff` |
+| Freeze          | `#6fe3ff` |
+| Shatter         | `#7dffb8` |
+| Crystallize     | `#ffe14d` |
+
+- A new number looks for a free spot over the enemy, then beside it, and always stays on the screen.
+- It pops in large, settles, rises with an ease-out, and fades. `WEAK` stands over a strong hit with
+  the element the enemy fears.
 
 ## Aura indicator
 

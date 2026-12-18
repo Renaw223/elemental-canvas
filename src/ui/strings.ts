@@ -69,8 +69,11 @@ export const T = {
   journeyDone: (stars: string, stats: string, ending: string) => `${ending}  ${stars}\n${stats}`,
   /** The line under the wave banner: who arrives and how it fights (pixel font: no punctuation). */
   foeLine: (name: string, tagline: string) => `${name} - ${tagline}`,
+  /** A servant of the boss that waits at the end of the level. */
+  servantLine: (name: string, boss: string) => `${name}, sent by the ${boss}`,
   /** The line under the wave banner when two enemies come together. */
   groupLine: (names: readonly string[]) => `${names.join(" and ")} together`,
+  weakTo: (element: string) => `Weak to ${element}`,
   /** Boss intro and boss wave. */
   bossTag: "Boss",
   bossSkip: "Tap to skip",
@@ -89,7 +92,6 @@ export const T = {
   finalWave: "Final wave",
   skipTutorial: "Skip",
   /** Tutorial cards. The game holds still while one is open. */
-  miniLine: (title: string) => `A mini ${title} returns`,
   tutorialTag: (step: number, total: number) => `Tutorial ${step} of ${total}`,
   tutorialNext: "Got it",
   tutorialTap: "The game is paused. Tap anywhere to go on.",

@@ -308,5 +308,6 @@ export class Renderer {
     this.drawFocus();
     this.drawTrail();
     this.drawCursor();
+    effects?.drawNumbers(this.ctx);
   }
 }

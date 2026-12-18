@@ -96,8 +96,12 @@ export const CONFIG = {
     groundHeight: 8,
     /** Waves to clear to win. */
     waves: 5,
-    /** A ranged hero never walks closer to the enemy than this many cells (melee heroes may). */
+    /**
+     * A ranged hero keeps this many cells from the enemy (melee heroes walk right up to it), but
+     * always has at least `heroRoom` cells to walk in, however close the enemy has come.
+     */
     heroReach: 44,
+    heroRoom: 46,
     /** Damage multiplier when Geo hits an enemy that carries an aura (it uses the aura up). */
     crystallizeMultiplier: 1.8,
     /** Tuning for the shape attacks (see src/game/battle/attacks.ts). */
@@ -268,6 +272,8 @@ export const CONFIG = {
     /** A boss's ultimate: first after `firstSec`, then every `everySec`; the cut-in holds it
      * back `cutInSec`, and its shapes come `gapSec` apart. */
     ultimate: { firstSec: 12, everySec: 26, cutInSec: 0.85, gapSec: 0.35 },
+    /** A boss's signature attack (signatures.ts): first after `firstSec`, then every `everySec`. */
+    signature: { firstSec: 7, everySec: 17 },
     baseHp: 1300,
     /** HP multiplier applied each wave. */
     hpGrowthPerWave: 1.25,

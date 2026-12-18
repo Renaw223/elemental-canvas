@@ -15,7 +15,8 @@ export type AttackKind =
   | "nova"
   | "star"
   | "beam"
-  | BodyAttack;
+  | BodyAttack
+  | SignatureAttack;
 
 /**
  * Attacks without a thrown shape: the enemy rushes, dives, or strikes with its own body, sends a
@@ -24,6 +25,30 @@ export type AttackKind =
 export type BodyAttack = "charge" | "swoop" | "slam" | "rune" | "slash";
 
 export const BODY_ATTACKS: readonly BodyAttack[] = ["charge", "swoop", "slam", "rune", "slash"];
+
+/**
+ * The attacks only one boss has, each out of its own story: the Herald paints things out, the
+ * Wisp sings lightning down, the Brute breaks the ground of his gate, the Drake sets the fields
+ * alight, the Phantom crosses the road in a blink, the Tide King brings the sea, the Witch ties a
+ * thread, and the Dragon's winter falls all at once. See signatures.ts.
+ */
+export type SignatureAttack =
+  "erase" | "thunder" | "quake" | "scorch" | "flash" | "tide" | "thread" | "snap";
+
+export const SIGNATURES: readonly SignatureAttack[] = [
+  "erase",
+  "thunder",
+  "quake",
+  "scorch",
+  "flash",
+  "tide",
+  "thread",
+  "snap",
+];
+
+export function isSignature(kind: AttackKind): kind is SignatureAttack {
+  return (SIGNATURES as readonly string[]).includes(kind);
+}
 
 export function isBodyAttack(kind: AttackKind): kind is BodyAttack {
   return (BODY_ATTACKS as readonly string[]).includes(kind);
@@ -53,6 +78,14 @@ export const ATTACKS: Record<AttackKind, AttackInfo> = {
   slam: { name: "Ground Slam", technique: "Sine Wave", damage: 16 },
   rune: { name: "Rune Eruption", technique: "Polar Rose", damage: 15 },
   slash: { name: "Shadow Slash", technique: "Parametric Arc", damage: 18 },
+  erase: { name: "Painted Out", technique: "Alpha Mask", damage: 14 },
+  thunder: { name: "Thunder Song", technique: "Midpoint Displacement", damage: 14 },
+  quake: { name: "Breaking Ground", technique: "Random Walk", damage: 18 },
+  scorch: { name: "Burning Field", technique: "Flame Noise", damage: 3 },
+  flash: { name: "Flash Step", technique: "Motion Trail", damage: 16 },
+  tide: { name: "Rising Tide", technique: "Wave Sum", damage: 24 },
+  thread: { name: "Binding Thread", technique: "Catenary Curve", damage: 14 },
+  snap: { name: "Cold Snap", technique: "Koch Snowflake", damage: 14 },
 };
 
 /** Picks the next attack from the list, never the same one twice in a row if it can help it. */

@@ -10,9 +10,9 @@ import type { Battle, BattleEvent, Aura } from "../game/battle/battle";
 import type { Character, CharacterId } from "../game/party/characters";
 import { drawText, textWidth } from "./font";
 import { drawPortrait } from "./heroes";
-import { foeSprite } from "./foes";
+import { FOE_PX, foeSprite } from "./foes";
 import type { EnemyKind } from "../game/battle/enemies";
-import { ATTACKS } from "../game/battle/attacks";
+import { ATTACKS, type SignatureAttack } from "../game/battle/attacks";
 import { HIT_STOP_COOLDOWN } from "../game/battle/impact";
 import type { Recognized, ShapeKind } from "../game/drawing/gesture";
 import { SOLIDS, type SolidElement } from "../game/drawing/solids";
@@ -25,7 +25,8 @@ import {
   type Point,
 } from "./shapes";
 import { SIGIL_OF, drawSigil, type Sigil, type SigilKind } from "./sigils";
-import { THEME, cssColor } from "./palette";
+import { REACTION_COLOR, THEME, cssColor } from "./palette";
+import { DamageNumbers } from "./numbers";
 
 /** Colors come from the shared palette (see docs/effects.md). */
 const COLOR = {
@@ -47,6 +48,13 @@ const COLOR = {
   iceDeep: cssColor(THEME.cryo.deep),
   hex: "#b77cff",
   dust: "#8a7a66",
+  vaporize: REACTION_COLOR.Vaporize,
+  melt: REACTION_COLOR.Melt,
+  overloaded: REACTION_COLOR.Overloaded,
+  charged: REACTION_COLOR["Electro-Charged"],
+  freeze: REACTION_COLOR.Freeze,
+  shatter: REACTION_COLOR.Shatter,
+  crystallize: REACTION_COLOR.Crystallize,
 } as const;
 
 /** Main and highlight color of each character's element. */
@@ -78,6 +86,18 @@ const SIGIL_TONES: Record<SigilKind, readonly [string, string]> = {
   flake: TONE_COLORS.cryo,
   sun: [COLOR.fire, COLOR.fireHi],
   guard: [COLOR.gold, COLOR.white],
+};
+
+/** What the screen says when the player undoes a signature attack. */
+const BROKEN_WORD: Record<SignatureAttack, readonly [word: string, color: string]> = {
+  erase: ["THE COLOR HOLDS", COLOR.gold],
+  thunder: ["SILENCED", COLOR.electroHi],
+  quake: ["IT HOLDS", COLOR.stoneHi],
+  scorch: ["PUT OUT", COLOR.waterHi],
+  flash: ["CAUGHT", COLOR.white],
+  tide: ["THE SEA PARTS", COLOR.waterHi],
+  thread: ["THREAD CUT", COLOR.fireHi],
+  snap: ["WARD HOLDS", COLOR.iceHi],
 };
 
 const CUT_IN_STEPS = 48;
@@ -120,6 +140,52 @@ const FUSION_STEPS = 30;
 
 /** How long a lightning zap from a painted spark stays on screen, in steps. */
 const ZAP_STEPS = 8;
+
+/** How long the afterimages of a flash step last, in steps. */
+const GHOST_STEPS = 16;
+
+interface Ghost {
+  kind: EnemyKind;
+  /** Middle of the body where it left and where it arrived. */
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  age: number;
+}
+
+/**
+ * The trail of a flash step: pictures of the boss along the way, the later ones brighter, between
+ * speed lines that shrink toward where it went.
+ */
+function drawGhost(ctx: CanvasRenderingContext2D, g: Ghost): void {
+  const left = 1 - g.age / GHOST_STEPS;
+  const sprite = foeSprite(g.kind, "boss", 0).canvas;
+  const w = sprite.width / FOE_PX;
+  const h = sprite.height / FOE_PX;
+  const far = Math.hypot(g.x1 - g.x0, g.y1 - g.y0);
+  const n = far < 8 ? 0 : Math.min(5, 1 + Math.floor(far / 14));
+  for (let k = 0; k < n; k++) {
+    const t = k / n;
+    ctx.globalAlpha = 0.5 * left * (0.35 + 0.65 * t);
+    const x = g.x0 + (g.x1 - g.x0) * t - w / 2;
+    const y = g.y0 + (g.y1 - g.y0) * t - h / 2;
+    ctx.drawImage(sprite, Math.round(x), Math.round(y), w, h);
+  }
+  for (let k = -3; k <= 3; k++) {
+    const from = 1 - left * (0.9 - Math.abs(k) * 0.12);
+    const y = k * 4;
+    ctx.globalAlpha = 0.85 * left;
+    plotLine(
+      ctx,
+      g.x0 + (g.x1 - g.x0) * from,
+      g.y0 + (g.y1 - g.y0) * from + y,
+      g.x1,
+      g.y1 + y,
+      k % 2 ? COLOR.electroHi : COLOR.white,
+    );
+  }
+}
 
 interface Zap {
   path: Point[];
@@ -274,11 +340,10 @@ export class Effects {
   private readonly rings: Ring[] = [];
   private readonly rng = new Rng(CONFIG.sim.seed + 3);
 
-  private pendingDamage = 0;
-  private pendingColor: string = COLOR.white;
-  /** Where the next damage number shows: over the enemy that was hit last. */
-  private pendingAt: { x: number; y: number; w: number; h: number } | null = null;
-  private damageCooldown = 0;
+  /** Damage numbers: drawn last of all, see drawNumbers. */
+  readonly numbers = new DamageNumbers();
+  /** A boss moving in the blink of an eye leaves pictures of itself on the way. */
+  private ghosts: Ghost[] = [];
   /** Steps before a hit may freeze the game again, so a stream of hits never stutters. */
   private stopCooldown = 0;
   /** Reduce motion is on: no shake, flashes, or freezes. */
@@ -319,8 +384,8 @@ export class Effects {
     this.count = 0;
     this.texts.length = 0;
     this.rings.length = 0;
-    this.pendingDamage = 0;
-    this.damageCooldown = 0;
+    this.numbers.clear();
+    this.ghosts = [];
     this.stopCooldown = 0;
     this.cutIn = null;
     this.bossCut = null;
@@ -444,14 +509,7 @@ export class Effects {
     switch (e.kind) {
       case "damage": {
         const enemy = e.rect;
-        // A hit on a different enemy shows its number right away, over that enemy.
-        if (this.pendingAt && Math.abs(this.pendingAt.x - enemy.x) > 8) {
-          this.flushDamage(battle, true);
-        }
-        this.pendingDamage += e.amount;
-        this.pendingColor = e.aura ? AURA_COLOR[e.aura] : COLOR.white;
-        this.pendingAt = enemy;
-        if (e.reaction) this.addText(e.reaction.toUpperCase(), e.x, e.y - 13, COLOR.gold, 55);
+        this.numbers.hit(e);
         // The juice of a hit (game/battle/impact.ts): sparks bounce off the side that was struck, back
         // toward the hero, then a tiny shake and a freeze of a few frames.
         const { impact } = e;
@@ -495,8 +553,7 @@ export class Effects {
         if (e.finisher) {
           // On the ground strip under the hero, clear of the enemy's attack labels.
           const name = e.weapon.finisher;
-          const x = Math.max(2, Math.min(CONFIG.grid.width - textWidth(name) - 2, e.x - 16));
-          this.addText(name, x, battle.groundY + 2, hi, 40);
+          this.addText(name, e.x, battle.groundY + 2, hi, 40);
           this.addShake(0.6);
         }
         break;
@@ -505,41 +562,42 @@ export class Effects {
         // Each reaction has its own colors and weight.
         const look = {
           Vaporize: {
-            colors: [COLOR.steam, COLOR.waterHi, COLOR.fireHi],
-            ring: COLOR.white,
+            colors: [COLOR.vaporize, COLOR.steam, COLOR.waterHi],
+            ring: COLOR.vaporize,
             shake: 0.8,
           },
           Overloaded: {
-            colors: [COLOR.fire, COLOR.fireHi, COLOR.electroHi],
-            ring: COLOR.fireHi,
+            colors: [COLOR.overloaded, COLOR.fireHi, COLOR.electroHi],
+            ring: COLOR.overloaded,
             shake: 2.2,
           },
           "Electro-Charged": {
-            colors: [COLOR.electro, COLOR.electroHi, COLOR.water],
-            ring: COLOR.electroHi,
+            colors: [COLOR.charged, COLOR.electroHi, COLOR.water],
+            ring: COLOR.charged,
             shake: 1,
           },
           Crystallize: {
-            colors: [COLOR.stone, COLOR.stoneHi, COLOR.white],
-            ring: COLOR.gold,
+            colors: [COLOR.crystallize, COLOR.stoneHi, COLOR.white],
+            ring: COLOR.crystallize,
             shake: 0.6,
           },
           Melt: {
-            colors: [COLOR.fire, COLOR.fireHi, COLOR.iceHi],
-            ring: COLOR.fireHi,
+            colors: [COLOR.melt, COLOR.fireHi, COLOR.iceHi],
+            ring: COLOR.melt,
             shake: 1.4,
           },
           Freeze: {
-            colors: [COLOR.iceMain, COLOR.iceHi, COLOR.white],
-            ring: COLOR.iceHi,
+            colors: [COLOR.freeze, COLOR.iceHi, COLOR.white],
+            ring: COLOR.freeze,
             shake: 0.8,
           },
           Shatter: {
-            colors: [COLOR.iceHi, COLOR.electroHi, COLOR.white],
-            ring: COLOR.white,
+            colors: [COLOR.shatter, COLOR.iceHi, COLOR.white],
+            ring: COLOR.shatter,
             shake: 2,
           },
         }[e.name];
+        this.numbers.word(e.name, { x: e.x - 8, y: e.y - 8, w: 16, h: 16 });
         if (e.name === "Freeze") this.addSigil("flake", e.x, e.y, 30, 0.8, false);
         if (e.name === "Shatter") this.shards(e.x, e.y, 16);
         this.ring(e.x, e.y, e.name === "Overloaded" ? 20 : 14, look.ring);
@@ -561,7 +619,7 @@ export class Effects {
       case "hex":
         this.ring(e.x, e.y, 18, COLOR.hex);
         this.burst(e.x, e.y, 22, [COLOR.hex, COLOR.electroHi, COLOR.white], 1.2, 26, 0);
-        this.addText("SEALED", e.x - textWidth("SEALED") / 2, e.y - 24, COLOR.hex, 70);
+        this.addText("SEALED", e.x, e.y - 24, COLOR.hex, 70);
         this.addFlash(COLOR.hex, 0.18);
         this.addShake(1.2);
         break;
@@ -569,20 +627,14 @@ export class Effects {
         this.shatter(e.x - e.w / 2, e.y - e.h / 2, e.w, e.h);
         this.burst(e.x, e.y, 26, [COLOR.stone, COLOR.stoneHi, COLOR.white], 1.6, 28, 0.05);
         this.ring(e.x, e.y, Math.round(Math.max(e.w, e.h) * 0.8), COLOR.stoneHi);
-        this.addText(
-          "ARMOR BROKEN",
-          e.x - textWidth("ARMOR BROKEN") / 2,
-          e.y - e.h / 2 - 14,
-          COLOR.gold,
-          70,
-        );
+        this.addText("SHIELD BROKEN", e.x, e.y - e.h / 2 - 14, COLOR.gold, 70);
         this.addShake(2);
         this.addHitStop(4);
         break;
       case "healed": {
         // Fire feeds the drake: a green-gold plus instead of a damage number.
         const label = e.amount > 0 ? `+${e.amount}` : "IMMUNE";
-        this.addText(label, e.x - textWidth(label) / 2, e.y - 8, COLOR.fireHi, 40);
+        this.addText(label, e.x, e.y - 8, COLOR.fireHi, 40);
         this.burst(e.x, e.y + 4, 6, [COLOR.fire, COLOR.fireHi], 0.6, 16, -0.03);
         break;
       }
@@ -594,17 +646,17 @@ export class Effects {
       case "heroFrozen":
         this.burst(e.x, e.y, 18, [COLOR.ice, COLOR.white, COLOR.waterHi], 1, 22, 0.02);
         this.ring(e.x, e.y, 12, COLOR.ice);
-        this.addText("FROZEN", e.x - textWidth("FROZEN") / 2, e.y - 22, COLOR.ice, 55);
+        this.addText("FROZEN", e.x, e.y - 22, COLOR.ice, 55);
         this.addShake(1.2);
         break;
       case "heroThawed":
         this.burst(e.x, e.y, 16, [COLOR.fire, COLOR.fireHi, COLOR.ice], 1, 20, -0.02);
-        this.addText("MELT", e.x - textWidth("MELT") / 2, e.y - 22, COLOR.fireHi, 45);
+        this.addText("THAWED", e.x, e.y - 22, COLOR.fireHi, 45);
         break;
       case "absoluteZero":
         if (e.on) {
           const w = CONFIG.grid.width;
-          this.addText("ABSOLUTE ZERO", w / 2 - textWidth("ABSOLUTE ZERO") / 2, 30, COLOR.ice, 90);
+          this.addText("ABSOLUTE ZERO", w / 2, 30, COLOR.ice, 90);
           this.addFlash(COLOR.white, 0.55);
           this.addShake(CONFIG.effects.maxShake);
           this.addHitStop(6);
@@ -630,10 +682,7 @@ export class Effects {
         this.burst(e.x, e.y, 18, [main, hi, COLOR.white], 1.1, 24, 0.01);
         const info = SOLIDS[e.solid];
         const label = `${info.name} - ${info.technique}`;
-        // Labels are centered on x, so keep half of the label inside each edge.
-        const half = textWidth(label) / 2 + 2;
-        const x = Math.max(half, Math.min(CONFIG.grid.width - half, e.x));
-        this.addText(label, x, battle.groundY + 2, hi, 55);
+        this.addText(label, e.x, battle.groundY + 2, hi, 55);
         this.addShake(0.5);
         break;
       }
@@ -712,7 +761,7 @@ export class Effects {
         this.addFlash(COLOR.red, 0.25);
         this.addText(
           `-${Math.round(e.amount)}`,
-          battle.shrine.x + 6,
+          battle.shrine.x + battle.shrine.w / 2,
           battle.shrine.y - 6,
           COLOR.red,
           50,
@@ -744,7 +793,7 @@ export class Effects {
         // The boss's ultimate: its own cut-in (or a big label with reduced motion).
         if (this.reduced) {
           const t = `ULTIMATE ${e.name.toUpperCase()}`;
-          this.addText(t, Math.max(4, Math.round(e.x - textWidth(t) / 2)), 6, COLOR.red, 80);
+          this.addText(t, e.x, 6, COLOR.red, 80);
         } else {
           this.bossCut = { enemy: e.enemy, name: e.name, age: 0 };
         }
@@ -760,21 +809,8 @@ export class Effects {
         this.ring(e.x, e.y, Math.round(Math.max(r.w, r.h) * 0.5), COLOR.white);
         this.burst(e.x, e.y, 24, [COLOR.red, COLOR.white, COLOR.gold], 1.4, 30, 0);
         const title = `${e.boss ? "BOSS " : ""}BURST`;
-        const tx = Math.max(
-          4,
-          Math.min(CONFIG.grid.width - textWidth(e.name) - 4, e.x - textWidth(e.name) / 2),
-        );
-        this.addText(
-          title,
-          Math.max(
-            4,
-            Math.min(CONFIG.grid.width - textWidth(title) - 4, e.x - textWidth(title) / 2),
-          ),
-          Math.max(4, r.y - 18),
-          COLOR.red,
-          80,
-        );
-        this.addText(e.name.toUpperCase(), tx, Math.max(11, r.y - 11), COLOR.gold, 80);
+        this.addText(title, e.x, Math.max(4, r.y - 18), COLOR.red, 80);
+        this.addText(e.name.toUpperCase(), e.x, Math.max(11, r.y - 11), COLOR.gold, 80);
         this.addShake(1.4);
         this.addFlash(COLOR.red, 0.15);
         break;
@@ -807,7 +843,7 @@ export class Effects {
         // Beside the enemy, on the hero's side: above it are the element badge and attack names.
         this.addText(
           "OPEN",
-          Math.max(2, e.rect.x - textWidth("OPEN") - 3),
+          e.rect.x - textWidth("OPEN") / 2 - 3,
           e.y + e.rect.h / 2 - 3,
           COLOR.gold,
           60,
@@ -842,6 +878,26 @@ export class Effects {
         this.addShake(1.6);
         this.addHitStop(3);
         break;
+      case "flashStep":
+        this.ghosts.push({ kind: e.enemy, x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1, age: 0 });
+        this.burst(e.x0, e.y0 + 8, 8, [COLOR.white, COLOR.dust], 1, 14, 0.02);
+        this.ring(e.x1, e.y1, 12, COLOR.white);
+        this.addShake(0.6);
+        break;
+      case "signature":
+        this.signatureLook(e.attack, e.x, e.y, e.w);
+        break;
+      case "signatureBroken": {
+        // The player found the answer: a gold ring and a word for what they did.
+        const [word, color] = BROKEN_WORD[e.attack];
+        if (!this.texts.some((t) => t.text === word && t.age < 30)) {
+          this.addText(word, e.x, Math.max(20, e.y - 18), color, 60);
+        }
+        this.ring(e.x, e.y, 16, COLOR.gold);
+        this.burst(e.x, e.y, 16, [color, COLOR.gold, COLOR.white], 1.3, 22, 0.01);
+        this.addShake(0.8);
+        break;
+      }
       case "runeErupt":
         // A rune breaks open: a column of violet light over its whole width.
         for (let x = e.x0; x <= e.x1; x += 2) {
@@ -851,6 +907,52 @@ export class Effects {
         this.addShake(1.4);
         break;
       default:
+        break;
+    }
+  }
+
+  /** A signature attack lands (gfx/hazards.ts draws the attack itself). */
+  private signatureLook(attack: SignatureAttack, x: number, y: number, w: number): void {
+    switch (attack) {
+      case "thunder":
+        this.burst(x, y - 2, 16, [COLOR.electro, COLOR.electroHi, COLOR.white], 1.5, 20, 0.03);
+        this.ring(x, y - 1, 14, COLOR.electroHi);
+        this.addFlash(COLOR.electroHi, 0.28);
+        this.addShake(1.8);
+        break;
+      case "quake":
+        this.burst(x, y - 3, 14, [COLOR.stone, COLOR.dust, COLOR.fireHi], 1.7, 30, 0.07);
+        this.addShake(CONFIG.effects.maxShake);
+        this.addHitStop(3);
+        break;
+      case "scorch":
+        this.burst(x, y - 4, 12, [COLOR.fire, COLOR.fireHi, COLOR.white], 1.1, 26, -0.02);
+        this.ring(x, y - 2, w + 5, COLOR.fireHi);
+        this.addShake(1);
+        break;
+      case "flash":
+        this.burst(x, y, 10, [COLOR.white, COLOR.electroHi], 1.7, 12, 0);
+        this.addShake(1);
+        this.addHitStop(2);
+        break;
+      case "tide":
+        this.burst(x, y, 34, [COLOR.water, COLOR.waterHi, COLOR.white], 1.9, 34, 0.06);
+        this.addShake(2.4);
+        break;
+      case "erase":
+        this.burst(x, y, 22, [COLOR.red, COLOR.white, COLOR.dust], 1.5, 26, 0.03);
+        this.addShake(1.8);
+        break;
+      case "thread":
+        this.ring(x, y, 16, COLOR.hex);
+        this.burst(x, y, 16, [COLOR.hex, COLOR.white], 1.2, 22, 0);
+        this.addShake(1.4);
+        break;
+      case "snap":
+        this.shards(x, y - 6, 12);
+        this.ring(x, y - 6, w + 6, COLOR.iceHi);
+        this.addFlash(COLOR.ice, 0.14);
+        this.addShake(1.4);
         break;
     }
   }
@@ -1287,10 +1389,8 @@ export class Effects {
    */
   inkChange(amount: number, x: number, y: number): void {
     const text = `INK ${amount >= 0 ? "+" : ""}${amount}`;
-    const left = Math.round(x - textWidth(text) / 2);
-    const clamped = Math.max(2, Math.min(CONFIG.grid.width - textWidth(text) - 2, left));
     const top = Math.max(4, Math.min(CONFIG.grid.height - 7, Math.round(y)));
-    this.addText(text, clamped, top, amount >= 0 ? COLOR.gold : COLOR.waterHi, 45);
+    this.addText(text, x, top, amount >= 0 ? COLOR.gold : COLOR.waterHi, 45);
   }
 
   /** A short note where a drawing failed to become a solid (no ink, or drawn too soon). */
@@ -1303,9 +1403,7 @@ export class Effects {
 
   /** A short note over a drawing that did not work. */
   refuse(text: string, x: number, y: number): void {
-    const left = Math.round(x - textWidth(text) / 2);
-    const clamped = Math.max(2, Math.min(CONFIG.grid.width - textWidth(text) - 2, left));
-    this.addText(text, clamped, Math.max(4, Math.round(y) - 3), COLOR.white, 40);
+    this.addText(text, x, Math.max(4, Math.round(y) - 3), COLOR.white, 40);
   }
 
   /**
@@ -1351,28 +1449,22 @@ export class Effects {
     const [, hi] = TONE_COLORS[character.id];
     const weapon = character.weapon;
     const line = `${character.elementName} ${weapon.name}`;
-    const x = Math.max(
-      2,
-      Math.min(
-        CONFIG.grid.width - textWidth(line) - 2,
-        Math.round(battle.hero.x + 7 - textWidth(line) / 2),
-      ),
-    );
+    const x = battle.hero.centerX;
     this.addText(character.name, x, battle.groundY - 40, COLOR.white, 70);
     this.addText(line, x, battle.groundY - 33, hi, 70);
   }
 
+  /** A label centered on x, kept on the screen. */
   addText(text: string, x: number, y: number, color: string, life = 42): void {
+    const half = textWidth(text) / 2;
+    x = Math.max(half + 2, Math.min(CONFIG.grid.width - half - 2, x));
     // Stack on top of recent labels at the same spot instead of drawing over them.
-    // Labels are drawn from their left edge, so compare the spans they cover, not just the starts.
     let ty = y;
-    const w = textWidth(text);
     for (let tries = 0; tries < 4; tries++) {
       const clash = this.texts.some(
         (t) =>
           t.age < 30 &&
-          t.x < x + w + 2 &&
-          x < t.x + textWidth(t.text) + 2 &&
+          Math.abs(t.x - x) < half + textWidth(t.text) / 2 + 2 &&
           Math.abs(t.y - ty) < 7,
       );
       if (!clash) break;
@@ -1452,27 +1544,20 @@ export class Effects {
     const target = Math.min(1, Math.max(0, (0.4 - battle.baseHp / CONFIG.base.hp) / 0.3));
     this.urgency += (battle.phase === "fighting" ? target : 0) > this.urgency ? 0.05 : -0.05;
     this.urgency = Math.min(1, Math.max(0, this.urgency));
-
-    this.flushDamage(battle);
+    for (const g of this.ghosts) g.age++;
+    this.ghosts = this.ghosts.filter((g) => g.age < GHOST_STEPS);
+    // A hero's cut-in covers the screen: the numbers wait behind it and go on afterwards.
+    if (!this.cutIn) this.numbers.step();
   }
 
-  /** Damage arrives every step while the enemy is being hit. Show one number per short window. */
-  private flushDamage(battle: Battle, now = false): void {
-    if (this.damageCooldown > 0 && !now) this.damageCooldown--;
-    if (this.pendingDamage <= 0 || (this.damageCooldown > 0 && !now)) return;
-    const r = this.pendingAt ?? battle.enemy.rect;
-    const shown = Math.max(1, Math.round(this.pendingDamage));
-    this.addText(
-      String(shown),
-      r.x + r.w / 2 - 3 + this.rng.int(7) - 3,
-      r.y - 2,
-      this.pendingColor,
-    );
-    this.pendingDamage = 0;
-    this.damageCooldown = CONFIG.effects.damageNumberEvery;
+  /** The damage numbers. The renderer calls this last, after the letterbox of the drawing mode. */
+  drawNumbers(ctx: CanvasRenderingContext2D): void {
+    if (!this.cutIn) this.numbers.draw(ctx);
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
+    for (const g of this.ghosts) drawGhost(ctx, g);
+    ctx.globalAlpha = 1;
     for (const r of this.rings) {
       ctx.globalAlpha = Math.max(0.15, 1 - r.radius / r.maxRadius);
       ctx.fillStyle = r.color;
