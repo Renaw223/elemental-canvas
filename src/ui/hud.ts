@@ -711,6 +711,8 @@ export class Hud {
     this.title.hide();
     this.panel.classList.remove("wide", "guide", "menu");
     this.panel.hidden = false;
+    // The main choice takes the keyboard, so Enter goes on without reaching for the mouse.
+    this.panelButton.focus({ preventScroll: true });
   }
 
   /**
@@ -756,6 +758,38 @@ export class Hud {
   /** Escape on a screen opened from the title: its button leads back. */
   closePanel(): void {
     if (!this.panel.hidden) this.onPanelClick();
+  }
+
+  /** True while a panel is up: a win, a loss, the pause screen, or a screen from the title. */
+  get panelOpen(): boolean {
+    return !this.panel.hidden;
+  }
+
+  /**
+   * A key while a panel is up: the arrows move between its buttons, and Enter or Space presses the
+   * one that holds the keyboard, or the main one. A slider keeps its arrows. Returns true when the
+   * panel used the key.
+   */
+  panelKey(key: string, repeat: boolean): boolean {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && this.panel.contains(active)) return false;
+    const buttons = [...this.panel.querySelectorAll<HTMLButtonElement>("button")].filter(
+      (b) => !b.hidden && b.getClientRects().length > 0,
+    );
+    if (buttons.length === 0) return false;
+    const at = buttons.indexOf(active as HTMLButtonElement);
+    const back = key === "arrowup" || key === "arrowleft";
+    const on = key === "arrowdown" || key === "arrowright";
+    if (back || on) {
+      const next = at < 0 ? 0 : (at + (on ? 1 : -1) + buttons.length) % buttons.length;
+      buttons[next]?.focus({ preventScroll: true });
+      return true;
+    }
+    if (key === "enter" || key === " ") {
+      if (!repeat) (buttons[at] ?? this.panelButton).click();
+      return true;
+    }
+    return false;
   }
 
   /** True while a tutorial card is open: the game holds still. */

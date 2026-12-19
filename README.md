@@ -22,6 +22,7 @@ Play it on itch.io: <https://renaw223.itch.io/elemental-canvas>
 | Parry                   | R or Shift         | Shield button |
 | Clear field, mute, full | C, M, F            | Pause menu    |
 | Pause                   | P or Esc           | Pause button  |
+| Menus and end screens   | Arrows, Enter      | Tap a button  |
 
 Weapons attack by themselves. A parry pressed just as a hit lands sends a shot back at the enemy
 that threw it, or stops a rush, dive, or strike cold and stuns the enemy. Stars: one for a win, two with the shrine at 50% or more, three at

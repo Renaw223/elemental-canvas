@@ -684,6 +684,10 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     return;
   }
+  if (hud.panelOpen && hud.panelKey(key, e.repeat)) {
+    e.preventDefault();
+    return;
+  }
   if (battle.phase === "ready" && key !== "m" && key !== "f") {
     // The title menu, and Escape back to it from the screens it opens.
     if (hud.title.menuOpen) {
