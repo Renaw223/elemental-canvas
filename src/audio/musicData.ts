@@ -27,10 +27,37 @@ export type Voice =
   | "timpani"
   | "hand"
   | "shaker"
-  | "snare";
+  | "snare"
+  // The full orchestra of the region and boss themes (score.ts).
+  | "horn"
+  | "trombone"
+  | "trumpet"
+  | "viola"
+  | "vlntrem"
+  | "cellotrem"
+  | "oboe"
+  | "clarinet"
+  | "piano"
+  | "glock"
+  | "bassdrum"
+  | "crash"
+  | "gong"
+  | "timproll"
+  | "chimes";
 
 /** Voices with no pitch. */
-export const UNPITCHED: readonly Voice[] = ["taiko", "timpani", "hand", "shaker", "snare"];
+export const UNPITCHED: readonly Voice[] = [
+  "taiko",
+  "timpani",
+  "hand",
+  "shaker",
+  "snare",
+  "bassdrum",
+  "crash",
+  "gong",
+  "timproll",
+  "chimes",
+];
 
 export type Layer = "calm" | "mid" | "intense";
 
@@ -464,7 +491,9 @@ export function bossNotes(layer: Layer, step: number): NoteEvent[] {
     // Low strings gallop in eighth notes, the octave jumping on the accents of the 3-3-2 pulse.
     if (inBar % 2 === 0) {
       const accent = PULSE_ACCENT.has(inBar);
-      add("cello", accent && inBar !== 0 ? chord.root + 12 : chord.root, 2, accent ? 0.95 : 0.6);
+      // The jump goes down instead where an octave up would leave the cello's range.
+      const jump = chord.root + 12 > 55 ? chord.root - 12 : chord.root + 12;
+      add("cello", accent && inBar !== 0 ? jump : chord.root, 2, accent ? 0.95 : 0.6);
     }
     // Bounced violins: a sixteenth-note ostinato on the chord, an octave up.
     const ost = [0, 1, 2, 1];

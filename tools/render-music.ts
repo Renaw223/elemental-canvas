@@ -3,21 +3,28 @@
 // the dev server to measure the level of each voice and to write preview files.
 
 import { InstrumentBank } from "../src/audio/instruments";
+import { stepSeconds, type Layer, type Voice } from "../src/audio/musicData";
 import {
-  BATTLE_BPM,
-  MENU_BPM,
-  battleNotes,
-  menuNotes,
-  stepSeconds,
-  type Layer,
-  type Voice,
-} from "../src/audio/musicData";
+  BATTLE_SCORES,
+  BOSS_SCORES,
+  MENU_SCORE,
+  type Region,
+  type Score,
+} from "../src/audio/score";
 import { makeImpulse, makeNoise, playNote } from "../src/audio/voices";
+
+/** "menu", "battle:dusk", "boss:frost"... */
+export function scoreNamed(name: string): Score {
+  const [scene, region = "day"] = name.split(":") as [string, Region | undefined];
+  if (scene === "menu") return MENU_SCORE;
+  return (scene === "boss" ? BOSS_SCORES : BATTLE_SCORES)[region];
+}
 
 const RATE = 44100;
 
 export interface RenderOptions {
-  scene: "menu" | "battle";
+  /** A score name for scoreNamed. */
+  scene: string;
   seconds: number;
   /** Battle layers to play. */
   layers?: Layer[];
@@ -48,7 +55,8 @@ export async function render(o: RenderOptions): Promise<Float32Array[]> {
 
   const noise = makeNoise(ctx);
   const levels: Record<Layer, number> = { calm: 0.85, mid: 1, intense: 1.25 };
-  const step = stepSeconds(o.scene === "battle" ? BATTLE_BPM : MENU_BPM);
+  const score = scoreNamed(o.scene);
+  const step = stepSeconds(score.bpm);
   const gains = new Map<Layer, GainNode>();
   for (const l of o.layers ?? ["calm", "mid", "intense"]) {
     const g = ctx.createGain();
@@ -58,14 +66,8 @@ export async function render(o: RenderOptions): Promise<Float32Array[]> {
   }
   const use = o.sampled === false ? null : bank;
   for (let s = 0, t = 0.05; t < o.seconds - 0.5; s++, t += step) {
-    if (o.scene === "menu") {
-      for (const n of menuNotes(s)) {
-        if (!o.only || o.only.includes(n.voice)) playNote(ctx, bus, noise, n, t, step, use);
-      }
-      continue;
-    }
     for (const [layer, dest] of gains) {
-      for (const n of battleNotes(layer, s)) {
+      for (const n of score.notes(layer, s)) {
         if (!o.only || o.only.includes(n.voice)) playNote(ctx, dest, noise, n, t, step, use);
       }
     }

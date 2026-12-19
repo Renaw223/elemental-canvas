@@ -1,16 +1,20 @@
 // Turns orchestral samples from VSCO 2 Community Edition (CC0, github.com/sgossner/VSCO-2-CE) into
 // the small instrument files the soundtrack plays: mono, 32 kHz, trimmed, faded, and MP3 encoded.
 //
-//   node tools/build-instruments.mjs <folder with the downloaded .wav files>
+//   node tools/build-instruments.mjs <folder with the downloaded .wav files> [--add]
+//
+// With --add the instruments already built stay, and only families that are not in
+// instruments.json yet are added from the folder.
 //
 // Every pitched sample is measured (YIN pitch detection), so the game knows its exact note and can
 // retune it to any other note with playbackRate. The result goes to public/audio/inst/.
 
 import { Mp3Encoder } from "@breezystack/lamejs";
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const SRC = resolve(process.argv[2] ?? "");
+const ADD = process.argv.includes("--add");
 const OUT = resolve("public/audio/inst");
 const RATE = 32000;
 const KBPS = 64;
@@ -26,6 +30,22 @@ const FAMILIES = [
   { voice: "spic", match: /^VlnEns_Spic_/, seconds: 0.6 },
   { voice: "flutestac", match: /^LDFlute_stac_/, seconds: 0.6 },
   { voice: "snare", match: /^Snare2-HitSN_/, seconds: 0.8, unpitched: true },
+  // The full orchestra, added for the region and boss themes.
+  { voice: "horn", match: /^MOHorn_sus_/, seconds: 4.0, held: true },
+  { voice: "trombone", match: /^tenortbn_sus_/, seconds: 4.0, held: true },
+  { voice: "trumpet", match: /^Sum_SHTrumpet_sus_/, seconds: 3.5, held: true },
+  { voice: "viola", match: /^ViolaEns_susvib_/, seconds: 3.5, held: true },
+  { voice: "vlntrem", match: /^VlnEns_Trem_/, seconds: 3.0, held: true },
+  { voice: "cellotrem", match: /^trem_[A-G]/, seconds: 3.0, held: true },
+  { voice: "oboe", match: /^Oboe_Vib_/, seconds: 3.0, held: true },
+  { voice: "clarinet", match: /^DCClar_susLong_/, seconds: 3.5, held: true },
+  { voice: "piano", match: /^UR1_/, seconds: 3.5 },
+  { voice: "glock", match: /^glock_medium_/, seconds: 2.0 },
+  { voice: "bassdrum", match: /^bdrum_/, seconds: 1.6, unpitched: true },
+  { voice: "crash", match: /^cymbal-crash1_/, seconds: 3.0, unpitched: true },
+  { voice: "gong", match: /^gongHit_/, seconds: 5.0, unpitched: true },
+  { voice: "timproll", match: /^Timpani2_Roll/, seconds: 3.5, unpitched: true },
+  { voice: "chimes", match: /^windchimes_/, seconds: 3.5, unpitched: true },
 ];
 
 function readWav(buf) {
@@ -172,16 +192,18 @@ function encodeMp3(samples) {
   return Buffer.concat(parts);
 }
 
-rmSync(OUT, { recursive: true, force: true });
+const LIST = join(OUT, "instruments.json");
+const manifest = ADD && existsSync(LIST) ? JSON.parse(readFileSync(LIST, "utf8")) : {};
+const kept = new Set(Object.keys(manifest));
+if (!ADD) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
-const manifest = {};
 let total = 0;
 
 for (const file of readdirSync(SRC)
   .filter((f) => f.toLowerCase().endsWith(".wav"))
   .sort()) {
   const family = FAMILIES.find((f) => f.match.test(file));
-  if (!family) continue;
+  if (!family || kept.has(family.voice)) continue;
   const wav = readWav(readFileSync(join(SRC, file)));
   let s = resample(wav.samples, wav.rate, RATE);
 
@@ -216,7 +238,8 @@ for (const file of readdirSync(SRC)
     // measured pitch, and keep the measured fine tuning when it is close.
     let base = named;
     if (found !== null) {
-      base = [named - 12, named, named + 12].reduce((p, q) =>
+      // Libraries name octaves differently, so the measured pitch picks the octave.
+      base = [named - 24, named - 12, named, named + 12, named + 24].reduce((p, q) =>
         Math.abs(q - found) < Math.abs(p - found) ? q : p,
       );
     }
@@ -236,7 +259,7 @@ for (const file of readdirSync(SRC)
 }
 
 for (const list of Object.values(manifest)) list.sort((a, b) => a.midi - b.midi);
-writeFileSync(join(OUT, "instruments.json"), JSON.stringify(manifest, null, 2) + "\n");
+writeFileSync(LIST, JSON.stringify(manifest, null, 2) + "\n");
 console.log(
   `wrote ${Object.values(manifest).flat().length} files, ${(total / 1024).toFixed(0)} KB`,
 );

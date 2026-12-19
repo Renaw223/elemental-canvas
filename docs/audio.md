@@ -4,29 +4,43 @@ How the game sounds, where each sound comes from, and how to make new ones.
 
 ## Music
 
-The score is note data in `src/audio/musicData.ts`, played by real orchestral recordings: VSCO 2
-Community Edition (CC0, github.com/sgossner/VSCO-2-CE), a few notes per instrument retuned like a
-sampler (`src/audio/instruments.ts`, `src/audio/voices.ts`). They weigh about 800 KB in
-`public/audio/inst`. `tools/build-instruments.mjs` makes them from the original WAV files (it
-measures each pitch), and `tools/render-music.mjs` measures voice levels and renders preview files.
-While the recordings load, synthesized voices play.
+The soundtrack is written as note data and played by real orchestral recordings: VSCO 2 Community
+Edition (CC0, github.com/sgossner/VSCO-2-CE), a few notes per instrument retuned like a sampler
+(`src/audio/instruments.ts`, `src/audio/voices.ts`). While the recordings load, synthesized voices
+stand in for them.
 
-- **Menu** (92 BPM, D major, 8 bars): a flute sings the melody over a harp arpeggio and a soft
-  string pad. Only three instruments.
-- **Battle** (140 BPM, D minor, 16 bars): a rondo, the court dance form, so a fight feels like a
-  dance on a stage. Refrain / "flowers" (lyrical, in F) / refrain / "rapiers" (a fencing duel with
-  repeated thrusts and a snare in 3-3-2). Three layers share tempo, key, and length and fade in by
-  tension: calm (cello and harp), mid (adds the violin tune and snare), intense (adds flute, string
-  chords, timpani).
-- **Boss** (150 BPM, C minor, 8 bars): low strings gallop in a 3-3-2 pulse, violins bounce a
-  sixteenth-note ostinato, timpani hit every bar. The intense layer doubles the theme with flute
-  and brass and adds a choir pad.
-- **Direction:** theatrical, dance-like fantasy battle music, written from scratch. No melody, chord
-  progression, or recording from an existing soundtrack is used. A test fails if the instrument
-  count grows.
-- **Mix:** violins sit left, cellos right, all in one hall reverb. The melody is loudest, harp and
-  plucks sit below it, and the mix does not clip. Tune each voice in `SAMPLED` (`voices.ts`) and
-  `LAYER_LEVEL` (`music.ts`).
+Every place on the journey has its own battle theme and boss theme (`src/audio/score.ts`), and all
+of them grow from one idea: Lumi's motif, a rising major triad that falls back a step, first heard
+on the flute of the title screen. It returns in the middle section of every theme, in that theme's
+key and color, so the whole journey sounds like one story.
+
+| Theme         | Where                 | Key, tempo       | Character                                                                                 |
+| ------------- | --------------------- | ---------------- | ----------------------------------------------------------------------------------------- |
+| Lumi          | Title screen          | D major, 92 BPM  | Flute over harp and strings, oboe answers, piano and bells                                |
+| Shrine Rondo  | Levels 1 and 2 (day)  | D minor, 140 BPM | The original dance rondo, with viola pad, horn calls, trumpet on the hook, bells          |
+| Herald of Ink | Day boss              | C minor, 150 BPM | The original 3-3-2 gallop, thickened by trombones, horns, tremolo strings, gong           |
+| Ember Road    | Levels 3 and 4 (dusk) | E minor, 144 BPM | A heroic march: piano drive, violins, then trumpets and a horn countermelody              |
+| Iron Dusk     | Dusk boss             | G minor, 152 BPM | Galloping low strings, brass hammering Lumi's motif in E flat                             |
+| Moonlit Vale  | Levels 5 to 7 (night) | A minor, 126 BPM | A nocturne: oboe over harp, bells and chimes, tremolo strings when it gets tense          |
+| Hexed Moon    | Night boss            | B minor, 144 BPM | Tremolo cellos, harp, violins; Lumi's motif turned to minor, caught in the hex            |
+| Frozen Peak   | Level 8 (frost)       | D minor, 132 BPM | A glassy piano ostinato and bells; the day refrain's hook returns, remembered in the cold |
+| Absolute Zero | Frost boss            | F minor, 138 BPM | The whole orchestra; Lumi's motif in A flat, the last light against the cold              |
+
+- **Layers:** every fight theme has three layers that fade in with tension: calm (rhythm and
+  harmony), mid (adds the tune and drums), intense (adds brass, tremolo strings, cymbals).
+- **Direction:** a large, cinematic fantasy score, written from scratch. No melody, chord
+  progression, or recording from an existing soundtrack is used.
+- **Mix:** strings on the left and middle, cellos and brass on the right, all in one hall reverb.
+  Battle themes sit near -18 dB and boss themes near -16 dB, and nothing clips
+  (`node tools/render-music.mjs levels`). Tune each voice in `SAMPLED` (`voices.ts`).
+- **Phones:** only the recordings of the current place are kept, each cut to about two seconds
+  (a longer note loops its steady middle), about 40 MB decoded. Notes are handed to the audio
+  thread 0.3 s ahead, so a short stall of the page does not make the music stumble. In a test at a
+  quarter of a desktop's speed, no note started late in any theme.
+
+`tools/build-instruments.mjs` makes the recordings from the original WAV files (it measures each
+pitch; `--add` adds families to the existing set). `tools/render-music.mjs` measures levels
+(`levels`, `voices <theme>`) and renders preview files (`preview <dir>`).
 
 The game can also play recorded tracks if MP3 files are listed under `music` in
 `public/audio/manifest.json` (`menu`, `battleCalm`, `battleIntense`, `battleFinal`); any scene

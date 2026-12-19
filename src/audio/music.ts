@@ -1,25 +1,43 @@
 import type { AudioEngine } from "./engine";
-import { InstrumentBank } from "./instruments";
+import { InstrumentBank, type Instrument } from "./instruments";
 import { layerIsOn } from "./intensity";
+import { stepSeconds, type Layer } from "./musicData";
 import {
-  BATTLE_BPM,
-  BOSS_BPM,
-  MENU_BPM,
-  battleNotes,
-  bossNotes,
-  menuNotes,
-  stepSeconds,
-  type Layer,
-} from "./musicData";
+  BATTLE_SCORES,
+  BOSS_SCORES,
+  LAYERS,
+  MENU_SCORE,
+  voicesOf,
+  type Region,
+  type Score,
+} from "./score";
 import { TrackMusic, chooseTrack, type TrackName } from "./tracks";
-import { makeImpulse, makeNoise, playNote } from "./voices";
+import { SAMPLED, makeImpulse, makeNoise, playNote } from "./voices";
 
 /** "off" is silence, used on the victory and defeat screens. "boss" is the boss wave's theme. */
 export type Scene = "menu" | "battle" | "boss" | "off";
 
-const LAYERS: Layer[] = ["calm", "mid", "intense"];
-const LOOKAHEAD = 0.18; // seconds scheduled ahead
-const TICK_MS = 40;
+/** The recordings a score needs, worked out once per score. */
+const needs = new Map<Score, Instrument[]>();
+function instrumentsOf(score: Score): Instrument[] {
+  let list = needs.get(score);
+  if (!list) {
+    const set = new Set<Instrument>();
+    for (const voice of voicesOf(score)) {
+      const how = SAMPLED[voice];
+      if (!how) continue;
+      set.add(how.inst);
+      if (how.short) set.add(how.short.inst);
+    }
+    needs.set(score, (list = [...set]));
+  }
+  return list;
+}
+
+// Notes are handed to the audio thread this far ahead, so a stall of the page of up to about a
+// quarter second (a phone busy drawing a boss's arrival) never makes the music stumble.
+const LOOKAHEAD = 0.3;
+const TICK_MS = 50;
 /**
  * Level of each battle layer. Measured offline: the layers alone were within 1.7 dB of each other,
  * so the calm layer is pulled down and the intense one pushed up to make tension audible.
@@ -48,8 +66,41 @@ export class MusicPlayer {
   private readonly bank = new InstrumentBank();
   private finalWave = false;
   private readonly tracks = new TrackMusic();
+  private region: Region = "day";
+  /** Steps scheduled, and how many of them too late to start on time (a stutter). For ?debug. */
+  readonly stats = { steps: 0, late: 0 };
 
   constructor(private readonly engine: AudioEngine) {}
+
+  /**
+   * The place of the level, which picks its battle and boss themes. Call it as soon as the level
+   * is chosen: the recordings for that place start loading then, during the story before the
+   * fight, and the ones no theme of this place needs are let go.
+   */
+  setRegion(region: Region): void {
+    if (region === this.region) return;
+    this.region = region;
+    this.loadRegion();
+  }
+
+  private loadRegion(): void {
+    const ctx = this.engine.context;
+    if (!ctx) return;
+    const scores = [MENU_SCORE, BATTLE_SCORES[this.region], BOSS_SCORES[this.region]];
+    const wanted = new Set(scores.flatMap(instrumentsOf));
+    this.bank.keepOnly(wanted);
+    // The title theme first, so the menu sounds whole as soon as possible, then the fight.
+    void this.bank
+      .load(ctx, undefined, instrumentsOf(MENU_SCORE))
+      .then(() => this.bank.load(ctx, undefined, [...wanted]));
+  }
+
+  /** The score this scene plays now. */
+  private get score(): Score {
+    if (this.scene === "boss") return BOSS_SCORES[this.region];
+    if (this.scene === "battle") return BATTLE_SCORES[this.region];
+    return MENU_SCORE;
+  }
 
   setScene(scene: Scene): void {
     if (scene === this.scene) return;
@@ -122,7 +173,7 @@ export class MusicPlayer {
     this.timer = window.setInterval(() => this.tick(), TICK_MS);
 
     // The orchestra's recordings. Until they arrive, the synthesized voices play.
-    void this.bank.load(ctx);
+    this.loadRegion();
 
     // Recorded music files, if any. When they arrive they take over from the synthesized music.
     void this.tracks.load(ctx, out).then(() => this.applyGains(true));
@@ -152,24 +203,21 @@ export class MusicPlayer {
     if (!ctx || !noise || ctx.state !== "running" || !this.scene || this.scene === "off") return;
     if (this.nextTime < ctx.currentTime - 0.5) this.nextTime = ctx.currentTime + 0.05; // after a pause
 
-    const boss = this.scene === "boss";
-    const bpm = boss ? BOSS_BPM : this.scene === "battle" ? BATTLE_BPM : MENU_BPM;
-    const stepLength = stepSeconds(bpm);
+    const score = this.score;
+    const stepLength = stepSeconds(score.bpm);
+    const menu = this.scene === "menu";
     while (this.nextTime < ctx.currentTime + LOOKAHEAD) {
-      if (this.scene === "battle" || boss) {
-        for (const layer of LAYERS) {
-          const dest = this.layerGains.get(layer);
-          if (!dest) continue;
-          for (const note of (boss ? bossNotes : battleNotes)(layer, this.step)) {
-            playNote(ctx, dest, noise, note, this.nextTime, stepLength, this.bank);
-          }
-        }
-      } else if (this.menuGain) {
-        for (const note of menuNotes(this.step)) {
-          playNote(ctx, this.menuGain, noise, note, this.nextTime, stepLength, this.bank);
+      this.stats.steps++;
+      if (this.nextTime < ctx.currentTime) this.stats.late++;
+      for (const layer of LAYERS) {
+        // The title theme plays every layer it has; a fight's layers follow its tension.
+        const dest = menu ? this.menuGain : this.layerGains.get(layer);
+        if (!dest || (!menu && !this.layerOn(layer))) continue;
+        for (const note of score.notes(layer, this.step)) {
+          playNote(ctx, dest, noise, note, this.nextTime, stepLength, this.bank);
         }
       }
-      this.step++;
+      this.step = (this.step + 1) % score.loopSteps;
       this.nextTime += stepLength;
     }
   }

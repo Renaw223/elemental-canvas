@@ -1,4 +1,4 @@
-import type { Instrument, InstrumentBank } from "./instruments";
+import { UNPITCHED_INSTRUMENTS, type Instrument, type InstrumentBank } from "./instruments";
 import { midiToHz, type NoteEvent, type Voice } from "./musicData";
 
 /**
@@ -208,7 +208,73 @@ export const SAMPLED: { readonly [V in Voice]?: Sampled } = {
   cello: { inst: "cello", gain: 0.75, kind: "hold", attack: 0.08, release: 0.45, pan: 0.4 },
   snare: { inst: "snare", gain: 1, kind: "ring", attack: 0, release: 0, pan: -0.1 },
   timpani: { inst: "timpani", gain: 0.54, kind: "ring", attack: 0, release: 0, pan: 0.15 },
+  // The rest of the orchestra: brass at the back right, woodwinds in the middle, the viola and
+  // tremolo strings with their sections, piano and bells on the left.
+  horn: { inst: "horn", gain: 0.62, kind: "hold", attack: 0.06, release: 0.4, pan: 0.25 },
+  // The day boss theme's brass line sits from G3 to A flat 4: the trumpets' middle register.
+  brass: { inst: "trumpet", gain: 0.46, kind: "hold", attack: 0.04, release: 0.3, pan: 0.1 },
+  // The day boss theme's held chord: a soft viola section, far lighter to play than the
+  // synthesized choir it replaces (several detuned oscillators per note).
+  choir: { inst: "viola", gain: 0.32, kind: "hold", attack: 0.35, release: 0.5, pan: -0.2 },
+  trombone: { inst: "trombone", gain: 0.55, kind: "hold", attack: 0.04, release: 0.3, pan: 0.35 },
+  trumpet: { inst: "trumpet", gain: 0.5, kind: "hold", attack: 0.03, release: 0.25, pan: 0.1 },
+  viola: { inst: "viola", gain: 0.62, kind: "hold", attack: 0.12, release: 0.45, pan: 0.15 },
+  vlntrem: { inst: "vlntrem", gain: 0.5, kind: "hold", attack: 0.15, release: 0.4, pan: -0.3 },
+  cellotrem: { inst: "cellotrem", gain: 0.62, kind: "hold", attack: 0.1, release: 0.4, pan: 0.4 },
+  oboe: { inst: "oboe", gain: 0.72, kind: "hold", attack: 0.04, release: 0.25, pan: 0.05 },
+  clarinet: { inst: "clarinet", gain: 0.68, kind: "hold", attack: 0.06, release: 0.3, pan: -0.1 },
+  piano: { inst: "piano", gain: 0.32, kind: "ring", attack: 0, release: 0, pan: -0.15 },
+  glock: { inst: "glock", gain: 0.2, kind: "ring", attack: 0, release: 0, pan: -0.25 },
+  celesta: { inst: "glock", gain: 0.16, kind: "ring", attack: 0, release: 0, pan: -0.25 },
+  bassdrum: { inst: "bassdrum", gain: 0.55, kind: "ring", attack: 0, release: 0, pan: 0 },
+  taiko: { inst: "bassdrum", gain: 0.36, kind: "ring", attack: 0, release: 0, pan: 0 },
+  crash: { inst: "crash", gain: 0.34, kind: "ring", attack: 0, release: 0, pan: -0.2 },
+  gong: { inst: "gong", gain: 0.5, kind: "ring", attack: 0, release: 0, pan: 0.2 },
+  // A roll that swells for as long as the note, then stops.
+  timproll: { inst: "timproll", gain: 0.5, kind: "hold", attack: 0.5, release: 0.08, pan: 0.15 },
+  chimes: { inst: "chimes", gain: 0.3, kind: "ring", attack: 0, release: 0, pan: 0.3 },
 };
+
+/**
+ * The synthesized voice that stands in for a recorded one while it loads (or when its files are
+ * missing), so the tune and the beat are never lost.
+ */
+const STAND_IN: { readonly [V in Voice]?: Voice } = {
+  horn: "brass",
+  trombone: "brass",
+  trumpet: "brass",
+  viola: "strings",
+  vlntrem: "strings",
+  cellotrem: "cello",
+  oboe: "flute",
+  clarinet: "flute",
+  piano: "harp",
+  glock: "celesta",
+  bassdrum: "taiko",
+  crash: "shaker",
+  gong: "timpani",
+  timproll: "timpani",
+  chimes: "celesta",
+};
+
+/**
+ * One panner per seat and output, shared by every note played there: a note then costs a source
+ * and a gain, not a panner as well, which matters when a full orchestra plays on a phone.
+ */
+const seats = new WeakMap<AudioNode, Map<number, AudioNode>>();
+function seat(ctx: BaseAudioContext, dest: AudioNode, pan: number): AudioNode {
+  if (pan === 0 || typeof ctx.createStereoPanner !== "function") return dest;
+  let row = seats.get(dest);
+  if (!row) seats.set(dest, (row = new Map()));
+  let node = row.get(pan);
+  if (!node) {
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+    panner.connect(dest);
+    row.set(pan, (node = panner));
+  }
+  return node;
+}
 
 /** Plays a note from a recording. Returns false when that instrument has not loaded. */
 function playSampled(
@@ -223,7 +289,7 @@ function playSampled(
   if (!how || !bank.has(how.inst)) return false;
   const short = how.short && note.steps <= 2 && bank.has(how.short.inst) ? how.short : null;
   const inst = short?.inst ?? how.inst;
-  const drum = inst === "timpani" || inst === "snare";
+  const drum = UNPITCHED_INSTRUMENTS.has(inst);
   const picked = drum ? { zone: bank.hit(inst), rate: 1 } : bank.note(inst, note.midi);
   if (!picked?.zone) return false;
   const { zone, rate } = picked;
@@ -244,19 +310,20 @@ function playSampled(
   let stop = t + (zone.buffer.duration - zone.offset) / rate;
   if (how.kind === "hold" && !short) {
     const end = t + Math.max(length, how.attack);
+    // A note held past the end of its recording loops the steady middle of it (after the attack,
+    // before the fade the build tool put at the end), so a long pad never drops out.
+    if (end + how.release > stop && zone.loopEnd - zone.loopStart > 0.3) {
+      src.loop = true;
+      src.loopStart = zone.loopStart;
+      src.loopEnd = zone.loopEnd;
+      stop = Infinity;
+    }
     gain.gain.setValueAtTime(volume, end);
     gain.gain.setTargetAtTime(0, end, how.release / 3);
     stop = Math.min(stop, end + how.release * 1.5);
   }
 
-  let tail: AudioNode = gain;
-  if (how.pan !== 0 && typeof ctx.createStereoPanner === "function") {
-    const pan = ctx.createStereoPanner();
-    pan.pan.value = how.pan;
-    gain.connect(pan);
-    tail = pan;
-  }
-  tail.connect(dest);
+  gain.connect(seat(ctx, dest, how.pan));
   src.connect(gain);
   src.start(t, zone.offset);
   src.stop(stop + 0.02);
@@ -278,6 +345,11 @@ export function playNote(
 ): void {
   const length = note.steps * stepLength;
   if (bank && playSampled(ctx, dest, bank, note, t, length)) return;
+  const standIn = STAND_IN[note.voice];
+  if (standIn) {
+    playNote(ctx, dest, noise, { ...note, voice: standIn }, t, stepLength, null);
+    return;
+  }
   const v = note.velocity;
   const freq = midiToHz(note.midi);
 

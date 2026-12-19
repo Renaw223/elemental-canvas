@@ -1,7 +1,8 @@
 // Measures the soundtrack and writes preview files. Needs the dev server and Google Chrome.
 //
-//   node tools/render-music.mjs levels         loudness of every voice, recorded vs synthesized
-//   node tools/render-music.mjs preview <dir>  menu.wav and battle.wav (all layers), 30 s each
+//   node tools/render-music.mjs levels         loudness of every theme, recorded vs synthesized
+//   node tools/render-music.mjs voices <theme> loudness of each instrument of one theme
+//   node tools/render-music.mjs preview <dir>  one WAV per theme (all layers), 33 s each
 
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -9,7 +10,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const MODE = process.argv[2] ?? "levels";
-const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CHROME = process.env.CHROME ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+const THEMES = [
+  "menu",
+  ...["day", "dusk", "night", "frost"].flatMap((r) => [`battle:${r}`, `boss:${r}`]),
+];
 const PORT = 9334;
 const profile = mkdtempSync(join(tmpdir(), "ec-music-"));
 const chrome = spawn(
@@ -70,41 +75,46 @@ try {
   await send("Page.navigate", { url: "http://localhost:5173/?notutorial" });
   await sleep(2000);
   if (MODE === "levels") {
-    const voices = {
-      menu: ["strings", "harp", "flute"],
-      battle: ["harp", "cello", "violin", "snare", "flute", "timpani"],
-    };
-    for (const [scene, list] of Object.entries(voices)) {
-      for (const v of list) {
-        const row = await ev(`
-          const a = m.measure(await m.render({ scene: "${scene}", seconds: 16, only: ["${v}"], wet: 0 }));
-          const b = m.measure(await m.render({ scene: "${scene}", seconds: 16, only: ["${v}"], wet: 0, sampled: false }));
-          return [a.rmsDb.toFixed(1), a.peak.toFixed(2), b.rmsDb.toFixed(1), b.peak.toFixed(2)];`);
-        console.log(
-          `${scene.padEnd(7)}${v.padEnd(9)} recorded ${row[0]} dB (peak ${row[1]})   synth ${row[2]} dB (peak ${row[3]})`,
-        );
-      }
-      const all = await ev(`const a = m.measure(await m.render({ scene: "${scene}", seconds: 16 }));
-        const b = m.measure(await m.render({ scene: "${scene}", seconds: 16, sampled: false }));
-        return [a.rmsDb.toFixed(1), a.peak.toFixed(2), b.rmsDb.toFixed(1), b.peak.toFixed(2)];`);
+    for (const scene of THEMES) {
+      const row = await ev(`
+        const calm = m.measure(await m.render({ scene: "${scene}", seconds: 16, layers: ["calm"] }));
+        const all = m.measure(await m.render({ scene: "${scene}", seconds: 16 }));
+        const synth = m.measure(await m.render({ scene: "${scene}", seconds: 16, sampled: false }));
+        return [calm, all, synth].flatMap((x) => [x.rmsDb.toFixed(1), x.peak.toFixed(2)]);`);
       console.log(
-        `${scene.padEnd(7)}MIX      recorded ${all[0]} dB (peak ${all[1]})   synth ${all[2]} dB (peak ${all[3]})`,
+        `${scene.padEnd(13)} calm ${row[0]} dB (peak ${row[1]})   full ${row[2]} dB (peak ${row[3]})   synth ${row[4]} dB (peak ${row[5]})`,
       );
+    }
+  } else if (MODE === "voices") {
+    const scene = process.argv[3] ?? "menu";
+    const voices = await ev(`
+      const { voicesOf } = await import("/src/audio/score.ts");
+      return [...voicesOf(m.scoreNamed("${scene}"))];`);
+    for (const v of voices) {
+      const [db, peak] = await ev(`
+        const a = m.measure(await m.render({ scene: "${scene}", seconds: 16, only: ["${v}"], wet: 0 }));
+        return [a.rmsDb.toFixed(1), a.peak.toFixed(2)];`);
+      console.log(`${v.padEnd(10)} ${db} dB (peak ${peak})`);
     }
   } else {
     const dir = resolve(process.argv[3] ?? "preview");
     mkdirSync(dir, { recursive: true });
-    for (const scene of ["menu", "battle"]) {
+    for (const scene of process.argv[4] ? [process.argv[4]] : THEMES) {
       const b64 = await ev(
         `return m.wavBase64(await m.render({ scene: "${scene}", seconds: 33 }));`,
       );
-      writeFileSync(join(dir, `${scene}.wav`), Buffer.from(b64, "base64"));
-      console.log("saved", join(dir, `${scene}.wav`));
+      const file = join(dir, `${scene.replace(":", "-")}.wav`);
+      writeFileSync(file, Buffer.from(b64, "base64"));
+      console.log("saved", file);
     }
   }
 } finally {
   ws.close();
   chrome.kill();
   await sleep(500);
-  rmSync(profile, { recursive: true, force: true });
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  } catch {
+    // The browser may still hold its profile for a moment; the temp folder is cleaned later.
+  }
 }

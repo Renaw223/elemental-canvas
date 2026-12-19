@@ -1,26 +1,61 @@
 /**
  * Boss traits: the one rule each boss adds to the fight, which the player has to play around.
  * Only a boss has one; servants carry at most a plain shield (see WARD). Battle applies the rules;
- * this file only holds the numbers and the one-line tips shown on the boss intro card.
+ * this file only holds the numbers and two lines of text: an omen for the boss intro, which warns
+ * without telling the answer, and a tip, which only a lost fight against that boss gives away.
  */
 export type TraitId = "retreat" | "storm" | "armor" | "feeds" | "phase" | "split" | "hex" | "frost";
 
 export interface TraitInfo {
   /** Short name of the rule, shown on the boss intro card. */
   name: string;
+  /** The threat, coldly, with no hint of the answer. Same length and letters as the tip. */
+  omen: string;
   /** What to do about it: 46 letters at most, letters, digits, spaces, - and ! (the pixel font). */
   tip: string;
 }
 
 export const TRAITS: Record<TraitId, TraitInfo> = {
-  retreat: { name: "Keeps its distance", tip: "It backs away from blades - shoot it" },
-  storm: { name: "Storm shield", tip: "Half damage while charged - Hydro grounds it" },
-  armor: { name: "Rock armor", tip: "Armor soaks hits - Geo cracks it fast" },
-  feeds: { name: "Feeds on fire", tip: "Pyro heals it - douse it with Hydro" },
-  phase: { name: "Phase step", tip: "It slips away when hit - Electro pins it" },
-  split: { name: "Splits apart", tip: "It splits as it weakens - Cryo bites deep" },
-  hex: { name: "Hex", tip: "Hexes lock skills - Pyro burns her thread" },
-  frost: { name: "Absolute zero", tip: "Its cold freezes and slows - Pyro melts it" },
+  retreat: {
+    name: "Keeps its distance",
+    omen: "No blade has ever come near him",
+    tip: "It backs away from blades - shoot it",
+  },
+  storm: {
+    name: "Storm shield",
+    omen: "The storm takes every blow meant for her",
+    tip: "Half damage while charged - Hydro grounds it",
+  },
+  armor: {
+    name: "Rock armor",
+    omen: "A hundred years of stone on his back",
+    tip: "Armor soaks hits - Geo cracks it fast",
+  },
+  feeds: {
+    name: "Feeds on fire",
+    omen: "It has eaten every fire it was ever given",
+    tip: "Pyro heals it - douse it with Hydro",
+  },
+  phase: {
+    name: "Phase step",
+    omen: "Strike her and she is already gone",
+    tip: "It slips away when hit - Electro pins it",
+  },
+  split: {
+    name: "Splits apart",
+    omen: "Cut the sea and it only grows",
+    tip: "It splits as it weakens - Cryo bites deep",
+  },
+  hex: {
+    name: "Hex",
+    omen: "Her thread binds whoever dares to fight",
+    tip: "Hexes lock skills - Pyro burns her thread",
+  },
+  frost: {
+    name: "Absolute zero",
+    omen: "Its cold stops the heart of the world",
+    tip: "Its cold freezes and slows - Pyro melts it",
+  },
 };
 
 /**

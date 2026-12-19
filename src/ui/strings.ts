@@ -33,7 +33,8 @@ export const T = {
   wonBody: (waves: number, stats: string) =>
     `The shrine still stands. All ${waves} waves cleared.\n${stats}`,
   lostTitle: "The shrine fell",
-  lostBody: (wave: number, stats: string) => `You reached wave ${wave}.\n${stats}`,
+  lostBody: (wave: number, stats: string, hint: string | null) =>
+    `You reached wave ${wave}.\n${stats}${hint ? `\nHint: ${hint}.` : ""}`,
   playAgain: "Play again",
   tryAgain: "Try again",
   wave: (wave: number, waves: number) => `Wave ${wave} / ${waves}`,

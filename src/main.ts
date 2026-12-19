@@ -11,7 +11,8 @@ import { Grid } from "./core/grid";
 import { Rng } from "./core/rng";
 import { Simulation } from "./core/simulation";
 import type { SignatureAttack } from "./game/battle/attacks";
-import { ENEMIES } from "./game/battle/enemies";
+import { ENEMIES, type EnemyKind } from "./game/battle/enemies";
+import type { WeaponElement } from "./game/battle/weapons";
 import type { ReactionName } from "./game/battle/reactions";
 import { Abilities } from "./game/party/abilities";
 import { Battle, type BattleEvent, type Phase } from "./game/battle/battle";
@@ -154,6 +155,24 @@ function backdropCanvas(): HTMLCanvasElement {
 }
 
 /** What the boss intro of the current level shows, or null when the level has no boss. */
+/**
+ * Bosses whose weakness the player has found by hitting them with it. Until then a boss shows no
+ * "Weak to" chip: its intro only warns, and finding the answer is part of the fight. Servants show
+ * theirs from the start, so the player learns the idea on them.
+ */
+const foundWeakness = new Set<EnemyKind>();
+function shownWeakness(kind: EnemyKind): WeaponElement | null {
+  const info = ENEMIES[kind];
+  // Only a boss has a trait.
+  return info.trait !== undefined && !foundWeakness.has(kind) ? null : (info.weakness ?? null);
+}
+
+/** After a fall to a boss, its tip: the answer the intro kept back. */
+function lossHint(): string | null {
+  const boss = battle.level.boss;
+  return boss && battle.isBossWave ? TRAITS[ENEMIES[boss.kind].trait!].tip : null;
+}
+
 function bossIntroView(): BossIntroView | null {
   const boss = battle.level.boss;
   if (!boss) return null;
@@ -217,7 +236,7 @@ function playBossIntro(): void {
   const view = bossIntroView();
   if (!boss || !view) return;
   bossIntro.play(view, () => {
-    effects.showBanner(boss.title, TRAITS[ENEMIES[boss.kind].trait!].tip);
+    effects.showBanner(boss.title, TRAITS[ENEMIES[boss.kind].trait!].omen);
     lastTime = performance.now();
   });
 }
@@ -724,9 +743,8 @@ window.addEventListener("keydown", (e) => {
 
 let shownPhase: Phase | null = null;
 function syncPhase(): void {
-  if (battle.phase === shownPhase) return;
-  shownPhase = battle.phase;
-  if (battle.phase !== "fighting") hud.hideTutorialCard();
+  // The music follows every frame (setScene does nothing when the scene is the same), so the boss
+  // theme starts even when a wave ends and the next begins between two frames.
   const scene: Scene =
     battle.phase === "ready"
       ? "menu"
@@ -736,6 +754,9 @@ function syncPhase(): void {
           ? "boss"
           : "battle";
   music.setScene(scene);
+  if (battle.phase === shownPhase) return;
+  shownPhase = battle.phase;
+  if (battle.phase !== "fighting") hud.hideTutorialCard();
   hud.setMenuMode(battle.phase === "ready");
   switch (battle.phase) {
     case "ready":
@@ -747,7 +768,7 @@ function syncPhase(): void {
     case "lost":
       hud.showMenu(
         T.lostTitle,
-        T.lostBody(battle.wave, stats.summary()),
+        T.lostBody(battle.wave, stats.summary(), lossHint()),
         { label: T.tryAgain, onClick: restart },
         [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
       );
@@ -950,6 +971,10 @@ function simulateStep(): void {
     }
     if (e.kind === "damage") {
       if (e.impact.tier === "heavy" || e.impact.tier === "huge") audio.play("heavyHit");
+      const boss = battle.level.boss;
+      if (e.weak && boss && battle.isBossWave && e.element === ENEMIES[boss.kind].weakness) {
+        foundWeakness.add(boss.kind);
+      }
       stats.damage += e.amount;
       if (e.reaction) {
         reacted = true;
@@ -1137,6 +1162,8 @@ function tick(now: number): void {
     renderer.draw(grid, battle, effects, { id: abilities.active.id, casting: effects.casting });
 
   music.setFinalWave(battle.wave >= battle.waves);
+  // Each place has its own themes; their recordings load while the story before the fight plays.
+  music.setRegion(battle.level.stage);
   if (battle.phase === "fighting") {
     music.setIntensity(
       musicIntensity({
@@ -1169,7 +1196,7 @@ function tick(now: number): void {
     enemy: foeMax > 0 ? foeHp / foeMax : 0,
     shrine: battle.baseHp / CONFIG.base.hp,
     aura: battle.enemy.aura,
-    weakness: battle.phase === "fighting" ? (ENEMIES[battle.enemy.kind].weakness ?? null) : null,
+    weakness: battle.phase === "fighting" ? shownWeakness(battle.enemy.kind) : null,
   });
   // Keep the party column in step with the active character, however it was changed.
   if (abilities.activeIndex !== shownMember) {
@@ -1215,6 +1242,7 @@ if (showFps) {
   Object.assign((window as unknown as { ec: object }).ec, {
     play: playLevel,
     bossIntro: playBossIntro,
+    music,
     advance: (steps: number): void => {
       for (let i = 0; i < steps && !hud.tutorialOpen; i++) simulateStep();
       tick(performance.now());

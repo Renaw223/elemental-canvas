@@ -1,13 +1,22 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { findOnset, parseInstruments, pickZone } from "../src/audio/instruments";
 import {
-  BATTLE_LOOP_STEPS,
-  MENU_LOOP_STEPS,
-  battleNotes,
-  menuNotes,
-  type NoteEvent,
-} from "../src/audio/musicData";
+  UNPITCHED_INSTRUMENTS,
+  findOnset,
+  parseInstruments,
+  pickZone,
+  type Instrument,
+} from "../src/audio/instruments";
+import type { NoteEvent } from "../src/audio/musicData";
+import {
+  ALL_SCORES,
+  BATTLE_SCORES,
+  BOSS_SCORES,
+  LAYERS,
+  MENU_SCORE,
+  REGIONS,
+  voicesOf,
+} from "../src/audio/score";
 import { SAMPLED } from "../src/audio/voices";
 
 const DIR = "public/audio/inst";
@@ -59,27 +68,44 @@ describe("Recorded instruments", () => {
     }
   });
 
-  it("has a recording within a fifth of every note the score plays", () => {
-    const notes: NoteEvent[] = [];
-    for (let s = 0; s < BATTLE_LOOP_STEPS; s++) {
-      for (const layer of ["calm", "mid", "intense"] as const) notes.push(...battleNotes(layer, s));
-    }
-    for (let s = 0; s < MENU_LOOP_STEPS; s++) notes.push(...menuNotes(s));
-    for (const n of notes) {
-      const how = SAMPLED[n.voice];
-      if (!how || how.inst === "snare" || how.inst === "timpani") continue;
-      const inst = how.short && n.steps <= 2 ? how.short.inst : how.inst;
-      const { rate } = pickZone(list[inst]!, n.midi)!;
-      const semitones = Math.abs(12 * Math.log2(rate));
-      expect(semitones, `${inst} ${n.midi}`).toBeLessThanOrEqual(7);
+  it("has a recording within a fifth of every note any score plays", () => {
+    for (const score of ALL_SCORES) {
+      const notes: NoteEvent[] = [];
+      for (let s = 0; s < score.loopSteps; s++) {
+        for (const layer of LAYERS) notes.push(...score.notes(layer, s));
+      }
+      for (const n of notes) {
+        const how = SAMPLED[n.voice];
+        if (!how || UNPITCHED_INSTRUMENTS.has(how.inst)) continue;
+        const inst = how.short && n.steps <= 2 ? how.short.inst : how.inst;
+        const { rate } = pickZone(list[inst]!, n.midi)!;
+        const semitones = Math.abs(12 * Math.log2(rate));
+        expect(semitones, `${score.name}: ${n.voice} as ${inst} ${n.midi}`).toBeLessThanOrEqual(7);
+      }
     }
   });
 
-  it("stays small enough to load fast", () => {
-    let bytes = 0;
-    for (const zones of Object.values(list)) {
-      for (const z of zones) bytes += readFileSync(`${DIR}/${z.file}`).length;
+  it("stays small enough to load fast: a place's themes load only what they play", () => {
+    const size = (names: Iterable<Instrument>) => {
+      let bytes = 0;
+      for (const name of names) {
+        for (const z of list[name] ?? []) bytes += readFileSync(`${DIR}/${z.file}`).length;
+      }
+      return bytes;
+    };
+    const needs = (voices: Iterable<string>) =>
+      [...voices].flatMap((v) => {
+        const how = SAMPLED[v as keyof typeof SAMPLED];
+        return how ? [how.inst, ...(how.short ? [how.short.inst] : [])] : [];
+      });
+    expect(size(Object.keys(list) as Instrument[])).toBeLessThan(3_600_000);
+    for (const region of REGIONS) {
+      const voices = new Set([
+        ...voicesOf(MENU_SCORE),
+        ...voicesOf(BATTLE_SCORES[region]),
+        ...voicesOf(BOSS_SCORES[region]),
+      ]);
+      expect(size(new Set(needs(voices))), region).toBeLessThan(2_800_000);
     }
-    expect(bytes).toBeLessThan(1_200_000);
   });
 });

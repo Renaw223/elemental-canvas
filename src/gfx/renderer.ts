@@ -64,6 +64,14 @@ export class Renderer {
     const scale = CONFIG.grid.renderScale;
     canvas.width = width * scale;
     canvas.height = height * scale;
+    // The canvas's size on screen, kept up to date by the browser. Reading clientWidth each frame
+    // instead would make the browser lay out the page again right after the HUD changed, which
+    // cost up to a few hundred milliseconds the moment a boss arrived.
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver((entries) => {
+        this.shownWidth = entries[0]?.contentRect.width ?? this.shownWidth;
+      }).observe(canvas);
+    }
     const ctx = canvas.getContext("2d", { alpha: false });
     const cells = document.createElement("canvas");
     cells.width = width;
@@ -221,12 +229,17 @@ export class Renderer {
 
   /** Moves the whole picture by a few cells (screen shake). The HUD stays still. */
   setShake(x: number, y: number): void {
-    const scale = this.canvas.clientWidth / this.width;
-    this.canvas.style.transform =
-      x === 0 && y === 0
-        ? ""
-        : `translate(${(x * scale).toFixed(1)}px, ${(y * scale).toFixed(1)}px)`;
+    if (x === 0 && y === 0) {
+      if (this.shaken) this.canvas.style.transform = "";
+      this.shaken = false;
+      return;
+    }
+    const scale = (this.shownWidth || this.canvas.clientWidth) / this.width;
+    this.canvas.style.transform = `translate(${(x * scale).toFixed(1)}px, ${(y * scale).toFixed(1)}px)`;
+    this.shaken = true;
   }
+  private shownWidth = 0;
+  private shaken = false;
 
   draw(grid: Grid, battle?: Battle, effects?: Effects, hero?: HeroView): void {
     const { cells, life } = grid;

@@ -43,10 +43,22 @@ function run(battle: Battle, steps: number, abilities?: Abilities): BattleEvent[
 }
 
 describe("Boss traits", () => {
-  it("every trait has a tip short enough for the boss banner, in the pixel font", () => {
+  it("every trait has an omen and a tip short enough for the boss banner, in the pixel font", () => {
     for (const t of Object.values(TRAITS)) {
-      expect(t.tip.length).toBeLessThanOrEqual(46);
-      expect(t.tip).toMatch(/^[A-Za-z0-9 !-]+$/);
+      for (const text of [t.omen, t.tip]) {
+        expect(text.length).toBeLessThanOrEqual(46);
+        expect(text).toMatch(/^[A-Za-z0-9 !-]+$/);
+      }
+    }
+  });
+
+  it("an omen warns without naming the element that answers it", () => {
+    const elements = /pyro|hydro|geo|electro|cryo|fire|water|stone|ice|lightning/i;
+    for (const t of Object.values(TRAITS)) {
+      const answer = t.tip.split(" - ")[1] ?? "";
+      for (const word of answer.match(elements) ?? []) {
+        expect(t.omen.toLowerCase()).not.toContain(word.toLowerCase());
+      }
     }
   });
 

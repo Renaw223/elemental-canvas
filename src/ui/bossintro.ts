@@ -85,8 +85,8 @@ export interface BossIntroView {
   kind: BossKind;
   title: string;
   line: string;
-  /** The rule this boss adds and what to do about it (traits.ts). */
-  trait: { name: string; tip: string };
+  /** The rule this boss adds, as an omen that does not give the answer away (traits.ts). */
+  trait: { name: string; omen: string };
   /** The level's backdrop, drawn far behind. */
   backdrop: HTMLCanvasElement;
   reduced: boolean;
@@ -286,7 +286,7 @@ export class BossIntro {
       el("span", "bi-rule"),
       nameOf(view.title),
       el("p", "bi-line", view.line),
-      el("p", "bi-trait", `${view.trait.name}: ${view.trait.tip}`),
+      el("p", "bi-trait", view.trait.omen),
     );
     root.append(scene, el("div", "bi-vignette"), card, el("div", "bi-skip", T.bossSkip));
 

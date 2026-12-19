@@ -248,5 +248,363 @@
       "file": "cello_3.mp3",
       "midi": 50.04
     }
+  ],
+  "clarinet": [
+    {
+      "file": "clarinet_3.mp3",
+      "midi": 50.05
+    },
+    {
+      "file": "clarinet_6.mp3",
+      "midi": 53.02
+    },
+    {
+      "file": "clarinet_1.mp3",
+      "midi": 58
+    },
+    {
+      "file": "clarinet_4.mp3",
+      "midi": 62.04
+    },
+    {
+      "file": "clarinet_7.mp3",
+      "midi": 65.07
+    },
+    {
+      "file": "clarinet_2.mp3",
+      "midi": 70.03
+    },
+    {
+      "file": "clarinet_5.mp3",
+      "midi": 74.04
+    },
+    {
+      "file": "clarinet_8.mp3",
+      "midi": 77.07
+    }
+  ],
+  "horn": [
+    {
+      "file": "horn_4.mp3",
+      "midi": 38.9
+    },
+    {
+      "file": "horn_7.mp3",
+      "midi": 42.98
+    },
+    {
+      "file": "horn_1.mp3",
+      "midi": 45.96
+    },
+    {
+      "file": "horn_5.mp3",
+      "midi": 49.9
+    },
+    {
+      "file": "horn_6.mp3",
+      "midi": 52.94
+    },
+    {
+      "file": "horn_2.mp3",
+      "midi": 57
+    },
+    {
+      "file": "horn_3.mp3",
+      "midi": 59.95
+    }
+  ],
+  "oboe": [
+    {
+      "file": "oboe_3.mp3",
+      "midi": 61.98
+    },
+    {
+      "file": "oboe_6.mp3",
+      "midi": 64.95
+    },
+    {
+      "file": "oboe_1.mp3",
+      "midi": 70
+    },
+    {
+      "file": "oboe_4.mp3",
+      "midi": 74.05
+    },
+    {
+      "file": "oboe_7.mp3",
+      "midi": 77.0
+    },
+    {
+      "file": "oboe_2.mp3",
+      "midi": 82.03
+    },
+    {
+      "file": "oboe_5.mp3",
+      "midi": 86.02
+    }
+  ],
+  "trumpet": [
+    {
+      "file": "trumpet_6.mp3",
+      "midi": 52.95
+    },
+    {
+      "file": "trumpet_2.mp3",
+      "midi": 57
+    },
+    {
+      "file": "trumpet_3.mp3",
+      "midi": 60.02
+    },
+    {
+      "file": "trumpet_4.mp3",
+      "midi": 62.98
+    },
+    {
+      "file": "trumpet_8.mp3",
+      "midi": 67.1
+    },
+    {
+      "file": "trumpet_1.mp3",
+      "midi": 70.03
+    },
+    {
+      "file": "trumpet_5.mp3",
+      "midi": 74.12
+    },
+    {
+      "file": "trumpet_7.mp3",
+      "midi": 77.04
+    }
+  ],
+  "timproll": [
+    {
+      "file": "timproll_1.mp3",
+      "midi": 0
+    }
+  ],
+  "piano": [
+    {
+      "file": "piano_6.mp3",
+      "midi": 30.97
+    },
+    {
+      "file": "piano_1.mp3",
+      "midi": 35.94
+    },
+    {
+      "file": "piano_7.mp3",
+      "midi": 43.04
+    },
+    {
+      "file": "piano_2.mp3",
+      "midi": 48.03
+    },
+    {
+      "file": "piano_8.mp3",
+      "midi": 55.04
+    },
+    {
+      "file": "piano_3.mp3",
+      "midi": 59.97
+    },
+    {
+      "file": "piano_9.mp3",
+      "midi": 67.1
+    },
+    {
+      "file": "piano_4.mp3",
+      "midi": 72.04
+    },
+    {
+      "file": "piano_10.mp3",
+      "midi": 79.05
+    },
+    {
+      "file": "piano_5.mp3",
+      "midi": 84.08
+    }
+  ],
+  "viola": [
+    {
+      "file": "viola_2.mp3",
+      "midi": 47.97
+    },
+    {
+      "file": "viola_7.mp3",
+      "midi": 54.98
+    },
+    {
+      "file": "viola_4.mp3",
+      "midi": 61.95
+    },
+    {
+      "file": "viola_6.mp3",
+      "midi": 65
+    },
+    {
+      "file": "viola_1.mp3",
+      "midi": 68.93
+    },
+    {
+      "file": "viola_3.mp3",
+      "midi": 72.02
+    },
+    {
+      "file": "viola_5.mp3",
+      "midi": 76
+    }
+  ],
+  "vlntrem": [
+    {
+      "file": "vlntrem_6.mp3",
+      "midi": 55.05
+    },
+    {
+      "file": "vlntrem_2.mp3",
+      "midi": 59.02
+    },
+    {
+      "file": "vlntrem_4.mp3",
+      "midi": 62.01
+    },
+    {
+      "file": "vlntrem_1.mp3",
+      "midi": 69.01
+    },
+    {
+      "file": "vlntrem_3.mp3",
+      "midi": 71.97
+    },
+    {
+      "file": "vlntrem_5.mp3",
+      "midi": 76
+    },
+    {
+      "file": "vlntrem_7.mp3",
+      "midi": 79.01
+    }
+  ],
+  "bassdrum": [
+    {
+      "file": "bassdrum_1.mp3",
+      "midi": 0
+    },
+    {
+      "file": "bassdrum_2.mp3",
+      "midi": 0
+    },
+    {
+      "file": "bassdrum_3.mp3",
+      "midi": 0
+    }
+  ],
+  "crash": [
+    {
+      "file": "crash_1.mp3",
+      "midi": 0
+    },
+    {
+      "file": "crash_2.mp3",
+      "midi": 0
+    }
+  ],
+  "glock": [
+    {
+      "file": "glock_4.mp3",
+      "midi": 78.67
+    },
+    {
+      "file": "glock_1.mp3",
+      "midi": 84.01
+    },
+    {
+      "file": "glock_5.mp3",
+      "midi": 91.13
+    },
+    {
+      "file": "glock_2.mp3",
+      "midi": 96.18
+    },
+    {
+      "file": "glock_6.mp3",
+      "midi": 103.0
+    },
+    {
+      "file": "glock_3.mp3",
+      "midi": 108.0
+    }
+  ],
+  "gong": [
+    {
+      "file": "gong_1.mp3",
+      "midi": 0
+    }
+  ],
+  "trombone": [
+    {
+      "file": "trombone_1.mp3",
+      "midi": 34.01
+    },
+    {
+      "file": "trombone_4.mp3",
+      "midi": 38.98
+    },
+    {
+      "file": "trombone_6.mp3",
+      "midi": 41
+    },
+    {
+      "file": "trombone_2.mp3",
+      "midi": 45.99
+    },
+    {
+      "file": "trombone_5.mp3",
+      "midi": 49.99
+    },
+    {
+      "file": "trombone_7.mp3",
+      "midi": 52.99
+    },
+    {
+      "file": "trombone_3.mp3",
+      "midi": 59.99
+    }
+  ],
+  "cellotrem": [
+    {
+      "file": "cellotrem_2.mp3",
+      "midi": 35.97
+    },
+    {
+      "file": "cellotrem_5.mp3",
+      "midi": 39.98
+    },
+    {
+      "file": "cellotrem_7.mp3",
+      "midi": 42.98
+    },
+    {
+      "file": "cellotrem_4.mp3",
+      "midi": 50.07
+    },
+    {
+      "file": "cellotrem_6.mp3",
+      "midi": 53.02
+    },
+    {
+      "file": "cellotrem_1.mp3",
+      "midi": 56.96
+    },
+    {
+      "file": "cellotrem_3.mp3",
+      "midi": 59.94
+    }
+  ],
+  "chimes": [
+    {
+      "file": "chimes_1.mp3",
+      "midi": 0
+    }
   ]
 }
