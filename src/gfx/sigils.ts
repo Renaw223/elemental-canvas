@@ -1,11 +1,10 @@
 import { Rng } from "../core/rng";
 import type { CharacterId } from "../game/party/characters";
 import {
+  circlePixels,
   fillPolygon,
   lightningPath,
-  plotCircle,
-  plotLine,
-  plotPolyline,
+  linePixels,
   regularPolygon,
   starPolygon,
   type Point,
@@ -61,7 +60,34 @@ export const SIGIL_OF: Record<CharacterId, SigilKind> = {
 const easeOut = (t: number): number => 1 - (1 - t) ** 3;
 
 /** Draws one frame of a sigil. Call once per frame; `age` counts up to `life`. */
-export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColors): void {
+export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColors, k = 1): void {
+  // Lengths are in cells. With `k` canvas pixels to a cell, the lines, circles and fills are
+  // rasterized k times finer, at the sprites' pixel size, with lines two pixels wide.
+  const pen = k === 1 ? 1 : 2;
+  const dots = (pixels: readonly Point[], color: string): void => {
+    ctx.fillStyle = color;
+    for (const [x, y] of pixels) ctx.fillRect(x, y, pen, pen);
+  };
+  const line = (x0: number, y0: number, x1: number, y1: number, color: string): void =>
+    dots(linePixels(x0 * k, y0 * k, x1 * k, y1 * k), color);
+  const poly = (points: readonly Point[], color: string, close = false): void => {
+    const n = close ? points.length : points.length - 1;
+    for (let i = 0; i < n; i++) {
+      const from = points[i]!;
+      const to = points[(i + 1) % points.length]!;
+      line(from[0], from[1], to[0], to[1], color);
+    }
+  };
+  const circle = (cx: number, cy: number, r: number, color: string): void =>
+    dots(circlePixels(cx * k, cy * k, r * k), color);
+  const fill = (points: readonly Point[], color: string): void =>
+    fillPolygon(
+      ctx,
+      points.map(([x, y]) => [x * k, y * k] as const),
+      color,
+    );
+  ctx.save();
+  ctx.scale(1 / k, 1 / k);
   const t = Math.min(1, s.age / s.life);
   const fade = 1 - t * t;
 
@@ -71,16 +97,16 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
       const spin = s.age * 0.22;
       ctx.globalAlpha = 0.45 * fade;
       const star = starPolygon(s.x, s.y, r, r * 0.45, 5, spin);
-      fillPolygon(ctx, star, c.main);
+      fill(star, c.main);
       ctx.globalAlpha = fade;
-      plotPolyline(ctx, star, c.hi, true);
+      poly(star, c.hi, true);
       if (s.big) {
         // A second star turns the other way, and circles grow around both.
         const star2 = starPolygon(s.x, s.y, r * 1.7, r * 0.8, 6, -spin * 0.8);
         ctx.globalAlpha = 0.8 * fade;
-        plotPolyline(ctx, star2, c.main, true);
-        plotCircle(ctx, s.x, s.y, r * 1.2, c.hi);
-        plotCircle(ctx, s.x, s.y, r * 2, c.main);
+        poly(star2, c.main, true);
+        circle(s.x, s.y, r * 1.2, c.hi);
+        circle(s.x, s.y, r * 2, c.main);
       }
       break;
     }
@@ -90,7 +116,7 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
         const radius = (s.age - k * 5) * 0.9 * s.scale;
         if (radius < 1) continue;
         ctx.globalAlpha = fade * (1 - k * 0.2);
-        plotCircle(ctx, s.x, s.y, radius, k === 0 ? c.hi : c.main);
+        circle(s.x, s.y, radius, k === 0 ? c.hi : c.main);
       }
       const wave: Point[] = [];
       const half = s.big ? 70 : 22;
@@ -98,7 +124,7 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
         wave.push([s.x + dx, s.y + 12 + Math.sin(dx * 0.35 + s.age * 0.6) * 3 * (1 - t)]);
       }
       ctx.globalAlpha = 0.9 * fade;
-      plotPolyline(ctx, wave, c.hi);
+      poly(wave, c.hi);
       break;
     }
     case "hexes": {
@@ -107,9 +133,9 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
       const r = s.scale * 7 * grow;
       const hex = regularPolygon(s.x, s.y - t * 10, r, 6, s.age * 0.08);
       ctx.globalAlpha = 0.65 * fade;
-      fillPolygon(ctx, hex, c.main);
+      fill(hex, c.main);
       ctx.globalAlpha = fade;
-      plotPolyline(ctx, hex, c.hi, true);
+      poly(hex, c.hi, true);
       break;
     }
     case "orbit": {
@@ -121,9 +147,9 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
         const hy = s.y + Math.sin(a) * ring * 0.6;
         const hex = regularPolygon(hx, hy, 4, 6, -a);
         ctx.globalAlpha = 0.7 * Math.min(1, fade * 1.5);
-        fillPolygon(ctx, hex, c.main);
+        fill(hex, c.main);
         ctx.globalAlpha = Math.min(1, fade * 1.5);
-        plotPolyline(ctx, hex, c.hi, true);
+        poly(hex, c.hi, true);
       }
       break;
     }
@@ -132,10 +158,9 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
       const rng = new Rng(s.seed + Math.floor(s.age / 3));
       const path = lightningPath([s.x, 0], [s.x, s.y], () => rng.next(), 0.28, 5);
       ctx.globalAlpha = fade;
-      plotPolyline(ctx, path, c.main);
-      plotPolyline(
-        ctx,
-        path.map(([px, py]) => [px + 1, py] as const),
+      poly(path, c.main);
+      poly(
+        path.map(([px, py]) => [px + pen / k, py] as const),
         c.hi,
       );
       // Two branches that split off partway down.
@@ -144,10 +169,10 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
         const to: Point = [from[0] + (rng.next() - 0.5) * 34, from[1] + 14 + rng.next() * 12];
         const branch = lightningPath(from, to, () => rng.next(), 0.3, 3);
         ctx.globalAlpha = 0.7 * fade;
-        plotPolyline(ctx, branch, c.hi);
+        poly(branch, c.hi);
       }
       ctx.globalAlpha = 1;
-      plotLine(ctx, s.x - 3, s.y, s.x + 3, s.y, c.white);
+      line(s.x - 3, s.y, s.x + 3, s.y, c.white);
       break;
     }
     case "crystal": {
@@ -164,9 +189,9 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
         [s.x - r * Math.cos(turn * 0.5 + 0.2), cy],
       ];
       ctx.globalAlpha = 1 - t * 0.4;
-      fillPolygon(ctx, pts, c.main);
-      plotPolyline(ctx, pts, c.hi, true);
-      if (t > 0.85) plotCircle(ctx, s.x, s.y, (t - 0.85) * 60, c.hi);
+      fill(pts, c.main);
+      poly(pts, c.hi, true);
+      if (t > 0.85) circle(s.x, s.y, (t - 0.85) * 60, c.hi);
       break;
     }
     case "flake": {
@@ -184,13 +209,13 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
             s.y + sa * along + ca * side,
           ];
           const tip = at(radius, 0);
-          plotLine(ctx, s.x, s.y, tip[0], tip[1], color);
+          line(s.x, s.y, tip[0], tip[1], color);
           for (const f of [0.45, 0.72]) {
             const base = at(radius * f, 0);
             const twig = radius * (0.95 - f) * 0.9;
             for (const side of [-1, 1]) {
               const end = at(radius * f + twig * 0.7, side * twig);
-              plotLine(ctx, base[0], base[1], end[0], end[1], color);
+              line(base[0], base[1], end[0], end[1], color);
             }
           }
         }
@@ -200,10 +225,10 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
       if (s.big) {
         ctx.globalAlpha = 0.6 * fade;
         flake(r * 0.6, -turn * 1.5 + Math.PI / 6, c.main);
-        plotCircle(ctx, s.x, s.y, r * 1.25, c.main);
+        circle(s.x, s.y, r * 1.25, c.main);
       }
       ctx.globalAlpha = fade;
-      fillPolygon(ctx, regularPolygon(s.x, s.y, Math.max(1, r * 0.16), 6, turn), c.white);
+      fill(regularPolygon(s.x, s.y, Math.max(1, r * 0.16), 6, turn), c.white);
       break;
     }
     case "sun": {
@@ -214,18 +239,17 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
       const cy = s.y + fall * fall * 46;
       const spin = s.age * 0.05;
       ctx.globalAlpha = 0.35 * (1 - fall);
-      fillPolygon(ctx, regularPolygon(s.x, cy, r * 1.9, 24, spin), c.main);
+      fill(regularPolygon(s.x, cy, r * 1.9, 24, spin), c.main);
       ctx.globalAlpha = 1;
-      fillPolygon(ctx, regularPolygon(s.x, cy, r, 20, spin), c.main);
-      fillPolygon(ctx, regularPolygon(s.x, cy, r * 0.62, 16, -spin), c.hi);
-      fillPolygon(ctx, regularPolygon(s.x, cy, r * 0.3, 10, spin), c.white);
+      fill(regularPolygon(s.x, cy, r, 20, spin), c.main);
+      fill(regularPolygon(s.x, cy, r * 0.62, 16, -spin), c.hi);
+      fill(regularPolygon(s.x, cy, r * 0.3, 10, spin), c.white);
       // Twelve rays: each a line from the rim outward, the whole set turned by `spin`.
       for (let k = 0; k < 12; k++) {
         const a = spin + (k * Math.PI) / 6;
         const long = k % 2 === 0 ? 1.9 : 1.45;
         ctx.globalAlpha = 1 - fall;
-        plotLine(
-          ctx,
+        line(
           s.x + Math.cos(a) * r * 1.1,
           cy + Math.sin(a) * r * 1.1,
           s.x + Math.cos(a) * r * long,
@@ -234,7 +258,7 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
         );
       }
       ctx.globalAlpha = 0.8 * (1 - fall);
-      plotCircle(ctx, s.x, cy, r * 2.1 + Math.sin(s.age * 0.3), c.hi);
+      circle(s.x, cy, r * 2.1 + Math.sin(s.age * 0.3), c.hi);
       break;
     }
     case "guard": {
@@ -245,14 +269,14 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
         arc.push([s.x + Math.cos(a) * r, s.y + Math.sin(a) * r * 1.3]);
       }
       ctx.globalAlpha = fade;
-      plotPolyline(ctx, arc, c.hi);
-      plotPolyline(
-        ctx,
-        arc.map(([px, py]) => [px - 1, py] as const),
+      poly(arc, c.hi);
+      poly(
+        arc.map(([px, py]) => [px - pen / k, py] as const),
         s.big ? c.white : c.main,
       );
       break;
     }
   }
   ctx.globalAlpha = 1;
+  ctx.restore();
 }

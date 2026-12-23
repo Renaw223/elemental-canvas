@@ -24,7 +24,9 @@ for the scenery, automatic sprite outlines, a particle system, and a fixed 60 Hz
 ## Party members
 
 Each character has a signature drawn on the field when the skill is used and a larger one for the
-burst (`src/gfx/sigils.ts`). The technique name is shown on the skill banner.
+burst (`src/gfx/sigils.ts`). The technique name is shown on the skill banner. The shapes are laid
+out in cells, then rasterized four times finer, at the sprites' pixel size: every line, circle and
+fill is still the same algorithm, with one canvas pixel to a pixel and lines two pixels wide.
 
 | Character | Element | Technique       | What is drawn                                         |
 | --------- | ------- | --------------- | ----------------------------------------------------- |

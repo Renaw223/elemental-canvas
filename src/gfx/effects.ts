@@ -1622,7 +1622,7 @@ export class Effects {
 
     for (const s of this.sigils) {
       const [main, hi] = SIGIL_TONES[s.kind];
-      drawSigil(ctx, s, { main, hi, white: COLOR.white });
+      drawSigil(ctx, s, { main, hi, white: COLOR.white }, CONFIG.grid.renderScale);
     }
     ctx.globalAlpha = 1;
     for (const f of this.fusions) drawFusion(ctx, f);
@@ -1634,12 +1634,36 @@ export class Effects {
     }
     ctx.globalAlpha = 1;
 
+    // Sparks at the sprites' pixel size: a bright head, and behind it a tail as long as the spark
+    // is fast, so a quick one reads as a streak and a slow ember as a dot. Size 3 is a chunk.
+    const S = CONFIG.grid.renderScale;
+    const u = 1 / S;
     for (let i = 0; i < this.count; i++) {
       const fade = this.life[i]! / this.maxLife[i]!;
-      ctx.globalAlpha = fade < 0.3 ? fade / 0.3 : 1;
+      const alpha = fade < 0.3 ? fade / 0.3 : 1;
       ctx.fillStyle = PALETTE[this.color[i]!]!;
       const s = this.size[i]!;
-      ctx.fillRect(Math.round(this.x[i]!), Math.round(this.y[i]!), s, s);
+      const hx = Math.round(this.x[i]! * S);
+      const hy = Math.round(this.y[i]! * S);
+      const head = s >= 3 ? 5 : s + 1;
+      const vx = this.vx[i]!;
+      const vy = this.vy[i]!;
+      const speed = Math.hypot(vx, vy);
+      const tail = s >= 3 ? 0 : Math.min(7, Math.round(speed * S * 1.5));
+      if (tail > 1) {
+        ctx.globalAlpha = alpha * 0.6;
+        const ux = -vx / speed;
+        const uy = -vy / speed;
+        const from = head / 2;
+        for (let k = 0; k < tail; k++) {
+          const tx = hx + Math.round(ux * (from + k));
+          const ty = hy + Math.round(uy * (from + k));
+          ctx.fillRect(tx * u, ty * u, u, u);
+        }
+      }
+      ctx.globalAlpha = alpha;
+      const h0 = head >> 1;
+      ctx.fillRect((hx - h0) * u, (hy - h0) * u, head * u, head * u);
     }
     ctx.globalAlpha = 1;
     this.blasts.draw(ctx);

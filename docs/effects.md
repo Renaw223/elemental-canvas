@@ -8,7 +8,9 @@ pixel buffer as the simulation, so the look stays consistent.
 
 1. **Every reaction is readable at a glance**: a distinct color, shape, and sound.
 2. **Big feedback for big moments**: small hits stay quiet, reactions get shake, flash, and a short freeze.
-3. **Pixel-native**: diamond and square particles, hard edges, no blur. Glow is a few extra pixel rings.
+3. **Pixel-native**: hard edges, no blur, at the sprites' pixel size. A spark is a bright head of two
+   or three pixels with a tail behind it as long as it is fast, so a quick one reads as a streak and
+   a slow ember as a dot. Glow is a few extra pixel rings.
 4. **Budgeted**: at most 300 particles at once; a config flag turns heavy effects off on weak phones.
 
 ## Element colors
@@ -107,19 +109,20 @@ kept, so they sit in the scene at the scale of the foes they mark.
 
 ## Camera and timing
 
-| Effect          | Value                                                      |
-| --------------- | ---------------------------------------------------------- |
-| Screen shake    | 1 to 3 px, decays over 200 ms; Overloaded uses the maximum |
-| Hit stop        | 2 to 5 steps (33 to 83 ms) by hit weight, see below        |
-| White flash     | One frame at 40% opacity for Overloaded and enemy defeat   |
-| Enemy hit flash | The enemy is drawn solid white for 2 to 6 steps            |
+| Effect          | Value                                                          |
+| --------------- | -------------------------------------------------------------- |
+| Screen shake    | 1 to 3 px, decays over 200 ms; Overloaded uses the maximum     |
+| Hit stop        | 2 to 5 steps (33 to 83 ms) by hit weight, see below            |
+| White flash     | One frame at 40% opacity for Overloaded and enemy defeat       |
+| Enemy hit flash | The enemy is drawn solid white in a dark edge for 2 to 6 steps |
 
 ## Hit impact
 
 Every hit on the enemy is made to feel solid with the same five things at once, scaled by how hard
 the hit is (`src/game/battle/impact.ts`):
 
-1. **Flash**: the enemy turns solid white for a few frames.
+1. **Flash**: the enemy turns solid white for a few frames, inside a dark edge one pixel wide, so its
+   shape still reads against a bright sky, snow or fire.
 2. **Sound**: a sharp whack (a bright noise click over a quick knock); heavy hits add a low thump.
 3. **Particles**: sparks bounce off the struck side, back toward the hero, in white, gold, and the
    element's color.

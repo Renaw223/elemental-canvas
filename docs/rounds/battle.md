@@ -169,3 +169,24 @@ What the judges named, most often first:
   `ec.music.stats.late` stayed at 0.
 - Next flaw: the skill's hit has no weight. No arc of flame links the hero to the foe, the hero
   stands still, and the foe turns into a pale mush under the number (3 of 3).
+
+## Round 6 (2026-12-24): the hit drawn at the sprites' pixel size
+
+- Change: at the instant a skill lands, the foe was a white blob under a mush of cream and orange
+  squares. Shooting the hit with one part taken away at a time showed what made it: sparks drawn as
+  squares one cell wide, the skill's sign (Ember's spinning star) rasterized in cells with a see-through
+  fill, and the solid white of the hit flash. The sparks are now drawn at the sprites' pixel size, a
+  bright head with a tail as long as the spark is fast; the signs are laid out in cells as before but
+  rasterized four times finer, with lines two pixels wide; and the white flash has a dark edge one
+  pixel wide, so the foe's shape reads against a bright sky, snow or fire. The fire left on the field
+  stays in cells: it is the field's own medium.
+- Progress vote (a sheet of the four `-hit` moments, desktop): 2 of 3 for the new build, with mean
+  scores of 22.3 for the new build and 21.3 for the old. The two who chose it named the old hit as
+  "a clump of orange and cream squares" with "single squares across the sky like dead pixels"; the
+  one who did not found the new hit too small and pale.
+- Frame cost in a boss fight with a skill cast whenever it is ready and a strike every second, in the
+  phone view with the processor slowed four times: 13.9, 14.1, 13.7 and 13.1 ms a frame, against
+  12.7 and 13.8 ms for round 5 served side by side. Desktop 2.0 ms. `ec.music.stats.late` stayed
+  at 0.
+- Next flaw: still no flame arc. Nothing travels from Ember to the foe, and the hit is small and pale
+  under the damage number and the element badges stacked on top of it (3 of 3).

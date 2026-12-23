@@ -182,6 +182,9 @@ export interface FoeSprite {
 
 const cache = new Map<string, HTMLCanvasElement>();
 
+/** The edge of a hit flash: the ink of the marks over the enemies (#0b0f1a), packed. */
+const FLASH_EDGE = 0xff1a0f0b;
+
 /** Every empty pixel next to the figure, as a one pixel ring in `color` (packed). */
 function outline(px: Uint32Array, w: number, h: number, color: number): void {
   const src = px.slice();
@@ -196,7 +199,7 @@ function outline(px: Uint32Array, w: number, h: number, color: number): void {
 
 /**
  * One frame of an enemy. `glow` (0xRRGGBB) rings it with the color of the element it carries;
- * `flash` fills it with white for the moment it is hit.
+ * `flash` fills it with white for the moment it is hit, inside a dark edge.
  */
 export function foeSprite(
   kind: EnemyKind,
@@ -240,7 +243,10 @@ export function foeSprite(
       if (p) px[y * w + x] = flash ? 0xffffffff : p;
     }
   }
-  if (glow !== null) {
+  if (flash) {
+    // A dark edge around the white, so its shape still reads against a bright sky, snow or fire.
+    outline(px, w, h, FLASH_EDGE);
+  } else if (glow !== null) {
     const bgr = ((glow & 255) << 16) | (glow & 0xff00) | (glow >> 16);
     outline(px, w, h, (0xff000000 | bgr) >>> 0);
   }

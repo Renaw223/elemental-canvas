@@ -19,6 +19,7 @@ import {
   starPolygon,
   translate2d,
 } from "../src/gfx/shapes";
+import { drawSigil, type Sigil } from "../src/gfx/sigils";
 
 describe("2D transforms", () => {
   it("rotates a quarter turn", () => {
@@ -213,5 +214,50 @@ describe("Fractal lightning", () => {
     expect(make(5)).toEqual(make(5));
     expect(make(5)).not.toEqual(make(6));
     expect(make(5).some(([x]) => Math.abs(x) > 0.5)).toBe(true);
+  });
+});
+
+describe("Sigils at the sprites' pixel size", () => {
+  /** A context that only notes the box filled, in the units it is drawing in when filled. */
+  function box(k: number): { left: number; right: number; top: number; bottom: number } {
+    const b = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+    let scale = 1;
+    const ctx = {
+      fillStyle: "",
+      globalAlpha: 1,
+      save() {},
+      restore() {
+        scale = 1;
+      },
+      scale(sx: number) {
+        scale *= sx;
+      },
+      fillRect(x: number, y: number, w: number, h: number) {
+        b.left = Math.min(b.left, x * scale);
+        b.right = Math.max(b.right, (x + w) * scale);
+        b.top = Math.min(b.top, y * scale);
+        b.bottom = Math.max(b.bottom, (y + h) * scale);
+      },
+    } as unknown as CanvasRenderingContext2D;
+    const star: Sigil = {
+      kind: "star",
+      x: 60,
+      y: 40,
+      age: 10,
+      life: 34,
+      scale: 1,
+      big: false,
+      seed: 1,
+    };
+    drawSigil(ctx, star, { main: "#f00", hi: "#ff0", white: "#fff" }, k);
+    return b;
+  }
+
+  it("draws the same shape in the same place, only finer", () => {
+    const coarse = box(1);
+    const fine = box(4);
+    for (const side of ["left", "right", "top", "bottom"] as const) {
+      expect(Math.abs(fine[side] - coarse[side])).toBeLessThanOrEqual(1.5);
+    }
   });
 });
