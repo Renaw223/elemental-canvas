@@ -45,8 +45,9 @@ How to build it with a 192x108 grid:
    used mostly for the night stage.
 6. **Per-level stages**: day, dusk, night, and frost, by swapping the gradient and the background
    layers (`src/gfx/scenery.ts`).
-7. **One pixel scale**: the backdrop is painted at the sprites' pixel size, four pixels to a cell
-   each way, not one pixel per cell, so the fighters and the world read as one picture. Only the
+7. **One pixel scale**: the backdrop and the marks over the enemies (badges, shields, bars, the
+   glow of a shot about to fire) are painted at the sprites' pixel size, four pixels to a cell each
+   way, not one pixel per cell, so the fighters and the world read as one picture. Only the
    elements the player draws stay one block per cell.
 
 The simulation draws on top of the background, so background colors must stay muted enough that

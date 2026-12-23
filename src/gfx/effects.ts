@@ -569,7 +569,8 @@ export class Effects {
         this.burst(e.x, e.y, 5, [COLOR.red, COLOR.white], 0.5, 12, 0);
         const info = ATTACKS[e.attack];
         const tx = Math.max(30, Math.min(CONFIG.grid.width - 30, enemy.x + enemy.w / 2 - 6));
-        const ny = Math.max(12, enemy.y - 20);
+        // Above the marks over the enemy: its shield's bar and its element badges.
+        const ny = Math.max(12, enemy.y - 24);
         this.addText(info.name, tx, ny, COLOR.white, 50);
         this.addText(info.technique, tx, ny + GLYPH_HEIGHT * LABEL + 1.5, COLOR.gold, 50);
         break;

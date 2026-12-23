@@ -83,10 +83,22 @@ screen they wait behind it and go on afterwards.
 - It pops in large, settles, rises with an ease-out, and fades. `WEAK` stands over a strong hit with
   the element the enemy fears.
 
-## Aura indicator
+## Marks over the enemies
 
-- A small row of 1 to 3 dots above the enemy, in the aura's color.
-- The dots shrink as the aura timer decays and flash when a reaction consumes them.
+All of these are painted at the sprites' pixel size (`src/gfx/marks.ts`), each once per size and
+kept, so they sit in the scene at the scale of the foes they mark.
+
+- The element on an enemy is a badge over its head: the element's mark (a flame, a drop, a turning
+  diamond, a hexagon, a flake) on a dark disc rimmed in the element's deep tone. It pops in large,
+  settles, bobs, and blinks in its last second before the aura fades.
+- A shield is a bubble over the body in the color of the element that cracks it, clear in the
+  middle and thicker toward the rim, with a crescent of light at the upper left. A ring of plates
+  stands on its rim and the plates go out one by one as it wears down; a bar over the enemy shows
+  what is left, with the element's badge at its end.
+- An enemy about to fire holds a ball of rose light at its muzzle that pulses while sparks are drawn
+  in toward it, and dots of two pixels mark the path of the shot.
+- The glows around an enemy (a boss breathing, a burst winding up, an opening after a combo) are
+  soft round glows that fade toward their edge.
 
 ## Camera and timing
 

@@ -224,8 +224,9 @@ free, her Inferno ends Absolute Zero at once, and Pyro hits the dragon for 1.5 t
 | Charm Doll   | Witch   | One of the charms she sewed for a child     | Pyro              |
 | Frost Crow   | Dragon  | A bird from the same sketch, never finished | Pyro              |
 
-A shield is always drawn in the color of the element that cracks it (`src/gfx/marks.ts`): a ring of
-plates around the body that go out as it wears down, a bar, and the mark of the element. That
+A shield is always drawn in the color of the element that cracks it (`src/gfx/marks.ts`): a bubble
+over the body, a ring of plates on its rim that go out as it wears down, a bar, and the mark of the
+element, all painted at the sprites' pixel size. That
 element wears it down three times faster and goes through at full strength; every other hit does
 half damage while the shield holds. The HUD names the weakness of the enemy in front, also for a
 boss that has no shield.

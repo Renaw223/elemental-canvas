@@ -36,7 +36,7 @@ import {
 } from "./shapes";
 import { ENEMY_PIXELS } from "./enemypixels";
 import { drawHazards } from "./hazards";
-import { drawElementMark, drawShield, fillDisc } from "./marks";
+import { drawCharge, drawElementMark, drawGlow, drawShield } from "./marks";
 import { drawSolids } from "./solidfx";
 import { shrineSprite } from "./sprites";
 import { FOE_PX, foeFrame, foeSprite, type FoeSprite } from "./foes";
@@ -314,36 +314,36 @@ function drawFoe(
   // Winding up a burst: a red glow that pulses fast around it.
   if (battle.burstWarning(enemy) && !gone) {
     ctx.globalAlpha = 0.22 + ((tick >> 2) & 1) * 0.18;
-    fillDisc(
+    drawGlow(
       ctx,
-      Math.round(r.x + r.w / 2 + move.dx),
-      Math.round(r.y + r.h / 2 + move.dy),
+      r.x + r.w / 2 + move.dx,
+      r.y + r.h / 2 + move.dy,
       Math.round(Math.max(r.w, r.h) * 0.75),
-      ROSE,
+      THEME.rose,
     );
     ctx.globalAlpha = 1;
   }
   // Open after a combo: a gold glow that blinks, so the player knows to strike now.
   if (enemy.opening > 0 && !gone) {
     ctx.globalAlpha = 0.16 + ((tick >> 3) & 1) * 0.14;
-    fillDisc(
+    drawGlow(
       ctx,
-      Math.round(r.x + r.w / 2 + move.dx),
-      Math.round(r.y + r.h / 2 + move.dy),
+      r.x + r.w / 2 + move.dx,
+      r.y + r.h / 2 + move.dy,
       Math.round(Math.max(r.w, r.h) * 0.7),
-      cssColor(THEME.ui.gold),
+      THEME.ui.gold,
     );
     ctx.globalAlpha = 1;
   }
   // A boss stands in a glow that breathes slowly: dark red, or frost for the dragon.
   if (enemy.boss && !gone && !arriving) {
     ctx.globalAlpha = 0.14 + Math.sin(tick * 0.08) * 0.05;
-    fillDisc(
+    drawGlow(
       ctx,
-      Math.round(r.x + r.w / 2 + move.dx),
-      Math.round(r.y + r.h / 2 + move.dy),
+      r.x + r.w / 2 + move.dx,
+      r.y + r.h / 2 + move.dy,
       Math.round(r.w * 0.75),
-      enemy.kind === "dragon" ? ICE : ROSE,
+      enemy.kind === "dragon" ? 0xbfeeff : THEME.rose,
     );
     ctx.globalAlpha = 1;
   }
@@ -497,16 +497,16 @@ function drawWarningOf(
   const m = battle.muzzleOf(enemy);
   const on = (tick >> 2) & 1;
   const kind = enemy.nextAttack;
-  ctx.fillStyle = ROSE;
-  ctx.globalAlpha = on ? 0.9 : 0.5;
-  ctx.fillRect(m.x - 2, m.y - 2, 5, 5);
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(m.x, m.y, 1, 1);
+  drawCharge(ctx, m.x, m.y, tick);
 
-  ctx.globalAlpha = on ? 0.45 : 0.2;
+  // The path of the shot, in dots two pixels across at the sprites' pixel size.
+  ctx.globalAlpha = on ? 0.75 : 0.35;
+  const px = CONFIG.grid.renderScale;
   const dots = (points: readonly (readonly [number, number])[]) => {
     ctx.fillStyle = ROSE;
-    for (const [x, y] of points) ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+    for (const [x, y] of points) {
+      ctx.fillRect(Math.round(x * px) / px, Math.round(y * px) / px, 2 / px, 2 / px);
+    }
   };
   const lane = (x0: number, y0: number, x1: number, y1: number) => {
     const n = 28;

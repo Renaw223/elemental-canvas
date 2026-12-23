@@ -106,3 +106,22 @@ What the judges named, most often first:
 - Next flaw: the marks on the foes. Shield rings, element badges and health bars are drawn a cell
   to a pixel, now much coarser than everything around them, and an attack's name sits on the badge
   and the bar.
+
+## Round 4 (2026-12-24): the marks over the foes painted at the sprites' pixel size
+
+- Change: the marks over the foes were drawn a cell to a pixel: a ring of thick dashes, badges on
+  black discs eleven cells wide, a bar two cells thick, a pink square of five cells at the muzzle of
+  a foe about to fire, and flat discs of color with stepped edges for the glows. They are now painted
+  at the sprites' pixel size: badges with the element's mark on a rimmed disc, a shield that is a
+  bubble lit at its rim with a ring of plates on it, a bar three pixels thick, a pulsing ball of
+  rose light with sparks drawn in toward it, dots of two pixels along the path of the shot, and
+  soft glows. The attack's name and technique now stand above the badge and the bar instead of on
+  them.
+- Progress vote (the same sheet of four moments, desktop): 3 of 3 for the new build, with mean
+  scores of 25.0 for the new build and 20.0 for the old. All three named the old pink square as its
+  worst flaw ("reads as a missing texture").
+- Frame cost in a boss fight with a strike every second, in the phone view with the processor
+  slowed four times: about 10 ms a frame (9.6 and 10.7 ms in two runs), the same as round 3.
+  Desktop 1.8 ms. `ec.music.stats.late` stayed at 0.
+- Next flaw: all three judges still call the rings, badges and bars thin overlays pasted on the
+  fighters. Also seen: hit particles are still squares a cell wide, and so is the shrine.
