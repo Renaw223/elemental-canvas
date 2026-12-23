@@ -65,10 +65,15 @@ screen they wait behind it and go on afterwards.
 - A new number starts over the enemy's head, so the sprite and what happens to it stay in sight. It
   looks for a spot no other number holds, then beside the enemy, and always stays on the screen. A
   reaction's name keeps room for the number that follows it.
-- Each reaction also washes the enemy in its color for a moment and has a look of its own: steam
-  rising (Vaporize), pink drops falling (Melt), a second blast wave (Overloaded), arcs crawling over
-  the body (Electro-Charged), ice settling (Freeze), a burst of shards (Shatter), and a gold crystal
-  (Crystallize).
+- Each reaction has a blast of its own, painted at the sprites' pixel size (`src/gfx/blast.ts`): a
+  ball of fire in hard bands that cools into smoke, with a shock ring and bolts thrown out of it
+  (Overloaded); puffs of steam boiling out of a hot core (Vaporize); a pink burst that cools into
+  steam and spills molten drops (Melt); bolts crawling over the body and leaping off it
+  (Electro-Charged); frost mist and ice spikes bursting out of the foe (Freeze); bright cracks, then
+  spinning shards (Shatter); and a ring of gold crystals that catch a gleam (Crystallize). Each blast
+  also lights the scene around it in its color, strongest at the start, and throws sparks, drops, or
+  glints of one pixel. A blast is painted again only when it changes, every step while it bursts and
+  every other step once it cools.
 - The skill banner runs across the sky at the top, so it never covers the enemies below.
 - Other words in the field come in three sizes, in letters with a thin dark edge: labels (attack
   names and their technique, finisher and solid names, ink changes) in half-size letters, callouts

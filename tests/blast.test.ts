@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { BUF, Blasts, paintBlast, reachOf } from "../src/gfx/blast";
+import type { ReactionName } from "../src/game/battle/reactions";
+
+const NAMES: ReactionName[] = [
+  "Vaporize",
+  "Overloaded",
+  "Electro-Charged",
+  "Melt",
+  "Freeze",
+  "Shatter",
+  "Crystallize",
+];
+
+/** Pixels a blast paints at its current age. */
+function painted(blasts: Blasts): number {
+  const b = blasts.all[0]!;
+  const out = new Uint32Array(BUF * BUF);
+  paintBlast(b, out, reachOf(b));
+  let n = 0;
+  for (const v of out) if (v !== 0) n++;
+  return n;
+}
+
+describe("Reaction blasts", () => {
+  it("every reaction paints a shape of its own and is gone when its time is up", () => {
+    for (const name of NAMES) {
+      const blasts = new Blasts();
+      blasts.add(name, 100, 60, 14, 16, 1234);
+      expect(blasts.sparkCount).toBeGreaterThan(0);
+      for (let i = 0; i < 6; i++) blasts.step();
+      // A real shape at the moment a player sees it, not a few stray pixels.
+      expect(painted(blasts), name).toBeGreaterThan(300);
+      for (let i = 0; i < 200 && blasts.all.length > 0; i++) blasts.step();
+      expect(blasts.all.length, name).toBe(0);
+      for (let i = 0; i < 100; i++) blasts.step();
+      expect(blasts.sparkCount, name).toBe(0);
+    }
+  });
+
+  it("stays inside its box, even on a large foe", () => {
+    for (const name of NAMES) {
+      const blasts = new Blasts();
+      blasts.add(name, 100, 60, 40, 44, 99);
+      const b = blasts.all[0]!;
+      for (let age = 0; age < b.life; age += 5) {
+        b.age = age;
+        const h = reachOf(b);
+        expect(h).toBeLessThanOrEqual(BUF / 2);
+        // Painting writes only into the box, so a second box beside it stays empty.
+        const out = new Uint32Array(BUF * BUF);
+        paintBlast(b, out, h);
+        let outside = 0;
+        for (let y = 0; y < BUF; y++) {
+          for (let x = 2 * h; x < BUF; x++) if (out[y * BUF + x] !== 0) outside++;
+        }
+        expect(outside, `${name} at age ${age}`).toBe(0);
+      }
+    }
+  });
+
+  it("its box is never so small that it cuts the shape off", () => {
+    for (const name of NAMES) {
+      const blasts = new Blasts();
+      blasts.add(name, 100, 60, 14, 16, 31);
+      const b = blasts.all[0]!;
+      for (let age = 0; age < b.life; age += 3) {
+        b.age = age;
+        const count = (h: number): number => {
+          const out = new Uint32Array(BUF * BUF);
+          paintBlast(b, out, h);
+          let n = 0;
+          for (const v of out) if (v !== 0) n++;
+          return n;
+        };
+        expect(count(reachOf(b)), `${name} at ${age}`).toBe(count(BUF / 2 - 2));
+      }
+    }
+  });
+
+  it("a fire blast burns, then smokes, through most of its life", () => {
+    const blasts = new Blasts();
+    blasts.add("Overloaded", 100, 60, 14, 16, 7);
+    const counts: number[] = [];
+    const life = blasts.all[0]!.life;
+    for (let age = 0; age < life; age++) {
+      if (age % 4 === 0) counts.push(painted(blasts));
+      blasts.step();
+    }
+    // Still something to see past the middle of its life.
+    expect(counts[Math.floor(counts.length * 0.6)]).toBeGreaterThan(100);
+  });
+
+  it("keeps a bounded number of blasts and sparks, and clears", () => {
+    const blasts = new Blasts();
+    for (let i = 0; i < 30; i++) blasts.add("Overloaded", 100, 60, 14, 16, i);
+    expect(blasts.all.length).toBeLessThanOrEqual(6);
+    expect(blasts.sparkCount).toBeLessThanOrEqual(240);
+    blasts.clear();
+    expect(blasts.all.length).toBe(0);
+    expect(blasts.sparkCount).toBe(0);
+  });
+
+  it("looks the same for the same seed", () => {
+    const shot = (seed: number): Uint32Array => {
+      const blasts = new Blasts();
+      blasts.add("Vaporize", 100, 60, 14, 16, seed);
+      for (let i = 0; i < 8; i++) blasts.step();
+      const b = blasts.all[0]!;
+      const out = new Uint32Array(BUF * BUF);
+      paintBlast(b, out, reachOf(b));
+      return out;
+    };
+    expect(shot(5)).toEqual(shot(5));
+    expect(shot(5)).not.toEqual(shot(6));
+  });
+});

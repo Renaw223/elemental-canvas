@@ -43,3 +43,44 @@ What the judges named, most often first:
   `ec.music.stats.late` stayed at 0.
 - Next flaw: the reactions themselves. Overloaded is a tinted ellipse and a few specks, so a
   reaction has no shape or light of its own.
+
+## Round 2 (2026-12-24): every reaction gets a shape and a light of its own
+
+- Change: a reaction no longer washes the foe in a tinted ellipse with square confetti. Each one has
+  its own blast, painted at the sprites' pixel size: Overloaded bursts into a ball of fire in hard
+  bands that cools into smoke, with a shock ring and bolts; Vaporize boils into puffs of steam lit
+  from above; Melt is a pink burst that cools into steam and spills drops; Electro-Charged crawls
+  over the body in bolts; Freeze grows ice spikes out of the foe inside a frost mist; Shatter cracks
+  and throws spinning shards; Crystallize raises a ring of gold crystals that catch a gleam. Each
+  lights the scene around it in its color and throws fine sparks.
+- Progress vote (a sheet of the Overloaded, Vaporize, Freeze and Crystallize shots, desktop): 3 of 3
+  for the new build, with mean scores of 29.0 for the new build and 22.0 for the old. All three
+  judges named the same flaw in the old build: every reaction was the same soft disc with square
+  confetti, told apart only by its tint.
+- Frame cost in a boss fight with a strike every second, in the phone view with the processor
+  slowed four times: 8.8 ms a frame against 7.5 ms before (15.1 ms against 11.1 ms at the 95th
+  percentile), of which the blasts take 1.4 ms. `ec.music.stats.late` stayed at 0.
+- Next flaw: the backdrop. The clouds, spires, hills and trees are painted one pixel to a cell, four
+  times coarser than the fighters and the blasts, so the fighters look pasted onto it.
+
+## Bar test 2 (2026-12-24, after round 2)
+
+The same four shots of the game, taken again, against the same references.
+
+| Moment                 | Reference              | Ours | Reference | Votes for ours |
+| ---------------------- | ---------------------- | ---- | --------- | -------------- |
+| Day battle (level 1)   | Dead Cells, combat     | 18.7 | 39.3      | 0 of 3         |
+| Night battle (level 6) | Dead Cells, combat     | 16.0 | 41.3      | 0 of 3         |
+| Overloaded reaction    | Noita, explosion       | 23.0 | 36.7      | 0 of 3         |
+| Boss fight (level 4)   | Blasphemous, boss duel | 18.0 | 40.0      | 0 of 3         |
+| **Mean**               |                        | 18.9 | 39.3      | 0 of 12        |
+
+What the judges named, most often first:
+
+- Nothing lands: in the day and night shots the hero and the foe stand apart and no blow connects
+  (7 of 12). The shots show the calm start of a wave while the references show a hit; the shot set
+  should show a blow landing in each region before the next bar test.
+- Mixed pixel scales: fine fighters and blasts against chunky clouds, spires, hills and shrine
+  (5 of 12).
+- The damage number and the reaction's name still sit on top of the foe (3 of 12).
+- The pink square that warns of a foe's next shot reads as a missing texture (2 of 12).
