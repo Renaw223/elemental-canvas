@@ -1,7 +1,9 @@
 // Damage numbers. They are drawn after everything else on the canvas (Renderer.draw), with a dark
 // edge all around, so no sprite, band, flash, or letterbox ever covers one. A stream of small hits
-// adds up into one number; a skill, a burst, or a reaction gets its own, twice as large, and each
-// reaction has a color of its own (REACTION_COLOR in palette.ts) with its name over the number.
+// adds up into one number; a skill, a burst, or a reaction gets its own, larger, and each reaction
+// has a color of its own (REACTION_COLOR in palette.ts) with its name over the number in small
+// letters. The sizes keep the enemy in view: a number tells what a hit did, the hit itself is the
+// show.
 
 import { CONFIG } from "../config";
 import type { ReactionName } from "../game/battle/reactions";
@@ -39,13 +41,15 @@ export interface DamageNumber {
 
 /** For how long later hits of the same kind are added to a number, and how long it stays. */
 const RANKS: Record<NumberRank, { merge: number; life: number; scale: number }> = {
-  tick: { merge: CONFIG.effects.damageNumberEvery, life: 44, scale: 1 },
-  heavy: { merge: 10, life: 64, scale: 2 },
-  reaction: { merge: 22, life: 76, scale: 2 },
+  tick: { merge: CONFIG.effects.damageNumberEvery, life: 44, scale: 0.75 },
+  heavy: { merge: 10, life: 64, scale: 1.25 },
+  reaction: { merge: 22, life: 76, scale: 1.25 },
 };
 /** More than this many at once and the oldest small ones go first. */
 const MAX_NUMBERS = 14;
-const LABEL_GAP = 2;
+const LABEL_GAP = 1;
+/** The reaction's name (or WEAK) over a number: half-size letters, two canvas pixels each. */
+const LABEL_SCALE = 0.5;
 
 export function colorOf(n: Pick<DamageNumber, "reaction" | "element">): string {
   if (n.reaction) return REACTION_COLOR[n.reaction];
@@ -58,18 +62,22 @@ function labelOf(n: DamageNumber): string {
 }
 
 /** The room a number takes around its middle: half its width, and above and below. */
-function boxOf(n: DamageNumber): { half: number; up: number; down: number } {
+export function numberBox(n: DamageNumber): { half: number; up: number; down: number } {
   const { scale } = RANKS[n.rank];
   const label = labelOf(n);
   // A reaction's name keeps room for the number that follows it, so the two never cover others.
   const tall = n.amount > 0 || n.rank === "reaction" ? GLYPH_HEIGHT * scale : 0;
-  const wide = Math.max(textWidth(label), textWidth(String(Math.round(n.amount)), scale));
+  const wide = Math.max(
+    textWidth(label, LABEL_SCALE),
+    textWidth(String(Math.round(n.amount)), scale),
+  );
   return {
     half: wide / 2 + 1,
-    up: tall / 2 + (label ? GLYPH_HEIGHT + LABEL_GAP : 0) + 1,
+    up: tall / 2 + (label ? GLYPH_HEIGHT * LABEL_SCALE + LABEL_GAP : 0) + 1,
     down: tall / 2 + 1,
   };
 }
+const boxOf = numberBox;
 
 export class DamageNumbers {
   readonly list: DamageNumber[] = [];
@@ -218,6 +226,7 @@ function drawNumber(ctx: CanvasRenderingContext2D, n: DamageNumber): void {
   }
   const label = labelOf(n);
   if (!label) return;
-  const ly = snap(y - tall / 2 - GLYPH_HEIGHT - LABEL_GAP);
-  drawOutlined(ctx, label, snap(n.x - textWidth(label) / 2), ly, color, 1);
+  const ly = snap(y - tall / 2 - GLYPH_HEIGHT * LABEL_SCALE - LABEL_GAP);
+  const lx = snap(n.x - textWidth(label, LABEL_SCALE) / 2);
+  drawOutlined(ctx, label, lx, ly, color, LABEL_SCALE);
 }

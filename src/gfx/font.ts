@@ -78,8 +78,16 @@ export function drawText(
 }
 
 /**
+ * The width of the dark edge around outlined text, in cells: about half a letter pixel, on whole
+ * canvas pixels (a quarter cell), never thinner than one canvas pixel or thicker than three.
+ */
+export function edgeOf(scale: number): number {
+  return Math.min(0.75, Math.max(0.25, Math.round(scale * 2) / 4));
+}
+
+/**
  * Draws text with a dark edge on every side, so it reads on any background: each pixel of a letter
- * is first drawn one cell larger all around in the dark color, then the letter goes on top.
+ * is first drawn a little larger all around in the dark color, then the letter goes on top.
  */
 export function drawOutlined(
   ctx: CanvasRenderingContext2D,
@@ -91,7 +99,7 @@ export function drawOutlined(
   edge = "#0b0f1a",
 ): void {
   const upper = text.toUpperCase();
-  for (const grow of [0.75, 0]) {
+  for (const grow of [edgeOf(scale), 0]) {
     ctx.fillStyle = grow ? edge : color;
     for (let i = 0; i < upper.length; i++) {
       const rows = ROWS[upper[i]!] ?? ROWS[" "]!;

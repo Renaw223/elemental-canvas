@@ -8,7 +8,7 @@ import type { ReactionEvent } from "../core/simulation";
 import type { AbilityEvent } from "../game/party/abilities";
 import type { Battle, BattleEvent, Aura } from "../game/battle/battle";
 import type { Character, CharacterId } from "../game/party/characters";
-import { drawText, textWidth } from "./font";
+import { GLYPH_HEIGHT, drawOutlined, drawText, textWidth } from "./font";
 import { drawPortrait } from "./heroes";
 import { FOE_PX, foeSprite } from "./foes";
 import type { EnemyKind } from "../game/battle/enemies";
@@ -124,7 +124,22 @@ interface FloatingText {
   age: number;
   life: number;
   color: string;
+  /** Letter pixel size in cells: LABEL, CALLOUT, or SHOUT. */
+  size: number;
 }
+
+/**
+ * Sizes of words in the field. Most are labels in half-size letters (two canvas pixels each), so
+ * they name what happens without covering it; a callout is a beat the player must answer; a
+ * shout is a big moment.
+ */
+const LABEL = 0.5;
+const CALLOUT = 0.75;
+const SHOUT = 1;
+
+/** Canvas pixels are a quarter of a cell: snapping to them keeps small letters sharp. */
+const snapPx = (v: number): number =>
+  Math.round(v * CONFIG.grid.renderScale) / CONFIG.grid.renderScale;
 
 interface Ring {
   x: number;
@@ -311,11 +326,9 @@ function drawCheck(ctx: CanvasRenderingContext2D, f: Fusion): void {
   }
   if (a >= 3) {
     const word = "Perfect!";
-    const left = Math.max(
-      2,
-      Math.min(CONFIG.grid.width - textWidth(word) - 2, x - textWidth(word) / 2),
-    );
-    drawText(ctx, word, Math.round(left), Math.max(2, y - 13), COLOR.gold);
+    const wide = textWidth(word, CALLOUT);
+    const left = Math.max(2, Math.min(CONFIG.grid.width - wide - 2, x - wide / 2));
+    drawOutlined(ctx, word, snapPx(left), snapPx(Math.max(2, y - 10)), COLOR.gold, CALLOUT);
   }
 }
 
@@ -473,7 +486,7 @@ export class Effects {
           this.addShake(CONFIG.effects.maxShake);
           this.addHitStop(8);
           if (!this.texts.some((t) => t.text === "INFERNO")) {
-            this.addText("INFERNO", e.x, Math.max(4, e.y - 30), COLOR.fireHi, 60);
+            this.addText("INFERNO", e.x, Math.max(4, e.y - 30), COLOR.fireHi, 60, SHOUT);
           }
           break;
         }
@@ -493,7 +506,9 @@ export class Effects {
         this.castSteps = CUT_IN_STEPS + 30;
         if (!this.reduced) this.cutIn = { character: e.character, age: 0 };
         // The cut-in shows the name. With reduced motion there is no cut-in, so show it as text.
-        if (this.reduced) this.addText(e.character.burstName, e.x, Math.max(6, e.y - 22), hi, 70);
+        if (this.reduced) {
+          this.addText(e.character.burstName, e.x, Math.max(6, e.y - 22), hi, 70, SHOUT);
+        }
         this.addFlash(hi, 0.2);
         break;
       case "burstLand":
@@ -545,8 +560,9 @@ export class Effects {
         this.burst(e.x, e.y, 5, [COLOR.red, COLOR.white], 0.5, 12, 0);
         const info = ATTACKS[e.attack];
         const tx = Math.max(30, Math.min(CONFIG.grid.width - 30, enemy.x + enemy.w / 2 - 6));
-        this.addText(info.name, tx, Math.max(4, enemy.y - 16), COLOR.white, 50);
-        this.addText(info.technique, tx, Math.max(11, enemy.y - 9), COLOR.gold, 50);
+        const ny = Math.max(12, enemy.y - 20);
+        this.addText(info.name, tx, ny, COLOR.white, 50);
+        this.addText(info.technique, tx, ny + GLYPH_HEIGHT * LABEL + 1.5, COLOR.gold, 50);
         break;
       }
       case "projectileFired":
@@ -635,7 +651,7 @@ export class Effects {
       case "hex":
         this.ring(e.x, e.y, 18, COLOR.hex);
         this.burst(e.x, e.y, 22, [COLOR.hex, COLOR.electroHi, COLOR.white], 1.2, 26, 0);
-        this.addText("SEALED", e.x, e.y - 24, COLOR.hex, 70);
+        this.addText("SEALED", e.x, e.y - 24, COLOR.hex, 70, CALLOUT);
         this.addFlash(COLOR.hex, 0.18);
         this.addShake(1.2);
         break;
@@ -643,7 +659,7 @@ export class Effects {
         this.shatter(e.x - e.w / 2, e.y - e.h / 2, e.w, e.h);
         this.burst(e.x, e.y, 26, [COLOR.stone, COLOR.stoneHi, COLOR.white], 1.6, 28, 0.05);
         this.ring(e.x, e.y, Math.round(Math.max(e.w, e.h) * 0.8), COLOR.stoneHi);
-        this.addText("SHIELD BROKEN", e.x, e.y - e.h / 2 - 14, COLOR.gold, 70);
+        this.addText("SHIELD BROKEN", e.x, e.y - e.h / 2 - 12, COLOR.gold, 70, CALLOUT);
         this.addShake(2);
         this.addHitStop(4);
         break;
@@ -662,17 +678,17 @@ export class Effects {
       case "heroFrozen":
         this.burst(e.x, e.y, 18, [COLOR.ice, COLOR.white, COLOR.waterHi], 1, 22, 0.02);
         this.ring(e.x, e.y, 12, COLOR.ice);
-        this.addText("FROZEN", e.x, e.y - 22, COLOR.ice, 55);
+        this.addText("FROZEN", e.x, e.y - 22, COLOR.ice, 55, CALLOUT);
         this.addShake(1.2);
         break;
       case "heroThawed":
         this.burst(e.x, e.y, 16, [COLOR.fire, COLOR.fireHi, COLOR.ice], 1, 20, -0.02);
-        this.addText("THAWED", e.x, e.y - 22, COLOR.fireHi, 45);
+        this.addText("THAWED", e.x, e.y - 22, COLOR.fireHi, 45, CALLOUT);
         break;
       case "absoluteZero":
         if (e.on) {
           const w = CONFIG.grid.width;
-          this.addText("ABSOLUTE ZERO", w / 2, 30, COLOR.ice, 90);
+          this.addText("ABSOLUTE ZERO", w / 2, 30, COLOR.ice, 90, SHOUT);
           this.addFlash(COLOR.white, 0.55);
           this.addShake(CONFIG.effects.maxShake);
           this.addHitStop(6);
@@ -781,6 +797,7 @@ export class Effects {
           battle.shrine.y - 6,
           COLOR.red,
           50,
+          CALLOUT,
         );
         break;
       case "enemyDefeated": {
@@ -809,7 +826,7 @@ export class Effects {
         // The boss's ultimate: its own cut-in (or a big label with reduced motion).
         if (this.reduced) {
           const t = `ULTIMATE ${e.name.toUpperCase()}`;
-          this.addText(t, e.x, 6, COLOR.red, 80);
+          this.addText(t, e.x, 6, COLOR.red, 80, SHOUT);
         } else {
           this.bossCut = { enemy: e.enemy, name: e.name, age: 0 };
         }
@@ -825,8 +842,9 @@ export class Effects {
         this.ring(e.x, e.y, Math.round(Math.max(r.w, r.h) * 0.5), COLOR.white);
         this.burst(e.x, e.y, 24, [COLOR.red, COLOR.white, COLOR.gold], 1.4, 30, 0);
         const title = `${e.boss ? "BOSS " : ""}BURST`;
-        this.addText(title, e.x, Math.max(4, r.y - 18), COLOR.red, 80);
-        this.addText(e.name.toUpperCase(), e.x, Math.max(11, r.y - 11), COLOR.gold, 80);
+        const by = Math.max(12, r.y - 17);
+        this.addText(title, e.x, by, COLOR.red, 80, CALLOUT);
+        this.addText(e.name.toUpperCase(), e.x, by + GLYPH_HEIGHT * CALLOUT + 1.5, COLOR.gold, 80);
         this.addShake(1.4);
         this.addFlash(COLOR.red, 0.15);
         break;
@@ -859,7 +877,7 @@ export class Effects {
         // Beside the enemy, on the hero's side: above it are the element badge and attack names.
         this.addText(
           "OPEN",
-          e.rect.x - textWidth("OPEN") / 2 - 3,
+          e.rect.x - textWidth("OPEN", LABEL) / 2 - 3,
           e.y + e.rect.h / 2 - 3,
           COLOR.gold,
           60,
@@ -876,6 +894,7 @@ export class Effects {
           Math.max(4, e.y - 16),
           COLOR.gold,
           50,
+          CALLOUT,
         );
         this.addFlash(COLOR.white, e.guardBreak ? 0.35 : 0.2);
         this.addShake(e.guardBreak ? 2 : 1);
@@ -907,7 +926,7 @@ export class Effects {
         // The player found the answer: a gold ring and a word for what they did.
         const [word, color] = BROKEN_WORD[e.attack];
         if (!this.texts.some((t) => t.text === word && t.age < 30)) {
-          this.addText(word, e.x, Math.max(20, e.y - 18), color, 60);
+          this.addText(word, e.x, Math.max(20, e.y - 18), color, 60, CALLOUT);
         }
         this.ring(e.x, e.y, 16, COLOR.gold);
         this.burst(e.x, e.y, 16, [color, COLOR.gold, COLOR.white], 1.3, 22, 0.01);
@@ -1592,27 +1611,27 @@ export class Effects {
     const weapon = character.weapon;
     const line = `${character.elementName} ${weapon.name}`;
     const x = battle.hero.centerX;
-    this.addText(character.name, x, battle.groundY - 40, COLOR.white, 70);
-    this.addText(line, x, battle.groundY - 33, hi, 70);
+    this.addText(character.name, x, battle.groundY - 32, COLOR.white, 70);
+    this.addText(line, x, battle.groundY - 32 + GLYPH_HEIGHT * LABEL + 1.5, hi, 70);
   }
 
-  /** A label centered on x, kept on the screen. */
-  addText(text: string, x: number, y: number, color: string, life = 42): void {
-    const half = textWidth(text) / 2;
+  /** A label centered on x, kept on the screen. `size` is LABEL unless the moment is bigger. */
+  addText(text: string, x: number, y: number, color: string, life = 42, size = LABEL): void {
+    const half = textWidth(text, size) / 2;
     x = Math.max(half + 2, Math.min(CONFIG.grid.width - half - 2, x));
     // Stack on top of recent labels at the same spot instead of drawing over them.
     let ty = y;
     for (let tries = 0; tries < 4; tries++) {
-      const clash = this.texts.some(
+      const clash = this.texts.find(
         (t) =>
           t.age < 30 &&
-          Math.abs(t.x - x) < half + textWidth(t.text) / 2 + 2 &&
-          Math.abs(t.y - ty) < 7,
+          Math.abs(t.x - x) < half + textWidth(t.text, t.size) / 2 + 2 &&
+          Math.abs(t.y - ty) < GLYPH_HEIGHT * Math.max(size, t.size) + 1.5,
       );
       if (!clash) break;
-      ty -= 7;
+      ty = clash.y - GLYPH_HEIGHT * size - 1.5;
     }
-    this.texts.push({ text, x, y: Math.max(2, ty), age: 0, life, color });
+    this.texts.push({ text, x, y: Math.max(2, ty), age: 0, life, color, size });
   }
 
   private addShake(amount: number): void {
@@ -1757,7 +1776,8 @@ export class Effects {
 
     for (const t of this.texts) {
       ctx.globalAlpha = t.age > t.life - 10 ? Math.max(0, (t.life - t.age) / 10) : 1;
-      drawText(ctx, t.text, Math.round(t.x - textWidth(t.text) / 2), Math.round(t.y), t.color);
+      const left = snapPx(t.x - textWidth(t.text, t.size) / 2);
+      drawOutlined(ctx, t.text, left, snapPx(t.y), t.color, t.size);
     }
     ctx.globalAlpha = 1;
 
