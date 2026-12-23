@@ -125,3 +125,27 @@ What the judges named, most often first:
   Desktop 1.8 ms. `ec.music.stats.late` stayed at 0.
 - Next flaw: all three judges still call the rings, badges and bars thin overlays pasted on the
   fighters. Also seen: hit particles are still squares a cell wide, and so is the shrine.
+
+## Bar test 3 (2026-12-24, after round 4)
+
+The day and night shots changed: bar test 2's judges saw no blow land in them, while the references
+show a hit, so the shot set now has a moment for each region at the instant the hero's skill lands
+(`day-hit`, `dusk-hit`, `night-hit`, `frost-hit` in `tools/shotset.mjs`), and these two use it. The
+other two shots and all four references are the same as before.
+
+| Moment                            | Reference              | Ours | Reference | Votes for ours |
+| --------------------------------- | ---------------------- | ---- | --------- | -------------- |
+| Day battle, skill lands (level 1) | Dead Cells, combat     | 15.0 | 38.7      | 0 of 3         |
+| Night battle, skill lands (lvl 6) | Dead Cells, combat     | 14.3 | 37.7      | 0 of 3         |
+| Overloaded reaction               | Noita, explosion       | 21.3 | 35.0      | 0 of 3         |
+| Boss fight (level 4)              | Blasphemous, boss duel | 20.7 | 41.3      | 0 of 3         |
+| **Mean**                          |                        | 17.8 | 38.2      | 0 of 12        |
+
+What the judges named, most often first:
+
+- The skill banner: a white band across the top third of the screen, in letters of the 3x5 font
+  scaled eight times, which break up on the white and run under the party's portraits, so it reads
+  as a rendering glitch and buries the hit (6 of 12: all six day and night judges).
+- The damage number and the reaction's name are stamped over the foe and its blast (3 of 12).
+- The boss fight has no fight in it: the drake stands idle far from the hero, and the attack's name
+  floats in the empty sky as the loudest thing on screen (3 of 12).

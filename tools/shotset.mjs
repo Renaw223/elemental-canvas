@@ -301,6 +301,30 @@ const SHOTS = {
       await region(8, "frost", t);
     },
   },
+  "day-hit": {
+    about: "region: the hero's skill landing on a foe in level 1 (day)",
+    async run(t) {
+      await regionHit(1, "day-hit", t);
+    },
+  },
+  "dusk-hit": {
+    about: "region: the hero's skill landing on a foe in level 3 (dusk)",
+    async run(t) {
+      await regionHit(3, "dusk-hit", t);
+    },
+  },
+  "night-hit": {
+    about: "region: the hero's skill landing on a foe in level 6 (night)",
+    async run(t) {
+      await regionHit(6, "night-hit", t);
+    },
+  },
+  "frost-hit": {
+    about: "region: the hero's skill landing on a foe in level 8 (frost)",
+    async run(t) {
+      await regionHit(8, "frost-hit", t);
+    },
+  },
   vaporize: {
     about: "reaction: Vaporize (Hydro, then Pyro) on a foe in level 1",
     async run(t) {
@@ -373,6 +397,23 @@ async function region(lvl, name, { fresh, level, ev, still }) {
   await level(lvl);
   await ev(`window.requestAnimationFrame = () => 0; ec.advance(240); return 1;`);
   await still(name, "ec.advance(10)");
+}
+
+/**
+ * A battle moment of one level at the instant the hero's skill lands: the plain moment, then the
+ * skill, then step by step until a foe loses health, then two steps more so the hit is in full
+ * swing.
+ */
+async function regionHit(lvl, name, { fresh, level, ev, still }) {
+  await fresh();
+  await level(lvl);
+  await ev(`window.requestAnimationFrame = () => 0; ec.advance(240); const b = ec.battle;
+    const health = () => b.foes.reduce((sum, f) => sum + f.hp, 0);
+    const before = health();
+    ec.abilities.useSkill();
+    for (let k = 0; k < 120 && health() >= before; k++) ec.advance(1);
+    ec.advance(2); return 1;`);
+  await still(name, "ec.advance(4)");
 }
 
 /**
