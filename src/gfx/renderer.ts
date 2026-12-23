@@ -12,9 +12,10 @@ import { plotPolyline } from "./shapes";
 /**
  * Draws the grid with one putImageData per frame: every cell becomes one pixel of a small canvas,
  * which is drawn onto the screen canvas at CONFIG.grid.renderScale pixels per cell without
- * smoothing. Everything after it is drawn in cell units through a scale transform, so sprites
- * baked at two pixels per cell (the heroes) keep their extra detail. Empty cells show the painted backdrop, geo in the
- * floor rows shows grass and dirt, and sprites and effects are drawn on top.
+ * smoothing. Under it lies the painted backdrop, a picture at the sprites' pixel size: empty cells
+ * and the floor's own stone are see-through, so the picture shows there, and steam lets it show
+ * through as it thins. Everything after the cells is drawn in cell units through a scale transform,
+ * so sprites baked at more pixels per cell keep their detail.
  *
  * Cells are shaded by their surroundings so shapes read as lit forms instead of flat blocks:
  * a bright edge where a cell is open to the air above and a deeper shade where it is open below.
@@ -47,6 +48,8 @@ export class Renderer {
     iceGlint: pack(mix(THEME.cryo.main, THEME.white, 0.55)),
   };
   private scenery: Scenery | null = null;
+  /** The scenery's picture, ready to draw. */
+  private picture: HTMLCanvasElement | null = null;
   private cursor: { x: number; y: number; radius: number; color: string } | null = null;
   private trail: { points: readonly { x: number; y: number }[]; color: string } | null = null;
   /** 0 to 1: how far the focus frame (dim, letterbox, viewfinder) is in while drawing. */
@@ -76,7 +79,8 @@ export class Renderer {
     const cells = document.createElement("canvas");
     cells.width = width;
     cells.height = height;
-    const cellCtx = cells.getContext("2d", { alpha: false });
+    // See-through where a cell is empty, so the painted picture under it shows.
+    const cellCtx = cells.getContext("2d");
     if (!ctx || !cellCtx) throw new Error("2D canvas is not supported");
     this.ctx = ctx;
     this.cellCtx = cellCtx;
@@ -86,6 +90,21 @@ export class Renderer {
 
   setScenery(scenery: Scenery): void {
     this.scenery = scenery;
+    const w = this.width * scenery.scale;
+    const h = this.height * scenery.scale;
+    let picture = this.picture;
+    if (!picture || picture.width !== w || picture.height !== h) {
+      picture = document.createElement("canvas");
+      picture.width = w;
+      picture.height = h;
+      this.picture = picture;
+    }
+    // Opaque, so drawing it each frame is a plain copy rather than a blend.
+    const ctx = picture.getContext("2d", { alpha: false });
+    if (!ctx) return;
+    const image = ctx.createImageData(w, h);
+    new Uint32Array(image.data.buffer).set(scenery.picture);
+    ctx.putImageData(image, 0, 0);
   }
 
   /** A ring showing where and how big the brush paints (mouse only), or null to hide it. */
@@ -244,8 +263,8 @@ export class Renderer {
   draw(grid: Grid, battle?: Battle, effects?: Effects, hero?: HeroView): void {
     const { cells, life } = grid;
     const { pixels, c, width, height } = this;
-    const bg = this.scenery?.background;
-    const floor = this.scenery?.floor;
+    // With a picture, empty cells and the floor's stone are left clear for it to show through.
+    const painted = this.scenery !== null;
     const fireLife = ELEMENTS[Element.Fire].lifetime;
     const steamLife = ELEMENTS[Element.Steam].lifetime;
     this.frame++;
@@ -256,7 +275,7 @@ export class Renderer {
       for (let x = 0; x < width; x++, i++) {
         const id = cells[i]!;
         if (id === Element.Empty) {
-          pixels[i] = bg ? bg[i]! : 0xff000000;
+          pixels[i] = painted ? 0 : 0xff000000;
           continue;
         }
         const above = y > 0 ? cells[i - width]! : Element.Stone;
@@ -266,7 +285,7 @@ export class Renderer {
 
         switch (id) {
           case Element.Stone:
-            if (onFloor && floor) pixels[i] = floor[(y - this.groundY) * width + x]!;
+            if (onFloor && painted) pixels[i] = 0;
             else if (openAbove) pixels[i] = c.geoHi;
             else if (openBelow) pixels[i] = c.geoDeep;
             else pixels[i] = (x + y * 2) % 7 < 2 ? c.geoFacet : c.geo;
@@ -297,12 +316,7 @@ export class Renderer {
           case Element.Steam: {
             // Steam is see-through and gets thinner as it fades.
             const t = (60 + (140 * life[i]!) / steamLife) | 0;
-            const back = bg ? bg[i]! : 0;
-            const s = c.steam;
-            const r = (((back & 255) * (256 - t) + (s & 255) * t) >> 8) & 255;
-            const g = ((((back >> 8) & 255) * (256 - t) + ((s >> 8) & 255) * t) >> 8) & 255;
-            const b = ((((back >> 16) & 255) * (256 - t) + ((s >> 16) & 255) * t) >> 8) & 255;
-            pixels[i] = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+            pixels[i] = ((t << 24) | (c.steam & 0xffffff)) >>> 0;
             break;
           }
           default:
@@ -312,9 +326,17 @@ export class Renderer {
     }
     this.cellCtx.putImageData(this.image, 0, 0);
     const scale = CONFIG.grid.renderScale;
-    this.ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    this.ctx.imageSmoothingEnabled = false;
-    this.ctx.drawImage(this.cellCtx.canvas, 0, 0);
+    const ctx = this.ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    if (this.picture) {
+      ctx.drawImage(this.picture, 0, 0);
+    } else {
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.drawImage(this.cellCtx.canvas, 0, 0);
     this.drawMood();
     if (battle) drawBattle(this.ctx, battle, this.frame, hero);
     effects?.draw(this.ctx);

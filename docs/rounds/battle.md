@@ -84,3 +84,25 @@ What the judges named, most often first:
   (5 of 12).
 - The damage number and the reaction's name still sit on top of the foe (3 of 12).
 - The pink square that warns of a foe's next shot reads as a missing texture (2 of 12).
+
+## Round 3 (2026-12-24): the backdrop painted at the sprites' pixel size
+
+- Change: the sky, clouds, spires, hills, trees and floor were painted one pixel to a cell, four
+  times coarser than the fighters. They are now painted at the sprites' pixel size, in the same
+  layout: a sky in hard bands with dithered seams, clouds heaped from round puffs and lit from the
+  upper left, a far range of mountains in the haze (with snow on the frozen peak), rock spires with
+  facets, seams, cracks, moss and a waterfall, two rows of hills with small trees on the far ridge,
+  trees in leafy clumps, and turf with blades of grass (or lumps of snow) over layered dirt with
+  pebbles. The moon, the low sun and the falling snow are painted the same way. The field draws
+  this picture under a see-through layer of cells, so empty cells and the floor show it and steam
+  lets it through as it thins. Each stage is painted once, in 25 to 65 ms, and kept.
+- Progress vote (a sheet of the day, night, boss and snow battles, desktop): 3 of 3 for the new
+  build, with mean scores of 22.7 for the new build and 21.0 for the old. All three judges named
+  the old backdrop's stepped clouds and flat slab pillars as its worst flaw.
+- Frame cost in a boss fight with a strike every second, in the phone view with the processor
+  slowed four times: about 10 ms a frame, the same as the build before it (9.7 ms against 10.0 ms
+  in runs side by side; the interface change that came in from main moved both up from the 8.8 ms
+  of round 2). Desktop 1.8 ms. `ec.music.stats.late` stayed at 0.
+- Next flaw: the marks on the foes. Shield rings, element badges and health bars are drawn a cell
+  to a pixel, now much coarser than everything around them, and an attack's name sits on the badge
+  and the bar.
