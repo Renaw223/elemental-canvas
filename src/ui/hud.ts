@@ -711,6 +711,8 @@ export class Hud {
     this.title.hide();
     this.panel.classList.remove("wide", "guide", "menu");
     this.panel.hidden = false;
+    // Over a fight the panel takes the stage: the field dims and the fight's controls step away.
+    this.root.classList.add("panel-open");
     // The main choice takes the keyboard, so Enter goes on without reaching for the mouse.
     this.panelButton.focus({ preventScroll: true });
   }
@@ -944,6 +946,7 @@ export class Hud {
 
   hidePanel(): void {
     this.panel.hidden = true;
+    this.root.classList.remove("panel-open");
   }
 
   setFps(fps: number | null): void {

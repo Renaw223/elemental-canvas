@@ -207,7 +207,86 @@ const SHOTS = {
       await signature(8, "snap", 40, { fresh, level, ev, still });
     },
   },
+  // Interface: the screens around the fight. The HUD itself is the `battle` shot on each view.
+  journey: {
+    about: "the Journey screen (level select), opened from the title menu",
+    async run(tools) {
+      await titleScreen(tools, 1, "journey");
+    },
+  },
+  heroes: {
+    about: "the Heroes screen (the party guide), opened from the title menu",
+    async run(tools) {
+      await titleScreen(tools, 2, "heroes");
+    },
+  },
+  options: {
+    about: "the Options screen, opened from the title menu",
+    async run(tools) {
+      await titleScreen(tools, 5, "options");
+    },
+  },
+  pause: {
+    about: "the pause screen over a fight in level 4",
+    async run({ fresh, level, ev, still }) {
+      await fresh();
+      await level(4);
+      await ev(`ec.advance(240); return 1;`);
+      await sleep(300);
+      await ev(`$key("Escape"); return 1;`);
+      await sleep(700);
+      await still("pause");
+    },
+  },
+  // The results panels show the numbers of a run; the shots give them those of a typical one.
+  win: {
+    about: "the level clear panel after level 4, once its story scene is skipped",
+    async run({ fresh, level, ev, still }) {
+      await fresh();
+      await level(4);
+      await ev(`Object.assign(ec.stats, { steps: 60 * 222, reactions: 18, bursts: 3, damage: 4860 });
+        const b = ec.battle; b.wave = b.waves; for (const f of b.foes) f.hp = 0;
+        for (let k = 0; k < 40 && b.phase !== "won"; k++) ec.advance(10); return 1;`);
+      await sleep(900);
+      await ev(`document.querySelector(".story-skip")?.click(); return 1;`);
+      await sleep(1400);
+      await still("win");
+    },
+  },
+  lose: {
+    about: "the defeat panel in level 4",
+    async run({ fresh, level, ev, still }) {
+      await fresh();
+      await level(4);
+      await ev(`ec.advance(240);
+        Object.assign(ec.stats, { steps: 60 * 95, reactions: 6, bursts: 1, damage: 1730 });
+        ec.battle.baseHp = 0; ec.advance(2); return 1;`);
+      await sleep(1400);
+      await still("lose");
+    },
+  },
+  tutorial: {
+    about: "the first tutorial card of level 1",
+    async run({ fresh, level, ev, still }) {
+      await fresh();
+      await ev(`ec.tutorial.restart(); return 1;`);
+      await level(1);
+      await ev(`ec.advance(200); return 1;`);
+      await sleep(900);
+      await still("tutorial");
+    },
+  },
 };
+
+/** Opens the title menu and the screen at line `index` of it. */
+async function titleScreen({ fresh, ev, still }, index, name) {
+  await fresh();
+  await ev(`$key("Enter"); return 1;`);
+  await sleep(1400);
+  await ev(`document.querySelectorAll(".title-item")[${index}].click(); return 1;`);
+  await sleep(900);
+  await still(name);
+}
 
 /** Ends the normal waves of the current level and lets the boss arrive. */
 async function toBoss(ev) {

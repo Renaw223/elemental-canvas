@@ -1069,7 +1069,9 @@ const showFps = CONFIG.debug.showFps || new URLSearchParams(location.search).has
 // With ?debug the game objects are reachable from the browser console as `ec`, for example
 // `ec.abilities.addEnergy(100)` to test a burst.
 if (showFps) {
-  Object.assign(window, { ec: { abilities, battle, effects, grid, tutorial, hero: battle.hero } });
+  Object.assign(window, {
+    ec: { abilities, battle, effects, grid, tutorial, stats, hero: battle.hero },
+  });
 }
 let fps = 60;
 let lastTime = performance.now();

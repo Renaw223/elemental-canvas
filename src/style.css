@@ -498,6 +498,37 @@ body {
   visibility: hidden;
 }
 
+/* A panel over the fight (a win, a loss, the pause screen) has the stage to itself: the field dims
+   to a vignette behind it and the fight's controls step away, so the panel is the one thing to
+   read. The screens of the title menu have their own backdrop and keep it. */
+#hud.panel-open:not(.at-menu)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 64% 78% at 50% 46%,
+    rgba(8, 11, 22, 0.52),
+    rgba(4, 6, 12, 0.9)
+  );
+  animation: stage-dim 0.35s ease-out both;
+}
+
+.panel-open:not(.at-menu) > .bar,
+.panel-open:not(.at-menu) > .top,
+.panel-open:not(.at-menu) > .palette,
+.panel-open:not(.at-menu) > .actions,
+.panel-open:not(.at-menu) > .joystick,
+.panel-open:not(.at-menu) > .hint,
+.panel-open:not(.at-menu) > .pause-btn {
+  visibility: hidden;
+}
+
+@keyframes stage-dim {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Long screens scroll, but the way back stays in sight at the bottom. */
 .panel.guide .panel-buttons,
 .panel.wide .panel-buttons {
@@ -2566,8 +2597,10 @@ body {
   }
 }
 
-/* The hint to turn the phone is about the fight, so it waits until the title is gone. */
-#app:has(.at-menu) #rotate-hint {
+/* The hint to turn the phone is about the fight, so it waits until the title is gone, and it
+   steps away with the fight's controls while a panel has the stage. */
+#app:has(.at-menu) #rotate-hint,
+#app:has(.panel-open) #rotate-hint {
   display: none;
 }
 
