@@ -190,3 +190,24 @@ What the judges named, most often first:
   at 0.
 - Next flaw: still no flame arc. Nothing travels from Ember to the foe, and the hit is small and pale
   under the damage number and the element badges stacked on top of it (3 of 3).
+
+## Round 7 (2026-12-24): Ember's Flame Arc drawn as an arc
+
+- Change: all three judges of round 6 said that Flame Arc showed no arc, since nothing went from
+  Ember to the foe. Her skill now draws a crescent of fire from her sword over to the side of the foe
+  it strikes (`src/gfx/flamearc.ts`). Its points are one point turned around a center by a rotation
+  matrix, so it also shows the technique behind the skill, 2D rotation. It is drawn at the sprites'
+  pixel size: a white core in a pale band, a flame rim and a deep edge, 16 pixels at the widest,
+  licks of flame on its outer side, and a white glint where it lands. It reaches the foe in three
+  steps, then burns away from Ember's end.
+- Progress vote (a sheet of the four `-hit` moments, desktop): 3 of 3 for the new build, with mean
+  scores of 27.0 for the new build and 22.0 for the old. All three named the old one's worst flaw as
+  nothing linking Ember to the foe.
+- Frame cost in a boss fight with a skill cast whenever it is ready and a strike every second, in the
+  phone view with the processor slowed four times: 6.8, 6.8 and 6.7 ms a frame, against 6.5, 6.4,
+  6.2 and 6.4 ms for round 6 served side by side, so the arc costs about 0.35 ms a frame while it is
+  on screen (the machine was less busy than when round 6 was measured). Desktop 1.4 ms.
+  `ec.music.stats.late` stayed at 0.
+- Next flaw: where the arc lands, the struck foe is a white blob under the damage number, the element
+  badges and the shield ring, so the hit reads as a pile of interface (3 of 3). One judge also found
+  the arc too smooth and even, like a guide line.

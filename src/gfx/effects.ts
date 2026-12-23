@@ -37,6 +37,8 @@ import { SIGIL_OF, drawSigil, type Sigil, type SigilKind } from "./sigils";
 import { REACTION_COLOR, THEME, cssColor } from "./palette";
 import { DamageNumbers } from "./numbers";
 import { Blasts } from "./blast";
+import { ARC_STEPS, arcPoints, drawFlameArc, type FlameArc } from "./flamearc";
+import { HERO_HEIGHT, HERO_WIDTH } from "../game/battle/hero";
 
 /** Colors come from the shared palette (see docs/effects.md). */
 const COLOR = {
@@ -386,6 +388,7 @@ export class Effects {
   private bossCut: { enemy: EnemyKind; name: string; age: number } | null = null;
   private banner: { title: string; sub: string; age: number } | null = null;
   private sigils: Sigil[] = [];
+  private arcs: FlameArc[] = [];
   /** Drawings that are just now fusing into solids: the clean shape snapping in. */
   private fusions: Fusion[] = [];
   /** Lightning from painted sparks to the shots they struck. */
@@ -427,6 +430,7 @@ export class Effects {
     this.bossCut = null;
     this.banner = null;
     this.sigils = [];
+    this.arcs = [];
     this.fusions = [];
     this.zaps = [];
     this.blasts.clear();
@@ -487,6 +491,7 @@ export class Effects {
         this.castSteps = 24;
         this.burst(e.x, e.y, 14, [main, hi, COLOR.white], 1.1, 28, 0);
         this.skillLook(e.character.id, e.x, e.y, battle);
+        if (e.character.id === "pyro") this.flameArc(battle);
         this.skillSigils(e.character.id, e.x, e.y, battle);
         this.skillBanner = { character: e.character, age: 0 };
         this.addShake(1);
@@ -1077,6 +1082,21 @@ export class Effects {
     }
   }
 
+  /**
+   * Ember's Flame Arc: a crescent of fire from her sword over to the side of the foe it strikes,
+   * bowing up by about a quarter of the way across (see flamearc.ts).
+   */
+  private flameArc(battle: Battle): void {
+    const S = CONFIG.grid.renderScale;
+    const r = battle.enemy.rect;
+    const x0 = (battle.hero.centerX + HERO_WIDTH / 2 + 1) * S;
+    const y0 = (battle.groundY - HERO_HEIGHT * 0.55) * S;
+    const x1 = (r.x + 2) * S;
+    const y1 = (r.y + r.h * 0.45) * S;
+    const lift = Math.min(28 * S, 0.28 * Math.hypot(x1 - x0, y1 - y0));
+    this.arcs.push({ points: arcPoints(x0, y0, x1, y1, lift, 2), age: 0 });
+  }
+
   /** Each character's skill has its own shape and color. */
   private skillLook(id: CharacterId, x: number, y: number, battle: Battle): void {
     switch (id) {
@@ -1579,6 +1599,8 @@ export class Effects {
     if (this.skillBanner && ++this.skillBanner.age >= SKILL_BANNER_STEPS) this.skillBanner = null;
     for (const s of this.sigils) s.age++;
     this.sigils = this.sigils.filter((s) => s.age < s.life);
+    for (const a of this.arcs) a.age++;
+    this.arcs = this.arcs.filter((a) => a.age < ARC_STEPS);
     for (const f of this.fusions) f.age++;
     this.fusions = this.fusions.filter((f) => f.age < FUSION_STEPS);
     for (const z of this.zaps) z.age++;
@@ -1625,6 +1647,7 @@ export class Effects {
       drawSigil(ctx, s, { main, hi, white: COLOR.white }, CONFIG.grid.renderScale);
     }
     ctx.globalAlpha = 1;
+    for (const a of this.arcs) drawFlameArc(ctx, a, CONFIG.grid.renderScale);
     for (const f of this.fusions) drawFusion(ctx, f);
     ctx.globalAlpha = 1;
     for (const z of this.zaps) {
