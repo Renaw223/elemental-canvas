@@ -207,7 +207,111 @@ const SHOTS = {
       await signature(8, "snap", 40, { fresh, level, ev, still });
     },
   },
+  // The battle scene: one plain moment per region, every reaction, a heavy hit and a killing blow.
+  day: {
+    about: "region: a plain battle moment in level 1 (day)",
+    async run(t) {
+      await region(1, "day", t);
+    },
+  },
+  dusk: {
+    about: "region: a plain battle moment in level 3 (dusk)",
+    async run(t) {
+      await region(3, "dusk", t);
+    },
+  },
+  night: {
+    about: "region: a plain battle moment in level 6 (night)",
+    async run(t) {
+      await region(6, "night", t);
+    },
+  },
+  frost: {
+    about: "region: a plain battle moment in level 8 (frost)",
+    async run(t) {
+      await region(8, "frost", t);
+    },
+  },
+  vaporize: {
+    about: "reaction: Vaporize (Hydro, then Pyro) on a foe in level 1",
+    async run(t) {
+      await reaction("vaporize", "water", "fire", t);
+    },
+  },
+  overloaded: {
+    about: "reaction: Overloaded (Electro, then Pyro) on a foe in level 1",
+    async run(t) {
+      await reaction("overloaded", "electro", "fire", t);
+    },
+  },
+  charged: {
+    about: "reaction: Electro-Charged (Hydro, then Electro) on a foe in level 1",
+    async run(t) {
+      await reaction("charged", "water", "electro", t);
+    },
+  },
+  melt: {
+    about: "reaction: Melt (Cryo, then Pyro) on a foe in level 1",
+    async run(t) {
+      await reaction("melt", "ice", "fire", t);
+    },
+  },
+  freeze: {
+    about: "reaction: Freeze (Hydro, then Cryo) on a foe in level 1",
+    async run(t) {
+      await reaction("freeze", "water", "ice", t);
+    },
+  },
+  shatter: {
+    about: "reaction: Shatter (Cryo, then Electro) on a foe in level 1",
+    async run(t) {
+      await reaction("shatter", "ice", "electro", t);
+    },
+  },
+  crystallize: {
+    about: "reaction: Crystallize (Pyro, then Geo) on a foe in level 1",
+    async run(t) {
+      await reaction("crystallize", "fire", "geo", t);
+    },
+  },
+  hit: {
+    about: "a huge plain hit (no reaction) on a foe in level 1",
+    async run(t) {
+      await reaction("hit", null, "geo", t, 90);
+    },
+  },
+  defeat: {
+    about: "the killing blow on the last foe of a wave in level 1",
+    async run(t) {
+      await reaction("defeat", null, "fire", t, 60, 3);
+    },
+  },
 };
+
+/** A plain battle moment of one level, stepped by hand so it is the same every time. */
+async function region(lvl, name, { fresh, level, ev, still }) {
+  await fresh();
+  await level(lvl);
+  await ev(`window.requestAnimationFrame = () => 0; ec.advance(240); return 1;`);
+  await still(name, "ec.advance(10)");
+}
+
+/**
+ * One element on the foe in front, then a second one that reacts with it, then a few steps so the
+ * reaction is in full swing. `first` null skips the aura (a plain hit). `hp` set leaves the foe
+ * that much health, so the hit is the killing blow.
+ */
+async function reaction(name, first, second, { fresh, level, ev, still }, amount = 40, steps = 6) {
+  await fresh();
+  await level(1);
+  await ev(`window.requestAnimationFrame = () => 0; ec.advance(150); const b = ec.battle;
+    for (const f of b.foes) { f.attackSteps = 1e6; f.burstIn = 1e6; }
+    ${first ? `b.strikeEnemy("${first}", 8, b.enemy, false); ec.advance(40);` : ""}
+    ec.effects.clear();
+    ${name === "defeat" ? "for (const f of b.foes) f.hp = 20;" : ""}
+    b.strikeEnemy("${second}", ${amount}); ec.advance(${FRAMES > 1 ? 1 : steps}); return 1;`);
+  await still(name, "ec.advance(4)");
+}
 
 /** Ends the normal waves of the current level and lets the boss arrive. */
 async function toBoss(ev) {
@@ -235,7 +339,7 @@ async function signature(lvl, kind, steps, { fresh, level, ev, still }) {
 }
 
 if (has("list")) {
-  for (const [name, s] of Object.entries(SHOTS)) console.log(`${name.padEnd(10)} ${s.about}`);
+  for (const [name, s] of Object.entries(SHOTS)) console.log(`${name.padEnd(12)} ${s.about}`);
   process.exit(0);
 }
 

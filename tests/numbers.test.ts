@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/config";
 import { REACTIONS, type ReactionName } from "../src/game/battle/reactions";
-import { DamageNumbers, colorOf } from "../src/gfx/numbers";
+import { DamageNumbers, colorOf, numberBox } from "../src/gfx/numbers";
 import { REACTION_COLOR } from "../src/gfx/palette";
 
 const body = { x: 120, y: 50, w: 20, h: 30 };
@@ -58,8 +58,10 @@ describe("Damage numbers", () => {
           rect: { x, y, w: 20, h: 30 },
           reaction: "Electro-Charged",
         });
-        expect(n.x).toBeGreaterThan(31);
-        expect(n.x).toBeLessThan(CONFIG.grid.width - 31);
+        // The whole number and its name, edges and all, stay on the screen.
+        const box = numberBox(n);
+        expect(n.x - box.half).toBeGreaterThan(0);
+        expect(n.x + box.half).toBeLessThan(CONFIG.grid.width);
         expect(n.y).toBeGreaterThan(18);
         expect(n.y).toBeLessThan(CONFIG.grid.height - 5);
         numbers.clear();

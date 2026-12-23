@@ -47,8 +47,10 @@ side, so no sprite, skill banner, flash, or letterbox covers one. While a hero's
 screen they wait behind it and go on afterwards.
 
 - **Small hits** (weapon swings, painted cells) add up into one small number in the element's color.
-- **Skills, bursts, and drawn shapes** get their own number, twice as large.
-- **Reactions** get their own large number with the name over it, each in its own color:
+- **Skills, bursts, and drawn shapes** get their own number, larger (letter pixels of 1.25 cells
+  instead of 0.75).
+- **Reactions** get their own large number with the name over it in half-size letters, each in its
+  own color:
 
 | Reaction        | Color     |
 | --------------- | --------- |
@@ -68,6 +70,11 @@ screen they wait behind it and go on afterwards.
   the body (Electro-Charged), ice settling (Freeze), a burst of shards (Shatter), and a gold crystal
   (Crystallize).
 - The skill banner runs across the sky at the top, so it never covers the enemies below.
+- Other words in the field come in three sizes, in letters with a thin dark edge: labels (attack
+  names and their technique, finisher and solid names, ink changes) in half-size letters, callouts
+  the player must answer (an enemy burst, a parry, a frozen hero) at three quarters, and shouts for
+  the big moments (Inferno, Absolute Zero) at full size. Attack labels stand above the enemy's
+  shield and element mark, never on them.
 - It pops in large, settles, rises with an ease-out, and fades. `WEAK` stands over a strong hit with
   the element the enemy fears.
 

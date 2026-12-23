@@ -1,0 +1,45 @@
+# Battle rounds
+
+Blind-judged rounds for the battle scene as drawn inside the field: scenery and light for each
+region, hero and foe sprites, attacks and reactions, hit feedback, damage numbers, boss signatures,
+shake and particles (see `docs/judging.md`). Scores are the mean of three fresh judges, out of 50
+(five scores from 1 to 10). Shots come from `tools/shotset.mjs`; reference stills come from
+official store pages and stay outside the repository.
+
+## Bar test 1 (2026-12-24)
+
+| Moment                 | Reference              | Ours | Reference | Votes for ours |
+| ---------------------- | ---------------------- | ---- | --------- | -------------- |
+| Day battle (level 1)   | Dead Cells, combat     | 20.3 | 39.0      | 0 of 3         |
+| Night battle (level 6) | Dead Cells, combat     | 15.7 | 40.3      | 0 of 3         |
+| Overloaded reaction    | Noita, explosion       | 21.0 | 36.0      | 0 of 3         |
+| Boss fight (level 4)   | Blasphemous, boss duel | 18.0 | 41.0      | 0 of 3         |
+| **Mean**               |                        | 18.8 | 39.1      | 0 of 12        |
+
+What the judges named, most often first:
+
+- Giant pixel words in the field ("ROLLING WHEEL / MIDPOINT CIRCLE", "OVERLOADED 92") read like
+  debug labels and cover the foe, its bar and its marks (9 of 12 judges).
+- A quiet moment with nothing landing, so the shot has no action (5 of 12).
+- Overloaded is a faint pink circle with confetti rather than a blast (3 of 12).
+- Mixed pixel scales: fine sprites against chunky clouds, spires and shrine (1 of 12).
+
+## Round 1 (2026-12-24): words in the field sized to fit the scene
+
+- Change: attack names, finisher names and other labels in the field use half-size letters with a
+  thin dark edge and stand above the foe's shield and element mark. Callouts the player must answer
+  (an enemy burst, a parry, a frozen hero) are three quarters of full size, and only the big shouts
+  (Inferno, Absolute Zero) stay full size. Damage numbers are smaller (letter pixels of 0.75 cells
+  for small hits and 1.25 for skills and reactions, down from 1 and 2), and a reaction's name sits
+  over its number in half-size letters.
+- The shot set gains one plain battle for each region (day, dusk, night, frost), one shot for each
+  reaction (Vaporize, Overloaded, Electro-Charged, Melt, Freeze, Shatter, Crystallize), a heavy hit
+  and a killing blow.
+- Progress vote (a sheet of the boss, night, Overloaded and Perfect shots, desktop): 2 of 3 for the
+  new build, with mean scores of 20.7 for the new build and 21.7 for the old. The judge who chose
+  the old build found the smaller words too thin to read, with "OVERLOADED" pressed onto its number.
+- Frame cost in a boss fight with a reaction every quarter second: 1.6 ms a frame on desktop (2.7 ms
+  at the 95th percentile); 12.5 ms in the phone view with the processor slowed four times.
+  `ec.music.stats.late` stayed at 0.
+- Next flaw: the reactions themselves. Overloaded is a tinted ellipse and a few specks, so a
+  reaction has no shape or light of its own.
