@@ -149,3 +149,23 @@ What the judges named, most often first:
 - The damage number and the reaction's name are stamped over the foe and its blast (3 of 12).
 - The boss fight has no fight in it: the drake stands idle far from the hero, and the attack's name
   floats in the empty sky as the loudest thing on screen (3 of 12).
+
+## Round 5 (2026-12-24): the skill banner redrawn
+
+- Change: the skill banner was a white band across the top third of the field, in letters of the
+  3x5 font scaled eight times, and it shot in from the left, so at the instant the skill landed it
+  was still sliding under the party's portraits. It is now a slim dark band, 48 pixels tall, right
+  of the portraits and the hero's name on a desktop and on a phone, painted at the sprites' pixel
+  size: edges in the hero's colors, speed lines, the skill's name in a new 5x7 title font at three
+  canvas pixels to a letter pixel, white over the hero's light tone, and under it the hero and the
+  technique in the 3x5 font at half size. It stands in place from the first step, so it reads as
+  the skill lands; only its letters settle in.
+- Progress vote (a sheet of the four `-hit` moments, desktop): 3 of 3 for the new build, with mean
+  scores of 26.0 for the new build and 15.0 for the old. All three named the old banner as its worst
+  flaw ("reads as a rendering bug").
+- Frame cost in a boss fight with a strike every second, in the phone view with the processor
+  slowed four times, with the banner held on screen: 11.7 and 12.0 ms a frame, against 11.8 ms
+  without it in the same minutes (the machine was busier than in round 4). Desktop 2.0 ms.
+  `ec.music.stats.late` stayed at 0.
+- Next flaw: the skill's hit has no weight. No arc of flame links the hero to the foe, the hero
+  stands still, and the foe turns into a pale mush under the number (3 of 3).

@@ -74,7 +74,12 @@ screen they wait behind it and go on afterwards.
   also lights the scene around it in its color, strongest at the start, and throws sparks, drops, or
   glints of one pixel. A blast is painted again only when it changes, every step while it bursts and
   every other step once it cools.
-- The skill banner runs across the sky at the top, so it never covers the enemies below.
+- The skill banner is a slim dark band in the sky, right of the party's portraits and the hero's
+  name, so it never covers the enemies below or the interface. It is painted at the sprites' pixel
+  size: edges in the hero's colors, the skill's name in a 5x7 title font (`drawTitle` in
+  `src/gfx/font.ts`) at three canvas pixels to a letter pixel, and under it the hero and the
+  graphics technique behind the skill. It stands in place from the first step, so it reads as the
+  skill lands; only its letters settle in, and at the end it rushes off to the right.
 - Other words in the field come in three sizes, in letters with a thin dark edge: labels (attack
   names and their technique, finisher and solid names, ink changes) in half-size letters, callouts
   the player must answer (an enemy burst, a parry, a frozen hero) at three quarters, and shouts for
