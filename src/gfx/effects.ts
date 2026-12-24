@@ -633,7 +633,9 @@ export class Effects {
           [COLOR.white, COLOR.gold, hi],
           impact.tier === "light" ? 0.9 : 1.6,
         );
-        if (impact.tier === "huge") this.ring(enemy.x + 1, enemy.y + enemy.h / 2, 10, COLOR.white);
+        // A blow of an element has a burst or a blast of its own.
+        if (impact.tier === "huge" && !e.element)
+          this.ring(enemy.x + 1, enemy.y + enemy.h / 2, 10, COLOR.white);
         if (e.element && !e.reaction && isHardBlow(impact.tier, e.heavy ?? false))
           this.addBurst(foe, SOLID_TONE[e.element]);
         this.addShake(impact.shake);
@@ -683,10 +685,19 @@ export class Effects {
         this.numbers.word(e.name, foe.boss ? frontOf(foe) : box, foe.boss);
         const seed = this.rng.int(0x40000000);
         if (foe.boss) {
-          // On a boss it goes off in the chest of the picture, and fills more of it.
+          // On a boss it goes off in the chest of the picture, and fills more of it. On a long one it
+          // opens over the back, so that its white heart is seen and the head stands clear of it.
           const body = foeBody(foe);
           const w = Math.min(body.w, 46);
-          this.blasts.add(e.name, body.x + w / 2, body.y + body.h * 0.55, w, body.h, seed);
+          const x = body.x + Math.max(w / 2, body.w * 0.37);
+          this.blasts.add(
+            e.name,
+            x,
+            body.y + body.h * (body.w > 52 ? 0.26 : 0.55),
+            w,
+            body.h,
+            seed,
+          );
         } else this.blasts.add(e.name, e.x, e.y, e.w, e.h, seed);
         this.addShake(REACTION_SHAKE[e.name]);
         if (e.name === "Overloaded") {
