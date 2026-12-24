@@ -434,8 +434,12 @@ judges named:
   coarser blocks; that was looked at but not voted on.
 - Frame cost with Marin's skill in the boss fight of level 4, side by side with round 14: 11.9 and
   9.4 ms against 10.6 and 21.8 ms (one noisy run) on a phone slowed four times, 1.7 ms on desktop, and
-  no late notes. Phone views were looked at: nothing broken. The cost was measured before
+  no late notes. Phone views were looked at: nothing broken. That was measured before
   the torrent was torn and narrowed.
+- Frame cost of the final torrent, same fight, four runs side by side with round 14 on the slowed
+  phone: 10.1, 10.0, 10.1 and 10.2 ms against 9.9, 9.5, 9.4 and 10.1 ms, so about 0.4 ms more. With
+  the skill's wait taken away, so that a torrent stands nearly all the time: 16.8, 16.9 and 23.5 ms
+  against 17.6, 17.6 and 23.1 ms, no slower than before. Desktop 1.4 ms, and no late notes in any run.
 
 ## Bar test 7 (2026-12-24, after round 16)
 
