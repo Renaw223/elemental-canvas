@@ -34,21 +34,27 @@ describe("the world behind the results screen", () => {
         expect(earthShade(depth, won)).toBeGreaterThanOrEqual(0.8);
   });
 
-  it("finds the sky over a hill, through a pattern of two tones", () => {
+  it("finds the sky over a hill, through a pattern of two tones, by day and by night", () => {
     const w = 16;
     const rows = 12;
-    const d = new Uint8ClampedArray(w * rows * 4);
-    for (let y = 0; y < rows; y++)
+    const paint = (sky: number[], dots: number[], hill: number[]) => {
+      const d = new Uint8ClampedArray(w * rows * 4);
+      for (let y = 0; y < rows; y++)
+        for (let x = 0; x < w; x++) {
+          const dotted = y >= 4 && (x + y) % 2 === 0;
+          d.set([...(y >= 9 ? hill : dotted ? dots : sky), 255], (y * w + x) * 4);
+        }
+      return skyMask(d, w, rows);
+    };
+    const dusk = paint([150, 90, 120], [160, 99, 112], [40, 70, 50]);
+    // At night a tower is only a little lighter than the sky.
+    const night = paint([20, 22, 70], [24, 26, 72], [30, 32, 80]);
+    for (const sky of [dusk, night])
       for (let x = 0; x < w; x++) {
-        const dotted = y >= 4 && (x + y) % 2 === 0;
-        const color = y >= 9 ? [40, 70, 50] : dotted ? [200, 120, 90] : [150, 90, 120];
-        d.set([...color, 255], (y * w + x) * 4);
+        expect(sky[2 * w + x]).toBe(1);
+        expect(sky[8 * w + x]).toBe(1);
+        expect(sky[10 * w + x]).toBe(0);
       }
-    const sky = skyMask(d, w, rows);
-    for (let x = 0; x < w; x++) {
-      expect(sky[2 * w + x]).toBe(1);
-      expect(sky[10 * w + x]).toBe(0);
-    }
   });
 
   it("keeps the grass in front of the feet low and with gaps", () => {
