@@ -2446,24 +2446,7 @@ body {
   margin-top: 6px;
 }
 
-/* Story scenes, manga style -------------------------------------------------------------------- */
-
-/* The height of the box of words, with its margin, and the size of the speaker. */
-#app {
-  --box: 142px;
-  --figure: min(74vh, 44vw);
-}
-
-/* While someone speaks, the field moves up, so its ground is seen above the box. */
-@media (orientation: landscape) {
-  #game {
-    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  #app:has(> .story:not([hidden])) #game {
-    transform: translateY(calc(5vh - var(--box)));
-  }
-}
+/* Story scenes: two people on the ground of the level's world ------------------------------------- */
 
 .story {
   position: absolute;
@@ -2482,67 +2465,101 @@ body {
   }
 }
 
-/* The world stays in sight but steps back: it goes dimmer and duller, more so on the far side. */
-.story-shade {
+/* The scene: --px is the size of one painted pixel, for the world and the people alike. --floor is
+   how far the ground lies above the lower edge. Each figure stands --x painted pixels from the middle. */
+.story {
+  --px: 4px;
+  --floor: calc(15 * var(--px));
+  --words: 152px;
+  background: #0b0a1c;
+}
+
+.story-world {
   position: absolute;
   inset: 0;
-  backdrop-filter: brightness(0.72) saturate(0.85);
-  background: linear-gradient(90deg, transparent 20%, rgba(12, 9, 34, 0.5));
+  overflow: hidden;
 }
 
-/* Where the Herald speaks, the day goes out. */
-.story[data-who="herald"] .story-shade {
-  backdrop-filter: brightness(0.46) saturate(0.6);
-  background: linear-gradient(90deg, rgba(58, 10, 40, 0.34), rgba(16, 8, 38, 0.62));
+.story-layer {
+  position: absolute;
+  left: 50%;
+  margin-left: calc(var(--w) * var(--px) / -2);
 }
 
-.story[data-side="right"] .story-shade {
+.story-layer.scene {
+  bottom: calc(var(--floor) - 15 * var(--px));
+}
+
+.story-layer.earth {
+  bottom: calc(var(--floor) - 15 * var(--px) - var(--h) * var(--px));
+}
+
+/* The shrine stands behind the one on the left, a step back in the dusk. */
+.story-layer.shrine {
+  left: calc(50% + var(--shrine, -140) * var(--px));
+  bottom: calc(var(--floor) - 2 * var(--px));
+  filter: brightness(0.46) saturate(0.95);
+}
+
+.story-layer.grass {
+  bottom: calc(var(--floor) - 8 * var(--px));
+}
+
+.story-figure {
+  --x: -86;
+  position: absolute;
+  left: calc(50% + var(--x) * var(--px));
+  bottom: calc(var(--floor) - 4 * var(--px));
+  filter: brightness(0.6) saturate(0.85);
+  transition: filter 0.35s steps(4);
+}
+
+.story-figure.right {
+  --x: 86;
+}
+
+.story.tall .story-figure.left {
+  --x: -80;
+}
+
+.story.tall .story-figure.right {
+  --x: 78;
+}
+
+.story-figure.speaks {
+  filter: none;
+}
+
+/* A point of light does not go out while it listens. */
+.story-figure[data-who="lumi"]:not(.speaks) {
+  filter: brightness(0.72);
+}
+
+.story-figure .on-grid {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  margin-left: calc(var(--w) * var(--px) / -2);
+  animation: story-in 0.5s steps(8);
+  --from: -40px;
+}
+
+.story-figure.right .on-grid {
+  --from: 40px;
+}
+
+/* A hero on the right turns to face the other one. */
+.story-figure.right:not([data-who="lumi"], [data-who="herald"], [data-who="orin"]) {
   transform: scaleX(-1);
 }
 
-/* The speaker stands behind the box of words, which hides where the picture ends. */
-.story-portrait {
-  position: absolute;
-  bottom: calc(var(--box) - 34px + var(--safe-bottom));
-  left: max(5%, calc(var(--safe-left) + 16px));
-  width: var(--figure);
-  aspect-ratio: 1;
+/* The one who speaks breathes; two pictures take turns. */
+.story-figure .on-grid + .on-grid {
+  opacity: 0;
 }
 
-.story[data-side="right"] .story-portrait {
-  left: auto;
-  right: max(5%, calc(var(--safe-right) + 16px));
-}
-
-/* The party is drawn in larger pixels than the Herald and Orin, so they stand a little smaller. */
-.story:not([data-who="herald"], [data-who="orin"]) .story-portrait {
-  width: calc(var(--figure) * 0.82);
-}
-
-/* A light in the speaker's color behind them. */
-.story-portrait::before {
-  content: "";
-  position: absolute;
-  inset: -12% -22% 0;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--speaker) 46%, transparent),
-    transparent
-  );
-}
-
-.story-art {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-  animation: story-in 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-  --from: -26px;
-}
-
-.story[data-side="right"] .story-art {
-  --from: 26px;
+.story-figure.speaks .on-grid + .on-grid {
+  animation: hero-breathe 1.4s step-end infinite;
 }
 
 @keyframes story-in {
@@ -2553,22 +2570,57 @@ body {
 }
 
 .story-box {
-  --edge: color-mix(in srgb, var(--speaker) 70%, #1a1424);
+  --edge: color-mix(in srgb, var(--speaker) 78%, #1a1424);
   position: absolute;
   left: 50%;
-  bottom: calc(18px + var(--safe-bottom));
-  width: min(94vw, 1080px);
-  height: calc(var(--box) - 18px);
-  padding: 32px 30px 20px;
+  top: calc(64px + var(--safe-top));
+  width: min(100% - 96px, 1000px);
+  height: var(--words);
+  padding: 34px 30px 20px;
   transform: translateX(-50%);
   color: var(--cream);
-  background: linear-gradient(#171a33, #0c0e1e);
+  background: #10122a;
   box-shadow:
     0 -4px var(--edge),
     0 4px var(--edge),
     -4px 0 var(--edge),
     4px 0 var(--edge),
     0 0 0 8px rgba(6, 7, 16, 0.92);
+}
+
+/* The Herald takes the right side to himself, up to the horns; the words stand beside him. */
+.story.tall {
+  --words: 160px;
+}
+
+.story.tall .story-box {
+  left: 48px;
+  width: calc(50% + 14 * var(--px) - 48px);
+  transform: none;
+}
+
+/* The point of the box, toward the one who speaks. */
+.story-tail {
+  position: absolute;
+  top: calc(64px + var(--safe-top) + var(--words));
+  left: calc(50% + var(--tail, -86) * var(--px) - 26px);
+  width: 52px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+
+.story[data-side="right"] .story-tail {
+  --tail: 86;
+}
+
+.story.tall .story-tail {
+  --tail: -80;
+}
+
+.story.tall[data-side="right"] .story-tail {
+  top: calc(64px + var(--safe-top) + 58px);
+  left: calc(50% + 14 * var(--px) - 10px);
+  transform: rotate(-90deg);
 }
 
 /* The name on a plate in the speaker's color, set into the top edge. */
@@ -2641,36 +2693,118 @@ body {
   color: #fff;
 }
 
-/* A narrower window breaks the longest lines in two. */
-@media (min-width: 901px) and (max-width: 1140px) and (min-height: 561px) {
-  #app {
-    --box: 184px;
+@media (min-width: 1500px) and (min-height: 860px) {
+  .story {
+    --px: 5px;
   }
 }
 
+@media (min-width: 1800px) and (min-height: 1000px) {
+  .story {
+    --px: 6px;
+  }
+}
+
+@media (max-height: 700px), (max-width: 1100px) {
+  .story {
+    --px: 3px;
+  }
+}
+
+/* A phone on its side. */
 @media (max-height: 480px) {
-  #app {
-    --box: 100px;
-    --figure: min(80vh, 40vw);
+  .story {
+    --px: 2px;
+    --floor: calc(12 * var(--px) + var(--safe-bottom));
+    --words: 96px;
+  }
+
+  .story.tall {
+    --words: 98px;
+  }
+
+  .story-box,
+  .story.tall .story-box {
+    top: calc(30px + var(--safe-top));
+    padding: 22px 18px 12px;
   }
 
   .story-box {
-    bottom: calc(12px + var(--safe-bottom));
-    height: calc(var(--box) - 12px);
-    padding: 24px 20px 12px;
+    width: min(100% - 200px, 560px);
+  }
+
+  .story.tall .story-box {
+    left: calc(24px + var(--safe-left));
+    width: calc(50% + 14 * var(--px) - 24px - var(--safe-left));
+  }
+
+  .story-tail {
+    top: calc(30px + var(--safe-top) + var(--words));
+  }
+
+  .story.tall[data-side="right"] .story-tail {
+    top: calc(30px + var(--safe-top) + 32px);
   }
 }
 
-/* A phone held upright: the speaker stands large over the words. */
+/* A phone held upright: the words stand on the earth under the people's feet. */
 @media (orientation: portrait) {
-  #app {
-    --box: 158px;
-    --figure: min(86vw, 50vh);
+  .story,
+  .story.tall {
+    --px: 3px;
+    --words: 136px;
+    --floor: calc(var(--words) + 84px + var(--safe-bottom));
   }
 
-  .story-box {
-    width: calc(100vw - 32px);
+  .story.tall {
+    --px: 2px;
+  }
+
+  .story {
+    --shrine: -40;
+  }
+
+  .story.tall {
+    --shrine: -70;
+  }
+
+  .story-figure {
+    --x: -34;
+  }
+
+  .story-figure.right {
+    --x: 34;
+  }
+
+  .story.tall .story-figure.left {
+    --x: -64;
+  }
+
+  .story.tall .story-figure.right {
+    --x: 38;
+  }
+
+  .story-box,
+  .story.tall .story-box {
+    top: auto;
+    bottom: calc(22px + var(--safe-bottom));
+    left: 50%;
+    width: calc(100% - 36px);
     padding: 30px 18px 18px;
+    transform: translateX(-50%);
+  }
+
+  /* The plate with the name stands right under the speaker's feet and needs no point. */
+  .story-tail {
+    display: none;
+  }
+}
+
+/* A tablet held upright has room for the larger pixels. */
+@media (orientation: portrait) and (min-width: 700px) {
+  .story,
+  .story.tall {
+    --px: 4px;
   }
 }
 
@@ -2692,7 +2826,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .story,
-  .story-art,
+  .story-figure .on-grid,
+  .story-figure.speaks .on-grid + .on-grid,
   .reward-gem,
   .member-energy.full,
   .result-star.won,

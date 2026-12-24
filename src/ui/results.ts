@@ -104,7 +104,7 @@ function starCanvas(radius: number, won: boolean): HTMLCanvasElement {
 }
 
 /** A canvas shown at `--px` screen pixels for each of its own. */
-function onGrid(canvas: HTMLCanvasElement): HTMLCanvasElement {
+export function onGrid(canvas: HTMLCanvasElement): HTMLCanvasElement {
   canvas.classList.add("on-grid");
   canvas.style.setProperty("--w", String(canvas.width));
   canvas.style.setProperty("--h", String(canvas.height));
@@ -153,7 +153,7 @@ const toneOf = (id: CharacterId): Tone => PARTY.find((c) => c.id === id)!.tone;
 export function resultsContent(view: ResultsView): HTMLElement[] {
   const won = view.stars !== null;
   const cast = el("div", "results-cast");
-  const { scene, earth, grass } = paintStage(view.stage, won);
+  const { scene, earth, grass } = paintStage(view.stage, won ? "won" : "lost");
   const world = el("div", "results-world");
   world.append(onGrid(scene));
   if (won) {
