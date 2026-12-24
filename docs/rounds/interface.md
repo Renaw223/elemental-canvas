@@ -245,9 +245,36 @@ Three fresh judges per pair, scores out of 50, ours against the reference.
 - What the bar judges still name: a wide empty sky over small fighters, foes in dashed circles, and no
   moment in a plain fight. All three are drawn by the field.
 - The walk by keyboard and touch passed all 18 steps on the three views. The longer walk passed 38 of
-  39 on desktop and phone: the last tap, on Try again, came through late. The test browser sometimes
-  falls to a few frames a second after many touches. The build before this round does the same, and
-  a later run of 45 seconds did not show it, so the cause is open. Try it on a real phone.
+  39 on desktop and phone: the last tap, on Try again, came through late, because the test browser
+  had stopped giving the page frames. See the next part.
 - After the merge with battle round 16, which writes the skill's name on the earth in the middle, the
   bar covered that name. The abilities now stand at the right end of the same strip of earth, the
   party at the left end, and the name has the middle. This came after the vote and was not judged.
+
+## The fall to one frame a second (2026-12-24): the test browser, not the game
+
+After about 30 seconds of the long walk the page fell to 1 or 2 frames a second. What was measured, at
+844 by 390 on one Windows computer without a window (headless), one restart of level 3 about every 4 seconds:
+
+| Page                             | Browser                      | Input | Frames a second                  |
+| -------------------------------- | ---------------------------- | ----- | -------------------------------- |
+| Game                             | Edge                         | touch | 119, then 6 at 36 s and 1 after  |
+| Game                             | Edge                         | none  | 119, then 4 at 29 s and 1 after  |
+| Blank page with one plain canvas | Edge                         | touch | 120, then 23 at 28 s and 1 after |
+| Blank page                       | Edge, background updates off | touch | 120 for 50 s                     |
+| Game                             | Edge, background updates off | touch | 117 to 119, once 105, for 78 s   |
+| Game                             | Chrome                       | touch | 118 to 119 for 78 s              |
+| Game before round 8 (3bce65c)    | Chrome                       | touch | 119 to 120 for 102 s             |
+
+- While it was slow the page had nothing to do: the profile shows 97 percent idle, the main thread at 2 to
+  4 percent, the GPU at 2 percent, no long tasks and one animation loop. Nothing asked for a frame late;
+  the browser did not hand them out.
+- Nothing in the game grows. The heap stays between 5 and 7 MB. After a cleaning at about 20, 40 and 60 seconds
+  there were 48, 50 and 40 live audio nodes, 171, 171 and 171 canvases, and 239, 239 and 266 elements.
+- Ruled out: touches (it falls without them too) and the browser's check for covered windows (turned
+  off, it still falls).
+- The switches that turn off the background updates went in together, so which one of them matters is
+  not known. They are now in
+  `tools/shotset.mjs`. With them the long walk passed all 39 steps on desktop and on a phone.
+- Not measured: a real phone. These numbers say the game does not slow down with time or touches; they do
+  not say how fast a phone draws it.

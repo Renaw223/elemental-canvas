@@ -545,6 +545,12 @@ const browser = spawn(
     "--mute-audio",
     "--hide-scrollbars",
     "--no-first-run",
+    // Edge looks for updates of its parts in the first minute. While it does, a page without a window
+    // can fall to one frame a second and stay there, with the page itself idle.
+    "--disable-component-update",
+    "--disable-background-networking",
+    "--disable-sync",
+    "--disable-default-apps",
     "about:blank",
   ],
   { stdio: "ignore" },
