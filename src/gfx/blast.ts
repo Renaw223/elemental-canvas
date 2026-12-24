@@ -143,11 +143,11 @@ function radiusOf(name: ReactionName, rx: number, ry: number): number {
   const base = Math.max(rx, ry);
   switch (name) {
     case "Overloaded":
-      return Math.min(56, Math.max(24, base * 0.8 + 12));
+      return Math.min(68, Math.max(24, base * 0.8 + 12));
     case "Melt":
-      return Math.min(44, Math.max(16, base * 0.6 + 8));
+      return Math.min(56, Math.max(16, base * 0.6 + 8));
     default:
-      return Math.min(56, Math.max(14, base));
+      return Math.min(66, Math.max(14, base));
   }
 }
 

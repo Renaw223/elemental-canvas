@@ -27,7 +27,8 @@ for the scenery, automatic sprite outlines, a particle system, and a fixed 60 Hz
 ## Party members
 
 Each character has a signature drawn on the field when the skill is used and a larger one for the
-burst (`src/gfx/sigils.ts`). The technique name is shown on the skill banner. The shapes are laid
+burst (`src/gfx/sigils.ts`). The technique name is shown on the skill banner, in quiet letters
+under the name of the skill. The shapes are laid
 out in cells, then rasterized four times finer, at the sprites' pixel size: every line, circle and
 fill is still the same algorithm, with one canvas pixel to a pixel and lines two pixels wide.
 
@@ -147,9 +148,25 @@ a little.
 ## Bosses
 
 The last wave of every level is a boss (`boss` in `src/game/campaign/levels.ts`): one of the kinds, drawn
-1.5 times bigger (the sprite scaled with nearest neighbour), with 1.15 times the health, a little
+1.5 times bigger, and its picture on the field 1.5 to 1.9 times larger again (see "The arena"), with 1.15 times the health, a little
 faster attacks, every shape the level unlocks, and a dark red glow that breathes. It is knocked back
 only half as far. Its name stands over the health bar.
+
+### The arena
+
+A boss fights under an eclipse (`buildScenery` with `arena` in `src/gfx/scenery.ts`). The land keeps
+its shape and changes its light: the sky sinks to near black, spires and hills become dark cutouts,
+and the ground splits into glowing cracks, in a hue of its own for day, dusk, night and frost. The
+new picture is painted in idle moments before the boss comes and fades in over 36 frames, so it costs
+one copy a frame, like any backdrop. The techniques:
+
+- **Eclipse**: a disc and a corona that falls off exponentially from its rim, cut into five hard
+  steps in blocks of two pixels. Noise over the angle changes its reach.
+- **Scale2x** (`src/gfx/enlarge.ts`): the boss is enlarged with a rule for pixel art. Every pixel
+  becomes four, and a corner takes its neighbors' color where a slanted edge cuts it. The picture is
+  doubled twice and sampled down to the size wanted, so a giant has as fine a grain as the heroes.
+  It grows up and back: its front, and the box that hits land on, stay where they were.
+- **Rim light**: edges of the boss that face up and outward catch the color of the eclipse.
 
 Before a boss wave a short cutscene plays (`src/ui/bossintro.ts`, layers in `src/gfx/bossstage.ts`). The
 level's own backdrop goes dark, mist slides in, and two eyes open. An eclipse comes up behind them,
@@ -461,7 +478,8 @@ endless stone walls were big enough to hide the shrine completely.
   hint then stays while the player tries the lesson. The control the card talks about glows through
   the dimmed field. A lesson only counts after its card was read, and the Tutorial button on the
   title screen plays it again (`src/game/campaign/tutorial.ts`, `src/ui/tutorialcard.ts`).
-- **A tower in proportion.** The shrine is now an 18 by 34 cell tower (it was 12 by 18). A cube is at
+- **A tower in proportion.** The shrine is now an 18 by 34 cell tower (it was 12 by 18), painted at the
+  sprites' pixel size (`src/gfx/shrine.ts`). A cube is at
   most 16 by 20 cells and a mirror at most 32 cells long, so neither can cover it. The Geo burst
   dome is an ellipse, (x/a)^2 + (y/b)^2 = 1, sized to fit over the tower.
 - **Health to match.** A tower with nearly three times the area is hit far more often, so the

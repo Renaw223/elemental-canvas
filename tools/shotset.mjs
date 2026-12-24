@@ -195,6 +195,14 @@ const SHOTS = {
       await still("boss", "ec.advance(10)");
     },
   },
+  "boss-hit": {
+    about: "the boss fight of level 4, as Volt's skill lands in the middle of the boss's attack",
+    run: (t) => bossBlow("boss-hit", 4, 3, t),
+  },
+  "dragon-hit": {
+    about: "the last boss, as Ember's skill lands in the middle of the boss's attack",
+    run: (t) => bossBlow("dragon-hit", 8, 0, t),
+  },
   tide: {
     about: "signature attack: the tide of level 6",
     async run({ fresh, level, ev, still }) {
@@ -441,6 +449,21 @@ async function reaction(name, first, second, { fresh, level, ev, still }, amount
         : `b.strikeEnemy("${second}", ${amount});`
     }
     ec.advance(${FRAMES > 1 ? 1 : steps}); return 1;`);
+  await still(name, "ec.advance(4)");
+}
+
+/** The boss of a level in the middle of an attack of its own, as a hero's skill lands on it. */
+async function bossBlow(name, lvl, who, { fresh, level, ev, still }) {
+  await fresh();
+  await level(lvl);
+  await toBoss(ev);
+  await ev(`window.requestAnimationFrame = () => 0; ec.battle.skipEntrance(); ec.advance(200);
+    ec.abilities.select(${who}); ec.advance(40);
+    for (let k = 0; k < 600 && !ec.abilities.skillReady; k++) ec.advance(1);
+    const hp = () => ec.battle.enemy.hp;
+    const before = hp(); ec.abilities.useSkill();
+    for (let k = 0; k < 40 && hp() > before - 8; k++) ec.advance(1);
+    ec.advance(2); return 1;`);
   await still(name, "ec.advance(4)");
 }
 

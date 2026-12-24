@@ -20,6 +20,9 @@ import { plotPolyline } from "./shapes";
  * Cells are shaded by their surroundings so shapes read as lit forms instead of flat blocks:
  * a bright edge where a cell is open to the air above and a deeper shade where it is open below.
  */
+/** Frames in which the light of a place changes. */
+const FADE_FRAMES = 36;
+
 export class Renderer {
   private readonly ctx: CanvasRenderingContext2D;
   /** The grid at one pixel per cell, before it is scaled onto the screen canvas. */
@@ -58,6 +61,10 @@ export class Renderer {
   /** 0 to 1: how much the sky turns dark and red (a boss fight, a burst, an ultimate). */
   private mood = 0;
 
+  /** The picture that was up before an eclipse came or went, and the frames it still shows. */
+  private before: HTMLCanvasElement | null = null;
+  private fade = 0;
+
   constructor(
     private readonly canvas: HTMLCanvasElement,
     readonly width: number,
@@ -81,10 +88,18 @@ export class Renderer {
   }
 
   setScenery(scenery: Scenery): void {
+    // The eclipse of a boss fight falls over the same place, and lifts again: the old picture fades
+    // out over the new one. A new place simply appears.
+    const same = this.scenery?.stage === scenery.stage && this.scenery.arena !== scenery.arena;
     this.scenery = scenery;
     const w = this.width * scenery.scale;
     const h = this.height * scenery.scale;
     let picture = this.picture;
+    if (same && picture) {
+      [this.before, picture] = [picture, this.before];
+      this.picture = picture;
+      this.fade = FADE_FRAMES;
+    } else this.fade = 0;
     if (!picture || picture.width !== w || picture.height !== h) {
       picture = document.createElement("canvas");
       picture.width = w;
@@ -333,6 +348,12 @@ export class Renderer {
     ctx.imageSmoothingEnabled = false;
     if (this.picture) {
       ctx.drawImage(this.picture, 0, 0);
+      if (this.fade > 0 && this.before) {
+        ctx.globalAlpha = this.fade / FADE_FRAMES;
+        ctx.drawImage(this.before, 0, 0);
+        ctx.globalAlpha = 1;
+        this.fade--;
+      }
     } else {
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);

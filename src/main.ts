@@ -110,10 +110,15 @@ const currentStage = (): Stage => forcedStage ?? battle.level.stage;
 let scenery: Scenery = buildScenery(currentStage(), width, height, battle.groundY);
 renderer.setScenery(scenery);
 
+const arenaOf = (stage: Stage): Scenery =>
+  buildScenery(stage, width, height, battle.groundY, undefined, true);
+
 function syncScenery(): void {
   const stage = currentStage();
-  if (stage === scenery.stage) return;
-  scenery = buildScenery(stage, width, height, battle.groundY);
+  // The eclipse comes with the boss and passes when it falls.
+  const arena = battle.isBossWave && battle.phase === "fighting" && !!battle.level.boss;
+  if (stage === scenery.stage && arena === scenery.arena) return;
+  scenery = arena ? arenaOf(stage) : buildScenery(stage, width, height, battle.groundY);
   renderer.setScenery(scenery);
 }
 
@@ -217,17 +222,18 @@ function prepareBoss(): void {
     whenIdle(step);
   };
   whenIdle(() => {
-    // One frame of the idle loop per free moment, then the boss as each element strikes it, lit up
-    // and dark (a light and a heavy hit), then the layers of the intro.
+    // The arena first. Then one frame of the idle loop per free moment, then the boss as each
+    // element strikes it, lit up and dark (a light and a heavy hit), then the layers of the intro.
+    arenaOf(scenery.stage);
     const lights = ["fire", "water", "geo", "electro", "ice", "plain"] as const;
     const pictures = FOE_FRAMES + lights.length * 2 - 1;
     let k = 0;
     const bake = (left: () => number): void => {
       do {
-        if (k < FOE_FRAMES) foeSprite(boss.kind, "boss", k);
+        if (k < FOE_FRAMES) foeSprite(boss.kind, "giant", k);
         else {
           const i = k - FOE_FRAMES;
-          foeSprite(boss.kind, "boss", 0, null, lights[i % lights.length], i >= lights.length);
+          foeSprite(boss.kind, "giant", 0, null, lights[i % lights.length], i >= lights.length);
         }
         k++;
       } while (k < pictures && left() > 8);
