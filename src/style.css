@@ -216,9 +216,6 @@ body {
   border-radius: 50%;
   border: 0;
   background: var(--glass-swatch);
-  box-shadow:
-    0 0 0 1px var(--hairline),
-    0 2px 8px rgba(0, 0, 0, 0.35);
   color: var(--accent);
   cursor: pointer;
   transition:
@@ -280,7 +277,6 @@ body {
   place-items: center;
   border-radius: 50%;
   background: var(--navy);
-  box-shadow: 0 0 0 1px var(--hairline);
   font: 600 16px / 1 var(--serif);
   color: var(--gold);
 }
@@ -307,10 +303,6 @@ body {
 
 .swatch.selected {
   transform: scale(1.08);
-  box-shadow:
-    0 0 0 2px var(--gold),
-    0 0 14px color-mix(in srgb, var(--accent) 55%, transparent),
-    0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .swatch.selected .swatch-name,
@@ -1036,7 +1028,6 @@ body {
   height: 48px;
   border-radius: 50%;
   image-rendering: pixelated;
-  box-shadow: 0 0 0 1px var(--hairline);
   filter: saturate(0.6) brightness(0.7);
 }
 
@@ -1055,9 +1046,6 @@ body {
 
 .hero-tab[aria-selected="true"] .hero-tab-face {
   filter: none;
-  box-shadow:
-    0 0 0 2px rgba(8, 10, 22, 1),
-    0 0 0 4px var(--tone);
 }
 
 .hero-page {
@@ -1357,7 +1345,6 @@ body {
   place-items: center;
   border-radius: 50%;
   background: var(--navy);
-  box-shadow: 0 0 0 1px var(--hairline);
 }
 
 .badge .icon {
@@ -1492,9 +1479,6 @@ body {
   width: 58px;
   height: 58px;
   background: var(--glass-solid);
-  box-shadow:
-    0 0 0 2px var(--hairline),
-    0 4px 14px rgba(0, 0, 0, 0.4);
   opacity: 0.8;
 }
 
@@ -1505,10 +1489,6 @@ body {
 
 .skill-btn.ready {
   opacity: 1;
-  box-shadow:
-    0 0 0 2px var(--accent),
-    0 0 14px color-mix(in srgb, var(--accent) 50%, transparent),
-    0 4px 14px rgba(0, 0, 0, 0.4);
 }
 
 .cooldown {
@@ -1537,7 +1517,6 @@ body {
   place-items: center;
   border-radius: 50%;
   background: var(--navy);
-  box-shadow: 0 0 0 1px var(--hairline);
   font: 600 16px / 1 var(--serif);
   color: var(--gold);
 }
@@ -1547,9 +1526,6 @@ body {
   width: 70px;
   height: 70px;
   background: conic-gradient(var(--accent) calc(var(--en) * 360deg), rgba(8, 12, 24, 0.7) 0);
-  box-shadow:
-    0 0 0 2px var(--hairline),
-    0 4px 14px rgba(0, 0, 0, 0.4);
 }
 
 .burst-btn::before {
@@ -1583,9 +1559,6 @@ body {
   height: 50px;
   color: var(--gold);
   background: var(--glass-solid);
-  box-shadow:
-    0 0 0 2px var(--hairline),
-    0 4px 14px rgba(0, 0, 0, 0.4);
 }
 
 .parry-btn .icon {
@@ -1602,13 +1575,19 @@ body {
   0%,
   100% {
     box-shadow:
-      0 0 0 2px var(--accent),
-      0 0 10px color-mix(in srgb, var(--accent) 40%, transparent);
+      0 -2px var(--edge),
+      0 2px var(--edge),
+      -2px 0 var(--edge),
+      2px 0 var(--edge),
+      0 0 0 4px rgba(6, 8, 18, 0.8);
   }
   50% {
     box-shadow:
-      0 0 0 2px var(--accent),
-      0 0 24px color-mix(in srgb, var(--accent) 85%, transparent);
+      0 -2px var(--edge),
+      0 2px var(--edge),
+      -2px 0 var(--edge),
+      2px 0 var(--edge),
+      0 0 0 6px color-mix(in srgb, var(--accent) 55%, transparent);
   }
 }
 
@@ -1747,7 +1726,6 @@ body {
   height: 52px;
   border-radius: 50%;
   background: #121a30;
-  box-shadow: 0 0 0 1px var(--hairline);
 }
 
 .lesson-tower {
@@ -3382,6 +3360,108 @@ body {
     #ecd08a 2px calc(100% - 4px),
     #b98f45 calc(100% - 4px)
   );
+}
+
+/* Portraits, skill buttons and their small tags are square tiles in the same open frame, with a
+   dark rim that lifts them off a bright field. */
+.swatch,
+.ability,
+.badge,
+.swatch-key,
+.ability-key,
+.hero-tab-face,
+.lesson-portrait {
+  --edge: #8d7d62;
+  border-radius: 0;
+  box-shadow:
+    0 -2px var(--edge),
+    0 2px var(--edge),
+    -2px 0 var(--edge),
+    2px 0 var(--edge),
+    0 0 0 4px rgba(6, 8, 18, 0.8);
+}
+
+.portrait,
+.member-energy,
+.cooldown,
+.burst-btn::before,
+.guide-portrait,
+.swatch.member.sealed::after,
+.ability.sealed::after {
+  border-radius: 0;
+}
+
+.badge,
+.swatch-key,
+.ability-key {
+  box-shadow:
+    0 -2px var(--edge),
+    0 2px var(--edge),
+    -2px 0 var(--edge),
+    2px 0 var(--edge);
+}
+
+.swatch.selected,
+.skill-btn.ready,
+.burst-btn.ready {
+  --edge: var(--accent);
+}
+
+.hero-tab[aria-selected="true"] .hero-tab-face {
+  --edge: var(--tone);
+}
+
+/* The tags cover as little of a face as they can, and a touch screen has no number keys. */
+.swatch .badge {
+  left: -4px;
+  bottom: -4px;
+  width: 17px;
+  height: 17px;
+}
+
+.swatch .swatch-key {
+  right: -4px;
+  bottom: -4px;
+}
+
+@media (max-height: 480px), (max-width: 700px) and (orientation: portrait) {
+  .swatch .swatch-key {
+    display: none;
+  }
+
+  .swatch .badge {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/* The hero on the field stands out: a wide frame in their color, and the bench a step darker. */
+.swatch.member.selected {
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 0 0 5px rgba(6, 8, 18, 0.9);
+}
+
+.swatch.member:where(:not(.selected)) .portrait {
+  filter: brightness(0.74) saturate(0.85);
+}
+
+@media (min-height: 561px) and (orientation: landscape) {
+  .swatch.member + .swatch.member {
+    margin-top: 8px;
+  }
+}
+
+/* A burst's energy runs around the edge of the tile. */
+.member-energy {
+  padding: 4px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
 }
 
 .panel:not(.results, .heroes) {

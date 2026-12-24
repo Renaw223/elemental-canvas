@@ -133,3 +133,13 @@ scene gained the most since bar test 2, 5.7 points. What the judges named, worst
   story scene a finely drawn Herald before a flat, coarse tower, clouds and trees (3 of 3).
 - Win: one narrow column "stacked like a web page", with two blocks of small text (3 of 3).
 - Heroes: the ring is a "muddy crescent", not fire (3 of 3), and the texts float without a frame.
+
+## Round 7 (2026-12-24): portraits and skill buttons are square pixel tiles
+
+- Change: the smooth round portraits, skill buttons, tags and hero tabs are square tiles in the open
+  pixel frame of the other buttons. A burst's energy runs around the edge of its tile. On phones the
+  number tags are gone, so every face can be seen.
+- Progress vote (desktop, battle HUD): 3 of 3, 23.3 against 21.7.
+- All three judges named one flaw of the new HUD: a crowded hero column in which the active hero is
+  hard to find. Since then the tiles stand further apart, the bench is a step darker and the active
+  hero has a wide frame in their color, checked by eye in the shots and not judged again.
