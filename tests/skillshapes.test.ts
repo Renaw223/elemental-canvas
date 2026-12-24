@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import {
+  CLUSTER_H,
+  CLUSTER_W,
+  FALL_H,
+  FALL_STEPS,
+  FALL_W,
+  FANG_H,
+  FANG_W,
+  ICE,
+  SPIKE_STEPS,
+  STONE,
+  WATER,
+  paintCluster,
+  paintFall,
+  paintFang,
+  standing,
+} from "../src/gfx/skillshapes";
+import { DamageNumbers } from "../src/gfx/numbers";
+
+const GROUND = 400;
+const count = (px: Uint32Array): number => px.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0);
+const share = (px: Uint32Array, tone: number): number =>
+  px.reduce((n, v) => n + (v === tone ? 1 : 0), 0) / count(px);
+function fall(age: number, seed = 5): Uint32Array {
+  const px = new Uint32Array(FALL_W * FALL_H);
+  paintFall(px, 60, GROUND, age, seed);
+  return px;
+}
+
+describe("The great shapes of the skills", () => {
+  it("stone and ice show every tone, inside a dark edge, and stay in their pictures", () => {
+    for (const stone of [true, false]) {
+      const px = new Uint32Array(CLUSTER_W * CLUSTER_H);
+      for (const seed of [3, 40, 88]) {
+        paintCluster(px, stone, 250, seed);
+        const tones = stone ? STONE : ICE;
+        for (let k = 0; k < 5; k++)
+          expect(share(px, tones[k]!), `${stone} ${k}`).toBeGreaterThan(0.02);
+        for (let x = 0; x < CLUSTER_W; x++) expect(px[x]).toBe(0);
+        // It stands on the ground: the last row is filled under the middle.
+        expect(px[(CLUSTER_H - 1) * CLUSTER_W + CLUSTER_W / 2]).not.toBe(0);
+      }
+    }
+  });
+
+  it("a fang covers the spike of field cells it stands on", () => {
+    const px = new Uint32Array(FANG_W * FANG_H);
+    paintFang(px, 11);
+    // The cells of that spike are up to 13 high and lie around the foot of the fang.
+    for (let up = 2; up < 44; up += 6) {
+      const row = px.subarray((FANG_H - 1 - up) * FANG_W, (FANG_H - up) * FANG_W);
+      const half = Math.max(1, 14 * (1 - up / 52));
+      for (let dx = -half; dx <= half; dx++) expect(row[Math.round(42 + dx)], `${up}`).not.toBe(0);
+    }
+  });
+
+  it("the torrent reaches the ground at once, runs out, and is gone", () => {
+    const early = fall(2);
+    const mid = FALL_W / 2;
+    expect(early[(GROUND - 2) * FALL_W + mid]).not.toBe(0);
+    // A few torn strands in the sky, and more than twice as much water where it lands.
+    for (const seed of [0, 5, 23, 41, 66, 96]) {
+      const px = fall(4, seed);
+      const rows = (y: number): number => count(px.subarray(y * FALL_W, (y + 40) * FALL_W));
+      expect(rows(0), `${seed}`).toBeGreaterThan(0);
+      expect(rows(GROUND - 60), `${seed}`).toBeGreaterThan(rows(0) * 2);
+    }
+    for (const k of [1, 2, 3, 4, 5]) expect(share(early, WATER[k]!), `${k}`).toBeGreaterThan(0.03);
+    expect(count(fall(FALL_STEPS - 1))).toBeLessThan(count(early) * 0.08);
+    for (let y = 0; y < FALL_H; y++) {
+      expect(early[y * FALL_W]).toBe(0);
+      expect(early[y * FALL_W + FALL_W - 1]).toBe(0);
+    }
+  });
+
+  it("spikes shoot up, stand, and sink back into the ground", () => {
+    expect(standing(0)).toBeGreaterThan(0.4);
+    expect(standing(8)).toBe(1);
+    expect(standing(SPIKE_STEPS)).toBe(0);
+    for (let a = 35; a < SPIKE_STEPS; a++) expect(standing(a)).toBeLessThanOrEqual(standing(a - 1));
+  });
+});
+
+describe("The room over the numbers", () => {
+  it("is free where no number stands, and ends at the top of one that does", () => {
+    const numbers = new DamageNumbers();
+    expect(numbers.above(40, 80, 30, 41)).toBe(41);
+    const n = numbers.hit({
+      amount: 90,
+      rect: { x: 50, y: 60, w: 10, h: 20 },
+      reaction: "Melt",
+      heavy: true,
+    });
+    const free = numbers.above(n.x - 10, n.x + 10, n.y - 8, n.y + 3);
+    expect(free).toBeLessThan(n.y - 2);
+    expect(numbers.above(n.x + 40, n.x + 60, n.y - 8, n.y + 3)).toBe(n.y + 3);
+  });
+});

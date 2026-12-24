@@ -347,7 +347,8 @@ function drawFoe(
     def.move !== "march" && def.move !== "hop",
   );
   // Floating enemies get a shadow on the ground; its size shows how high they are.
-  const gone = enemy.vanish > 0;
+  // One that slips away in the very step it is struck is seen taking the blow first.
+  const gone = enemy.vanish > 0 && enemy.flash <= 0;
   const height = battle.groundY - (r.y + r.h) - move.dy;
   ctx.fillStyle = "rgba(8, 12, 24, 0.4)";
   const shadowW = Math.max(6, Math.round(r.w * (1 - Math.min(0.5, height / 80))));

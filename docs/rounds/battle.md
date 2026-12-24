@@ -417,3 +417,21 @@ judges named:
   two boss shots different bolts and tongues.
 - Next: let the foot of the bolt meet the heart of the blast on a boss, then test the grain again with
   the same seed in both shots.
+
+## Round 16 (2026-12-24): every hero's skill has a shape of its own
+
+- Why: only Ember's arc and Volt's bolt could be seen from afar. The skills of Marin, Terra and Rime
+  were a few cells and the same wheel of flame. The names of skills, numbers, the word OPEN and
+  falling ice were piled up around the dragon's head.
+- Change: a torrent for Marin, stone fangs for Terra and a cluster of ice for Rime; no wheel of flame
+  behind the foe for these three. The skill's name and its graphics technique share one line on the
+  strip of earth. OPEN stands over a boss's shoulder, and attack names give way to numbers. Coarse
+  rings in field cells are gone from these skills. A phantom that slips away in the step it is struck
+  now stays in sight until its flash is over. New shots: `marin-hit`, `terra-hit` and `rime-hit`.
+- Progress vote (these three and `dragon-hit` in one grid, desktop): 3 of 3 for the new build, with
+  mean scores of 29.0 against 24.0. All three judges saw the torrent as smooth pipes that run off the
+  top of the screen. After the vote it was torn into strands at the top, narrowed, and painted in
+  coarser blocks; that was looked at but not voted on.
+- Frame cost with Marin's skill in the boss fight of level 4, side by side with round 14: 11.9 and
+  9.4 ms against 10.6 and 21.8 ms (one noisy run) on a phone slowed four times, 1.7 ms on desktop, and
+  no late notes. Phone views were looked at: nothing broken.

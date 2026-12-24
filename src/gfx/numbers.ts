@@ -237,6 +237,20 @@ export class DamageNumbers {
     n.y = Math.max(box.up + 18, Math.min(height - box.down - 2, n.y));
   }
 
+  /** The top of the numbers inside a box, or the foot of the box when it is free (cells). */
+  above(x0: number, x1: number, y0: number, y1: number): number {
+    let top = y1;
+    // From the lowest up: moved above one number, the box may meet the next.
+    for (const n of [...this.list].sort((a, b) => b.y - a.y)) {
+      const box = boxOf(n);
+      const up = n.y - riseOf(n) - box.up;
+      const down = n.y + box.down;
+      if (n.rank === "tick" || n.x + box.half < x0 || n.x - box.half > x1) continue;
+      if (down > Math.min(y0, top - (y1 - y0)) && up < top) top = up;
+    }
+    return top;
+  }
+
   step(): void {
     for (const n of this.list) {
       n.age++;
