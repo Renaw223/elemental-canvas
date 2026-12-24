@@ -3,8 +3,8 @@
 // at the sprites' pixel size and redrawn only when they change, like the reaction blasts.
 //
 // The burst is a wheel of flame. For each direction the painter knows how far its tongues reach; a
-// pixel's heat comes from how deep inside that rim it lies, shaken by noise, and the hottest band is
-// a ring around a dark, smoky heart. The enemy stands in front of the heart, so its lit body has the
+// pixel's heat comes from how deep inside that rim it lies, shaken by noise, and from how near the
+// middle it is, which is white-hot. The enemy stands dark in front of it, so its shape has the
 // strongest contrast on the screen. The tongues curl back as the wheel turns, then it opens from the
 // middle, breaks into flecks and is gone.
 
@@ -32,15 +32,13 @@ const INK = 0x0b0f1a;
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-/** The colors of a flame in each element: its dark edge, deep, main, high, white, and the smoke. */
+/** The colors of a flame in each element: its dark edge, deep, main, high, and white. */
 export const RAMP = Object.fromEntries(
   (["pyro", "hydro", "geo", "electro", "cryo"] as const).map((id) => {
     const { deep, main, hi } = THEME[id];
-    const list = [mix(deep, INK, 0.45), deep, main, hi, 0xffffff, mix(deep, INK, 0.78)];
-    return [id, Uint32Array.from(list.map(pack))];
+    return [id, Uint32Array.from([mix(deep, INK, 0.45), deep, main, hi, 0xffffff].map(pack))];
   }),
 ) as Record<CharacterId, Uint32Array>;
-const SMOKE = 5;
 
 export interface Burst {
   /** The middle, in cells. */
@@ -100,8 +98,8 @@ export function paintBurst(b: Burst, out: Uint32Array): void {
   const cool = clamp01((b.age - HOLD) / (BURST_STEPS - HOLD));
   const r = b.reach * (0.6 + 0.4 * open) * (1 + 0.12 * cool);
   shapeRim(b, r, 0.5 - 0.15 * cool);
-  // The dark heart; once it cools, a hole that grows.
-  const heart = r * (0.46 + 0.42 * cool);
+  // Once it cools, a hole that grows from the middle.
+  const hole = cool > 0 ? r * (0.12 + 0.74 * cool) : -r;
   const spin = b.age * 7;
   const curl = 170 / b.reach;
   const ox = hash(b.seed, 60) * 64;
@@ -119,13 +117,12 @@ export function paintBurst(b: Burst, out: Uint32Array): void {
         const inside = (RIM[a]! - d) / r + n * 0.3;
         if (inside <= 0) continue;
         const grain = (BAYER[((y & 3) << 2) | (i & 3)]! - 7.5) * 0.012;
-        const fromHeart = (d - heart) / r + n * 0.3;
-        if (fromHeart < 0.02 + grain) {
-          if (cool === 0) out[i] = ramp[SMOKE]!;
-          continue;
-        }
-        const heat = Math.min(fromHeart * 9, inside * 6.5) * (1 - 0.5 * cool) + grain;
-        const k = heat > 1.5 ? 4 : heat > 0.82 ? 3 : heat > 0.4 ? 2 : heat > 0.16 ? 1 : 0;
+        const within = (d - hole) / r + n * 0.3;
+        if (within < 0) continue;
+        // Hottest in the middle, and along the spine of every tongue.
+        const core = Math.max(0, 0.56 - d / r) * 3.4;
+        const heat = Math.min(within * 8, inside * 2.7 + core) * (1 - 0.45 * cool) + grain;
+        const k = heat > 1.42 ? 4 : heat > 0.86 ? 3 : heat > 0.4 ? 2 : heat > 0.15 ? 1 : 0;
         out[i] = ramp[k]!;
       }
     }

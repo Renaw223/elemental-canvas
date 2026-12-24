@@ -279,3 +279,19 @@ often first:
   stayed at 0.
 - Next flaw (3 of 3): the lit foe has the same white and orange as the burst and the slash, so the two
   melt into one shape, worst at night where the foe stands next to Ember.
+
+## Round 10 (2026-12-24): the foe stands out from the burst
+
+- Change: at the instant of a hard blow the foe now stands dark in front of a white-hot burst, inside a
+  bright edge, instead of white on orange. Its shield blinks out for that moment. The burst, the slash
+  and the damage number are placed by the foe's picture and not by its smaller hit box, so the burst
+  sits behind the middle of the body and the number beside it. Every skill hit counts as a hard blow.
+  A stunned hero blinks at half strength and never disappears.
+- Progress vote (a sheet of `day-hit`, `night-hit`, `overloaded` and `frost-hit`, desktop): 3 of 3 for
+  the new build, with mean scores of 26.3 for the new build and 24.0 for the old. All three named the
+  old build's cream-white foe that melts into the slash.
+- Frame cost in a boss fight, in the phone view with the processor slowed four times: 14.3 ms against
+  14.5 ms for round 9 at the same moment. Desktop 1.5 ms. `ec.music.stats.late` stayed at 0.
+- Next flaw (2 of 3): the skill's banner and the names over the foes, with their graphics terms, are the
+  loudest type on the screen and read as developer text. One judge: the slash is the same smooth
+  ribbon in every scene.

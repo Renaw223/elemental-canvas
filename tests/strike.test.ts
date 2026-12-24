@@ -11,15 +11,13 @@ function paint(age: number, reach = 84): Uint32Array {
 const count = (px: Uint32Array): number => px.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0);
 
 describe("The burst of a heavy blow", () => {
-  it("has a dark heart behind the foe and a bright ring of flame around it", () => {
+  it("is white-hot behind the foe, and its tongues end in a dark edge", () => {
     const px = paint(3);
-    const middle = px[(BURST / 2) * BURST + BURST / 2]!;
-    expect(middle).toBe(RAMP.pyro[5]);
-    // The heart and the flame each fill at least a quarter of it.
-    const share = (from: number, to: number): number =>
-      px.filter((v) => v !== 0 && RAMP.pyro.slice(from, to).includes(v)).length / count(px);
-    expect(share(5, 6)).toBeGreaterThan(0.25);
-    expect(share(2, 5)).toBeGreaterThan(0.25);
+    expect(px[(BURST / 2) * BURST + BURST / 2]).toBe(RAMP.pyro[4]);
+    // Half of it or more is bright, so a dark foe stands out, and it still has every color.
+    const share = (k: number): number => px.filter((v) => v === RAMP.pyro[k]).length / count(px);
+    expect(share(2) + share(3) + share(4)).toBeGreaterThan(0.5);
+    for (let k = 0; k < 5; k++) expect(share(k)).toBeGreaterThan(0.04);
   });
 
   it("opens fast, breaks up and is gone, and never leaves its picture", () => {
