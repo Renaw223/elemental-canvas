@@ -57,6 +57,28 @@ describe("Scenery picture", () => {
     expect(s.floor[3]).toBe(s.background[groundY * width + 3]);
   });
 
+  it("sinks into the dark of an eclipse for a boss fight, over the same land", () => {
+    const light = (s: { background: Uint32Array }): number => {
+      let sum = 0;
+      for (const v of s.background) sum += (v & 255) + ((v >>> 8) & 255) + ((v >>> 16) & 255);
+      return sum / s.background.length / 3;
+    };
+    for (const stage of STAGES) {
+      const plain = buildScenery(stage, width, height, groundY);
+      const arena = buildScenery(stage, width, height, groundY, k, true);
+      expect(arena.arena).toBe(true);
+      expect(plain.arena).toBe(false);
+      expect(light(arena), stage).toBeLessThan(Math.min(100, light(plain) * 1.1));
+      // The disc in the sky is darker than the sky beside it.
+      const at = (x: number, y: number): number => arena.background[y * width + x]! & 0xffffff;
+      const sum = (v: number): number => (v & 255) + ((v >>> 8) & 255) + ((v >>> 16) & 255);
+      expect(sum(at(137, 36)), stage).toBeLessThan(sum(at(137, 20)));
+      let clear = 0;
+      for (const px of arena.picture) if (px >>> 24 !== 0xff) clear++;
+      expect(clear, stage).toBe(0);
+    }
+  });
+
   it("paints each stage once", () => {
     expect(buildScenery("night", width, height, groundY)).toBe(
       buildScenery("night", width, height, groundY),

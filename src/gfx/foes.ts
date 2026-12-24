@@ -1,6 +1,8 @@
 import type { BossKind, EnemyKind } from "../game/battle/enemies";
 import type { WeaponElement } from "../game/battle/weapons";
 import { mix, pack } from "./color";
+import { rimAt } from "./bossstage";
+import { enlarge, type Pixels } from "./enlarge";
 import { ENEMY_PIXELS, type EnemyPixels } from "./enemypixels";
 import { PIXEL_ALPHABET } from "./heropixels";
 import { TONE_OF, type Tone } from "./palette";
@@ -23,7 +25,31 @@ export const FOE_FRAMES = 12;
 /** Empty pixels around the art, so the warp and the outline have room. */
 export const FOE_MARGIN = 8;
 
-export type FoeRank = "lesser" | "boss";
+/** A boss has a picture for the scenes, and a `giant` one, larger still, for the field. */
+export type FoeRank = "lesser" | "boss" | "giant";
+
+/** How much larger a boss stands on the field than in its picture. */
+const LOOM: Record<BossKind, number> = {
+  herald: 1.5,
+  wisp: 1.9,
+  brute: 1.5,
+  phantom: 1.5,
+  slime: 1.9,
+  drake: 1.9,
+  witch: 1.5,
+  dragon: 1.5,
+};
+/** The light of the eclipse on the edges of a boss, by the sky it fights under. */
+const RIM: Record<BossKind, number> = {
+  herald: 0xffe9b0,
+  wisp: 0xffe9b0,
+  brute: 0xffa45c,
+  drake: 0xffa45c,
+  phantom: 0xc9a8ff,
+  slime: 0xc9a8ff,
+  witch: 0xc9a8ff,
+  dragon: 0xc8f4ff,
+};
 
 /** Where the middle of the creature's body is across its picture, 0 to 1. */
 const CENTER: Record<EnemyKind, number> = {
@@ -132,17 +158,15 @@ export function foeShift(
   }
 }
 
-interface Still {
-  width: number;
-  height: number;
-  /** One packed RGBA pixel each (little-endian), 0 where it is empty. */
-  px: Uint32Array;
+interface Still extends Pixels {
+  /** The column that stands over the middle of the enemy's box. */
+  foot: number;
 }
 
 const stills = new Map<string, Still>();
 
 /** Unpacks the run-length rows of a picture. */
-export function decodePixels(art: EnemyPixels): Still {
+export function decodePixels(art: EnemyPixels): Pixels {
   const rows = art.rows.split("/");
   const colors: number[] = [];
   for (let i = 0; i < art.palette.length; i += 6) {
@@ -169,10 +193,50 @@ function still(kind: EnemyKind, rank: FoeRank): Still {
   const key = `${kind}:${rank}`;
   let s = stills.get(key);
   if (!s) {
-    const art = ENEMY_PIXELS[kind];
-    stills.set(key, (s = decodePixels((art[rank] ?? art.boss ?? art.lesser)!)));
+    if (rank === "giant") {
+      const art = still(kind, "boss");
+      const by = LOOM[kind as BossKind] ?? 1;
+      const big = enlarge(art, by);
+      catchLight(big, RIM[kind as BossKind] ?? 0xffffff);
+      // Its front stays where it was, so the reach of its blows and of yours does not change: it
+      // grows up and back.
+      const front = frontOf(art);
+      s = { ...big, foot: Math.round(art.foot + front * (by - 1)) };
+    } else {
+      const pictures = ENEMY_PIXELS[kind];
+      const art = decodePixels((pictures[rank] ?? pictures.boss ?? pictures.lesser)!);
+      s = { ...art, foot: art.width * CENTER[kind] };
+    }
+    stills.set(key, s);
   }
   return s;
+}
+
+/** A packed pixel back to a color. */
+const rgbOf = (v: number): number => ((v & 255) << 16) | (v & 0xff00) | ((v >>> 16) & 255);
+
+/** The first column of a picture with something in it. */
+function frontOf({ px, width, height }: Pixels): number {
+  for (let x = 0; x < width; x++) {
+    for (let y = 0; y < height; y++) if (px[y * width + x]) return x;
+  }
+  return 0;
+}
+
+/** Lights the edges that face up and outward, two pixels deep, as a light behind the figure does. */
+function catchLight(art: Pixels, color: number): void {
+  const { px, width, height } = art;
+  const from = Uint32Array.from(px);
+  const solid = (x: number, y: number): boolean =>
+    x >= 0 && y >= 0 && x < width && y < height && from[y * width + x] !== 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const v = from[y * width + x]!;
+      if (!v) continue;
+      const t = Math.max(rimAt(solid, x, y), solid(x, y) ? rimAt(solid, x, y - 1) * 0.6 : 0) * 0.85;
+      if (t > 0) px[y * width + x] = pack(mix(rgbOf(v), color, t));
+    }
+  }
 }
 
 /** Where a creature's picture lies around the point it stands on, in art pixels. */
@@ -191,7 +255,7 @@ export function foeShape(kind: EnemyKind, rank: FoeRank): FoeShape {
   const key = `${kind}:${rank}`;
   let shape = shapes.get(key);
   if (shape) return shape;
-  const { px, width, height } = still(kind, rank);
+  const { px, width, height, foot } = still(kind, rank);
   shape = { left: width, right: 0, top: height, midX: 0, midY: 0 };
   let n = 0;
   for (let i = 0; i < px.length; i++) {
@@ -205,7 +269,6 @@ export function foeShape(kind: EnemyKind, rank: FoeRank): FoeShape {
     shape.midY += y;
     n++;
   }
-  const foot = width * CENTER[kind];
   shape.left -= foot;
   shape.right -= foot;
   shape.top -= height;
@@ -306,7 +369,7 @@ export function foeSprite(
 ): FoeSprite {
   const art = still(kind, rank);
   const at = {
-    centerX: FOE_MARGIN + art.width * CENTER[kind],
+    centerX: FOE_MARGIN + art.foot,
     baseY: FOE_MARGIN + art.height,
   };
   // A flash lasts a few frames: one lit picture is enough for it.
@@ -326,6 +389,8 @@ export function foeSprite(
   const px = new Uint32Array(image.data.buffer);
   const phase = (f / FOE_FRAMES) * Math.PI * 2;
   const lit = light ? litTones(art.px, light, dark) : null;
+  // The motion grows with the picture, but not all the way, so a giant moves heavily.
+  const sway = rank === "giant" ? 1.25 : 1;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const sx = x - FOE_MARGIN;
@@ -333,8 +398,8 @@ export function foeSprite(
       const u = Math.min(1, Math.max(0, sx / art.width));
       const v = Math.min(1, Math.max(0, sy / art.height));
       const { dx, dy } = foeShift(kind, u, v, phase);
-      const ax = Math.round(sx - dx);
-      const ay = Math.round(sy - dy);
+      const ax = Math.round(sx - dx * sway);
+      const ay = Math.round(sy - dy * sway);
       if (ax < 0 || ay < 0 || ax >= art.width || ay >= art.height) continue;
       const p = art.px[ay * art.width + ax]!;
       if (p) px[y * w + x] = lit ? lit[brightness(p)]! : p;

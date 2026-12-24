@@ -14,6 +14,8 @@ export function stageForWave(wave: number, waves: number): Stage {
 
 export interface Scenery {
   stage: Stage;
+  /** The same place under the eclipse of a boss fight. */
+  arena: boolean;
   /**
    * The backdrop and the floor, painted at the sprites' pixel size: `scale` pixels to a grid cell
    * each way, row by row. Empty cells of the grid and the floor show it.
@@ -133,12 +135,105 @@ const PALETTES: Record<Stage, Palette> = {
   },
 };
 
+interface Arena extends Palette {
+  /** The light around the eclipse, from its rim outward. */
+  corona: readonly [number, number, number];
+}
+
+// A boss fights under an eclipse: the sky sinks to near black, the land becomes a dark cutout in
+// front of its light, and the ground cracks open. Each region keeps its own hue.
+const ARENAS: Record<Stage, Arena> = {
+  day: {
+    skyTop: 0x0a1230,
+    skyBottom: 0x4f86a8,
+    cloud: 0x2c4468,
+    cloudShade: 0x16244a,
+    rock: 0x1c2b4a,
+    rockLit: 0x46668e,
+    hillFar: 0x1d4650,
+    hillNear: 0x123038,
+    treeDark: 0x0a1c26,
+    treeLight: 0x1c4448,
+    grass: 0x4f9a68,
+    grassDark: 0x2f6e56,
+    dirt: 0x3f3a44,
+    dirtDark: 0x2a2734,
+    flowers: [0xffe9b0],
+    corona: [0xfff3cf, 0xf2b95a, 0x8a6a58],
+    moteColor: "#ffe9b0",
+    moodColor: "#b9a0b4",
+  },
+  dusk: {
+    skyTop: 0x14061c,
+    skyBottom: 0xc23a26,
+    cloud: 0x5c1c30,
+    cloudShade: 0x2e0e22,
+    rock: 0x1e0e22,
+    rockLit: 0x6e2834,
+    hillFar: 0x34131f,
+    hillNear: 0x1c0b16,
+    treeDark: 0x10060e,
+    treeLight: 0x32131c,
+    grass: 0x8a4a2c,
+    grassDark: 0x4e2620,
+    dirt: 0x3c1f20,
+    dirtDark: 0x261216,
+    flowers: [0xff9f5a],
+    corona: [0xffe2a8, 0xff8a3c, 0xa8322c],
+    moteColor: "#ff9f5a",
+    moodColor: "#c89a96",
+  },
+  night: {
+    skyTop: 0x05040f,
+    skyBottom: 0x43287a,
+    cloud: 0x2a1c56,
+    cloudShade: 0x150e34,
+    rock: 0x0c0a1e,
+    rockLit: 0x3e2f74,
+    hillFar: 0x17143a,
+    hillNear: 0x0b0a20,
+    treeDark: 0x060612,
+    treeLight: 0x1a1640,
+    grass: 0x3e6a78,
+    grassDark: 0x25405a,
+    dirt: 0x2a2140,
+    dirtDark: 0x1a142c,
+    flowers: [0xc9a8ff],
+    corona: [0xf0e4ff, 0xa27cf0, 0x55389c],
+    moteColor: "#c9a8ff",
+    moodColor: "#b0a0c8",
+  },
+  frost: {
+    skyTop: 0x07122c,
+    skyBottom: 0x4a86b8,
+    cloud: 0x284a78,
+    cloudShade: 0x142a50,
+    rock: 0x16294a,
+    rockLit: 0x6f9cc8,
+    hillFar: 0x2a4a74,
+    hillNear: 0x1a3258,
+    treeDark: 0x0c1c34,
+    treeLight: 0x3e6690,
+    grass: 0xcfe6f7,
+    grassDark: 0x8fb4d6,
+    dirt: 0x3e5676,
+    dirtDark: 0x293c58,
+    flowers: [],
+    corona: [0xf4fcff, 0x8fd6f6, 0x3f78b0],
+    moteColor: "#dff4ff",
+    moodColor: "#9fb4d0",
+  },
+};
+
+/** Where the eclipse stands and how large its disc is, in cells. */
+const ECLIPSE = { x: 137, y: 40, r: 19 } as const;
+
 /**
  * Builds the painted backdrop and the floor once per stage, at the sprites' pixel size: the sky in
  * hard bands with dithered seams, lumpy clouds lit from the upper left, a far range in the haze,
  * rock spires with strata, moss and a waterfall, two rows of hills, trees in leafy clumps, and a
  * floor of turf over layered dirt. Everything keeps the old layout, so nothing in the field moves.
- * Each stage is painted once and kept.
+ * Each stage is painted once and kept. `arena` paints it as a boss fights in it.
  */
 export function buildScenery(
   stage: Stage,
@@ -146,11 +241,12 @@ export function buildScenery(
   height: number,
   groundY: number,
   scale: number = CONFIG.grid.renderScale,
+  arena = false,
 ): Scenery {
-  const key = `${stage}:${width}x${height}:${groundY}:${scale}`;
+  const key = `${stage}${arena ? ":arena" : ""}:${width}x${height}:${groundY}:${scale}`;
   const kept = painted.get(key);
   if (kept) return kept;
-  const pal = PALETTES[stage];
+  const pal = arena ? ARENAS[stage] : PALETTES[stage];
   const k = scale;
   const p: Pic = { px: new Uint32Array(width * k * height * k), w: width * k, h: height * k };
   const rng = new Rng(9001);
@@ -158,7 +254,11 @@ export function buildScenery(
   const horizon = (groundY - 8) * k;
 
   sky(p, pal, ground);
-  if (stage === "night") {
+  if (arena) {
+    if (stage === "night") stars(p, rng, horizon);
+    eclipse(p, ECLIPSE.x * k, ECLIPSE.y * k, ECLIPSE.r * k, ARENAS[stage]);
+    if (stage === "frost") snow(p, rng, horizon);
+  } else if (stage === "night") {
     stars(p, rng, horizon);
     moon(p, 78 * k, 20 * k, 7 * k);
   } else if (stage === "dusk") {
@@ -174,7 +274,9 @@ export function buildScenery(
     [150, 26, 9],
     [186, 12, 7],
   ];
-  for (const [cx, cy, r] of clouds) cloud(p, cx * k, cy * k, r * k, pal, rng);
+  // Under the eclipse the clouds are drawn out into thin streaks.
+  if (arena) streaks(p, ARENAS[stage], horizon);
+  else for (const [cx, cy, r] of clouds) cloud(p, cx * k, cy * k, r * k, pal, rng);
 
   range(p, pal, horizon, ground, stage);
   const spires: [number, number, number][] = [
@@ -183,7 +285,7 @@ export function buildScenery(
     [58, 12, 30],
   ];
   spires.forEach(([cx, w, h], i) => spire(p, cx * k, w * k, h * k, horizon, pal, 40 + i * 7));
-  if (stage === "day" || stage === "dusk") {
+  if (!arena && (stage === "day" || stage === "dusk")) {
     waterfall(p, 83 * k - 2, (groundY - 52) * k, horizon, stage === "day" ? 0xe9f7ff : 0xffe3c8);
   }
 
@@ -197,9 +299,11 @@ export function buildScenery(
     tree(p, tx * k, (groundY - 4) * k, th * k, pal, tx);
   }
   floor(p, pal, ground, stage, rng);
+  if (arena) cracks(p, ground, ARENAS[stage].corona, k);
 
   const scenery: Scenery = {
     stage,
+    arena,
     picture: p.px,
     scale: k,
     background: cells(p, k, 0, height),
@@ -394,6 +498,91 @@ function sun(
         if (a * a * 0.9 > bayer(x, y)) tint(p, x, y, glow, 0.3 + 0.25 * a);
       } else {
         put(p, x, y, d > r - 3 ? rim : core);
+      }
+    }
+  }
+}
+
+/**
+ * A black sun: a disc nearly without light, a thin bright rim, and a corona that falls off outward in
+ * a few hard steps with ragged edges, like the clouds and the hills. Its reach changes around the
+ * circle (noise over the angle), so it flares out in a few broad tongues. It stays dim, so the boss
+ * in front of it is the brightest thing there. The corona is painted in blocks of two pixels.
+ */
+function eclipse(p: Pic, cx: number, cy: number, r: number, pal: Arena): void {
+  const [hot, main, low] = pal.corona;
+  const far = r * 2.6;
+  const steps = [0.18, 0.34, 0.56].map((t) => mix(pal.skyTop, low, t * 1.5));
+  const tones = [...steps, mix(low, main, 0.35), mix(main, hot, 0.35)];
+  const disc = [mix(pal.skyTop, 0x000000, 0.45), mix(pal.skyTop, low, 0.22)].map(pack);
+  for (let y = 0; y < Math.min(p.h, cy + far); y++) {
+    for (let x = Math.max(0, Math.floor(cx - far)); x < Math.min(p.w, cx + far); x++) {
+      const at = y * p.w + x;
+      const near = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      if (near < r) {
+        // The faintest shine along the lower inside edge keeps it round.
+        const lit = Math.max(0, near / r - 0.62) * (0.7 + (0.6 * (y - cy)) / r);
+        p.px[at] = near > r - 1.6 ? pack(hot) : disc[lit > bayer(x, y) * 0.42 ? 1 : 0]!;
+        continue;
+      }
+      const bx = (x >> 1) * 2 + 1;
+      const by = (y >> 1) * 2 + 1;
+      const d = Math.hypot(bx - cx, by - cy);
+      const turn = ((Math.atan2(by - cy, bx - cx) / Math.PI + 1) / 2) * 48;
+      const flare = 0.6 + 0.55 * wave(turn * 0.5, 72) ** 2 + 0.22 * wave(turn, 71);
+      const ragged = (hash(bx, by, 74) - 0.5) * 0.35;
+      const heat = Math.exp(-(d - r) / r / (0.36 * flare)) * 5.6 + ragged;
+      const level = Math.floor(heat);
+      if (level > 0) {
+        // Its outer steps only tint the sky behind them, so they sink into it without a seam.
+        const tone = tones[Math.min(tones.length, level) - 1]!;
+        if (level === 1) tint(p, x, y, tone, 0.55);
+        else p.px[at] = pack(tone);
+      }
+    }
+  }
+}
+
+/** Long thin clouds across the sky, lit along the side that faces the eclipse. */
+function streaks(p: Pic, pal: Arena, horizon: number): void {
+  const body = pack(pal.cloud);
+  const shade = pack(pal.cloudShade);
+  const edge = pack(mix(pal.cloud, pal.corona[1], 0.55));
+  const cy = ECLIPSE.y * (p.w / 192);
+  for (let i = 0; i < 9; i++) {
+    const y0 = 34 + ((horizon - 120) * i) / 9 + hash(i, 1, 81) * 14;
+    const from = (hash(i, 2, 81) * 1.25 - 0.25) * p.w;
+    const length = p.w * (0.22 + 0.34 * hash(i, 3, 81));
+    const thick = 5 + 9 * hash(i, 4, 81);
+    for (let x = Math.max(0, Math.floor(from)); x < Math.min(p.w, from + length); x++) {
+      const t = (x - from) / length;
+      const swell = Math.sin(Math.PI * t) ** 0.7 * (0.45 + 0.9 * wave(x / 26, 82 + i));
+      const top = Math.round(y0 - thick * 0.5 * swell + (wave(x / 60, 90 + i) - 0.5) * 10);
+      const rows = Math.round(thick * swell);
+      for (let j = 0; j < rows; j++) {
+        const lit = y0 > cy ? j === 0 : j === rows - 1;
+        if (top + j < 0 || top + j >= p.h) continue;
+        p.px[(top + j) * p.w + x] = lit ? edge : j / rows > bayer(x, j) ? shade : body;
+      }
+    }
+  }
+}
+
+/** The ground splits: crooked cracks with light in them, widest at the top. */
+function cracks(p: Pic, ground: number, corona: Arena["corona"], k: number): void {
+  const [hot, main, low] = corona;
+  for (let i = 0; i < 13; i++) {
+    let x = (8 + i * 14.5 + (hash(i, 1, 91) - 0.5) * 9) * k;
+    const deep = (p.h - ground) * (0.45 + 0.5 * hash(i, 2, 91));
+    let lean = hash(i, 3, 91) - 0.5;
+    for (let y = 3; y < deep; y++) {
+      if (hash(i, y >> 2, 92) < 0.34) lean = (hash(i, y, 93) - 0.5) * 2.6;
+      x += lean * 0.8;
+      const half = Math.max(0.5, 2.4 * (1 - y / deep));
+      for (let dx = -Math.ceil(half) - 1; dx <= Math.ceil(half) + 1; dx++) {
+        const d = Math.abs(dx);
+        const c = d < half * 0.5 ? hot : d <= half ? main : low;
+        if (d <= half + 1) put(p, Math.round(x + dx), ground + y, c);
       }
     }
   }

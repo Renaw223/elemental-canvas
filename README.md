@@ -91,6 +91,7 @@ Every effect is drawn by code that follows a computer graphics idea from the cou
 | Rotational symmetry                 | Cryo snowflake, the Inferno sun's rays    |
 | Cellular automaton                  | Falling, flowing, reacting paint          |
 | Ordered dithering, parallax         | Sky gradient, layered scenery             |
+| Scale2x (pixel art scaling)         | Bosses that tower over the heroes         |
 
 ## Project layout
 
