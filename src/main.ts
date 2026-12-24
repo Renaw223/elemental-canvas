@@ -51,6 +51,7 @@ import { buildScenery, type Scenery, type Stage } from "./gfx/scenery";
 import { attachStrokeInput } from "./input/pointer";
 import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "./ui/fullscreen";
 import { Hud, starText } from "./ui/hud";
+import { installPixelFace } from "./ui/pixelface";
 import { resultStats } from "./ui/results";
 import { T } from "./ui/strings";
 
@@ -258,6 +259,7 @@ function saveReward(): void {
   }
 }
 
+installPixelFace();
 const hud = new Hud(hudRoot, {
   onSelect: selectMember,
   onSkill: useSkill,
