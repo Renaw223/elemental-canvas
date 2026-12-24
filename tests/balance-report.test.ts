@@ -6,7 +6,7 @@ import { summarize, type Skill } from "./balance-harness";
 //   $env:BALANCE_REPORT = "1"; npx vitest run tests/balance-report.test.ts --reporter=verbose
 // BALANCE_SEEDS sets how many games each bot plays (8 by default), BALANCE_BOTS which bots
 // (comma separated, all four by default), BALANCE_LEVELS which level ids (all by default).
-// The pass/fail guardrails are in balance.test.ts.
+// The pass/fail guardrails are in balance-start, balance-long, balance-skill and balance-turns.
 it.skipIf(!process.env.BALANCE_REPORT)(
   "prints the balance report",
   () => {
