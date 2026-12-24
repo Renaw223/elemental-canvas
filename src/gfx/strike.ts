@@ -130,7 +130,7 @@ export function paintBurst(b: Burst, out: Uint32Array): void {
 }
 
 /** A canvas that holds a painted picture until it has to change. */
-class Pane {
+export class Pane {
   readonly canvas: HTMLCanvasElement;
   readonly px: Uint32Array;
   private readonly context: CanvasRenderingContext2D;
@@ -185,6 +185,14 @@ export class Strikes {
     if (this.bursts.some((b) => b.age < 4 && Math.abs(b.x - x) < 20)) return;
     if (this.bursts.length >= MAX_BURSTS) this.bursts.shift();
     this.bursts.push({ x, y, reach: Math.min(MAX_REACH, reach * S), tone, seed, age: 0 });
+  }
+
+  /** Takes back the bursts of an element that have just opened: its skill has a shape of its own. */
+  quiet(tone: CharacterId): void {
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      const b = this.bursts[i]!;
+      if (b.tone === tone && b.age < 4) this.bursts.splice(i, 1);
+    }
   }
 
   /** An arc of fire along a sweep, `width` at its thickest, in canvas pixels. */

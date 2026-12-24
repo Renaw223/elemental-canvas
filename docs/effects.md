@@ -87,12 +87,15 @@ strokes two wide, in two tones, the lighter one on top.
 - Volt's bolt has a body: a white core in two violet tones, thick when it strikes and thin as it
   dies, with branches that run out to a point (`src/gfx/sigils.ts`). It comes down behind the foe. The
   Electro cells it leaves on the field still spark and stop shots, but show only faintly.
-- The skill banner is a slim dark band in the sky, right of the party's portraits and the hero's
-  name, so it never covers the enemies below or the interface. It is painted at the sprites' pixel
-  size: edges in the hero's colors, the skill's name in a 5x7 title font (`drawTitle` in
-  `src/gfx/font.ts`) at three canvas pixels to a letter pixel, and under it the hero and the
-  graphics technique behind the skill. It stands in place from the first step, so it reads as the
-  skill lands; only its letters settle in, and at the end it rushes off to the right.
+- The other three heroes have great shapes of their own (`src/gfx/skillshapes.ts`), which stand
+  behind the foes: Marin's Downpour is a torrent on every foe, torn into strands in the sky and wide
+  where it lands; Terra's Geo Spikes are fangs of cracked stone over the spikes on the field, the
+  greatest under the foe; Rime's Frost Spire is a cluster of ice prisms. Stone and ice are painted
+  once and slide out of the ground and back.
+- The name of a skill and its graphics technique stand on one line, on a slim dark band on the strip
+  of earth under the fight, so they never cover the foes, the party or the buttons. The name of an
+  attack stands over its enemy and moves up when a number comes up there. Both are painted at the
+  sprites' pixel size.
 - Other words in the field come in three sizes, in letters with a thin dark edge: labels (attack
   names and their technique, finisher and solid names, ink changes) in half-size letters, callouts
   the player must answer (an enemy burst, a parry, a frozen hero) at three quarters, and shouts for
