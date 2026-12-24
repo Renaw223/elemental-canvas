@@ -143,3 +143,25 @@ scene gained the most since bar test 2, 5.7 points. What the judges named, worst
 - All three judges named one flaw of the new HUD: a crowded hero column in which the active hero is
   hard to find. Since then the tiles stand further apart, the bench is a step darker and the active
   hero has a wide frame in their color, checked by eye in the shots and not judged again.
+
+## Round 8 (2026-12-24): the win and loss screens are a place, not a column
+
+- Change: the whole results screen is new. The camera stands close to the party in the level's own
+  world, with world, stars and heroes at one pixel size. A boss brings an eclipse, so a win brings
+  the sun back: it rises behind the party in flat rings and rays, lights the heroes along their edge,
+  and drops of paint fall. The party stands in an arrow with different poses, in the grass, each on
+  a shadow. The words, numbers and buttons stand on the earth under their feet. After a loss the same
+  world is nearly dark. On a phone on its side the words stand beside the party.
+- First draft (five shafts of light, a framed band): 3 of 3, 31.3 against 26.7, but only 27.7 against
+  40.0 for the reference. The judges named soft light, heroes like stickers, a stiff even line and a
+  band like the foot of a web page, so it was reworked before the push.
+- Progress vote of the reworked screen (desktop, win): 3 of 3, 33.7 against 26.7.
+- Against the reference (Sea of Stars, level up): 0 of 3, 29.3 against 39.7. The gap of this screen
+  went from 13.3 to 10.4, and impact is now 6.7 against 7.0.
+- After the vote the light on the heroes moved inside their dark outline, because it broke the shape
+  in front of the sun. Checked by eye, not judged again.
+- What all six judges still name: the heroes are drawn finer than the world and the title around
+  them, and they stand rather than celebrate.
+- Win and loss were checked on levels 1, 2, 5 and 7 with large numbers, on desktop, phone and
+  portrait: nothing is cut off or covered, and every button can be reached. Keyboard and touch were
+  walked through on the three views as well, from the menu to the boss card (18 steps each).

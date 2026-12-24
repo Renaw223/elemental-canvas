@@ -410,7 +410,7 @@ export class Hud {
     this.shrineFill = shrine.fill;
     shrine.root.append(el("span", "bar-label", T.shrine));
 
-    // Party column: one round portrait per character
+    // Party column: one portrait tile per character
     const palette = el("div", "palette");
     PARTY.forEach((c, index) => {
       const button = el("button", "swatch member");
