@@ -1915,10 +1915,9 @@ export class Effects {
     // In canvas pixels from here on, so every edge falls on the sprites' pixel grid.
     const dx = Math.round(outT * outT * 240 * S);
     const settle = Math.round(14 * (1 - Math.min(1, age / 5)) ** 3);
-    // A quiet caption on the strip of earth, clear of the fight. On a wide window the bar of the party
-    // and the abilities stands at the left end of it, on a small phone the abilities stand at the right.
+    // A quiet caption on the strip of earth, clear of the fight, the party and the buttons.
     const w = bandWidth(character.skillName, character.technique, true);
-    const left = CONFIG.grid.width * S - w - 84;
+    const left = Math.round((CONFIG.grid.width * S - w) / 2);
     const top = CONFIG.grid.height * S - LINE_HEIGHT - 3;
     this.drawBand(ctx, character.skillName, character.technique, left + dx, top, {
       main,
