@@ -12,6 +12,7 @@ import {
   foeShape,
   foeShift,
   litTones,
+  shadowed,
 } from "../src/gfx/foes";
 import { pack } from "../src/gfx/color";
 import { THEME } from "../src/gfx/palette";
@@ -89,14 +90,21 @@ describe("An enemy lit up by a hit", () => {
     }
   });
 
-  it("stands dark against the burst of a heavy blow, with a few parts that catch its light", () => {
+  it("stands dark against the burst of a heavy blow, lit on the side that faces it", () => {
     for (const { kind, rank, art } of PICTURES) {
-      const { px } = decodePixels(art);
-      const tones = litTones(px, "ice", true);
-      const seen = [...px].filter((p) => p !== 0).map((p) => brightness(tones[brightness(p)]!));
+      const picture = decodePixels(art);
+      const out = shadowed(picture, "ice");
+      expect(out.every((p, i) => (p === 0) === (picture.px[i] === 0))).toBe(true);
+      const seen = [...out].filter((p) => p !== 0).map(brightness);
+      // Past the middle it only sinks into the shadow (its lit edges aside).
+      const back = [...out.keys()].filter(
+        (i) => out[i] !== 0 && i % picture.width > picture.width * 0.62,
+      );
+      const darker = back.filter((i) => brightness(out[i]!) <= brightness(picture.px[i]!)).length;
+      if (back.length > 0) expect(darker / back.length, `${kind} ${rank}`).toBeGreaterThan(0.6);
       const share = (from: number, to: number): number =>
         seen.filter((b) => b >= from && b < to).length / seen.length;
-      expect(share(0, 90), `${kind} ${rank}`).toBeGreaterThan(0.5);
+      expect(share(0, 90), `${kind} ${rank}`).toBeGreaterThan(0.45);
       expect(share(150, 256), `${kind} ${rank}`).toBeGreaterThan(0.03);
       expect(share(150, 256), `${kind} ${rank}`).toBeLessThan(0.35);
     }
@@ -105,11 +113,9 @@ describe("An enemy lit up by a hit", () => {
   it("never turns a lighter pixel into a darker tone than a darker pixel", () => {
     const { px } = decodePixels(PICTURES[0]!.art);
     for (const light of ["fire", "water", "electro", "ice", "geo", "plain"] as const) {
-      for (const dark of [false, true]) {
-        const tones = litTones(px, light, dark);
-        for (let b = 1; b < 256; b++) {
-          expect(brightness(tones[b]!)).toBeGreaterThanOrEqual(brightness(tones[b - 1]!));
-        }
+      const tones = litTones(px, light);
+      for (let b = 1; b < 256; b++) {
+        expect(brightness(tones[b]!)).toBeGreaterThanOrEqual(brightness(tones[b - 1]!));
       }
     }
   });
