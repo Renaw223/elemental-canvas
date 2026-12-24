@@ -22,7 +22,7 @@ const MAX_BLASTS = 4;
 const MAX_SPARKS = 240;
 
 /** 4x4 ordered dither, 0 to 15. */
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const easeOut = (t: number): number => 1 - (1 - t) * (1 - t) * (1 - t);
@@ -33,7 +33,7 @@ const easeBack = (t: number): number => {
 };
 
 /** A random number in [0, 1) from a seed and an index, with no state to keep. */
-function hash(seed: number, i: number): number {
+export function hash(seed: number, i: number): number {
   let h = (seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
@@ -154,7 +154,7 @@ function radiusOf(name: ReactionName, rx: number, ry: number): number {
 // Shared noise: a 64 by 64 tile of smooth value noise in two octaves, built on first use.
 const NOISE = 64;
 let noiseTile: Float32Array | null = null;
-function tile(): Float32Array {
+export function tile(): Float32Array {
   if (noiseTile) return noiseTile;
   const rng = new Rng(0x5eed);
   const lattice = (step: number): Float32Array => {
@@ -186,7 +186,7 @@ function tile(): Float32Array {
 }
 
 /** Noise at any point, smoothly between the tile's samples; it wraps around. */
-function noise(tex: Float32Array, x: number, y: number): number {
+export function noise(tex: Float32Array, x: number, y: number): number {
   const fx = Math.floor(x);
   const fy = Math.floor(y);
   const ax = x - fx;

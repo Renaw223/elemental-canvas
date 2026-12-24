@@ -18,7 +18,8 @@ import {
 } from "../game/battle/battle";
 import type { CharacterId } from "../game/party/characters";
 import type { Projectile } from "../game/battle/types";
-import { heroSprite, type HeroPose } from "./heroes";
+import type { WeaponStyle } from "../game/battle/weapons";
+import { handOf, heroSprite, poseRoom, type HeroPose } from "./heroes";
 import { cssColor, THEME } from "./palette";
 import {
   CUBE_EDGES,
@@ -72,7 +73,6 @@ export function drawBattle(
   drawHazards(ctx, battle, tick, "behind");
   if (hero) {
     drawHero(ctx, battle, tick, hero);
-    drawHeroWeapon(ctx, battle, tick);
     drawComboPips(ctx, battle);
   }
   drawHeroShots(ctx, battle, tick);
@@ -135,11 +135,22 @@ function drawAbsoluteZero(ctx: CanvasRenderingContext2D, battle: Battle, tick: n
   ctx.globalAlpha = 1;
 }
 
+/** How each weapon is held to parry, in radians: across the body, or up for the short ones. */
+const PARRY: Record<WeaponStyle, number> = {
+  sword: 0.9,
+  hammer: 0.7,
+  bow: -1.1,
+  orb: -1.3,
+  spear: 0.8,
+};
+
 /** The active party member. Where it stands and how it moves come from `battle.hero`. */
 export interface HeroView {
   id: CharacterId;
   /** Show the casting pose. */
   casting: boolean;
+  /** The angle of the weapon while a skill's blow is held, in radians: 0 points at the foe. */
+  blow?: number | null;
 }
 
 function drawHero(
@@ -153,6 +164,7 @@ function drawHero(
   if (hero.stagger > 0 && (tick >> 1) & 1) return;
   // The pose tells the story: braced while an attack is coming, cheering after a wave is won,
   // kneeling when the shrine falls.
+  const blow = view.blow ?? null;
   const pose: HeroPose =
     battle.phase === "lost"
       ? "kneel"
@@ -160,16 +172,14 @@ function drawHero(
         ? "cheer"
         : battle.parrying
           ? "parry"
-          : battle.warning && hero.grounded && !view.casting && battle.swingLeft === 0
-            ? "guard"
-            : "idle";
-  const sprite = heroSprite(
-    view.id,
-    view.casting,
-    (tick >> 5) & 1 ? 1 : 0,
-    pose === "idle" ? hero.walkFrame : 0,
-    pose,
-  );
+          : blow !== null || (battle.weapon.melee && battle.swingLeft > 0)
+            ? "strike"
+            : battle.warning && hero.grounded && !view.casting
+              ? "guard"
+              : "idle";
+  const casting = view.casting && pose !== "strike";
+  const bob = (tick >> 5) & 1 ? 1 : 0;
+  const sprite = heroSprite(view.id, casting, bob, pose === "idle" ? hero.walkFrame : 0, pose);
   // A soft shadow on the ground, shrinking as the hero jumps.
   ctx.fillStyle = "rgba(8, 12, 24, 0.35)";
   const shrink = Math.min(4, Math.round(hero.lift / 2));
@@ -178,11 +188,17 @@ function drawHero(
   // quarter of its size.
   ctx.drawImage(
     sprite,
-    Math.round(hero.x) - 0.25,
+    Math.round(hero.x) - 0.25 - poseRoom(pose) / 4,
     battle.groundY - 22 - 0.25 - Math.round(hero.lift),
     sprite.width / 4,
     sprite.height / 4,
   );
+  const [px, py] = handOf(view.id, pose, casting || pose === "parry", bob);
+  drawHeroWeapon(ctx, battle, tick, {
+    x: Math.round(hero.x) + px / 4,
+    y: battle.groundY - 22 - Math.round(hero.lift) + py / 4,
+    angle: pose === "parry" ? PARRY[battle.weapon.style] : pose === "strike" ? blow : null,
+  });
   if (battle.blazing) {
     // Blazing Blade: flames lick up from Ember's sword hand.
     const hand = battle.heroHand;
@@ -301,7 +317,7 @@ function drawFoe(
   const shadowW = Math.max(6, Math.round(r.w * (1 - Math.min(0.5, height / 80))));
   // The shadow stays on the ground under the enemy, which shows where it is coming in.
   const shadowX = Math.round(r.x + r.w / 2 - shadowW / 2 + (arriving?.dx ?? 0));
-  // Lit up by a hit it casts none: the star of the blow is the light behind it.
+  // Lit up by a hit it casts none: the burst of the blow is the light behind it.
   if (!gone && !light && (!arriving || arriving.alpha > 0.4)) {
     ctx.fillRect(shadowX, battle.groundY - 1, shadowW, 1);
   }

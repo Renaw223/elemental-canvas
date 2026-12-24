@@ -239,8 +239,8 @@ describe("Sigils at the sprites' pixel size", () => {
         b.bottom = Math.max(b.bottom, (y + h) * scale);
       },
     } as unknown as CanvasRenderingContext2D;
-    const star: Sigil = {
-      kind: "star",
+    const hexagon: Sigil = {
+      kind: "hexes",
       x: 60,
       y: 40,
       age: 10,
@@ -249,7 +249,7 @@ describe("Sigils at the sprites' pixel size", () => {
       big: false,
       seed: 1,
     };
-    drawSigil(ctx, star, { main: "#f00", hi: "#ff0", white: "#fff", dark: "#000" }, k);
+    drawSigil(ctx, hexagon, { main: "#f00", hi: "#ff0", white: "#fff" }, k);
     return b;
   }
 
