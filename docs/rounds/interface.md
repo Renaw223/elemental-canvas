@@ -87,3 +87,15 @@ screen 7.7. What the judges named, worst first:
   30.3.
 - All six judges named one flaw of the new build: small text thin and dim. It was made bold and
   brighter after the vote, checked by eye in the shots and not judged again.
+
+## Round 5 (2026-12-24): the speaker of a story scene stands in the world, over a framed box
+
+- Change: the black gradient over the lower half is gone. The world stays in sight, dimmed as a
+  whole, and turns to dusk while the Herald speaks. The speaker is drawn larger, with a light in
+  their color behind them, and stands behind a framed box with their name on a plate. On screens in
+  landscape the field moves up while someone speaks, so its ground is seen above the box.
+- Progress vote (desktop): 3 of 3, 32.0 against 24.3. A first draft with a brighter day behind the
+  Herald had won 3 of 3 with a mean of 27.7 against 25.7.
+- All three judges named one flaw of the new scene: the box cut the hero on the field off at the
+  neck. The field moves up since then, checked by eye in the shots and not judged again.
+- All 89 story lines were measured in the box on the three views: none runs out of it.
