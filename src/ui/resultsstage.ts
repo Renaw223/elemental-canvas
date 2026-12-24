@@ -24,6 +24,9 @@ type Rgb = readonly [number, number, number];
 /** The color the shade has, and the light that comes up behind a party that won. */
 const WON_SHADE: Rgb = [26, 14, 58];
 const LOST_SHADE: Rgb = [22, 8, 22];
+/** The light of a story scene, as parts of red, green and blue: late blue, or red with the Herald. */
+const STORY_LIGHT: Rgb = [0.8, 0.84, 1.16];
+const GRIM_LIGHT: Rgb = [1.12, 0.6, 0.86];
 const EARTH_SHADE: Rgb = [15, 9, 26];
 const SUN: Rgb = [255, 214, 138];
 const GLOW: Rgb = [255, 158, 92];
@@ -70,10 +73,18 @@ export function sceneShade(u: number, v: number, won: boolean): number {
   return won ? Math.min(0.78, 0.2 + far * 0.72) : Math.min(0.95, 0.66 + far * 0.4);
 }
 
+/** How bright a story scene is: light low over the ground, dark toward the top. */
+export function storyLight(v: number): number {
+  return Math.max(0.2, 0.72 - Math.max(0, v) * 0.8);
+}
+
 /** How dark the earth is `depth` rows under the ground line; words stand on it from row 20 down. */
 export function earthShade(depth: number, won: boolean): number {
   return Math.min(0.93, (won ? 0.1 : 0.5) + depth * 0.034);
 }
+
+/** What the scene is painted for: a win, a loss, a talk, or a talk with the Herald. */
+export type Mood = "won" | "lost" | "story" | "grim";
 
 export interface Stage {
   /** Everything over the earth: its last row is GROUND_ROWS under the ground line. */
@@ -82,13 +93,16 @@ export interface Stage {
   earth: HTMLCanvasElement;
   /** Blades of grass that stand in front of the party's feet. */
   grass: HTMLCanvasElement;
+  /** A one for each pixel over the ground that is open sky; empty after a loss. */
+  sky: Uint8Array<ArrayBuffer>;
 }
 
 /**
  * Which pixels of the backdrop are open sky (1), found by spreading down from the top row: the sky
  * changes a little from pixel to pixel, and hills, trees and towers start with a jump. `d` is RGBA.
  */
-export function skyMask(d: Uint8ClampedArray, w: number, rows: number): Uint8Array {
+export function skyMask(d: Uint8ClampedArray, w: number, rows: number): Uint8Array<ArrayBuffer> {
+  const { jump: most, reach } = d[0]! + d[1]! + d[2]! < NIGHT ? NIGHT_SKY : DAY_SKY;
   const sky = new Uint8Array(w * rows);
   const open = new Int32Array(w * rows);
   let count = 0;
@@ -102,14 +116,13 @@ export function skyMask(d: Uint8ClampedArray, w: number, rows: number): Uint8Arr
     const b = to * 4;
     const jump =
       Math.abs(d[a]! - d[b]!) + Math.abs(d[a + 1]! - d[b + 1]!) + Math.abs(d[a + 2]! - d[b + 2]!);
-    if (jump <= SKY_JUMP) take(to);
+    if (jump <= most) take(to);
   };
   for (let x = 0; x < w; x++) take(x);
   while (count > 0) {
     const k = open[--count]!;
     const x = k % w;
-    // Steps of two and four pixels cross the dot pattern in which two tones of the sky meet.
-    for (let far = 1; far <= 4; far *= 2) {
+    for (let far = 1; far <= reach; far *= 2) {
       if (x >= far) visit(k, k - far);
       if (x < w - far) visit(k, k + far);
       if (k >= w * far) visit(k, k - w * far);
@@ -118,8 +131,16 @@ export function skyMask(d: Uint8ClampedArray, w: number, rows: number): Uint8Arr
   }
   return sky;
 }
-/** The largest step between two neighbors of the sky, over the three channels together. */
-const SKY_JUMP = 22;
+
+/**
+ * How far two neighbors in the sky may differ, all three colors summed, and how many pixels apart
+ * neighbors may be. At night the towers are almost as dark as the sky, so the limit is low there, and
+ * steps of two and four pixels cross the dot pattern in which two tones of the sky meet.
+ */
+const DAY_SKY = { jump: 30, reach: 1 } as const;
+const NIGHT_SKY = { jump: 12, reach: 4 } as const;
+/** A sky whose three colors sum to less than this is a night sky. */
+const NIGHT = 180;
 /** Whatever is brighter than this in the sky (clouds, stars, the moon) stands behind the sun. */
 const SKY_THING = 150;
 
@@ -135,7 +156,9 @@ function cut(from: HTMLCanvasElement, y: number, rows: number, className: string
 }
 
 /** Paints the world with the light of the moment on it. */
-export function paintStage(view: StageView, won: boolean): Stage {
+export function paintStage(view: StageView, mood: Mood): Stage {
+  const won = mood === "won";
+  const story = mood === "story" || mood === "grim";
   const { backdrop, ground } = view;
   const w = backdrop.width;
   const h = ground + GROUND_ROWS + EARTH_ROWS;
@@ -143,7 +166,7 @@ export function paintStage(view: StageView, won: boolean): Stage {
   whole.width = w;
   whole.height = h;
   const ctx = whole.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return { scene: whole, earth: whole, grass: whole };
+  if (!ctx) return { scene: whole, earth: whole, grass: whole, sky: new Uint8Array(0) };
   ctx.drawImage(backdrop, 0, 0);
   // The picture ends a little under the grass. Its earth goes on mirrored, then mirrored again.
   const soil = Math.max(1, Math.floor((backdrop.height - ground) / 2));
@@ -156,8 +179,11 @@ export function paintStage(view: StageView, won: boolean): Stage {
   const image = ctx.getImageData(0, 0, w, h);
   const d = image.data;
   const dark = won ? WON_SHADE : LOST_SHADE;
+  const [hr, hg, hb] = mood === "grim" ? GRIM_LIGHT : STORY_LIGHT;
+  // After a loss the colors go out as well, and where the Herald speaks they fade.
+  const grey = mood === "lost" ? 0.7 : mood === "grim" ? 0.25 : 0;
   const sunY = ground - SUN_RISE;
-  const sky = won ? skyMask(d, w, ground) : null;
+  const sky = mood === "lost" ? new Uint8Array(0) : skyMask(d, w, ground);
   for (let y = 0; y < h; y++) {
     const v = (ground - y) / ground;
     const under = y - ground;
@@ -172,13 +198,20 @@ export function paintStage(view: StageView, won: boolean): Stage {
       if (won && under < 0) {
         sun = sunLight(x + 0.5 - w / 2, y + 0.5 - sunY);
         // Hills, trees and towers stand in front of the rings and rays: little of their light shows.
-        if (sun > 0 && sun < DISC_LIGHT && luma <= SKY_THING && !sky![y * w + x]) sun *= 0.35;
+        if (sun > 0 && sun < DISC_LIGHT && luma <= SKY_THING && !sky[y * w + x]) sun *= 0.35;
       }
-      if (!won) {
-        // After a loss the colors go out as well.
-        r = r * 0.3 + luma * 0.7;
-        g = g * 0.3 + luma * 0.7;
-        b = b * 0.3 + luma * 0.7;
+      if (grey > 0) {
+        r += (luma - r) * grey;
+        g += (luma - g) * grey;
+        b += (luma - b) * grey;
+      }
+      if (story && under < 0) {
+        // The colors keep their depth: each is dimmed, none is washed over.
+        const lit = storyLight(v);
+        d[i] = r * hr * lit;
+        d[i + 1] = g * hg * lit;
+        d[i + 2] = b * hb * lit;
+        continue;
       }
       const shade = under < 0 ? sceneShade((x / w) * 2 - 1, v, won) : earthShade(under, won);
       const [lr, lg, lb] = sun >= DISC_LIGHT ? SUN : GLOW;
@@ -192,6 +225,7 @@ export function paintStage(view: StageView, won: boolean): Stage {
     scene: cut(whole, 0, ground + GROUND_ROWS, "results-scene"),
     earth: cut(whole, ground + GROUND_ROWS, EARTH_ROWS, "results-soil"),
     grass: grassFront(d, w, ground),
+    sky,
   };
 }
 

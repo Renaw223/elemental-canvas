@@ -1,117 +1,35 @@
 import { PARTY } from "../game/party/characters";
 import type { Speaker, StoryLine } from "../game/campaign/script";
-import { BOSS_EYES, FOE_MARGIN, foeSprite } from "../gfx/foes";
-import { heroSprite } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
+import { onGrid } from "./results";
+import { GROUND_ROWS, paintStage, type StageView } from "./resultsstage";
+import {
+  enter,
+  figureOf,
+  lightHeight,
+  openingCast,
+  paintLight,
+  paintTail,
+  shrine,
+  type Cast,
+  type Side,
+} from "./storystage";
 import { T } from "./strings";
 
-/** How a speaker looks on the dialog: name, color, side of the screen, and portrait. */
-interface Look {
-  name: string;
-  color: string;
-  side: "left" | "right";
-  portrait: () => HTMLCanvasElement;
-}
-
-/** Portraits are squares of this many art pixels: the head and shoulders. */
-const SIZE = 56;
-/** The Herald is larger than anyone in the party, so his picture holds more of him. */
-const TALL = 92;
-
-function canvas(size = SIZE): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
-  const c = document.createElement("canvas");
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext("2d");
-  if (ctx) ctx.imageSmoothingEnabled = false;
-  return [c, ctx];
-}
-
-/**
- * Lumi has no body: a point of light with a glow that falls off with the square of the distance,
- * drawn in a few flat steps with ordered dithering between them.
- */
-function lumiPortrait(): HTMLCanvasElement {
-  const [c, ctx] = canvas();
-  if (!ctx) return c;
-  const steps = ["#3b2f4a", "#7a5a52", "#c99a5e", "#f0cf8e", "#fff0c8", "#ffffff"];
-  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  const mid = SIZE / 2 - 0.5;
-  for (let y = 0; y < SIZE; y++) {
-    for (let x = 0; x < SIZE; x++) {
-      const d = Math.hypot(x - mid, y - mid);
-      // Four soft rays, like light seen through wet eyes.
-      const ray = 1 + 0.35 * Math.cos(4 * Math.atan2(y - mid, x - mid));
-      const light = (ray * 120) / (d * d + 14) - 0.12 - d * 0.004;
-      const level = Math.min(steps.length, light * 3.2) + bayer[(y & 3) * 4 + (x & 3)]! / 16 - 0.5;
-      const i = Math.floor(level);
-      if (i < 0) continue;
-      ctx.fillStyle = steps[Math.min(steps.length - 1, i)]!;
-      ctx.fillRect(x, y, 1, 1);
-    }
-  }
-  return c;
-}
-
-/** The Herald from the shoulders up: horns, hood, and the white mask. */
-function heraldPortrait(): HTMLCanvasElement {
-  const [c, ctx] = canvas(TALL);
-  if (!ctx) return c;
-  const sprite = foeSprite("herald", "boss", 0);
-  ctx.drawImage(sprite.canvas, FOE_MARGIN, FOE_MARGIN, TALL, TALL, 0, 0, TALL, TALL);
-  return c;
-}
-
-/** The same man with the mask off: where the porcelain was, a tired face in the hood's shade. */
-function orinPortrait(): HTMLCanvasElement {
-  const c = heraldPortrait();
-  const ctx = c.getContext("2d");
-  if (!ctx) return c;
-  const eyes = { x: BOSS_EYES.herald.x * 104, y: BOSS_EYES.herald.y * 160 };
-  const image = ctx.getImageData(0, 0, TALL, TALL);
-  const d = image.data;
-  for (let y = 0; y < TALL; y++) {
-    for (let x = 0; x < TALL; x++) {
-      const i = (y * TALL + x) * 4;
-      if (!d[i + 3] || Math.hypot((x - eyes.x) * 1.3, y - eyes.y) > 14) continue;
-      const [r, g, b] = [d[i]!, d[i + 1]!, d[i + 2]!];
-      const light = (r + g + b) / 765;
-      if (r > 130 && g < 110) [d[i], d[i + 1], d[i + 2]] = [52, 34, 40];
-      else if (light > 0.42)
-        [d[i], d[i + 1], d[i + 2]] = [70 + light * 160, 40 + light * 140, 36 + light * 112];
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-  return c;
-}
-
-function lookOf(who: Speaker): Look {
-  if (who === "lumi") {
-    return { name: "Lumi", color: cssColor(THEME.ui.gold), side: "right", portrait: lumiPortrait };
-  }
-  if (who === "herald") {
-    return {
-      name: "The Herald",
-      color: cssColor(THEME.rose),
-      side: "right",
-      portrait: heraldPortrait,
-    };
-  }
-  if (who === "orin") {
-    return { name: "Orin", color: "#c9a27a", side: "right", portrait: orinPortrait };
-  }
+/** The name and the color of a speaker. */
+function lookOf(who: Speaker): { name: string; color: number } {
+  if (who === "lumi") return { name: "Lumi", color: THEME.ui.gold };
+  if (who === "herald") return { name: "The Herald", color: THEME.rose };
+  if (who === "orin") return { name: "Orin", color: 0xc9a27a };
   const hero = PARTY.find((c) => c.id === who)!;
-  return {
-    name: hero.name,
-    color: cssColor(hero.tone.main),
-    side: "left",
-    portrait: () => {
-      const [c, ctx] = canvas();
-      if (ctx) ctx.drawImage(heroSprite(hero.id, false, 0), 1, 0, SIZE, SIZE, 0, 0, SIZE, SIZE);
-      return c;
-    },
-  };
+  return { name: hero.name, color: hero.tone.main };
 }
+
+/** The Herald stands almost twice as tall as the party, so his scenes are framed for him. */
+const isTall = (who: Speaker): boolean => who === "herald" || who === "orin";
+
+/** The color inside the box of words, and so of its point. */
+const BOX_FILL = "#10122a";
 
 /** How fast the words appear, in milliseconds: a letter, and the breath after a comma or a stop. */
 const PACE = { letter: 22, comma: 130, stop: 260 } as const;
@@ -127,14 +45,14 @@ export function typingDelay(text: string, shown: number): number {
 }
 
 /**
- * The story scenes between fights, staged like a quiet film: the field sinks into the dark, the
- * speaker stands large at their own side, and the words are written out at the pace of speech. The
- * portrait only moves when someone else begins to speak. A tap, Space, or Enter finishes the line
- * or moves on; Skip ends the scene.
+ * The story scenes between fights, staged like a quiet film: two people stand in the level's world,
+ * the one who speaks in the light, and the words are written out at the pace of speech in a box that
+ * points at them. A tap, Space, or Enter finishes the line or moves on; Skip ends the scene.
  */
 export class StoryDialog {
   private readonly root: HTMLElement;
-  private readonly portraitBox: HTMLElement;
+  private readonly world: HTMLElement;
+  private readonly tail: HTMLCanvasElement;
   private readonly nameTag: HTMLElement;
   private readonly text: HTMLElement;
   private lines: readonly StoryLine[] = [];
@@ -143,9 +61,16 @@ export class StoryDialog {
   private timer: number | null = null;
   private speaker: Speaker | null = null;
   private onDone: () => void = () => {};
+  private cast: Cast = { left: null, right: null };
+  private readonly figures: Record<Side, HTMLElement>;
+  /** The layer with the light behind the speaker, and where the sky is open for it. */
+  private light: HTMLCanvasElement | null = null;
+  private sky = new Uint8Array(0);
 
   constructor(
     parent: HTMLElement,
+    /** The world the scene takes place in. */
+    private readonly place: () => StageView,
     /** Called for every line as it appears, for sound. */
     private readonly onLine: (line: StoryLine) => void = () => {},
   ) {
@@ -154,10 +79,16 @@ export class StoryDialog {
     this.root.hidden = true;
     this.root.setAttribute("role", "dialog");
 
-    const shade = document.createElement("div");
-    shade.className = "story-shade";
-    this.portraitBox = document.createElement("div");
-    this.portraitBox.className = "story-portrait";
+    this.world = document.createElement("div");
+    this.world.className = "story-world";
+    const figure = (side: Side): HTMLElement => {
+      const f = document.createElement("div");
+      f.className = `story-figure ${side}`;
+      return f;
+    };
+    this.figures = { left: figure("left"), right: figure("right") };
+    this.tail = document.createElement("canvas");
+    this.tail.className = "story-tail";
 
     const box = document.createElement("div");
     box.className = "story-box";
@@ -179,12 +110,14 @@ export class StoryDialog {
       this.finish();
     });
 
-    this.root.append(shade, this.portraitBox, box, skip);
+    this.root.append(this.world, box, this.tail, skip);
     this.root.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       this.advance();
     });
     parent.append(this.root);
+    // Turning a phone moves the figures, so the light has to follow.
+    window.addEventListener("resize", () => this.open && this.shine());
   }
 
   get open(): boolean {
@@ -202,6 +135,17 @@ export class StoryDialog {
       return;
     }
     this.root.hidden = false;
+    this.root.classList.toggle(
+      "tall",
+      lines.some((line) => isTall(line.who)),
+    );
+    // Where the Herald speaks the day goes out, until he takes the mask off.
+    const speaks = (who: Speaker): boolean => lines.some((line) => line.who === who);
+    this.setStage(speaks("herald") && !speaks("orin"));
+    this.figures.left.replaceChildren();
+    this.figures.right.replaceChildren();
+    this.cast = { left: null, right: null };
+    this.stand(openingCast(lines));
     this.showLine();
   }
 
@@ -233,16 +177,18 @@ export class StoryDialog {
   private showLine(): void {
     const line = this.lines[this.index]!;
     const look = lookOf(line.who);
-    this.root.dataset.side = look.side;
-    this.root.style.setProperty("--speaker", look.color);
+    this.root.style.setProperty("--speaker", cssColor(look.color));
     if (line.who !== this.speaker) {
+      this.stand(enter(this.cast, line.who, this.speaker));
       this.speaker = line.who;
+      const side: Side = this.cast.left === line.who ? "left" : "right";
+      this.root.dataset.side = side;
       this.root.dataset.who = line.who;
       this.nameTag.textContent = look.name;
-      // Restart the entrance by replacing the portrait.
-      const art = look.portrait();
-      art.className = "story-art";
-      this.portraitBox.replaceChildren(art);
+      for (const s of ["left", "right"] as const)
+        this.figures[s].classList.toggle("speaks", s === side);
+      paintTail(this.tail, getComputedStyle(this.nameTag).getPropertyValue("--edge"), BOX_FILL);
+      this.shine();
     }
 
     this.shown = 0;
@@ -257,6 +203,53 @@ export class StoryDialog {
     };
     this.timer = window.setTimeout(type, PACE.letter);
     this.onLine(line);
+  }
+
+  /** Paints the world of the scene. The ground is where the figures stand. */
+  private setStage(grim: boolean): void {
+    const { scene, earth, grass, sky } = paintStage(this.place(), grim ? "grim" : "story");
+    const light = document.createElement("canvas");
+    light.width = scene.width;
+    light.height = scene.height;
+    this.light = light;
+    this.sky = sky;
+    const layer = (canvas: HTMLCanvasElement, name: string): HTMLCanvasElement => {
+      canvas.className = "";
+      onGrid(canvas).classList.add("story-layer", name);
+      return canvas;
+    };
+    this.world.replaceChildren(
+      layer(scene, "scene"),
+      layer(light, "scene"),
+      layer(earth, "earth"),
+      layer(shrine(), "shrine"),
+      this.figures.left,
+      this.figures.right,
+      layer(grass, "grass"),
+    );
+  }
+
+  /** Brings the cast onto the stage. Whoever already stands there stays. */
+  private stand(cast: Cast): void {
+    for (const side of ["left", "right"] as const) {
+      const who = cast[side];
+      if (who === this.cast[side]) continue;
+      this.figures[side].replaceChildren(...(who ? figureOf(who).map((c) => onGrid(c)) : []));
+      this.figures[side].dataset.who = who ?? "";
+    }
+    this.cast = cast;
+  }
+
+  /** Puts the light behind the one who speaks. */
+  private shine(): void {
+    if (!this.light || !this.speaker) return;
+    const style = getComputedStyle(
+      this.figures[this.cast.left === this.speaker ? "left" : "right"],
+    );
+    const x = this.light.width / 2 + Number(style.getPropertyValue("--x"));
+    const ground = this.light.height - GROUND_ROWS;
+    const y = ground - lightHeight(this.speaker);
+    paintLight(this.light, this.sky, x, y, lookOf(this.speaker).color);
   }
 
   private stopTyping(): void {

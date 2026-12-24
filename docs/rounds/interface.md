@@ -205,3 +205,24 @@ Three fresh judges per pair, scores out of 50, ours against the reference.
   title card a smooth ring and soft fog stand behind a pixel boss. In the battle the shrine and the
   clouds are coarser than the hand, the bell and the heroes.
 - Next: the story scene painted at the pixel size of the speaker, who stands on its ground.
+
+## Round 10 (2026-12-24): the story is told by two people on one stage
+
+- Change: story scenes no longer lay a dark veil and half a portrait over the field. Two people stand
+  whole on the ground of the level's own world, beside the shrine, all at one pixel size. The one who
+  speaks is lit, with a round light in their color in the sky behind them, and the other listens in
+  the half dark. The words stand in a box that points at the speaker; on an upright phone the box
+  stands under their feet. Lumi and the Herald always have a hero to talk to.
+- Progress vote (desktop, the Herald arrives): 3 of 3, 33.3 against 22.3. A first version won 3 of 3
+  as well, 32.0 against 23.7, but a grey veil still lay over its world, so the colors are now dimmed
+  and not washed over.
+- Against the reference (Hades, a talk): 0 of 3, 28.7 against 41.7. The gap of this screen went from
+  15.0 in bar test 4 to 13.0.
+- Every one of the 89 lines of the story fits its box in two rows on desktop, phone and upright phone.
+  The walk by keyboard and touch passed all 18 steps on the three views.
+- A second walk with real key presses and then real touches went through Journey, Heroes, Shapes,
+  Options, a level's story, pause, win and loss: all 39 steps passed on desktop and on a phone.
+- Fixed on the way: on dusk levels the results screen of round 8 found no open sky, so the rings and
+  rays of its sun were dim. The sky is now found in all four worlds.
+- What the bar judges still name: the Herald is drawn with far more detail than the heroes, the shrine
+  and the backdrop. The pixel size is the same now, the density of the drawing is not.

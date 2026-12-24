@@ -125,7 +125,11 @@ function syncScenery(): void {
 // HUD and input ---------------------------------------------------------------------------------
 
 // Story scenes before each level and after the last one. A line with a sound effect hits harder.
-const story = new StoryDialog(hudRoot.parentElement ?? document.body, () => audio.play("tap"));
+const story = new StoryDialog(
+  hudRoot.parentElement ?? document.body,
+  () => levelStage(),
+  () => audio.play("tap"),
+);
 
 // The boss intro: a short, quiet cutscene before every boss wave. The fight waits while it plays.
 // Its sounds are low and few: a drone under the dark, one thin note for the eyes, a swell of air
@@ -160,7 +164,7 @@ function backdropCanvas(): HTMLCanvasElement {
 }
 
 /** The world behind the results screen: this level's backdrop, and the row its ground starts at. */
-const resultsStage = () => ({
+const levelStage = () => ({
   backdrop: backdropCanvas(),
   ground: battle.groundY * scenery.scale,
 });
@@ -838,7 +842,7 @@ function showDefeat(): void {
       note: T.lostNote(battle.wave, battle.waves),
       words: hint ? T.lostHint(hint) : "",
       stats: resultStats(stats),
-      stage: resultsStage(),
+      stage: levelStage(),
     },
     { label: T.tryAgain, onClick: restart },
     [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
@@ -868,7 +872,7 @@ function showLevelClear(): void {
           ),
           words: level.ending,
           stats: resultStats(stats),
-          stage: resultsStage(),
+          stage: levelStage(),
         },
         { label: T.nextLevel, onClick: () => playLevel(next.id) },
         [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
