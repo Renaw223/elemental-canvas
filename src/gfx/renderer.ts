@@ -67,14 +67,6 @@ export class Renderer {
     const scale = CONFIG.grid.renderScale;
     canvas.width = width * scale;
     canvas.height = height * scale;
-    // The canvas's size on screen, kept up to date by the browser. Reading clientWidth each frame
-    // instead would make the browser lay out the page again right after the HUD changed, which
-    // cost up to a few hundred milliseconds the moment a boss arrived.
-    if (typeof ResizeObserver === "function") {
-      new ResizeObserver((entries) => {
-        this.shownWidth = entries[0]?.contentRect.width ?? this.shownWidth;
-      }).observe(canvas);
-    }
     const ctx = canvas.getContext("2d", { alpha: false });
     const cells = document.createElement("canvas");
     cells.width = width;
@@ -246,19 +238,29 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
-  /** Moves the whole picture by a few cells (screen shake). The HUD stays still. */
+  /**
+   * Moves the scene by a few cells (screen shake), in whole pixels of the canvas. The HUD, the
+   * stroke being drawn and the damage numbers stay still.
+   */
   setShake(x: number, y: number): void {
-    if (x === 0 && y === 0) {
-      if (this.shaken) this.canvas.style.transform = "";
-      this.shaken = false;
-      return;
-    }
-    const scale = (this.shownWidth || this.canvas.clientWidth) / this.width;
-    this.canvas.style.transform = `translate(${(x * scale).toFixed(1)}px, ${(y * scale).toFixed(1)}px)`;
-    this.shaken = true;
+    this.shakeX = Math.round(x * CONFIG.grid.renderScale);
+    this.shakeY = Math.round(y * CONFIG.grid.renderScale);
   }
-  private shownWidth = 0;
-  private shaken = false;
+  private shakeX = 0;
+  private shakeY = 0;
+
+  /**
+   * The shake: the finished scene copied over itself a few pixels away. The strip it leaves free
+   * along the edges keeps the scene as it was, so the field never shows a gap there.
+   */
+  private drawShake(): void {
+    if (this.shakeX === 0 && this.shakeY === 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.canvas, this.shakeX, this.shakeY);
+    ctx.restore();
+  }
 
   draw(grid: Grid, battle?: Battle, effects?: Effects, hero?: HeroView): void {
     const { cells, life } = grid;
@@ -338,8 +340,10 @@ export class Renderer {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.drawImage(this.cellCtx.canvas, 0, 0);
     this.drawMood();
+    effects?.drawBehind(this.ctx);
     if (battle) drawBattle(this.ctx, battle, this.frame, hero);
     effects?.draw(this.ctx);
+    this.drawShake();
     this.drawFocus();
     this.drawTrail();
     this.drawCursor();

@@ -48,11 +48,14 @@ once the enemy system exists).
 side, so no sprite, skill banner, flash, or letterbox covers one. While a hero's cut-in fills the
 screen they wait behind it and go on afterwards.
 
+The digits are a heavy cut made for them (`NUMERAL_ROWS` in `src/gfx/font.ts`): 6 by 8 font pixels with
+strokes two wide, in two tones, the lighter one on top.
+
 - **Small hits** (weapon swings, painted cells) add up into one small number in the element's color.
-- **Skills, bursts, and drawn shapes** get their own number, larger (letter pixels of 1.25 cells
-  instead of 0.75).
-- **Reactions** get their own large number with the name over it in half-size letters, each in its
-  own color:
+- **Skills, bursts, and drawn shapes** get their own number, larger (three canvas pixels to a font
+  pixel instead of two).
+- **Reactions** get their own large number with the name over it in the title font, each in its own
+  color:
 
 | Reaction        | Color     |
 | --------------- | --------- |
@@ -64,9 +67,11 @@ screen they wait behind it and go on afterwards.
 | Shatter         | `#7dffb8` |
 | Crystallize     | `#ffe14d` |
 
-- A new number starts over the enemy's head, so the sprite and what happens to it stay in sight. It
-  looks for a spot no other number holds, then beside the enemy, and always stays on the screen. A
-  reaction's name keeps room for the number that follows it.
+- A number never lies on the enemy, so the struck body stays in sight. A hit's number is knocked out
+  of it on the side away from the hero, goes over its head when other numbers are in the way, and to
+  the near side only where the screen ends. A reaction's number stands over the blast. All of them
+  stay on the screen, a big number clears small ones out of its way, and a reaction's name keeps room
+  for the number that follows it.
 - Each reaction has a blast of its own, painted at the sprites' pixel size (`src/gfx/blast.ts`): a
   ball of fire in hard bands that cools into smoke, with a shock ring and bolts thrown out of it
   (Overloaded); puffs of steam boiling out of a hot core (Vaporize); a pink burst that cools into
@@ -75,7 +80,8 @@ screen they wait behind it and go on afterwards.
   spinning shards (Shatter); and a ring of gold crystals that catch a gleam (Crystallize). Each blast
   also lights the scene around it in its color, strongest at the start, and throws sparks, drops, or
   glints of one pixel. A blast is painted again only when it changes, every step while it bursts and
-  every other step once it cools.
+  every other step once it cools. The balls of fire and steam (Overloaded, Vaporize, Melt) burst out
+  from behind the foe, which stands dark against them; the others grow on its body.
 - The skill banner is a slim dark band in the sky, right of the party's portraits and the hero's
   name, so it never covers the enemies below or the interface. It is painted at the sprites' pixel
   size: edges in the hero's colors, the skill's name in a 5x7 title font (`drawTitle` in
@@ -109,20 +115,27 @@ kept, so they sit in the scene at the scale of the foes they mark.
 
 ## Camera and timing
 
-| Effect          | Value                                                          |
-| --------------- | -------------------------------------------------------------- |
-| Screen shake    | 1 to 3 px, decays over 200 ms; Overloaded uses the maximum     |
-| Hit stop        | 2 to 5 steps (33 to 83 ms) by hit weight, see below            |
-| White flash     | One frame at 40% opacity for Overloaded and enemy defeat       |
-| Enemy hit flash | The enemy is drawn solid white in a dark edge for 2 to 6 steps |
+| Effect          | Value                                                         |
+| --------------- | ------------------------------------------------------------- |
+| Screen shake    | 1 to 3 px, decays over 200 ms; Overloaded uses the maximum    |
+| Hit stop        | 2 to 5 steps (33 to 83 ms) by hit weight, see below           |
+| White flash     | One frame at 40% opacity for Overloaded and enemy defeat      |
+| Enemy hit flash | The enemy lights up in the tones of the blow for 2 to 6 steps |
+
+The shake copies the finished scene over itself, moved by whole canvas pixels, so the strip it leaves
+along an edge still shows the scene and never a black gap. The HUD, the stroke being drawn and the
+damage numbers stay still.
 
 ## Hit impact
 
 Every hit on the enemy is made to feel solid with the same five things at once, scaled by how hard
 the hit is (`src/game/battle/impact.ts`):
 
-1. **Flash**: the enemy turns solid white for a few frames, inside a dark edge one pixel wide, so its
-   shape still reads against a bright sky, snow or fire.
+1. **Flash**: the enemy lights up for a few frames in the tones of the element that struck it, white
+   on almost half of its body, inside a dark edge one pixel wide. Its own drawing stays readable in
+   the light (`litTones` in `src/gfx/foes.ts`). A heavy blow also opens a star behind it, in the same
+   tones: a dark heart in a burning rim, which sets the bright body off against any sky, then the
+   points thin out to needles and are gone.
 2. **Sound**: a sharp whack (a bright noise click over a quick knock); heavy hits add a low thump.
 3. **Particles**: sparks bounce off the struck side, back toward the hero, in white, gold, and the
    element's color.
