@@ -41,6 +41,7 @@ import { Blasts } from "./blast";
 import { sweepOf } from "./flamearc";
 import { handOf } from "./heroes";
 import { foeBody } from "./overlay";
+import { SkillShapes } from "./skillshapes";
 import { Strikes } from "./strike";
 import { SWORD_LENGTH } from "./weaponfx";
 import { HERO_HEIGHT } from "../game/battle/hero";
@@ -150,6 +151,8 @@ const TAG_STEPS = 54;
 /** The signs that open behind the enemy they strike. The others stand in front of the fighters. */
 const BEHIND: ReadonlySet<SigilKind> = new Set(["ripples", "hexes", "flake", "bolt"]);
 const BANNER_STEPS = 110;
+/** The heroes whose skill is one of the great shapes in skillshapes.ts. */
+const SHAPED: ReadonlySet<CharacterId> = new Set(["hydro", "geo", "cryo"]);
 /** Steps the Electro cells of a bolt stay on the field. */
 const COLUMN_STEPS = CONFIG.sim.lifetime.electro + 2;
 
@@ -195,8 +198,14 @@ interface NameTag {
 const BAND_SLANT = 7;
 const BAND_HEIGHT = 5 + TITLE_HEIGHT * 2 + 4 + GLYPH_HEIGHT * LABEL * CONFIG.grid.renderScale + 6;
 
-function bandWidth(title: string, sub: string): number {
-  const text = Math.max(titleWidth(title, 2) + 2, textWidth(sub, LABEL) * CONFIG.grid.renderScale);
+/** The same band with the technique on the same line. */
+const LINE_HEIGHT = 5 + TITLE_HEIGHT * 2 + 7;
+const LINE_GAP = 12;
+
+function bandWidth(title: string, sub: string, line = false): number {
+  const name = titleWidth(title, 2) + 2;
+  const quiet = textWidth(sub, LABEL) * CONFIG.grid.renderScale;
+  const text = line ? name + LINE_GAP + quiet : Math.max(name, quiet);
   return text + BAND_SLANT * 2 + 12;
 }
 
@@ -435,6 +444,7 @@ export class Effects {
   private banner: { title: string; sub: string; age: number } | null = null;
   private sigils: Sigil[] = [];
   private readonly strikes = new Strikes();
+  private readonly shapes = new SkillShapes();
   /** Drawings that are just now fusing into solids: the clean shape snapping in. */
   private fusions: Fusion[] = [];
   /** Lightning from painted sparks to the shots they struck. */
@@ -485,6 +495,7 @@ export class Effects {
     this.banner = null;
     this.sigils = [];
     this.strikes.clear();
+    this.shapes.clear();
     this.fusions = [];
     this.zaps = [];
     this.blasts.clear();
@@ -943,9 +954,10 @@ export class Effects {
         // The enemy's combo is done: it is open, so this is the time to strike back.
         this.ring(e.x, e.y + e.rect.h / 2, Math.max(e.rect.w, e.rect.h) / 2 + 4, COLOR.gold);
         // Beside the enemy, on the hero's side: above it are the element badge and attack names.
+        // A boss has its numbers there, so the word stands over its shoulder.
         const foe = nearestFoe(battle, e.rect);
         const [x, y] = foe.boss
-          ? [frontOf(foe).x, frontOf(foe).y + 12]
+          ? [foeBody(foe).x + 12, Math.max(24, foeBody(foe).y + 3)]
           : [e.rect.x, e.y + e.rect.h / 2 - 3];
         this.addText("OPEN", x - textWidth("OPEN", LABEL) / 2 - 3, y, COLOR.gold, 60);
         break;
@@ -1245,7 +1257,7 @@ export class Effects {
           );
         }
         break;
-      case "hydro": // drops falling on the enemy, then a splash ring
+      case "hydro": // drops around the torrent (see skillshapes.ts)
         for (let i = 0; i < 24; i++) {
           this.spawn(
             x + (this.rng.next() - 0.5) * 26,
@@ -1258,7 +1270,6 @@ export class Effects {
             1,
           );
         }
-        this.ring(x, y, 14, COLOR.waterHi);
         break;
       case "geo": // dust at the base and crystal glints rising along the pillar
         this.burst(
@@ -1289,8 +1300,8 @@ export class Effects {
         this.addFlash(COLOR.electroHi, 0.18);
         break;
       case "cryo": {
-        // Frost runs along the ground from Rime to the enemy, the spire bursts up under it with a
-        // spray of shards, and the wall by her side sparkles as it rises.
+        // Frost runs along the ground from Rime to the enemy, the cluster (see skillshapes.ts) throws
+        // off a spray of shards, and the wall by her side sparkles as it rises.
         const g = battle.groundY;
         const from = battle.hero.centerX + 14;
         for (let i = 0; i <= 24; i++) {
@@ -1306,25 +1317,9 @@ export class Effects {
             1,
           );
         }
-        for (let k = 0; k < 18; k++) {
-          // The spire itself, as a column of glints from the ground up to the enemy.
-          const t = k / 17;
-          this.spawn(
-            x + (this.rng.next() - 0.5) * 8 * (1 - t),
-            g - (g - y) * t,
-            0,
-            -0.1,
-            34,
-            k & 1 ? COLOR.iceHi : COLOR.white,
-            0,
-            2,
-          );
-        }
         this.shards(x, g - 2, 22);
         this.shards(from, g - 4, 8);
         this.burst(x, y, 18, [COLOR.iceMain, COLOR.iceHi, COLOR.white], 1.1, 28, -0.02);
-        this.ring(x, y, 18, COLOR.iceHi);
-        this.ring(x, g - 2, 26, COLOR.iceMain);
         this.addFlash(COLOR.iceHi, 0.22);
         this.addShake(1.5);
         if (battle.enemy.frozen > 0)
@@ -1440,6 +1435,8 @@ export class Effects {
 
   /** The burst behind an enemy at a heavy blow, in the tones of the element (see strike.ts). */
   private addBurst(enemy: Enemy, tone: CharacterId): void {
+    // A skill with a great shape of its own needs no wheel of flame behind the foe.
+    if (SHAPED.has(tone) && this.shapes.fresh) return;
     const body = foeBody(enemy);
     // Behind the middle of its body, which the blow has just pushed back; on a wide boss, behind the
     // side that was struck.
@@ -1453,19 +1450,26 @@ export class Effects {
   private skillSigils(id: CharacterId, x: number, y: number, battle: Battle): void {
     switch (id) {
       case "geo": {
-        // A hexagon at the foot of each of the four spikes.
+        // A fang over each of the four spikes on the field, and the greatest under the foe.
         const from = battle.shrine.x + battle.shrine.w + 12;
         const to = battle.enemy.rect.x - 8;
-        for (let k = 0; k < 4; k++) {
-          this.addSigil(
-            "hexes",
-            Math.round(from + ((to - from) * k) / 3),
-            battle.groundY - 8,
-            34,
-            1,
-            false,
-          );
-        }
+        this.strikes.quiet(id);
+        const feet = [0, 1, 2, 3].map((k) => Math.round(from + ((to - from) * k) / 3));
+        this.shapes.fangs(feet, battle.groundY, this.rng.int(100000));
+        this.riseUnder(battle, true);
+        break;
+      }
+      case "cryo":
+        this.strikes.quiet(id);
+        this.riseUnder(battle, false);
+        break;
+      case "hydro": {
+        this.strikes.quiet(id);
+        const bodies = battle.alive.map(foeBody);
+        const at = bodies.map((b) => (b.w > 52 ? b.x + b.w * 0.37 : b.cx));
+        const half = Math.max(...bodies.map((b) => Math.min(b.w, 40) / 2));
+        this.shapes.downpour(at, half, battle.groundY, this.rng.int(100000));
+        this.addSigil("ripples", x, y, 34, 1, false);
         break;
       }
       case "electro":
@@ -1477,6 +1481,16 @@ export class Effects {
       default:
         this.addSigil(SIGIL_OF[id], x, y, 34, 1, false);
     }
+  }
+
+  /** Stone or ice bursts out of the ground beneath the foe in focus and stands up behind it. */
+  private riseUnder(battle: Battle, stone: boolean): void {
+    const body = foeBody(battle.enemy);
+    const x = body.w > 52 ? body.x + body.w * 0.37 : body.cx;
+    // Past the head of a foe on the ground, and up to the heart of one that flies.
+    const top = Math.min(body.y - 8, body.y + body.h * 0.5 - 14);
+    const height = Math.max(50, Math.min(64, battle.groundY - top));
+    this.shapes.cluster(stone, x, battle.groundY, height, this.rng.int(100000));
   }
 
   /** The bigger version for a burst. */
@@ -1759,6 +1773,7 @@ export class Effects {
     for (const s of this.sigils) s.age++;
     this.sigils = this.sigils.filter((s) => s.age < s.life);
     this.strikes.step();
+    this.shapes.step();
     for (const f of this.fusions) f.age++;
     this.fusions = this.fusions.filter((f) => f.age < FUSION_STEPS);
     for (const z of this.zaps) z.age++;
@@ -1787,6 +1802,7 @@ export class Effects {
    */
   drawBehind(ctx: CanvasRenderingContext2D): void {
     this.strikes.drawBehind(ctx);
+    this.shapes.drawBehind(ctx);
     for (const s of this.sigils) if (BEHIND.has(s.kind)) this.drawSign(ctx, s);
     this.blasts.drawBehind(ctx);
   }
@@ -1899,13 +1915,17 @@ export class Effects {
     // In canvas pixels from here on, so every edge falls on the sprites' pixel grid.
     const dx = Math.round(outT * outT * 240 * S);
     const settle = Math.round(14 * (1 - Math.min(1, age / 5)) ** 3);
-    // Right of the party's portraits and the hero's name, on a desktop and on a phone.
-    this.drawBand(ctx, character.skillName, character.technique, 26 * S + dx, 15 * S, {
+    // A quiet caption on the strip of earth, clear of the fight, the party and the buttons.
+    const w = bandWidth(character.skillName, character.technique, true);
+    const left = Math.round((CONFIG.grid.width * S - w) / 2);
+    const top = CONFIG.grid.height * S - LINE_HEIGHT - 3;
+    this.drawBand(ctx, character.skillName, character.technique, left + dx, top, {
       main,
       hi,
       flash: age < 3,
       settle,
       speed: age * 9,
+      line: true,
     });
   }
 
@@ -1923,7 +1943,12 @@ export class Effects {
     const left = Math.round(tag.x * S - w / 2);
     const x = Math.max(4, Math.min(CONFIG.grid.width * S - w - 4, left));
     const out = Math.max(0, (tag.age - (TAG_STEPS - 8)) / 8);
-    this.drawBand(ctx, tag.title, tag.sub, x, Math.round(tag.y * S), {
+    // A number that comes up where it stands pushes it higher, or off a screen without room.
+    const h = BAND_HEIGHT / S;
+    const free = this.numbers.above(x / S, (x + w) / S, tag.y, tag.y + h);
+    const top = free < tag.y + h ? free - h - 2 : tag.y;
+    if (top < 9 && top < tag.y) return;
+    this.drawBand(ctx, tag.title, tag.sub, x, Math.round(top * S), {
       main: COLOR.red,
       hi: "#ffc2d1",
       flash: tag.age < 3,
@@ -1950,12 +1975,13 @@ export class Effects {
       settle: number;
       speed: number;
       alpha?: number;
+      line?: boolean;
     },
   ): void {
     const S = CONFIG.grid.renderScale;
-    const { main, hi, flash, settle, speed, alpha = 1 } = look;
-    const w = bandWidth(title, sub);
-    const h = BAND_HEIGHT;
+    const { main, hi, flash, settle, speed, alpha = 1, line = false } = look;
+    const w = bandWidth(title, sub, line);
+    const h = line ? LINE_HEIGHT : BAND_HEIGHT;
     const row = (y: number, color: string, from = 0, to = w) => {
       // The ends lean like the band is rushing to the right.
       const lean = Math.round((BAND_SLANT * (h - 1 - y)) / (h - 1));
@@ -1980,9 +2006,12 @@ export class Effects {
     ctx.globalAlpha = alpha;
     const tx = left + BAND_SLANT + 6 - settle;
     drawTitle(ctx, title, tx + 2, top + 5, 2, S, "#ffffff", hi);
-    ctx.globalAlpha = 0.62 * alpha;
-    const quiet = snapPx((top + 5 + TITLE_HEIGHT * 2 + 4) / S);
-    drawText(ctx, sub, tx / S, quiet, "#d8d3e6", undefined, LABEL);
+    // On one line the technique stands on the same foot as the name.
+    ctx.globalAlpha = (line ? 0.8 : 0.62) * alpha;
+    const under = line ? TITLE_HEIGHT * 2 - GLYPH_HEIGHT * LABEL * S : TITLE_HEIGHT * 2 + 4;
+    const quiet = snapPx((top + 5 + under) / S);
+    const qx = line ? tx + titleWidth(title, 2) + 2 + LINE_GAP : tx;
+    drawText(ctx, sub, qx / S, quiet, "#d8d3e6", undefined, LABEL);
     ctx.globalAlpha = 1;
   }
 

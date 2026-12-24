@@ -333,6 +333,24 @@ const SHOTS = {
       await regionHit(8, "frost-hit", t);
     },
   },
+  "marin-hit": {
+    about: "hero: Marin's skill landing on the foes of level 3 (dusk)",
+    async run(t) {
+      await regionHit(3, "marin-hit", t, 1);
+    },
+  },
+  "terra-hit": {
+    about: "hero: Terra's skill landing on a foe in level 1 (day)",
+    async run(t) {
+      await regionHit(1, "terra-hit", t, 2);
+    },
+  },
+  "rime-hit": {
+    about: "hero: Rime's skill landing on a foe in level 6 (night)",
+    async run(t) {
+      await regionHit(6, "rime-hit", t, 4);
+    },
+  },
   vaporize: {
     about: "reaction: Vaporize (Hydro, then Pyro) on a foe in level 1",
     async run(t) {
@@ -412,19 +430,20 @@ async function region(lvl, name, { fresh, level, ev, still }) {
  * skill, then step by step until a foe loses health, then two steps more so the hit is in full
  * swing.
  */
-async function regionHit(lvl, name, { fresh, level, ev, still }) {
+async function regionHit(lvl, name, { fresh, level, ev, still }, who = 0) {
   await fresh();
   await level(lvl);
   await ev(`window.requestAnimationFrame = () => 0; ec.advance(240); const b = ec.battle;
     const health = () => b.foes.reduce((sum, f) => sum + f.hp, 0);
+    ${who ? `ec.abilities.select(${who}); ec.advance(40);` : ""}
     // The skill may have to wait (a gap between skills, or a seal from the enemy), and it may do no
     // harm (the enemy has just slipped away): then the next one counts.
     for (let tries = 0, landed = false; tries < 6 && !landed; tries++) {
       for (let k = 0; k < 600 && !ec.abilities.skillReady; k++) ec.advance(1);
       const before = health();
       ec.abilities.useSkill();
-      for (let k = 0; k < 3 && health() > before - 8; k++) ec.advance(1);
-      landed = health() <= before - 8;
+      for (let k = 0; k < 3 && health() > before - 4; k++) ec.advance(1);
+      landed = health() <= before - 4;
     }
     ec.advance(2); return 1;`);
   await still(name, "ec.advance(4)");
