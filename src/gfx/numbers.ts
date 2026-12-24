@@ -33,6 +33,8 @@ export interface Hit {
   weak?: boolean;
   /** A skill, a burst, or a drawn solid. */
   heavy?: boolean;
+  /** On a boss: the number stands in front of the body, clear of its head and its chest. */
+  front?: boolean;
 }
 
 export type NumberRank = "tick" | "heavy" | "reaction";
@@ -151,7 +153,7 @@ export class DamageNumbers {
       age: 0,
       fresh: 0,
     };
-    this.place(n, h.rect);
+    this.place(n, h.rect, h.front ?? false);
     // A big number takes the best spot: small ones in its way have been read, and go.
     if (rank !== "tick") {
       for (let i = this.list.length - 1; i >= 0; i--) {
@@ -168,16 +170,17 @@ export class DamageNumbers {
   }
 
   /** A reaction that did no damage of its own still says its name. */
-  word(reaction: ReactionName, rect: Rect): void {
-    this.hit({ amount: 0, rect, reaction });
+  word(reaction: ReactionName, rect: Rect, front = false): void {
+    this.hit({ amount: 0, rect, reaction, front });
   }
 
   /**
    * Looks for a free spot off the body, so the struck enemy stays in sight. A hit's number is
    * knocked out of it on the side away from the hero, or goes over its head when others are in the
-   * way, and to the near side only where the screen ends; a reaction's stands over the blast.
+   * way, and to the near side only where the screen ends; a reaction's stands over the blast. On a
+   * boss (`front`), whose picture is much larger than its box, both go to the near side.
    */
-  private place(n: DamageNumber, r: Rect): void {
+  private place(n: DamageNumber, r: Rect, front: boolean): void {
     const box = boxOf(n);
     const cx = r.x + r.w / 2;
     // The drawing reaches a little past the box it is hit in.
@@ -202,7 +205,11 @@ export class DamageNumbers {
     ];
     const room = right + box.half + 1 <= CONFIG.grid.width;
     const beside = room ? [...far, ...above, ...near] : [...near, ...above];
-    const spots = n.rank === "reaction" ? [...above, ...far, ...near] : beside;
+    const spots = front
+      ? [...near, [left, side - 12] as [number, number], ...above]
+      : n.rank === "reaction"
+        ? [...above, ...far, ...near]
+        : beside;
     for (const [x, y] of spots) {
       n.x = x;
       n.y = y;

@@ -110,6 +110,13 @@ kept, so they sit in the scene at the scale of the foes they mark.
   what is left, with the element's badge at its end.
 - An enemy about to fire holds a ball of rose light at its muzzle that pulses while sparks are drawn
   in toward it, and dots of two pixels mark the path of the shot.
+- The name of an attack being wound up stands over the enemy on a small dark band that leans, with
+  the graphics technique under it in quiet letters. The hero's skill banner is the same band in the
+  hero's colors.
+- On a boss the marks, the glows and the shield lie around its picture, and damage numbers stand in
+  front of it on the hero's side, so its head stays clear.
+- A frozen enemy turns into a statue of ice (`litTones` in the tones of ice) with crystals at its
+  feet, and flickers back to life just before the ice breaks.
 - The glows around an enemy (a boss breathing, a burst winding up, an opening after a combo) are
   soft round glows that fade toward their edge.
 

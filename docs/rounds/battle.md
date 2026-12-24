@@ -295,3 +295,28 @@ often first:
 - Next flaw (2 of 3): the skill's banner and the names over the foes, with their graphics terms, are the
   loudest type on the screen and read as developer text. One judge: the slash is the same smooth
   ribbon in every scene.
+
+## Round 11 (2026-12-24): a boss fight under an eclipse
+
+- Why: with the foe, the hero's pose and the arc done, the boss fight was the one flaw of bar test 4
+  left untouched: a small drake on an empty stage under floating text (3 of 12).
+- Change: a boss now towers over the hero. Its picture is 1.5 to 1.9 times larger at the same pixel
+  size (Scale2x), lit along its edges from behind, and grows up and back so the reach of every blow
+  stays the same. The sky goes dark around an eclipse, the land becomes a dark cutout, and the ground
+  cracks open, in a hue of its own for each region. The shrine is painted again at the sprites' pixel
+  size, with tiles, courses of marble and lit windows. The names of attacks stand on small leaning
+  bands, and the skill banner shrank to the same band, with the graphics technique in quiet letters.
+  A frozen foe is a statue of ice and no longer a square block. Marks, glows, shields, reaction
+  blasts and damage numbers follow the picture of the boss.
+- New moments in the shot set: `boss-hit` (Volt's skill lands in the middle of the drake's attack) and
+  `dragon-hit` (Ember's skill on the last boss).
+- Progress vote, first version (a sheet of `boss`, `boss-hit`, `dragon-hit` and `day-hit`, desktop): 3
+  of 3 for the new build, with mean scores of 30.7 for the new build and 25.7 for the old. All three
+  said that the eclipse, larger and smoother then, competed with the boss.
+- Progress vote, second version (a smaller, dimmer eclipse in hard steps; the one pushed): 3 of 3, with
+  29.3 for the new build and 26.3 for the old.
+- Frame cost in a boss fight, in the phone view with the processor slowed four times: 13.3 and 13.6 ms
+  against 12.2 and 12.6 ms for round 10 at the same moments. Desktop 1.7 ms. `ec.music.stats.late`
+  stayed at 0.
+- Next flaw (3 of 3): the skill's band, "OPEN", the number and the falling ice pile up around the
+  dragon's head.

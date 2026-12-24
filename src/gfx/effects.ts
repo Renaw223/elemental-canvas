@@ -103,6 +103,12 @@ function nearestFoe(battle: Battle, box: Rect): Enemy {
   return best;
 }
 
+/** The place on a boss that its damage numbers stand in front of: under its head, on the near side. */
+function frontOf(boss: Enemy): Rect {
+  const body = foeBody(boss);
+  return { x: body.x, y: body.y + Math.min(body.h * 0.4, 20), w: 8, h: 8 };
+}
+
 /** Colors of each sigil kind: (main, highlight). */
 const SIGIL_TONES: Record<SigilKind, readonly [string, string]> = {
   ripples: TONE_COLORS.hydro,
@@ -139,6 +145,8 @@ const REACTION_SHAKE: Record<ReactionName, number> = {
   Shatter: 2,
 };
 const SKILL_BANNER_STEPS = 46;
+/** Steps the name of an enemy's attack stays up. */
+const TAG_STEPS = 54;
 /** The signs that open behind the enemy they strike. The others stand in front of the fighters. */
 const BEHIND: ReadonlySet<SigilKind> = new Set(["ripples", "hexes", "flake"]);
 const BANNER_STEPS = 110;
@@ -172,6 +180,23 @@ interface FloatingText {
 const LABEL = 0.5;
 const CALLOUT = 0.75;
 const SHOUT = 1;
+
+interface NameTag {
+  title: string;
+  sub: string;
+  x: number;
+  y: number;
+  age: number;
+}
+
+/** The band behind the name of a skill or an attack, in canvas pixels. */
+const BAND_SLANT = 7;
+const BAND_HEIGHT = 5 + TITLE_HEIGHT * 2 + 4 + GLYPH_HEIGHT * LABEL * CONFIG.grid.renderScale + 6;
+
+function bandWidth(title: string, sub: string): number {
+  const text = Math.max(titleWidth(title, 2) + 2, textWidth(sub, LABEL) * CONFIG.grid.renderScale);
+  return text + BAND_SLANT * 2 + 12;
+}
 
 /** Canvas pixels are a quarter of a cell: snapping to them keeps small letters sharp. */
 const snapPx = (v: number): number =>
@@ -389,6 +414,8 @@ export class Effects {
   private readonly size = new Uint8Array(this.max);
 
   private readonly texts: FloatingText[] = [];
+  /** The names of the attacks being wound up, each on its own small band. */
+  private readonly tags: NameTag[] = [];
   private readonly rings: Ring[] = [];
   private readonly rng = new Rng(CONFIG.sim.seed + 3);
 
@@ -441,6 +468,7 @@ export class Effects {
     this.flash = 0;
     this.count = 0;
     this.texts.length = 0;
+    this.tags.length = 0;
     this.rings.length = 0;
     this.numbers.clear();
     this.ghosts = [];
@@ -583,7 +611,8 @@ export class Effects {
         const seen = foeBody(foe);
         const left = Math.max(seen.x, enemy.x - 8);
         const right = Math.min(seen.x + seen.w, enemy.x + enemy.w + 8);
-        this.numbers.hit({ ...e, rect: { ...enemy, x: left, w: right - left } });
+        const rect = foe.boss ? frontOf(foe) : { ...enemy, x: left, w: right - left };
+        this.numbers.hit({ ...e, rect, front: foe.boss });
         // The juice of a hit (game/battle/impact.ts): sparks bounce off the side that was struck, back
         // toward the hero, then a tiny shake and a freeze of a few frames.
         const { impact } = e;
@@ -613,13 +642,13 @@ export class Effects {
         this.ring(e.x, e.y, 9, COLOR.red);
         this.burst(e.x, e.y, 5, [COLOR.red, COLOR.white], 0.5, 12, 0);
         const info = ATTACKS[e.attack];
-        const tx = Math.max(30, Math.min(CONFIG.grid.width - 30, enemy.x + enemy.w / 2 - 6));
+        const foe = nearestFoe(battle, enemy);
+        const seen = foe.boss ? foeBody(foe) : enemy;
         // Above the marks over the enemy (its shield's bar and its element badges), or under its
         // feet when it flies too high for that.
-        const above = enemy.y - 31;
-        const ny = above >= 12 ? above : enemy.y + enemy.h + 9;
-        this.addText(info.name, tx, ny, COLOR.white, 50);
-        this.addText(info.technique, tx, ny + GLYPH_HEIGHT * LABEL + 1.5, COLOR.gold, 50);
+        const above = seen.y - (foe.boss ? 21 : 31);
+        const y = above >= 10 ? above : foe.boss ? 10 : enemy.y + enemy.h + 9;
+        this.addTag(info.name, info.technique, seen.x + Math.min(seen.w / 2, 24), y);
         break;
       }
       case "projectileFired":
@@ -640,8 +669,16 @@ export class Effects {
       }
       case "reaction": {
         // Each reaction has a blast of its own (see blast.ts) and its own weight.
-        this.numbers.word(e.name, { x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w, h: e.h });
-        this.blasts.add(e.name, e.x, e.y, e.w, e.h, this.rng.int(0x40000000));
+        const box = { x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w, h: e.h };
+        const foe = nearestFoe(battle, box);
+        this.numbers.word(e.name, foe.boss ? frontOf(foe) : box, foe.boss);
+        const seed = this.rng.int(0x40000000);
+        if (foe.boss) {
+          // On a boss it goes off in the chest of the picture, and fills more of it.
+          const body = foeBody(foe);
+          const w = Math.min(body.w, 46);
+          this.blasts.add(e.name, body.x + w / 2, body.y + body.h * 0.55, w, body.h, seed);
+        } else this.blasts.add(e.name, e.x, e.y, e.w, e.h, seed);
         this.addShake(REACTION_SHAKE[e.name]);
         if (e.name === "Overloaded") {
           this.addFlash(COLOR.overloaded, 0.12);
@@ -882,18 +919,17 @@ export class Effects {
         // The guard goes up: a faint arc in front of the hero.
         this.addSigil("guard", e.x + 5, e.y, 14, 1, false);
         break;
-      case "opening":
+      case "opening": {
         // The enemy's combo is done: it is open, so this is the time to strike back.
         this.ring(e.x, e.y + e.rect.h / 2, Math.max(e.rect.w, e.rect.h) / 2 + 4, COLOR.gold);
         // Beside the enemy, on the hero's side: above it are the element badge and attack names.
-        this.addText(
-          "OPEN",
-          e.rect.x - textWidth("OPEN", LABEL) / 2 - 3,
-          e.y + e.rect.h / 2 - 3,
-          COLOR.gold,
-          60,
-        );
+        const foe = nearestFoe(battle, e.rect);
+        const [x, y] = foe.boss
+          ? [frontOf(foe).x, frontOf(foe).y + 12]
+          : [e.rect.x, e.y + e.rect.h / 2 - 3];
+        this.addText("OPEN", x - textWidth("OPEN", LABEL) / 2 - 3, y, COLOR.gold, 60);
         break;
+      }
       case "parried":
         // A clean parry: a bright arc, a burst of gold, a short freeze, and the word.
         this.addSigil("guard", e.x, e.y, 20, 1.4, true);
@@ -1669,6 +1705,9 @@ export class Effects {
       t.age++;
       t.y -= 0.18;
     }
+    for (let i = this.tags.length - 1; i >= 0; i--) {
+      if (++this.tags[i]!.age >= TAG_STEPS) this.tags.splice(i, 1);
+    }
     for (let i = this.texts.length - 1; i >= 0; i--) {
       if (this.texts[i]!.age >= this.texts[i]!.life) this.texts.splice(i, 1);
     }
@@ -1790,6 +1829,7 @@ export class Effects {
     ctx.globalAlpha = 1;
     this.blasts.draw(ctx);
 
+    for (const t of this.tags) this.drawTag(ctx, t);
     for (const t of this.texts) {
       ctx.globalAlpha = t.age > t.life - 10 ? Math.max(0, (t.life - t.age) / 10) : 1;
       const left = snapPx(t.x - textWidth(t.text, t.size) / 2);
@@ -1798,7 +1838,7 @@ export class Effects {
     ctx.globalAlpha = 1;
 
     if (this.flash > 0.02) {
-      ctx.globalAlpha = Math.min(0.5, this.flash);
+      ctx.globalAlpha = Math.min(0.2, this.flash);
       ctx.fillStyle = this.flashColor;
       ctx.fillRect(0, 0, CONFIG.grid.width, CONFIG.grid.height);
       ctx.globalAlpha = 1;
@@ -1827,50 +1867,91 @@ export class Effects {
     // In canvas pixels from here on, so every edge falls on the sprites' pixel grid.
     const dx = Math.round(outT * outT * 240 * S);
     const settle = Math.round(14 * (1 - Math.min(1, age / 5)) ** 3);
-    const line = `${character.name} - ${character.technique}`;
-    const namePx = 3;
-    const textW = Math.max(titleWidth(character.skillName, namePx), textWidth(line, LABEL) * S);
-    const slant = 8;
-    // Room for the name, a gap, the line under it, and the edges.
-    const h = 6 + TITLE_HEIGHT * namePx + 5 + GLYPH_HEIGHT * LABEL * S + 6;
-    const w = textW + 26 + slant;
     // Right of the party's portraits and the hero's name, on a desktop and on a phone.
-    const left = 26 * S + dx;
-    const top = 15 * S;
+    this.drawBand(ctx, character.skillName, character.technique, 26 * S + dx, 15 * S, {
+      main,
+      hi,
+      flash: age < 3,
+      settle,
+      speed: age * 9,
+    });
+  }
+
+  private addTag(title: string, sub: string, x: number, y: number): void {
+    // One band per enemy: a new attack takes the place of the last one.
+    const near = this.tags.findIndex((t) => Math.abs(t.x - x) < 30 && Math.abs(t.y - y) < 12);
+    if (near >= 0) this.tags.splice(near, 1);
+    this.tags.push({ title, sub, x, y, age: 0 });
+  }
+
+  /** The name of an attack over the enemy that winds it up. */
+  private drawTag(ctx: CanvasRenderingContext2D, tag: NameTag): void {
+    const S = CONFIG.grid.renderScale;
+    const w = bandWidth(tag.title, tag.sub);
+    const left = Math.round(tag.x * S - w / 2);
+    const x = Math.max(4, Math.min(CONFIG.grid.width * S - w - 4, left));
+    const out = Math.max(0, (tag.age - (TAG_STEPS - 8)) / 8);
+    this.drawBand(ctx, tag.title, tag.sub, x, Math.round(tag.y * S), {
+      main: COLOR.red,
+      hi: "#ffc2d1",
+      flash: tag.age < 3,
+      settle: Math.round(10 * (1 - Math.min(1, tag.age / 5)) ** 3),
+      speed: tag.age * 4,
+      alpha: 1 - out,
+    });
+  }
+
+  /**
+   * A small dark band that leans to the right, with a name on it and the graphics technique behind it
+   * in quiet letters. `left` and `top` are canvas pixels.
+   */
+  private drawBand(
+    ctx: CanvasRenderingContext2D,
+    title: string,
+    sub: string,
+    left: number,
+    top: number,
+    look: {
+      main: string;
+      hi: string;
+      flash: boolean;
+      settle: number;
+      speed: number;
+      alpha?: number;
+    },
+  ): void {
+    const S = CONFIG.grid.renderScale;
+    const { main, hi, flash, settle, speed, alpha = 1 } = look;
+    const w = bandWidth(title, sub);
+    const h = BAND_HEIGHT;
     const row = (y: number, color: string, from = 0, to = w) => {
       // The ends lean like the band is rushing to the right.
-      const lean = Math.round((slant * (h - 1 - y)) / (h - 1));
+      const lean = Math.round((BAND_SLANT * (h - 1 - y)) / (h - 1));
       ctx.fillStyle = color;
       ctx.fillRect((left + lean + from) / S, (top + y) / S, (to - from) / S, 1 / S);
     };
-
-    // A shadow under it, then the band: dark, with edges in the hero's colors.
-    ctx.globalAlpha = 0.35;
-    for (let y = 2; y < h + 2; y++) row(y, "#070a14", 3, w + 3);
-    ctx.globalAlpha = 0.88;
-    for (let y = 3; y < h - 3; y++) row(y, "#0b0f1a");
-    ctx.globalAlpha = 1;
-    const flash = age < 3;
+    ctx.globalAlpha = 0.85 * alpha;
+    for (let y = 1; y < h - 2; y++) row(y, "#0b0f1a");
+    ctx.globalAlpha = alpha;
     row(0, flash ? "#ffffff" : hi);
-    row(1, flash ? "#ffffff" : main);
-    row(2, main);
-    row(h - 3, main);
-    row(h - 2, main);
+    row(h - 2, flash ? "#ffffff" : main);
     row(h - 1, "#0b0f1a");
-
-    // Speed lines racing to the left inside the band.
-    ctx.globalAlpha = 0.3;
-    for (let k = 0; k < 7; k++) {
+    // A bar of its color in front, and speed lines racing to the left inside the band.
+    for (let y = 1; y < h - 2; y++) row(y, y < h / 2 ? hi : main, 0, 4);
+    ctx.globalAlpha = 0.24 * alpha;
+    for (let k = 0; k < 5; k++) {
       const len = 10 + ((k * 13) % 26);
-      const y = 6 + ((k * 11) % (h - 12));
-      const x = (((k * 71 - age * 9) % w) + w) % w;
+      const y = 4 + ((k * 11) % (h - 9));
+      const x = (((k * 71 - speed) % w) + w) % w;
       row(y, k % 3 === 0 ? hi : main, x, Math.min(w, x + len));
     }
+    ctx.globalAlpha = alpha;
+    const tx = left + BAND_SLANT + 6 - settle;
+    drawTitle(ctx, title, tx + 2, top + 5, 2, S, "#ffffff", hi);
+    ctx.globalAlpha = 0.62 * alpha;
+    const quiet = snapPx((top + 5 + TITLE_HEIGHT * 2 + 4) / S);
+    drawText(ctx, sub, tx / S, quiet, "#d8d3e6", undefined, LABEL);
     ctx.globalAlpha = 1;
-
-    const tx = left + slant + 12 - settle;
-    drawTitle(ctx, character.skillName, tx, top + 6, namePx, S, "#ffffff", hi);
-    drawOutlined(ctx, line, tx / S, (top + 6 + TITLE_HEIGHT * namePx + 5) / S, hi, LABEL);
   }
 
   /** A red pulse around the edges of the screen when the shrine is nearly broken. */

@@ -40,8 +40,8 @@ import { ENEMY_PIXELS } from "./enemypixels";
 import { drawHazards } from "./hazards";
 import { drawCharge, drawElementMark, drawGlow, drawShield } from "./marks";
 import { drawSolids } from "./solidfx";
-import { shrineSprite } from "./sprites";
-import { FOE_PX, foeFrame, foeShape, foeSprite, type FoeSprite } from "./foes";
+import { SHRINE_H, SHRINE_PAD, shrinePicture } from "./shrine";
+import { FOE_PX, foeFrame, foeShape, foeSprite, type FoeRank, type FoeSprite } from "./foes";
 import { drawComboPips, drawHeroShots, drawHeroWeapon } from "./weaponfx";
 
 const AURA_ELEMENT = {
@@ -85,6 +85,7 @@ export function drawBattle(
 
 const ICE = "#bfeeff";
 const ICE_EDGE = "#f2fdff";
+const ICE_DEEP = cssColor(THEME.cryo.deep);
 
 /** The Ice Dragon's shots glitter with frost, and its breath is an icy line. */
 function drawFrostShots(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
@@ -237,13 +238,19 @@ function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number)
   const hp = battle.baseHp / CONFIG.base.hp;
   const damage = hp > 0.66 ? 0 : hp > 0.33 ? 1 : 2;
   const flash = battle.shrineFlash > 0 && (battle.shrineFlash & 2) !== 0;
-  ctx.drawImage(shrineSprite(damage, flash), x - 1, y - 1);
-
-  // The finial glows softly while the shrine still stands.
+  const S = CONFIG.grid.renderScale;
+  const { w, h } = battle.shrine;
+  const tower = shrinePicture(damage, flash);
+  // It stands on the ground line, over the middle of its box, and is a little wider than it.
+  const left = x + w / 2 - tower.width / S / 2;
+  const top = y + h - (SHRINE_H + SHRINE_PAD) / S;
+  // The lamps breathe: a warm halo behind the tower while it still stands.
   if (battle.baseHp > 0) {
-    ctx.fillStyle = (tick >> 5) & 1 ? "#fff8e0" : GOLD;
-    ctx.fillRect(x + battle.shrine.w / 2 - 1, y - 2, 2, 2);
+    ctx.globalAlpha = 0.16 + Math.sin(tick * 0.05) * 0.04;
+    drawGlow(ctx, x + w / 2, y + h * 0.42, 17, 0xffbe5c);
+    ctx.globalAlpha = 1;
   }
+  ctx.drawImage(tower, left, top, tower.width / S, tower.height / S);
 }
 
 function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
@@ -263,9 +270,9 @@ function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number):
  * The picture of a foe and how much it is enlarged: the boss art is already drawn at boss size.
  * Only the Tide King and his slimes share a kind with two pictures.
  */
-function foeZoom(enemy: Enemy): { rank: "lesser" | "boss"; zoom: number } {
-  const rank = enemy.boss || !ENEMY_PIXELS[enemy.kind].lesser ? "boss" : "lesser";
-  return { rank, zoom: enemy.scale / (rank === "boss" ? BOSS_SCALE : 1) / FOE_PX };
+function foeZoom(enemy: Enemy): { rank: FoeRank; zoom: number } {
+  const rank = enemy.boss ? "giant" : ENEMY_PIXELS[enemy.kind].lesser ? "lesser" : "boss";
+  return { rank, zoom: enemy.scale / (rank === "lesser" ? 1 : BOSS_SCALE) / FOE_PX };
 }
 
 /**
@@ -309,6 +316,9 @@ function drawFoeSprite(
   ctx.imageSmoothingEnabled = smooth;
 }
 
+/** The widest glow around an enemy, so the light of a boss never washes out its sky. */
+const GLOW_MAX = 30;
+
 function drawFoe(
   ctx: CanvasRenderingContext2D,
   battle: Battle,
@@ -318,11 +328,14 @@ function drawFoe(
 ): void {
   const glow = enemy.aura ? auraColor(enemy.aura) : null;
   const def = ENEMIES[enemy.kind];
-  const r = enemy.rect;
+  // Marks and glows lie around the box of a plain enemy, and around the picture of a boss.
+  const r: Rect = enemy.boss ? foeBody(enemy) : enemy.rect;
   // A hit lights it up for a few frames in the tones of its element (see game/battle/impact.ts).
-  const light = enemy.flash > 0 ? (enemy.struckBy ?? "plain") : null;
+  // Frozen, it is a statue of ice, and flickers back to life just before the ice breaks.
+  const iced = enemy.frozen > 0 && enemy.vanish <= 0 && !(enemy.frozen < 30 && (tick >> 2) & 1);
+  const light = enemy.flash > 0 ? (enemy.struckBy ?? "plain") : iced ? "ice" : null;
   // A heavy blow with an element has a bright burst behind it: the enemy stands dark against it.
-  const dark = light !== null && light !== "plain" && enemy.struckHard;
+  const dark = enemy.flash > 0 && light !== "plain" && enemy.struckHard;
   const arriving =
     enemy.enter > 0 ? enterPose(enemy.kind, Math.min(1, enemy.enter / ENTER_STEPS)) : null;
   const move = enemyOffset(
@@ -358,7 +371,7 @@ function drawFoe(
       ctx,
       r.x + r.w / 2 + move.dx,
       r.y + r.h / 2 + move.dy,
-      Math.round(Math.max(r.w, r.h) * 0.75),
+      Math.min(GLOW_MAX, Math.round(Math.max(r.w, r.h) * 0.75)),
       THEME.rose,
     );
     ctx.globalAlpha = 1;
@@ -370,7 +383,7 @@ function drawFoe(
       ctx,
       r.x + r.w / 2 + move.dx,
       r.y + r.h / 2 + move.dy,
-      Math.round(Math.max(r.w, r.h) * 0.7),
+      Math.min(GLOW_MAX, Math.round(Math.max(r.w, r.h) * 0.7)),
       THEME.ui.gold,
     );
     ctx.globalAlpha = 1;
@@ -382,7 +395,7 @@ function drawFoe(
       ctx,
       r.x + r.w / 2 + move.dx,
       r.y + r.h / 2 + move.dy,
-      Math.round(r.w * 0.75),
+      Math.min(GLOW_MAX, Math.round(r.w * 0.75)),
       enemy.kind === "dragon" ? 0xbfeeff : THEME.rose,
     );
     ctx.globalAlpha = 1;
@@ -392,7 +405,7 @@ function drawFoe(
   drawFoeSprite(
     ctx,
     foeSprite(enemy.kind, rank, frame, glow, light, dark),
-    r.x + r.w / 2 + move.dx + (arriving?.dx ?? 0),
+    enemy.rect.x + enemy.rect.w / 2 + move.dx + (arriving?.dx ?? 0),
     r.y + r.h + move.dy + (arriving?.dy ?? 0),
     zoom,
   );
@@ -416,23 +429,7 @@ function drawFoe(
     );
   }
 
-  // Frozen: a block of ice around it, blinking just before it breaks.
-  if (enemy.frozen > 0 && !gone && !(enemy.frozen < 30 && (tick >> 2) & 1)) {
-    const x = Math.round(r.x + move.dx) - 2;
-    const y = Math.round(r.y + move.dy) - 2;
-    const w = r.w + 4;
-    const h = r.h + 4;
-    ctx.globalAlpha = 0.45;
-    ctx.fillStyle = ICE;
-    ctx.fillRect(x, y, w, h);
-    ctx.globalAlpha = 0.95;
-    ctx.strokeStyle = ICE_EDGE;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    plotLine(ctx, x + 2, y + 2, x + Math.round(w * 0.45), y + Math.round(h * 0.5), ICE_EDGE);
-    plotLine(ctx, x + w - 3, y + 2, x + w - 6, y + 6, ICE_EDGE);
-    ctx.globalAlpha = 1;
-  }
+  if (iced) drawFrost(ctx, r.x + move.dx, r.w, r.y + r.h + move.dy, enemy.slot);
   // Stunned (a parried rush, or a wall in the way): three stars circle over its head.
   if (enemy.stun > 0 && !gone) {
     const cx = r.x + r.w / 2 + move.dx;
@@ -465,6 +462,36 @@ function drawFoe(
       const sx = r.x + ((seed * 37) % r.w);
       const sy = r.y + ((seed * 53) % r.h);
       plotLine(ctx, sx, sy, sx + (seed & 1 ? 2 : -2), sy + 2, k === 0 ? "#ffffff" : electro);
+    }
+  }
+}
+
+/** Crystals of ice that grip the feet of a frozen enemy, or hang under one that flies. */
+function drawFrost(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  w: number,
+  foot: number,
+  seed: number,
+): void {
+  const S = CONFIG.grid.renderScale;
+  const n = Math.max(4, Math.round(w / 4));
+  for (let k = 0; k < n; k++) {
+    const lean = ((k * 37 + seed * 11) % 7) - 3;
+    const tall = 9 + ((k * 53 + seed * 17) % 5) * 4;
+    const half = 3 + ((k * 29) % 3);
+    const mid = Math.round((x + ((k + 0.5) * w) / n) * S);
+    for (let j = 0; j < tall; j++) {
+      const t = 1 - j / tall;
+      const wide = Math.max(1, Math.round(half * 2 * t));
+      const left = Math.round(mid + (lean * j) / tall - wide / 2);
+      const y = (foot * S - j - 1) / S;
+      ctx.fillStyle = ICE_DEEP;
+      ctx.fillRect((left - 1) / S, y, (wide + 2) / S, 1 / S);
+      ctx.fillStyle = ICE;
+      ctx.fillRect(left / S, y, wide / S, 1 / S);
+      ctx.fillStyle = ICE_EDGE;
+      ctx.fillRect(left / S, y, Math.max(1, Math.round(wide * 0.35)) / S, 1 / S);
     }
   }
 }

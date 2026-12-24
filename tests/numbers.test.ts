@@ -109,4 +109,12 @@ describe("Damage numbers", () => {
     for (let i = 0; i < 120; i++) numbers.step();
     expect(numbers.list).toHaveLength(0);
   });
+
+  it("on a boss, hits and reactions stand in front of the body, on the hero's side", () => {
+    for (const reaction of [undefined, "Melt"] as const) {
+      const numbers = new DamageNumbers();
+      const n = numbers.hit({ amount: 40, rect: body, heavy: true, front: true, reaction });
+      expect(n.x + numberBox(n).half).toBeLessThan(body.x);
+    }
+  });
 });
