@@ -19,7 +19,7 @@ All primitives live in [src/gfx/shapes.ts](../src/gfx/shapes.ts) and are covered
 | Regular and star polygons     | `regularPolygon`, `starPolygon`      | Sigils, triangle and square shapes                                |
 | Shear                         | `leanAt` (`src/gfx/heroes.ts`)       | The lean of a hero who lunges                                     |
 | Polar coordinates             | `paintBurst` (`src/gfx/strike.ts`)   | The burst of flame behind a heavy blow                            |
-| Histogram equalization        | `litTones` (`src/gfx/foes.ts`)       | The tones of an enemy lit up by a hit                             |
+| Histogram equalization        | `litTones` (`src/gfx/foes.ts`)       | The tones of an enemy lit up by a hit, or dark against its burst  |
 
 Other techniques used in the scene: Bayer ordered dithering for the sky gradient, parallax layers
 for the scenery, automatic sprite outlines, a particle system, and a fixed 60 Hz timestep.

@@ -409,13 +409,15 @@ async function regionHit(lvl, name, { fresh, level, ev, still }) {
   await level(lvl);
   await ev(`window.requestAnimationFrame = () => 0; ec.advance(240); const b = ec.battle;
     const health = () => b.foes.reduce((sum, f) => sum + f.hp, 0);
-    // The skill may have to wait a moment (a gap between skills, or a seal from the enemy).
-    let before = health();
-    for (let k = 0; k < 240 && !ec.abilities.useSkill(); k++) {
-      ec.advance(1);
-      before = health();
+    // The skill may have to wait (a gap between skills, or a seal from the enemy), and it may do no
+    // harm (the enemy has just slipped away): then the next one counts.
+    for (let tries = 0, landed = false; tries < 6 && !landed; tries++) {
+      for (let k = 0; k < 600 && !ec.abilities.skillReady; k++) ec.advance(1);
+      const before = health();
+      ec.abilities.useSkill();
+      for (let k = 0; k < 3 && health() > before - 8; k++) ec.advance(1);
+      landed = health() <= before - 8;
     }
-    for (let k = 0; k < 120 && health() >= before; k++) ec.advance(1);
     ec.advance(2); return 1;`);
   await still(name, "ec.advance(4)");
 }

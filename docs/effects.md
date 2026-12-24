@@ -146,10 +146,13 @@ the hit is (`src/game/battle/impact.ts`):
 
 1. **Flash**: the enemy lights up for a few frames in the tones of the element that struck it, white
    on almost half of its body, inside a dark edge one pixel wide. Its own drawing stays readable in
-   the light (`litTones` in `src/gfx/foes.ts`). A heavy blow also opens a burst of flame behind it, in
-   the same element (`src/gfx/strike.ts`): curling tongues around a dark, smoky heart, which sets the
-   bright body off against any sky. The burst turns, opens from the middle, breaks into flecks and is
-   gone after 24 steps.
+   the light (`litTones` in `src/gfx/foes.ts`). A hard blow (a heavy or huge hit, or a skill's own hit)
+   turns this around: a burst of flame in the same element opens behind the enemy
+   (`src/gfx/strike.ts`), white-hot in the middle, and the enemy stands dark in front of it inside a
+   bright edge, with only its brightest parts catching the light. Its shield blinks out for that
+   moment. The burst turns, opens from the middle, breaks into flecks and is gone after 24 steps. The
+   burst, the slash and the damage number are placed by the enemy's picture (`foeBody` in
+   `src/gfx/overlay.ts`), which is often larger than the box that hits land on.
 2. **Sound**: a sharp whack (a bright noise click over a quick knock); heavy hits add a low thump.
 3. **Particles**: sparks bounce off the struck side, back toward the hero, in white, gold, and the
    element's color.

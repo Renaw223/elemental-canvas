@@ -175,6 +175,46 @@ function still(kind: EnemyKind, rank: FoeRank): Still {
   return s;
 }
 
+/** Where a creature's picture lies around the point it stands on, in art pixels. */
+export interface FoeShape {
+  left: number;
+  right: number;
+  top: number;
+  /** The middle of its body: the average place of its pixels. */
+  midX: number;
+  midY: number;
+}
+
+const shapes = new Map<string, FoeShape>();
+
+export function foeShape(kind: EnemyKind, rank: FoeRank): FoeShape {
+  const key = `${kind}:${rank}`;
+  let shape = shapes.get(key);
+  if (shape) return shape;
+  const { px, width, height } = still(kind, rank);
+  shape = { left: width, right: 0, top: height, midX: 0, midY: 0 };
+  let n = 0;
+  for (let i = 0; i < px.length; i++) {
+    if (!px[i]) continue;
+    const x = i % width;
+    const y = (i - x) / width;
+    shape.left = Math.min(shape.left, x);
+    shape.right = Math.max(shape.right, x + 1);
+    shape.top = Math.min(shape.top, y);
+    shape.midX += x;
+    shape.midY += y;
+    n++;
+  }
+  const foot = width * CENTER[kind];
+  shape.left -= foot;
+  shape.right -= foot;
+  shape.top -= height;
+  shape.midX = shape.midX / Math.max(1, n) - foot;
+  shape.midY = shape.midY / Math.max(1, n) - height;
+  shapes.set(key, shape);
+  return shape;
+}
+
 export interface FoeSprite {
   canvas: HTMLCanvasElement;
   /** The column of the canvas that stands over the middle of the enemy's box. */
@@ -195,16 +235,25 @@ const PLAIN: Tone = { main: 0xaab4c8, hi: 0xf4f0e6, deep: 0x4c5570 };
 
 /** The share of a figure's pixels that is no lighter than each of the first four tones. */
 const LIT_SHARES = [0.08, 0.2, 0.36, 0.54] as const;
+/** The same for a figure that stands dark against the burst of a heavy blow. */
+const DARK_SHARES = [0.4, 0.64, 0.85, 0.95] as const;
 
 /**
  * The tones a figure takes as it is lit up, one for each brightness from 0 to 255: its shadows in a
  * deep edge of the element, then the element's deep, main and high tones, and white on almost half
  * of it. The tones go by rank (a histogram, equalized), not by brightness, so a dark creature lights
- * up as much as a pale one, and its own drawing stays readable in the white.
+ * up as much as a pale one, and its own drawing stays readable in the white. `dark` turns the scale
+ * around for a heavy blow, whose burst shines behind it: most of it lies in shadow, and only its
+ * brightest parts catch the element's light.
  */
-export function litTones(px: Uint32Array, light: FoeLight): Uint32Array {
-  const tone: Tone = light === "plain" ? PLAIN : TONE_OF[light];
-  const colors = [mix(tone.deep, INK, 0.6), tone.deep, tone.main, tone.hi, 0xffffff].map(pack);
+export function litTones(px: Uint32Array, light: FoeLight, dark = false): Uint32Array {
+  const { deep, main, hi }: Tone = light === "plain" ? PLAIN : TONE_OF[light];
+  const shares = dark ? DARK_SHARES : LIT_SHARES;
+  const colors = (
+    dark
+      ? [mix(deep, INK, 0.9), mix(deep, INK, 0.62), mix(deep, INK, 0.15), main, hi]
+      : [mix(deep, INK, 0.6), deep, main, hi, 0xffffff]
+  ).map(pack);
   const count = new Uint32Array(256);
   let total = 0;
   for (const p of px) {
@@ -219,7 +268,7 @@ export function litTones(px: Uint32Array, light: FoeLight): Uint32Array {
     const rank = (below + count[b]! / 2) / Math.max(1, total);
     below += count[b]!;
     let k = 0;
-    while (k < LIT_SHARES.length && rank > LIT_SHARES[k]!) k++;
+    while (k < shares.length && rank > shares[k]!) k++;
     out[b] = colors[k]!;
   }
   return out;
@@ -244,7 +293,8 @@ function outline(px: Uint32Array, w: number, h: number, color: number): void {
 
 /**
  * One frame of an enemy. `glow` (0xRRGGBB) rings it with the color of the element it carries;
- * `light` lights it up in the tones of the blow for the moment it is hit, inside a dark edge.
+ * `light` lights it up in the tones of the blow for the moment it is hit, inside a dark edge;
+ * `dark` puts it in shadow against the burst of a heavy blow, inside a bright one.
  */
 export function foeSprite(
   kind: EnemyKind,
@@ -252,6 +302,7 @@ export function foeSprite(
   frame: number,
   glow: number | null = null,
   light: FoeLight | null = null,
+  dark = false,
 ): FoeSprite {
   const art = still(kind, rank);
   const at = {
@@ -260,7 +311,7 @@ export function foeSprite(
   };
   // A flash lasts a few frames: one lit picture is enough for it.
   const f = light ? 0 : ((frame % FOE_FRAMES) + FOE_FRAMES) % FOE_FRAMES;
-  const key = `${kind}:${rank}:${f}:${light ?? glow ?? ""}`;
+  const key = `${kind}:${rank}:${f}:${light ?? glow ?? ""}${light && dark ? ":dark" : ""}`;
   let canvas = cache.get(key);
   if (canvas) return { canvas, ...at };
 
@@ -274,7 +325,7 @@ export function foeSprite(
   const image = ctx.createImageData(w, h);
   const px = new Uint32Array(image.data.buffer);
   const phase = (f / FOE_FRAMES) * Math.PI * 2;
-  const lit = light ? litTones(art.px, light) : null;
+  const lit = light ? litTones(art.px, light, dark) : null;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const sx = x - FOE_MARGIN;
@@ -290,8 +341,10 @@ export function foeSprite(
     }
   }
   if (light) {
-    // A dark edge around the light, so its shape still reads against a bright sky, snow or fire.
-    outline(px, w, h, pack(INK));
+    // An edge around it, so its shape still reads: dark around the light, against a bright sky or
+    // snow, and bright around the dark, against the night.
+    const rim = light === "plain" ? PLAIN.hi : TONE_OF[light].hi;
+    outline(px, w, h, pack(dark ? rim : INK));
   } else if (glow !== null) {
     const bgr = ((glow & 255) << 16) | (glow & 0xff00) | (glow >> 16);
     outline(px, w, h, (0xff000000 | bgr) >>> 0);

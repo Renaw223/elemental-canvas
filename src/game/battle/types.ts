@@ -90,6 +90,8 @@ export interface Enemy {
   flash: number;
   /** The element of the blow behind the flash, which lights it up in its tones; null for none. */
   struckBy: WeaponElement | null;
+  /** That blow was a heavy one: the enemy stands dark against its burst instead of lit up. */
+  struckHard: boolean;
   knock: number;
   recoil: number;
   /** Beaten: it falls apart for FALL_STEPS while the others fight on. */

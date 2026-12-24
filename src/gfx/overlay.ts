@@ -15,6 +15,7 @@ import {
   type Battle,
   shieldOf,
   type Enemy,
+  type Rect,
 } from "../game/battle/battle";
 import type { CharacterId } from "../game/party/characters";
 import type { Projectile } from "../game/battle/types";
@@ -40,7 +41,7 @@ import { drawHazards } from "./hazards";
 import { drawCharge, drawElementMark, drawGlow, drawShield } from "./marks";
 import { drawSolids } from "./solidfx";
 import { shrineSprite } from "./sprites";
-import { FOE_PX, foeFrame, foeSprite, type FoeSprite } from "./foes";
+import { FOE_PX, foeFrame, foeShape, foeSprite, type FoeSprite } from "./foes";
 import { drawComboPips, drawHeroShots, drawHeroWeapon } from "./weaponfx";
 
 const AURA_ELEMENT = {
@@ -160,8 +161,8 @@ function drawHero(
   view: HeroView,
 ): void {
   const hero = battle.hero;
-  // A stunned hero blinks.
-  if (hero.stagger > 0 && (tick >> 1) & 1) return;
+  // A stunned hero blinks, but never quite out of sight.
+  ctx.globalAlpha = hero.stagger > 0 && (tick >> 1) & 1 ? 0.5 : 1;
   // The pose tells the story: braced while an attack is coming, cheering after a wave is won,
   // kneeling when the shrine falls.
   const blow = view.blow ?? null;
@@ -199,6 +200,7 @@ function drawHero(
     y: battle.groundY - 22 - Math.round(hero.lift) + py / 4,
     angle: pose === "parry" ? PARRY[battle.weapon.style] : pose === "strike" ? blow : null,
   });
+  ctx.globalAlpha = 1;
   if (battle.blazing) {
     // Blazing Blade: flames lick up from Ember's sword hand.
     const hand = battle.heroHand;
@@ -266,6 +268,25 @@ function foeZoom(enemy: Enemy): { rank: "lesser" | "boss"; zoom: number } {
   return { rank, zoom: enemy.scale / (rank === "boss" ? BOSS_SCALE : 1) / FOE_PX };
 }
 
+/**
+ * The part of the field an enemy's picture fills, in cells, and the middle of its body. The picture
+ * is often wider and taller than the box that hits land on.
+ */
+export function foeBody(enemy: Enemy): Rect & { cx: number; cy: number } {
+  const { rank, zoom } = foeZoom(enemy);
+  const s = foeShape(enemy.kind, rank);
+  const x = enemy.rect.x + enemy.rect.w / 2;
+  const y = enemy.rect.y + enemy.rect.h;
+  return {
+    x: x + s.left * zoom,
+    y: y + s.top * zoom,
+    w: (s.right - s.left) * zoom,
+    h: -s.top * zoom,
+    cx: x + s.midX * zoom,
+    cy: y + s.midY * zoom,
+  };
+}
+
 /** Draws a foe standing on the bottom middle of its box. Positions snap to the art's own pixels. */
 function drawFoeSprite(
   ctx: CanvasRenderingContext2D,
@@ -300,6 +321,8 @@ function drawFoe(
   const r = enemy.rect;
   // A hit lights it up for a few frames in the tones of its element (see game/battle/impact.ts).
   const light = enemy.flash > 0 ? (enemy.struckBy ?? "plain") : null;
+  // A heavy blow with an element has a bright burst behind it: the enemy stands dark against it.
+  const dark = light !== null && light !== "plain" && enemy.struckHard;
   const arriving =
     enemy.enter > 0 ? enterPose(enemy.kind, Math.min(1, enemy.enter / ENTER_STEPS)) : null;
   const move = enemyOffset(
@@ -368,7 +391,7 @@ function drawFoe(
   const { rank, zoom } = foeZoom(enemy);
   drawFoeSprite(
     ctx,
-    foeSprite(enemy.kind, rank, frame, glow, light),
+    foeSprite(enemy.kind, rank, frame, glow, light, dark),
     r.x + r.w / 2 + move.dx + (arriving?.dx ?? 0),
     r.y + r.h + move.dy + (arriving?.dy ?? 0),
     zoom,
@@ -376,7 +399,8 @@ function drawFoe(
   ctx.globalAlpha = 1;
   // Its shield, in the color of the element that cracks it.
   const shield = shieldOf(enemy);
-  if (shield && !gone && !arriving) {
+  // It blinks out for the moment of a heavy blow, so nothing lies between the eye and the enemy.
+  if (shield && !gone && !arriving && !dark) {
     drawShield(ctx, shield, { x: r.x + move.dx, y: r.y + move.dy, w: r.w, h: r.h }, tick);
   }
   if (enemy.aura && !gone && !arriving) {
@@ -482,7 +506,8 @@ function drawFallingEnemy(
   const pose = defeatPose(enemy.kind, t, gap);
   const { rank, zoom } = foeZoom(enemy);
   const light = t < 0.12 ? (enemy.struckBy ?? "plain") : null;
-  const sprite = foeSprite(enemy.kind, rank, frame, null, light);
+  const dark = light !== "plain" && enemy.struckHard;
+  const sprite = foeSprite(enemy.kind, rank, frame, null, light, dark);
   const w = sprite.canvas.width * zoom;
   const h = sprite.canvas.height * zoom;
   const cx = enemy.rect.x + enemy.rect.w / 2 - sprite.centerX * zoom + pose.dx + w / 2;

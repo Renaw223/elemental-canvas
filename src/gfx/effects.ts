@@ -7,7 +7,7 @@ import { Rng } from "../core/rng";
 import type { ReactionEvent } from "../core/simulation";
 import type { AbilityEvent } from "../game/party/abilities";
 import type { Battle, BattleEvent, Aura } from "../game/battle/battle";
-import type { Rect } from "../game/battle/types";
+import type { Enemy, Rect } from "../game/battle/types";
 import type { Character, CharacterId } from "../game/party/characters";
 import {
   GLYPH_HEIGHT,
@@ -23,7 +23,7 @@ import { FOE_PX, foeSprite } from "./foes";
 import type { EnemyKind } from "../game/battle/enemies";
 import { ATTACKS, type SignatureAttack } from "../game/battle/attacks";
 import type { ReactionName } from "../game/battle/reactions";
-import { HIT_STOP_COOLDOWN } from "../game/battle/impact";
+import { isHardBlow, HIT_STOP_COOLDOWN } from "../game/battle/impact";
 import type { Recognized, ShapeKind } from "../game/drawing/gesture";
 import { SOLIDS, type SolidElement } from "../game/drawing/solids";
 import {
@@ -40,6 +40,7 @@ import { DamageNumbers } from "./numbers";
 import { Blasts } from "./blast";
 import { sweepOf } from "./flamearc";
 import { handOf } from "./heroes";
+import { foeBody } from "./overlay";
 import { Strikes } from "./strike";
 import { SWORD_LENGTH } from "./weaponfx";
 import { HERO_HEIGHT } from "../game/battle/hero";
@@ -90,6 +91,17 @@ const TONE_COLORS: Record<CharacterId, readonly [string, string]> = {
   electro: [COLOR.electro, COLOR.electroHi],
   cryo: [COLOR.iceMain, COLOR.iceHi],
 };
+
+/** The enemy a blow landed on: the one whose box is nearest to the box in the event. */
+function nearestFoe(battle: Battle, box: Rect): Enemy {
+  let best = battle.enemy;
+  let least = Infinity;
+  for (const f of battle.foes) {
+    const d = Math.abs(f.rect.x - box.x) + Math.abs(f.rect.y - box.y);
+    if (d < least) [best, least] = [f, d];
+  }
+  return best;
+}
 
 /** Colors of each sigil kind: (main, highlight). */
 const SIGIL_TONES: Record<SigilKind, readonly [string, string]> = {
@@ -565,7 +577,13 @@ export class Effects {
     switch (e.kind) {
       case "damage": {
         const enemy = e.rect;
-        this.numbers.hit(e);
+        const foe = nearestFoe(battle, enemy);
+        // The number keeps clear of the picture, which is often wider than the box, but not of all
+        // of a wide boss.
+        const seen = foeBody(foe);
+        const left = Math.max(seen.x, enemy.x - 8);
+        const right = Math.min(seen.x + seen.w, enemy.x + enemy.w + 8);
+        this.numbers.hit({ ...e, rect: { ...enemy, x: left, w: right - left } });
         // The juice of a hit (game/battle/impact.ts): sparks bounce off the side that was struck, back
         // toward the hero, then a tiny shake and a freeze of a few frames.
         const { impact } = e;
@@ -578,8 +596,8 @@ export class Effects {
           impact.tier === "light" ? 0.9 : 1.6,
         );
         if (impact.tier === "huge") this.ring(enemy.x + 1, enemy.y + enemy.h / 2, 10, COLOR.white);
-        if (e.element && !e.reaction && (impact.tier === "heavy" || impact.tier === "huge"))
-          this.addBurst(enemy, SOLID_TONE[e.element]);
+        if (e.element && !e.reaction && isHardBlow(impact.tier, e.heavy ?? false))
+          this.addBurst(foe, SOLID_TONE[e.element]);
         this.addShake(impact.shake);
         // A huge blow always freezes; smaller ones wait out the cooldown of the last freeze.
         if (impact.stop > 0 && (this.stopCooldown === 0 || impact.tier === "huge")) {
@@ -1134,9 +1152,9 @@ export class Effects {
    */
   private flameArc(battle: Battle, hx: number, hy: number): number {
     const S = CONFIG.grid.renderScale;
-    const r = battle.enemy.rect;
-    const x1 = (r.x + r.w / 2) * S;
-    const y1 = (r.y + r.h * 0.75) * S;
+    const body = foeBody(battle.enemy);
+    const x1 = (body.w > 36 ? body.x + 12 : body.cx) * S;
+    const y1 = (body.cy + body.h * 0.15) * S;
     const seed = this.rng.int(100000);
     const far = Math.hypot(x1 - hx, y1 - hy);
     if (far < 44 * S) {
@@ -1364,11 +1382,14 @@ export class Effects {
   }
 
   /** The burst behind an enemy at a heavy blow, in the tones of the element (see strike.ts). */
-  private addBurst(enemy: Rect, tone: CharacterId): void {
-    // Around the middle of the body; on a wide boss, around the side that was struck.
-    const x = enemy.x + Math.min(enemy.w / 2, 18);
-    const reach = Math.max(enemy.w, enemy.h) / 2 + 10;
-    this.strikes.burst(x, enemy.y + enemy.h / 2, reach, tone, this.rng.int(100000));
+  private addBurst(enemy: Enemy, tone: CharacterId): void {
+    const body = foeBody(enemy);
+    // Behind the middle of its body, which the blow has just pushed back; on a wide boss, behind the
+    // side that was struck.
+    const x = (body.w > 36 ? body.x + 16 : body.cx) + Math.min(3, enemy.knock * 0.35);
+    const y = (body.cy + body.y + body.h / 2) / 2;
+    const reach = Math.max(body.w, body.h) / 2 + 8;
+    this.strikes.burst(x, y, reach, tone, this.rng.int(100000));
   }
 
   /** The signature picture of a skill: one technique per character. */
@@ -1394,7 +1415,7 @@ export class Effects {
         this.addSigil("bolt", x, y, 16, 1, false);
         break;
       case "pyro":
-        this.addBurst(battle.enemy.rect, id);
+        this.addBurst(battle.enemy, id);
         break;
       default:
         this.addSigil(SIGIL_OF[id], x, y, 34, 1, false);
