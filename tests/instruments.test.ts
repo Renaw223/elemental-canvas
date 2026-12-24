@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   UNPITCHED_INSTRUMENTS,
@@ -89,7 +89,7 @@ describe("Recorded instruments", () => {
     const size = (names: Iterable<Instrument>) => {
       let bytes = 0;
       for (const name of names) {
-        for (const z of list[name] ?? []) bytes += readFileSync(`${DIR}/${z.file}`).length;
+        for (const z of list[name] ?? []) bytes += statSync(`${DIR}/${z.file}`).size;
       }
       return bytes;
     };
