@@ -298,25 +298,22 @@ const PLAIN: Tone = { main: 0xaab4c8, hi: 0xf4f0e6, deep: 0x4c5570 };
 
 /** The share of a figure's pixels that is no lighter than each of the first four tones. */
 const LIT_SHARES = [0.08, 0.2, 0.36, 0.54] as const;
-/** The same for a figure that stands dark against the burst of a heavy blow. */
-const DARK_SHARES = [0.4, 0.64, 0.85, 0.95] as const;
+/** The same for the steps by which a figure sinks into the shadow of a burst. */
+const SHADE_SHARES = [0.4, 0.65, 0.82, 0.93] as const;
 
 /**
  * The tones a figure takes as it is lit up, one for each brightness from 0 to 255: its shadows in a
  * deep edge of the element, then the element's deep, main and high tones, and white on almost half
  * of it. The tones go by rank (a histogram, equalized), not by brightness, so a dark creature lights
- * up as much as a pale one, and its own drawing stays readable in the white. `dark` turns the scale
- * around for a heavy blow, whose burst shines behind it: most of it lies in shadow, and only its
- * brightest parts catch the element's light.
+ * up as much as a pale one, and its own drawing stays readable in the white.
  */
-export function litTones(px: Uint32Array, light: FoeLight, dark = false): Uint32Array {
+export function litTones(px: Uint32Array, light: FoeLight): Uint32Array {
   const { deep, main, hi }: Tone = light === "plain" ? PLAIN : TONE_OF[light];
-  const shares = dark ? DARK_SHARES : LIT_SHARES;
-  const colors = (
-    dark
-      ? [mix(deep, INK, 0.9), mix(deep, INK, 0.62), mix(deep, INK, 0.15), main, hi]
-      : [mix(deep, INK, 0.6), deep, main, hi, 0xffffff]
-  ).map(pack);
+  return ranked(px, LIT_SHARES, [mix(deep, INK, 0.6), deep, main, hi, 0xffffff].map(pack));
+}
+
+/** One of `colors` for each brightness, by the share of the pixels that is no lighter. */
+function ranked(px: Uint32Array, shares: readonly number[], colors: readonly number[]) {
   const count = new Uint32Array(256);
   let total = 0;
   for (const p of px) {
@@ -333,6 +330,48 @@ export function litTones(px: Uint32Array, light: FoeLight, dark = false): Uint32
     let k = 0;
     while (k < shares.length && rank > shares[k]!) k++;
     out[b] = colors[k]!;
+  }
+  return out;
+}
+
+/**
+ * A figure in the shadow of a heavy blow, whose burst shines behind it: its own drawing sunk toward
+ * the ink, the dark parts deepest and its pale mask hardly at all, with a band of the element's
+ * light down the edges that face the blow. The light also washes over its near side and dies away
+ * toward its back, so the blow is felt; the rest keeps its own colors, and it is still that creature.
+ */
+export function shadowed(art: Pixels, light: FoeLight): Uint32Array {
+  const { deep, main, hi }: Tone = light === "plain" ? PLAIN : TONE_OF[light];
+  const { width: w, height: h, px } = art;
+  const warm = [mix(deep, INK, 0.7), deep, main, main, hi];
+  const steps = [0.72, 0.62, 0.5, 0.36, 0.16];
+  const sink = ranked(
+    px,
+    SHADE_SHARES,
+    steps.map((_, i) => i),
+  );
+  const near = pack(hi);
+  const next = pack(main);
+  const out = new Uint32Array(px.length);
+  const open = (x: number, y: number): boolean => x < 0 || y >= h || !px[y * w + x];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const p = px[i]!;
+      if (!p) continue;
+      // Only an edge with open air beyond it is lit, not every hole in a ragged cloak.
+      const edge = open(x - 1, y) && open(x - 3, y) && open(x - 6, y);
+      const band = open(x - 2, y) && open(x - 4, y) && open(x - 7, y);
+      if (edge) out[i] = near;
+      else if (band) out[i] = next;
+      else {
+        const own = ((p & 255) << 16) | (p & 0xff00) | ((p >> 16) & 255);
+        const k = sink[brightness(p)]!;
+        // In five steps, and gone past the middle of the body.
+        const wash = Math.max(0, Math.ceil((1 - x / (w * 0.6)) * 5)) / 5;
+        out[i] = pack(mix(mix(own, INK, steps[k]!), warm[k]!, wash * 0.85));
+      }
+    }
   }
   return out;
 }
@@ -388,7 +427,8 @@ export function foeSprite(
   const image = ctx.createImageData(w, h);
   const px = new Uint32Array(image.data.buffer);
   const phase = (f / FOE_FRAMES) * Math.PI * 2;
-  const lit = light ? litTones(art.px, light, dark) : null;
+  const lit = light && !dark ? litTones(art.px, light) : null;
+  const from = light && dark ? shadowed(art, light) : art.px;
   // The motion grows with the picture, but not all the way, so a giant moves heavily.
   const sway = rank === "giant" ? 1.25 : 1;
   for (let y = 0; y < h; y++) {
@@ -401,7 +441,7 @@ export function foeSprite(
       const ax = Math.round(sx - dx * sway);
       const ay = Math.round(sy - dy * sway);
       if (ax < 0 || ay < 0 || ax >= art.width || ay >= art.height) continue;
-      const p = art.px[ay * art.width + ax]!;
+      const p = from[ay * art.width + ax]!;
       if (p) px[y * w + x] = lit ? lit[brightness(p)]! : p;
     }
   }

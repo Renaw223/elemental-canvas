@@ -160,7 +160,8 @@ the hit is (`src/game/battle/impact.ts`):
    the light (`litTones` in `src/gfx/foes.ts`). A hard blow (a heavy or huge hit, or a skill's own hit)
    turns this around: a burst of flame in the same element opens behind the enemy
    (`src/gfx/strike.ts`), white-hot in the middle, and the enemy stands dark in front of it inside a
-   bright edge, with only its brightest parts catching the light. Its shield blinks out for that
+   bright edge (`shadowed` in `src/gfx/foes.ts`): its own drawing in its own colors, sunk toward the
+   ink, with the light of the blow washing over its near side and dying away toward its back. Its shield blinks out for that
    moment. The burst turns, opens from the middle, breaks into flecks and is gone after 24 steps. The
    burst, the slash and the damage number are placed by the enemy's picture (`foeBody` in
    `src/gfx/overlay.ts`), which is often larger than the box that hits land on.

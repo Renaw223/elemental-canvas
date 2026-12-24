@@ -357,3 +357,17 @@ blast only a point apart. What the judges named:
   moments (before that last touch): 7.4 ms against 9.2 ms for round 11. Desktop 1.5 ms.
   `ec.music.stats.late` stayed at 0.
 - Next flaw: the struck foe in a plain level, and the flat day and night scenery beside the arenas.
+
+## Round 13 (2026-12-24): the struck foe keeps its own face
+
+- Why: 4 of 12 judges of bar test 5 saw a brown smear where the struck foe stood. A heavy blow painted
+  it in five tones of the element, by the rank of every pixel, and that scattered over fine drawing.
+- Change: the foe now keeps its own drawing and colors, sunk toward the ink, with a band of the
+  element's light down the edges that face the blow. The dark herald keeps its pale mask, and the ice
+  dragon stays an ice dragon.
+- Progress vote (`day-hit` and `dusk-hit` close up, `dragon-hit` whole and close up, desktop): 3 of 3
+  for the new build, with mean scores of 29.0 for the new build and 27.7 for the old. The old one won a
+  point for impact with all three: the dragon looked untouched by the fire. After the vote the light
+  was made to wash over its near side and die away toward its back; that was looked at but not voted on.
+- The pictures are baked once for each enemy and element, as before, so a frame costs the same.
+- Next: bar test 6.
