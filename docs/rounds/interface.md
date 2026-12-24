@@ -248,3 +248,6 @@ Three fresh judges per pair, scores out of 50, ours against the reference.
   39 on desktop and phone: the last tap, on Try again, came through late. The test browser sometimes
   falls to a few frames a second after many touches. The build before this round does the same, and
   a later run of 45 seconds did not show it, so the cause is open. Try it on a real phone.
+- After the merge with battle round 16, which writes the skill's name on the earth in the middle, the
+  bar covered that name. The abilities now stand at the right end of the same strip of earth, the
+  party at the left end, and the name has the middle. This came after the vote and was not judged.

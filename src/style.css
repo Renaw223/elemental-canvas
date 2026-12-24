@@ -278,14 +278,16 @@ body {
   right: calc(-9 * var(--hp));
 }
 
-/* On a wide window the party and the abilities stand in one bar on the earth under the fight, where
-   no fighter ever is. */
-.fight-bar {
+/* On a wide window the controls stand on the earth under the fight, where no fighter ever is: the
+   party on the left, the abilities on the right, and between them the name of the skill that the
+   field writes there. */
+.palette,
+.actions {
   position: absolute;
   left: calc(var(--safe-left) + 10px);
   bottom: var(--safe-bottom);
   display: flex;
-  gap: calc(4 * var(--hp));
+  gap: var(--hp);
   padding: 0 calc(2 * var(--hp));
   background: #0b0f1f;
   box-shadow:
@@ -295,10 +297,9 @@ body {
     0 0 0 calc(2 * var(--hp)) #070a16;
 }
 
-.palette,
 .actions {
-  display: flex;
-  gap: var(--hp);
+  left: auto;
+  right: calc(var(--safe-right) + 10px);
 }
 
 .swatch,
@@ -375,13 +376,16 @@ body {
 /* Under the thumbs: the party in a column on the left, the abilities in a column on the right, so
    that both keep clear of the fighters. */
 @media (pointer: coarse), (orientation: portrait) {
-  .fight-bar {
-    display: contents;
+  .palette,
+  .actions {
+    padding: 0;
+    background: none;
+    box-shadow: none;
   }
 
   .palette {
-    position: absolute;
     top: calc(var(--safe-top) + 54px);
+    bottom: auto;
     left: calc(var(--safe-left) + 8px);
     flex-direction: column;
     align-items: center;
@@ -389,7 +393,6 @@ body {
   }
 
   .actions {
-    position: absolute;
     right: calc(var(--safe-right) + 4px);
     bottom: calc(var(--safe-bottom) + 10px);
     flex-direction: column;
@@ -1784,19 +1787,10 @@ body {
   pointer-events: auto;
 }
 
-/* Beside the fight's bar, or over it where there is no room. */
+/* Over the controls of the fight. */
 @media (pointer: fine) and (orientation: landscape) {
   .hint {
     bottom: calc(var(--safe-bottom) + 34 * var(--hp));
-  }
-}
-
-@media (pointer: fine) and (orientation: landscape) and (min-width: 1060px) {
-  .hint {
-    left: auto;
-    right: 12px;
-    bottom: calc(var(--safe-bottom) + 8px);
-    transform: none;
   }
 }
 
