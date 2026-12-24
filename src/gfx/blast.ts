@@ -549,15 +549,15 @@ function overloaded(o: Uint32Array, h: number, b: Blast): void {
     const turn = hash(b.seed, 130 + i) * 6 + b.age * 0.22;
     chip(o, h, spot(b.age, false), spot(b.age, true), left, turn);
   }
-  // The points of the first moment: long and thin, white in an orange rim, no two alike.
+  // The points of the first moment: tongues of white fire in an orange rim, no two alike.
   if (t < 0.08) {
-    const n = 13;
-    const reach = b.r * (1.1 + 0.5 * easeOut(clamp01(t / 0.07)));
+    const n = 11;
+    const reach = b.r * (1.1 + 0.28 * easeOut(clamp01(t / 0.07)));
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < n; i++) {
         const a = ((i + 0.8 * hash(b.seed, 90 + i)) / n) * Math.PI * 2;
         const len = reach * (0.55 + 0.6 * hash(b.seed, 140 + i)) * (pass ? 0.86 : 1);
-        const half = b.r * (0.12 + 0.12 * hash(b.seed, 160 + i)) * (pass ? 0.6 : 1);
+        const half = b.r * (0.24 + 0.16 * hash(b.seed, 160 + i)) * (pass ? 0.6 : 1);
         const cx = Math.cos(a);
         const cy = Math.sin(a);
         const color = pass ? FIRE[0]! : FIRE[3]!;

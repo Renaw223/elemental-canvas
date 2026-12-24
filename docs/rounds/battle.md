@@ -371,3 +371,49 @@ blast only a point apart. What the judges named:
   was made to wash over its near side and die away toward its back; that was looked at but not voted on.
 - The pictures are baked once for each enemy and element, as before, so a frame costs the same.
 - Next: bar test 6.
+
+## Bar test 6, two pairs only (2026-12-24, after round 13)
+
+Only the two pairs that rounds 12 and 13 worked on, three judges each, with the same references.
+
+| Pair            | Ours (of 50) | Reference (of 50) | Votes for us |
+| --------------- | ------------ | ----------------- | ------------ |
+| Elemental blast | 27, 25, 27   | 35, 35, 35        | 0 of 3       |
+| Boss fight      | 28, 28, 30   | 41, 41, 42        | 0 of 3       |
+
+The boss fight rose from a mean of 24.3 to 28.7; the blast stayed level (27.0 to 26.3). What the
+judges named:
+
+- Blast: the skill buttons lie on the explosion and the struck foe (3 of 3). Nobody named the drawing
+  of the explosion any more.
+- Boss fight: ring, spikes, fireball and bolt pile up over the drake's head and hide it (3 of 3).
+
+## Round 14 (2026-12-24): the boss's head stands clear of the blast
+
+- Why: all three judges of the boss pair in bar test 6 said that ring, spikes, fireball and bolt pile
+  up over the drake's head and hide it.
+- Change: on a long boss a reaction now goes off over its back, so its white heart shows above the
+  spine and the pale head stands against the dark scene. The needles of the first moment became short
+  tongues of white fire. The coarse ring of a huge blow, drawn in field cells and not at the sprites'
+  pixel size, is gone wherever the blow has a burst or a blast of its own.
+- First progress vote (`boss-hit`, desktop, blast behind the shoulders, needles as before): 3 of 3 for
+  the new build, with mean scores of 28.7 against 27.0. Two judges called the cloud flat and the
+  needles stiff, so the blast was lifted and the needles were redrawn.
+- Second progress vote, final build against the old one: 3 of 3 for the new build, 31.7 against 26.7.
+  This is the highest score of a round so far.
+- Phone and portrait views were shot and looked at: nothing broken.
+- Next: the explosion is drawn in flat, outlined bands, which three judges call a sticker beside the
+  grainy sprites and the dithered sky. It needs their grain.
+- Frame cost in the boss fight of level 4, two runs side by side with round 12: 9.8 and 9.1 ms against
+  9.7 and 8.5 ms on a phone slowed four times, 1.2 ms on desktop, and no late notes.
+
+## Round 15 (2026-12-24): grain on the explosion, not kept
+
+- Tried: the bands of the explosion woven into each other with noise at two sizes and an ordered
+  dither, and a burnt red edge instead of ink.
+- Progress vote (`boss-hit` and `overloaded` close up, desktop): 0 of 3, with mean scores of 26.0 for
+  the new build and 27.7 for the old. On the boss the bolt ran into the back of the blast with no
+  point of impact, and the tongues of fire were short. The pair was not quite fair: chance gave the
+  two boss shots different bolts and tongues.
+- Next: let the foot of the bolt meet the heart of the blast on a boss, then test the grain again with
+  the same seed in both shots.

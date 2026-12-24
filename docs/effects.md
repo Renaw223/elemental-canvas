@@ -82,7 +82,8 @@ strokes two wide, in two tones, the lighter one on top.
   also lights the scene around it in its color, strongest at the start, and throws sparks, drops, or
   glints of one pixel. A blast is painted again only when it changes, every step while it bursts and
   every other step once it cools. The balls of fire and steam (Overloaded, Vaporize, Melt) burst out
-  from behind the foe, which stands dark against them; the others grow on its body.
+  from behind the foe, which stands dark against them; the others grow on its body. On a long boss a
+  blast opens over the back, so that its white heart shows and the head stands clear of it.
 - Volt's bolt has a body: a white core in two violet tones, thick when it strikes and thin as it
   dies, with branches that run out to a point (`src/gfx/sigils.ts`). It comes down behind the foe. The
   Electro cells it leaves on the field still spark and stop shots, but show only faintly.
