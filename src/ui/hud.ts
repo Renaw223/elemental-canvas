@@ -4,7 +4,7 @@
 import { Element, type ElementId } from "../core/elements";
 import type { Aura } from "../game/battle/battle";
 import type { WeaponElement } from "../game/battle/weapons";
-import { PARTY, type Character } from "../game/party/characters";
+import { PARTY } from "../game/party/characters";
 import { STAR_SHRINE } from "../game/campaign/progress";
 import { SOLIDS, type SolidKind } from "../game/drawing/solids";
 import { LESSONS, type Lesson } from "../game/campaign/tutorial";
@@ -14,6 +14,8 @@ import { shrineSprite } from "../gfx/sprites";
 import { TitleScreen, type TitleView } from "./titlescreen";
 import { TutorialCard } from "./tutorialcard";
 import { Joystick } from "../input/joystick";
+import { el } from "./dom";
+import { heroPages, portraitCanvas } from "./heropages";
 import { resultsContent, type ResultsView } from "./results";
 import { T } from "./strings";
 
@@ -120,40 +122,11 @@ const AURA_VAR: Record<Aura, string> = {
   ice: "var(--cryo)",
 };
 
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 function icon(inner: string): HTMLElement {
   const wrap = el("span", "icon");
   // Static markup from this file only, never player input.
   wrap.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
   return wrap;
-}
-
-/** A small round portrait of a party member on a backdrop in their color. */
-function portraitCanvas(c: Character, className: string): HTMLCanvasElement {
-  const canvas = el("canvas", className);
-  canvas.width = 48;
-  canvas.height = 48;
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    ctx.fillStyle = cssColor(THEME.ui.navy);
-    ctx.fillRect(0, 0, 48, 48);
-    ctx.fillStyle = cssColor(c.tone.deep);
-    ctx.globalAlpha = 0.55;
-    ctx.fillRect(0, 24, 48, 24);
-    ctx.globalAlpha = 1;
-    drawPortrait(ctx, c.id, 0, 2, 48);
-  }
-  return canvas;
 }
 
 /**
@@ -710,7 +683,7 @@ export class Hud {
     }
     this.panelExtra.replaceChildren();
     this.title.hide();
-    this.panel.classList.remove("wide", "guide", "menu", "results", "lost");
+    this.panel.classList.remove("wide", "guide", "menu", "results", "lost", "heroes");
     this.panel.hidden = false;
     // Over a fight the panel takes the stage: the field dims and the fight's controls step away.
     this.root.classList.add("panel-open");
@@ -900,26 +873,12 @@ export class Hud {
     this.panelExtra.append(box, keys);
   }
 
-  /** The hero guide: one card per hero with their role, skill, burst, and what charges it. */
+  /** The Heroes screen: one hero at a time, with tabs to turn the pages. */
   showGuide(onBack: () => void, backLabel: string = T.back): void {
     this.showPanel(T.guideTitle, T.guideBody, backLabel, onBack);
-    this.panel.classList.add("wide", "guide");
-    const list = el("div", "guide-list");
-    for (const c of PARTY) {
-      const card = el("div", "guide-card");
-      card.dataset.element = c.id;
-      const text = el("div", "guide-text");
-      text.append(
-        el("div", "guide-name", `${c.name}, ${c.elementName}`),
-        el("p", "guide-role", c.role),
-        guideLine(T.guideSkill(c.skillCooldownSec), `${c.skillName}. ${c.skillText}`),
-        guideLine(T.guideBurst(c.burstCost), `${c.burstName}. ${c.burstText}`),
-        guideLine(T.guideCharge, c.chargeText),
-      );
-      card.append(portraitCanvas(c, "guide-portrait"), text);
-      list.append(card);
-    }
-    this.panelExtra.append(list);
+    this.panel.classList.add("heroes");
+    this.panelExtra.append(...heroPages());
+    this.panel.scrollTop = 0;
   }
 
   /** The level select screen: one card per level, locked ones greyed out. */

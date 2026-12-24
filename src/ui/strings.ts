@@ -25,10 +25,13 @@ export const T = {
   guide: "Heroes",
   guideTitle: "Heroes",
   guideBody: "Each hero has their own skill cooldown and burst energy. Swap with 1 to 5.",
-  /** Hero guide lines: skill cooldown, burst cost, and what charges the burst. */
-  guideSkill: (secs: number) => `Skill E, ${secs}s`,
-  guideBurst: (cost: number) => `Burst Q, ${cost}`,
+  /** On a hero's page: what a skill and a burst cost, and the names of the other two lines. */
+  guideSkill: "Skill",
+  guideBurst: "Burst",
+  guideSeconds: (secs: number) => `${secs} s`,
+  guideEnergy: (cost: number) => `${cost} energy`,
   guideCharge: "Charge",
+  guideDrawing: "Drawing",
   wonTitle: "Victory!",
   wonBody: (waves: number, stats: string) =>
     `The shrine still stands. All ${waves} waves cleared.\n${stats}`,

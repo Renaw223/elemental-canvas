@@ -44,3 +44,13 @@ What the judges named, worst first:
 - Progress vote (win screen, desktop): 3 of 3 for the new build, 31.3 against 20.3.
 - Next flaws named by the judges: the five heroes stand in nearly the same pose, so the cheer looks
   stiff (3 of 3), and the hero on the field still shows through at the lower left (2 of 3).
+
+## Round 3 (2026-12-24): the Heroes screen shows one hero at a time
+
+- Change: in place of five cards of small text, with the last one cut off under the Main Menu
+  button, each hero has a page of their own (`src/ui/heropages.ts`): drawn large in front of a ring
+  painted in one sweep of the brush, with their skill, burst, charge and drawing perk beside them.
+  Five portraits turn the pages by click, touch or arrow keys. Phones on their side put the
+  portraits in a column, upright phones put the hero on top.
+- Progress vote (Heroes screen, desktop): 3 of 3 for the new build, 31.3 against 17.7.
+- Next flaw named by all three judges: the ring is flat and muddy, "a hoop, not fire".

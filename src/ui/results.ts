@@ -6,6 +6,7 @@ import type { CharacterId } from "../game/party/characters";
 import { PARTY } from "../game/party/characters";
 import { heroSprite } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
+import { el, spriteCopy } from "./dom";
 import { T } from "./strings";
 
 export interface ResultStat {
@@ -76,7 +77,7 @@ const FACET_LIGHT = [1, 0, 1, 0, 0, 0, 2, 1, 2, 1];
 
 function starCanvas(radius: number, won: boolean): HTMLCanvasElement {
   const size = radius * 2 + 3;
-  const canvas = document.createElement("canvas");
+  const canvas = el("canvas", won ? "result-star won" : "result-star");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
@@ -98,16 +99,8 @@ function starCanvas(radius: number, won: boolean): HTMLCanvasElement {
   return canvas;
 }
 
-function el(tag: string, className: string, text?: string): HTMLElement {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 /** A canvas drawn at two screen pixels for each of its own. */
-function atTwo(canvas: HTMLCanvasElement, className: string): HTMLCanvasElement {
-  canvas.className = className;
+function atTwo(canvas: HTMLCanvasElement): HTMLCanvasElement {
   canvas.style.width = `${canvas.width * 2}px`;
   canvas.style.height = `${canvas.height * 2}px`;
   return canvas;
@@ -119,7 +112,7 @@ function starRow(stars: number): HTMLElement {
   row.setAttribute("aria-label", T.starsWon(stars));
   [18, 23, 18].forEach((radius, i) => {
     const won = i < stars;
-    const star = atTwo(starCanvas(radius, won), won ? "result-star won" : "result-star");
+    const star = atTwo(starCanvas(radius, won));
     star.style.setProperty("--i", String(i));
     row.append(star);
   });
@@ -130,13 +123,8 @@ function partyRow(lead: CharacterId, won: boolean): HTMLElement {
   const row = el("div", won ? "results-party" : "results-party fallen");
   row.setAttribute("aria-hidden", "true");
   lineUp(lead).forEach((id, i) => {
-    // The sprites are shared with the field, so each one is copied before it is placed here.
     const sprite = heroSprite(id, false, 0, 0, won ? "cheer" : "kneel");
-    const copy = document.createElement("canvas");
-    copy.width = sprite.width;
-    copy.height = sprite.height;
-    copy.getContext("2d")?.drawImage(sprite, 0, 0);
-    const hero = atTwo(copy, id === lead ? "result-hero lead" : "result-hero");
+    const hero = atTwo(spriteCopy(sprite, id === lead ? "result-hero lead" : "result-hero"));
     hero.style.setProperty("--i", String(i));
     row.append(hero);
   });
@@ -154,7 +142,11 @@ export function resultsContent(view: ResultsView): HTMLElement[] {
   const cast = el("div", "results-cast");
   if (view.stars !== null) cast.append(starRow(view.stars));
   cast.append(partyRow(view.lead, view.stars !== null));
-  const nodes = [el("div", "results-place", view.place), cast, el("p", "results-note", view.note)];
+  const nodes: HTMLElement[] = [
+    el("div", "results-place", view.place),
+    cast,
+    el("p", "results-note", view.note),
+  ];
   if (view.words) nodes.push(el("p", "results-words", view.words));
   nodes.push(stats);
   return nodes;
