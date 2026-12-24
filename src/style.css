@@ -529,6 +529,262 @@ body {
   }
 }
 
+/* The end of a fight (see src/ui/results.ts): no box. The field goes nearly dark and the title, the
+   stars and the whole party stand on it, lit from behind. Everything is drawn at two pixels. */
+#hud.panel-open:has(> .panel.results:not([hidden]))::before {
+  background: radial-gradient(
+    ellipse 46% 60% at 50% 46%,
+    rgba(38, 34, 74, 0.82),
+    rgba(10, 13, 28, 0.93) 60%,
+    rgba(4, 6, 12, 0.97)
+  );
+}
+
+#hud.panel-open:has(> .panel.results.lost:not([hidden]))::before {
+  background: radial-gradient(
+    ellipse 46% 60% at 50% 46%,
+    rgba(70, 22, 44, 0.8),
+    rgba(20, 9, 20, 0.94) 60%,
+    rgba(6, 4, 9, 0.97)
+  );
+}
+
+.panel.results {
+  width: min(96vw, 760px);
+  grid-template-columns: minmax(0, 1fr);
+  padding: 8px 12px;
+  gap: 10px;
+  background: none;
+  box-shadow: none;
+}
+
+.panel.results .panel-title {
+  font-size: clamp(27px, 7.6vw, 44px);
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.55);
+}
+
+.panel.results .panel-extra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.results-place {
+  font: 600 15px/1.2 var(--serif);
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.results-cast {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+.results-stars {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.result-star,
+.result-hero {
+  image-rendering: pixelated;
+  flex: none;
+}
+
+.result-star:nth-child(2) {
+  margin-bottom: 8px;
+}
+
+.result-star.won {
+  filter: drop-shadow(0 0 14px rgba(240, 190, 90, 0.55));
+  animation: star-land 0.4s cubic-bezier(0.2, 1.6, 0.45, 1) calc(0.2s + var(--i) * 0.18s) both;
+}
+
+@keyframes star-land {
+  from {
+    opacity: 0;
+    scale: 2.2;
+  }
+}
+
+.results-party {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-bottom: 6px;
+  background: radial-gradient(
+    ellipse 50% 14px at 50% calc(100% - 10px),
+    rgba(0, 0, 0, 0.7),
+    transparent
+  );
+}
+
+/* The empty edges of the sprites overlap, so the party stands shoulder to shoulder. */
+.result-hero + .result-hero {
+  margin-left: -34px;
+}
+
+.result-hero {
+  animation: hero-cheer 0.9s steps(2, jump-none) calc(var(--i) * 0.13s) infinite alternate;
+}
+
+.result-hero.lead {
+  z-index: 1;
+}
+
+@keyframes hero-cheer {
+  to {
+    translate: 0 -4px;
+  }
+}
+
+.results-party.fallen .result-hero {
+  animation: none;
+  filter: saturate(0.45) brightness(0.62);
+}
+
+.results-party.fallen .result-hero.lead {
+  filter: saturate(0.8) brightness(0.9);
+}
+
+.results-note {
+  margin: 0;
+  font: 600 16px/1.3 var(--serif);
+  color: var(--cream);
+}
+
+.results-words {
+  margin: 0;
+  max-width: 62ch;
+  text-wrap: balance;
+  font: italic 400 15px/1.45 var(--serif);
+  color: rgba(246, 240, 226, 0.76);
+}
+
+.results-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 520px);
+  margin: 2px 0 0;
+}
+
+.result-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 5px;
+}
+
+.result-value {
+  margin: 0;
+  font: 600 22px/1 var(--serif);
+  color: var(--cream);
+}
+
+.result-label {
+  font: 600 11px/1 var(--serif);
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  text-transform: uppercase;
+  color: rgba(232, 201, 135, 0.85);
+}
+
+.panel.results .panel-buttons {
+  margin-top: 6px;
+}
+
+.panel.results .panel-button {
+  min-width: 220px;
+}
+
+/* On phones the main button takes a full row and the two quiet ones share the next. */
+@media (max-width: 560px), (max-height: 480px) {
+  .panel.results .panel-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100%, 360px);
+  }
+
+  .panel.results .panel-button {
+    grid-column: 1 / -1;
+  }
+
+  .panel.results .panel-secondary {
+    min-width: 0;
+    margin: 0;
+    padding: 0 6px;
+  }
+}
+
+@media (max-width: 480px) {
+  .result-hero + .result-hero {
+    margin-left: -54px;
+  }
+
+  .results-stats {
+    margin-block: 6px;
+  }
+
+  .result-label {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-indent: 0.06em;
+  }
+}
+
+/* A phone on its side is short: the party stands on the left, the words and buttons on the right. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .panel.results {
+    width: min(100vw - 24px, 800px);
+    grid-template-columns: 350px minmax(0, 1fr);
+    align-content: center;
+    column-gap: 24px;
+    padding: 0 0 4px;
+  }
+
+  .panel.results .panel-title {
+    font-size: 28px;
+  }
+
+  .panel.results .ornament {
+    display: none;
+  }
+
+  .panel.results .panel-extra {
+    display: contents;
+  }
+
+  .panel.results > *,
+  .panel.results .panel-extra > * {
+    grid-column: 2;
+  }
+
+  .panel.results .results-cast {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    align-self: center;
+  }
+
+  .result-hero + .result-hero {
+    margin-left: -58px;
+  }
+
+  .results-words {
+    font-size: 13px;
+  }
+
+  .panel.results .panel-secondary {
+    height: 40px;
+  }
+}
+
 /* Long screens scroll, but the way back stays in sight at the bottom. */
 .panel.guide .panel-buttons,
 .panel.wide .panel-buttons {
@@ -1758,7 +2014,9 @@ body {
   .story,
   .story-art,
   .reward-gem,
-  .member-energy.full {
+  .member-energy.full,
+  .result-star.won,
+  .result-hero {
     animation: none;
   }
 }

@@ -21,14 +21,18 @@ export class RunStats {
     return this.steps / CONFIG.loop.simHz;
   }
 
+  /** The time spent fighting as minutes and seconds, for example "4:12". */
+  get clock(): string {
+    const total = Math.round(this.seconds);
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  }
+
   /** One short line, for example "4:12 · 23 reactions · 4 bursts · 5,230 damage". */
   summary(): string {
-    const total = Math.round(this.seconds);
-    const time = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
     const n = (value: number, one: string, many: string) =>
       `${value.toLocaleString("en-US")} ${value === 1 ? one : many}`;
     return [
-      time,
+      this.clock,
       n(this.reactions, "reaction", "reactions"),
       n(this.bursts, "burst", "bursts"),
       n(Math.round(this.damage), "damage", "damage"),

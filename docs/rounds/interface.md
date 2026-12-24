@@ -34,3 +34,13 @@ What the judges named, worst first:
 - Progress vote (win screen, desktop): 3 of 3 for the new build, 27.3 against 21.3.
 - Next flaw named by all three judges: the stars are small text glyphs in a flat stack of copy of
   one size, so the win has no celebration.
+
+## Round 2 (2026-12-24): a win is celebrated, a loss is felt
+
+- Change: the end of a fight has a screen of its own (`src/ui/results.ts`) in place of the text
+  panel. Three cut stars land one after another, the whole party cheers around the hero who was
+  fighting, and time, reactions, bursts and damage stand as four numbers. After a loss the party
+  kneels in a dim red light. Phones on their side get two columns, upright phones one.
+- Progress vote (win screen, desktop): 3 of 3 for the new build, 31.3 against 20.3.
+- Next flaws named by the judges: the five heroes stand in nearly the same pose, so the cheer looks
+  stiff (3 of 3), and the hero on the field still shows through at the lower left (2 of 3).

@@ -14,6 +14,7 @@ import { shrineSprite } from "../gfx/sprites";
 import { TitleScreen, type TitleView } from "./titlescreen";
 import { TutorialCard } from "./tutorialcard";
 import { Joystick } from "../input/joystick";
+import { resultsContent, type ResultsView } from "./results";
 import { T } from "./strings";
 
 export interface HudHandlers {
@@ -709,7 +710,7 @@ export class Hud {
     }
     this.panelExtra.replaceChildren();
     this.title.hide();
-    this.panel.classList.remove("wide", "guide", "menu");
+    this.panel.classList.remove("wide", "guide", "menu", "results", "lost");
     this.panel.hidden = false;
     // Over a fight the panel takes the stage: the field dims and the fight's controls step away.
     this.root.classList.add("panel-open");
@@ -732,6 +733,15 @@ export class Hud {
       grid.append(b);
     }
     this.panelExtra.append(grid);
+  }
+
+  /** The end of a fight: no box, just the title, the stars and the party over the dark field. */
+  showResults(view: ResultsView, main: PanelAction, quiet: [PanelAction, PanelAction]): void {
+    this.showPanel(view.title, "", main.label, main.onClick, quiet);
+    this.panel.classList.add("results");
+    this.panel.classList.toggle("lost", view.stars === null);
+    this.panelExtra.append(...resultsContent(view));
+    this.panel.scrollTop = 0;
   }
 
   /** While the title screen and its menus are up, the fight's controls stay out of sight. */

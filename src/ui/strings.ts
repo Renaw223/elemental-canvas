@@ -33,8 +33,14 @@ export const T = {
   wonBody: (waves: number, stats: string) =>
     `The shrine still stands. All ${waves} waves cleared.\n${stats}`,
   lostTitle: "The shrine fell",
-  lostBody: (wave: number, stats: string, hint: string | null) =>
-    `You reached wave ${wave}.\n${stats}${hint ? `\nHint: ${hint}.` : ""}`,
+  lostNote: (wave: number, waves: number) => `You reached wave ${wave} of ${waves}.`,
+  lostHint: (hint: string) => `Hint: ${hint}.`,
+  /** The numbers of a run, under a win or a loss. */
+  statTime: "Time",
+  statReactions: "Reactions",
+  statBursts: "Bursts",
+  statDamage: "Damage",
+  starsWon: (stars: number) => `${stars} of 3 stars`,
   playAgain: "Play again",
   tryAgain: "Try again",
   wave: (wave: number, waves: number) => `Wave ${wave} / ${waves}`,
@@ -65,8 +71,6 @@ export const T = {
   levels: "Levels",
   nextLevel: "Next level",
   levelClearTitle: "Level clear!",
-  levelClearBody: (name: string, stars: string, next: string, stats: string, ending: string) =>
-    `${name}  ${stars}\n${next}\n${ending}\n${stats}`,
   journeyDone: (stars: string, stats: string, ending: string) => `${ending}  ${stars}\n${stats}`,
   /** The line under the wave banner: who arrives and how it fights (pixel font: no punctuation). */
   foeLine: (name: string, tagline: string) => `${name} - ${tagline}`,

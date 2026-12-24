@@ -51,6 +51,7 @@ import { buildScenery, type Scenery, type Stage } from "./gfx/scenery";
 import { attachStrokeInput } from "./input/pointer";
 import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "./ui/fullscreen";
 import { Hud, starText } from "./ui/hud";
+import { resultStats } from "./ui/results";
 import { T } from "./ui/strings";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
@@ -766,12 +767,7 @@ function syncPhase(): void {
       showLevelClear();
       break;
     case "lost":
-      hud.showMenu(
-        T.lostTitle,
-        T.lostBody(battle.wave, stats.summary(), lossHint()),
-        { label: T.tryAgain, onClick: restart },
-        [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
-      );
+      showDefeat();
       break;
     default:
       hud.hidePanel();
@@ -810,6 +806,24 @@ function playLevel(id: number): void {
   story.play(sceneBefore(id), startBattle);
 }
 
+/** The shrine fell: how far the fight went, the hint a boss left behind, and another try. */
+function showDefeat(): void {
+  const hint = lossHint();
+  hud.showResults(
+    {
+      title: T.lostTitle,
+      place: battle.level.name,
+      stars: null,
+      lead: abilities.active.id,
+      note: T.lostNote(battle.wave, battle.waves),
+      words: hint ? T.lostHint(hint) : "",
+      stats: resultStats(stats),
+    },
+    { label: T.tryAgain, onClick: restart },
+    [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
+  );
+}
+
 /** Saves the result, celebrates, and offers the next level. */
 function showLevelClear(): void {
   const level = battle.level;
@@ -821,15 +835,19 @@ function showLevelClear(): void {
   const next = nextLevel(level.id);
   if (next) {
     const results = (): void =>
-      hud.showMenu(
-        T.levelClearTitle,
-        T.levelClearBody(
-          level.name,
-          starText(stars),
-          T.nextStar(stars, Math.round((stars === 1 ? STAR_SHRINE.two : STAR_SHRINE.three) * 100)),
-          stats.summary(),
-          level.ending,
-        ),
+      hud.showResults(
+        {
+          title: T.levelClearTitle,
+          place: level.name,
+          stars,
+          lead: abilities.active.id,
+          note: T.nextStar(
+            stars,
+            Math.round((stars === 1 ? STAR_SHRINE.two : STAR_SHRINE.three) * 100),
+          ),
+          words: level.ending,
+          stats: resultStats(stats),
+        },
         { label: T.nextLevel, onClick: () => playLevel(next.id) },
         [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
       );
