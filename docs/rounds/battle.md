@@ -458,3 +458,15 @@ What the judges named as our worst flaw:
 - The skill buttons Q, E and R lie on the struck foe or on the boss's tail (9 of 12).
 
 The blast came closest so far. The boss pair fell from 28.7 in bar test 6 to 25.3.
+
+## Round 17 (2026-12-24): names without a panel, not kept
+
+- Tried: no dark band behind the names of skills and attacks, only a thin dark edge around the
+  letters, and attack names in small letters.
+- Progress vote (`day-hit`, `night-hit`, `overloaded` and `boss-hit` in one grid, desktop): 0 of 3,
+  with mean scores of 25.7 for the new build and 28.7 for the old. All three judges said that the bare
+  letters dissolve into the sky, most of all by day.
+- Two of the three also named the bands of the old build as its worst flaw, because the graphics terms
+  read like a tech demo. The panel is not the cause: the terms in the middle of a fight are. They stay
+  because they show the concepts behind each skill, so the next step is a choice of another place for
+  them, such as beside the hero's name or in the pause menu.
