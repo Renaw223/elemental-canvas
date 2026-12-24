@@ -2,6 +2,7 @@ import type { CharacterId } from "../game/party/characters";
 import { css } from "./color";
 import { HERO_PIXELS, PIXEL_ALPHABET } from "./heropixels";
 import { THEME } from "./palette";
+import type { Point } from "./shapes";
 import { bake } from "./sprites";
 
 /**
@@ -18,10 +19,18 @@ const cache = new Map<string, HTMLCanvasElement>();
 
 /**
  * How the hero carries itself: standing, braced while an attack is coming (feet apart, a little
- * lower), parrying (weapon arm up, body set), cheering with both arms up after a wave is cleared,
- * or kneeling when the shrine falls.
+ * lower), parrying (weapon arm up, body set), striking (a lunge with the weapon arm stretched out),
+ * cheering with both arms up after a wave is cleared, or kneeling when the shrine falls.
  */
-export type HeroPose = "idle" | "guard" | "parry" | "cheer" | "kneel";
+export type HeroPose = "idle" | "guard" | "parry" | "strike" | "cheer" | "kneel";
+
+/** Room on both sides of the picture of a lunge, which reaches out of the hero's box. */
+const REACH_ROOM = 24;
+
+/** How far left of the hero's box the picture of a pose starts, in sprite pixels. */
+export function poseRoom(pose: HeroPose): number {
+  return pose === "strike" ? REACH_ROOM : 0;
+}
 
 interface Box {
   x: number;
@@ -90,8 +99,8 @@ type Grid = (string | null)[][];
 const W = HERO_ART_WIDTH;
 const H = HERO_ART_HEIGHT;
 
-function empty(): Grid {
-  return Array.from({ length: H }, () => new Array<string | null>(W).fill(null));
+function empty(width = W): Grid {
+  return Array.from({ length: H }, () => new Array<string | null>(width).fill(null));
 }
 
 const pictures = new Map<CharacterId, Grid>();
@@ -109,10 +118,11 @@ function picture(id: CharacterId): Grid {
 
 /**
  * Copies the pixels of `src` inside `box` onto `out`, moved by dx, dy (empty pixels skipped),
- * upside down if `flip`. Returns where the pixels landed, as y * W + x.
+ * upside down if `flip`. Returns where the pixels landed, as y * width + x.
  */
 function paste(out: Grid, src: Grid, box: Box, dx: number, dy: number, flip = false): Set<number> {
   const placed = new Set<number>();
+  const width = out[0]!.length;
   for (let r = 0; r < box.h; r++) {
     const sy = box.y + (flip ? box.h - 1 - r : r);
     const ty = box.y + r + dy;
@@ -120,9 +130,9 @@ function paste(out: Grid, src: Grid, box: Box, dx: number, dy: number, flip = fa
     for (let c = 0; c < box.w; c++) {
       const color = src[sy]?.[box.x + c];
       const tx = box.x + c + dx;
-      if (color && tx >= 0 && tx < W) {
+      if (color && tx >= 0 && tx < width) {
         out[ty]![tx] = color;
-        placed.add(ty * W + tx);
+        placed.add(ty * width + tx);
       }
     }
   }
@@ -133,16 +143,17 @@ const OUTLINE = "#14121f";
 
 /** Rings a part drawn over the body (a raised arm over the hair) with the outline color. */
 function ring(out: Grid, part: Set<number>): void {
+  const width = out[0]!.length;
   for (const at of part) {
-    const x = at % W;
-    const y = (at - x) / W;
+    const x = at % width;
+    const y = (at - x) / width;
     for (const [nx, ny] of [
       [x - 1, y],
       [x + 1, y],
       [x, y - 1],
       [x, y + 1],
     ] as const) {
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H || part.has(ny * W + nx)) continue;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= H || part.has(ny * width + nx)) continue;
       if (out[ny]![nx]) out[ny]![nx] = OUTLINE;
     }
   }
@@ -152,6 +163,74 @@ function clear(grid: Grid, box: Box): void {
   for (let y = box.y; y < box.y + box.h; y++) {
     for (let x = box.x; x < box.x + box.w; x++) grid[y]![x] = null;
   }
+}
+
+/** How much lower the body sits in a lunge, how far its head comes forward, and its stride. */
+const LUNGE = { down: 6, lean: 12, stride: 10, rise: -0.22 };
+
+/** How far a row of a lunging body slides toward the foe: a shear, so the head leads. */
+function leanAt(rig: Rig, y: number): number {
+  return Math.round(LUNGE.lean * Math.pow(Math.max(0, 1 - y / rig.feet), 0.8)) - 3;
+}
+
+/**
+ * The lunge of a blow. The feet stand far apart, the body leans into it, the weapon arm is turned a
+ * quarter around its shoulder and stretched out in front, and the other arm swings back.
+ */
+function lunge(id: CharacterId): Grid {
+  const rig = RIG[id];
+  const art = picture(id);
+  const out = empty(W + 2 * REACH_ROOM);
+  const legs = H - rig.feet;
+  const { down, stride, rise } = LUNGE;
+  paste(out, art, { x: 0, y: rig.feet, w: rig.mid, h: legs }, REACH_ROOM - stride, 0);
+  paste(out, art, { x: rig.mid, y: rig.feet, w: W - rig.mid, h: legs }, REACH_ROOM + stride, 0);
+
+  const back = new Set<number>();
+  const front = new Set<number>();
+  const put = (part: Set<number>, color: string | null | undefined, x: number, y: number): void => {
+    if (!color || y < 0 || y >= H || x < 0 || x >= out[0]!.length) return;
+    out[y]![x] = color;
+    part.add(y * out[0]!.length + x);
+  };
+  const left = rig.left;
+  for (let r = 0; r < left.h; r++) {
+    for (let c = 0; c < left.w; c++) {
+      const x = REACH_ROOM + left.x + c + leanAt(rig, left.y) - Math.round(r * 0.5);
+      put(back, art[left.y + r]![left.x + c], x, left.y + r + down - Math.round(r * 0.15));
+    }
+  }
+  ring(out, back);
+  const body = art.map((row) => row.slice());
+  clear(body, rig.right);
+  clear(body, rig.left);
+  for (let y = 0; y < rig.feet; y++) {
+    paste(out, body, { x: 0, y, w: W, h: 1 }, REACH_ROOM + leanAt(rig, y), down);
+  }
+  const right = rig.right;
+  const shoulder = REACH_ROOM + right.x + leanAt(rig, right.y) - 1;
+  for (let r = 0; r < right.h; r++) {
+    for (let c = 0; c < right.w; c++) {
+      const y = right.y + down + 1 + (right.w - 1 - c) + Math.round(r * rise);
+      put(front, art[right.y + r]![right.x + c], shoulder + r, y);
+    }
+  }
+  ring(out, front);
+  return out;
+}
+
+/** Where the weapon hand is in a pose, in sprite pixels from the top left of the hero's box. */
+export function handOf(id: CharacterId, pose: HeroPose, raised: boolean, bob: 0 | 1): Point {
+  const { right } = RIG[id];
+  const rig = RIG[id];
+  const middle = right.w / 2;
+  if (pose === "strike") {
+    const x = right.x + leanAt(rig, right.y) + right.h - 4;
+    return [x, right.y + LUNGE.down + 1 + middle + (right.h - 4) * LUNGE.rise];
+  }
+  const down = pose === "kneel" ? 14 : pose === "guard" || pose === "parry" ? 4 : bob * 2;
+  if (raised) return [right.x + 1 + middle, right.y + down - right.h + 7];
+  return [right.x + middle, right.y + right.h - 3 + down];
 }
 
 /** A party member. `cast` raises an arm with a spark; `bob` is the idle breathing frame. */
@@ -165,6 +244,12 @@ export function heroSprite(
   const key = `${id}:${cast}:${bob}:${walk}:${pose}`;
   const cached = cache.get(key);
   if (cached) return cached;
+
+  if (pose === "strike") {
+    const sprite = bakeGrid(lunge(id));
+    cache.set(key, sprite);
+    return sprite;
+  }
 
   const rig = RIG[id];
   const art = picture(id);
@@ -215,9 +300,16 @@ export function heroSprite(
     }
   }
 
-  const sprite = bake(W, H, OUTLINE, (rect) => {
-    out.forEach((row, y) => {
-      for (let x = 0; x < W; x++) {
+  const sprite = bakeGrid(out);
+  cache.set(key, sprite);
+  return sprite;
+}
+
+function bakeGrid(grid: Grid): HTMLCanvasElement {
+  const width = grid[0]!.length;
+  return bake(width, H, OUTLINE, (rect) => {
+    grid.forEach((row, y) => {
+      for (let x = 0; x < width; x++) {
         const color = row[x];
         if (!color) continue;
         // Runs of the same color become one rectangle.
@@ -228,8 +320,6 @@ export function heroSprite(
       }
     });
   });
-  cache.set(key, sprite);
-  return sprite;
 }
 
 /** Pixels of the sprite (outline included) kept for a portrait: the head and shoulders. */

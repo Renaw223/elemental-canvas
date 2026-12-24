@@ -1,0 +1,241 @@
+// What a heavy blow looks like: a burst of the element thrown out from behind the enemy, and for
+// Ember's skill the arc of fire that brings it there (flamearc.ts). Both are painted pixel by pixel
+// at the sprites' pixel size and redrawn only when they change, like the reaction blasts.
+//
+// The burst is a wheel of flame. For each direction the painter knows how far its tongues reach; a
+// pixel's heat comes from how deep inside that rim it lies, shaken by noise, and the hottest band is
+// a ring around a dark, smoky heart. The enemy stands in front of the heart, so its lit body has the
+// strongest contrast on the screen. The tongues curl back as the wheel turns, then it opens from the
+// middle, breaks into flecks and is gone.
+
+import { CONFIG } from "../config";
+import type { CharacterId } from "../game/party/characters";
+import { BAYER, hash, noise, tile } from "./blast";
+import { mix, pack } from "./color";
+import { ARC_STEPS, layArc, paintArc, type FlameArc, type Sweep } from "./flamearc";
+import { THEME } from "./palette";
+
+/** Canvas pixels to a cell. */
+const S = CONFIG.grid.renderScale;
+/** Side of a burst's picture, in canvas pixels. */
+export const BURST = 256;
+const HALF = BURST / 2;
+/** Steps a burst lasts, and how many of them before it opens. */
+export const BURST_STEPS = 24;
+const HOLD = 6;
+/** The largest a burst gets, in canvas pixels, so its flicker stays inside the picture. */
+const MAX_REACH = 100;
+const TONGUES = 13;
+/** Parts of a full turn in the tables below. */
+const TURN = 1024;
+const INK = 0x0b0f1a;
+
+const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/** The colors of a flame in each element: its dark edge, deep, main, high, white, and the smoke. */
+export const RAMP = Object.fromEntries(
+  (["pyro", "hydro", "geo", "electro", "cryo"] as const).map((id) => {
+    const { deep, main, hi } = THEME[id];
+    const list = [mix(deep, INK, 0.45), deep, main, hi, 0xffffff, mix(deep, INK, 0.78)];
+    return [id, Uint32Array.from(list.map(pack))];
+  }),
+) as Record<CharacterId, Uint32Array>;
+const SMOKE = 5;
+
+export interface Burst {
+  /** The middle, in cells. */
+  readonly x: number;
+  readonly y: number;
+  /** How far its longest tongues reach, in canvas pixels. */
+  readonly reach: number;
+  readonly tone: CharacterId;
+  readonly seed: number;
+  age: number;
+}
+
+// The direction (in 1024ths of a turn) and the distance of every pixel from the middle of the
+// picture, worked out once.
+let direction: Uint16Array | null = null;
+let distance: Float32Array | null = null;
+function tables(): [Uint16Array, Float32Array] {
+  if (direction && distance) return [direction, distance];
+  direction = new Uint16Array(BURST * BURST);
+  distance = new Float32Array(BURST * BURST);
+  for (let y = 0; y < BURST; y++) {
+    for (let x = 0; x < BURST; x++) {
+      const dx = x + 0.5 - HALF;
+      const dy = y + 0.5 - HALF;
+      const turn = Math.atan2(dy, dx) / (Math.PI * 2);
+      direction[y * BURST + x] = Math.floor((turn + 1) * TURN) & (TURN - 1);
+      distance[y * BURST + x] = Math.hypot(dx, dy);
+    }
+  }
+  return [direction, distance];
+}
+
+/** How far the flame reaches in each direction: a round body with tongues of uneven length. */
+const RIM = new Float32Array(TURN);
+function shapeRim(b: Burst, r: number, body: number): void {
+  RIM.fill(r * body);
+  for (let i = 0; i < TONGUES; i++) {
+    const at = Math.round(((i + 0.6 * hash(b.seed, i)) / TONGUES) * TURN);
+    const long = (i % 2 === 0 ? 1 : 0.76) * (0.84 + 0.16 * hash(b.seed, 20 + i));
+    const half = Math.round((TURN / TONGUES) * (0.8 + 0.35 * hash(b.seed, 40 + i)));
+    for (let k = -half; k <= half; k++) {
+      const p = 1 - Math.abs(k) / half;
+      const reach = r * (body + (long - body) * p * Math.sqrt(p));
+      const j = (at + k + TURN) & (TURN - 1);
+      if (reach > RIM[j]!) RIM[j] = reach;
+    }
+  }
+}
+
+/** Paints a burst at its age into `out`, BURST pixels on a side. */
+export function paintBurst(b: Burst, out: Uint32Array): void {
+  out.fill(0);
+  const tex = tile();
+  const [turn, far] = tables();
+  const ramp = RAMP[b.tone];
+  const open = 1 - Math.pow(1 - Math.min(1, (b.age + 2) / 4), 3);
+  const cool = clamp01((b.age - HOLD) / (BURST_STEPS - HOLD));
+  const r = b.reach * (0.6 + 0.4 * open) * (1 + 0.12 * cool);
+  shapeRim(b, r, 0.5 - 0.15 * cool);
+  // The dark heart; once it cools, a hole that grows.
+  const heart = r * (0.46 + 0.42 * cool);
+  const spin = b.age * 7;
+  const curl = 170 / b.reach;
+  const ox = hash(b.seed, 60) * 64;
+  const oy = hash(b.seed, 61) * 64;
+  const ext = Math.min(HALF - 1, Math.ceil(r * 1.16));
+  for (let y = HALF - ext; y < HALF + ext; y++) {
+    for (let x = HALF - ext; x < HALF + ext; x += 2) {
+      // Noise changes slowly, so one sample serves two pixels.
+      const n = noise(tex, x * 0.11 + ox, y * 0.11 + oy + b.age * 0.25) - 0.5;
+      if (cool > 0 && noise(tex, x * 0.16 + oy, y * 0.16 + ox) < cool * 1.05 - 0.1) continue;
+      for (let i = y * BURST + x, end = i + 2; i < end; i++) {
+        const d = far[i]!;
+        const a = (turn[i]! + spin + Math.round(d * curl)) & (TURN - 1);
+        // How deep inside the rim it lies, in parts of the reach.
+        const inside = (RIM[a]! - d) / r + n * 0.3;
+        if (inside <= 0) continue;
+        const grain = (BAYER[((y & 3) << 2) | (i & 3)]! - 7.5) * 0.012;
+        const fromHeart = (d - heart) / r + n * 0.3;
+        if (fromHeart < 0.02 + grain) {
+          if (cool === 0) out[i] = ramp[SMOKE]!;
+          continue;
+        }
+        const heat = Math.min(fromHeart * 9, inside * 6.5) * (1 - 0.5 * cool) + grain;
+        const k = heat > 1.5 ? 4 : heat > 0.82 ? 3 : heat > 0.4 ? 2 : heat > 0.16 ? 1 : 0;
+        out[i] = ramp[k]!;
+      }
+    }
+  }
+}
+
+/** A canvas that holds a painted picture until it has to change. */
+class Pane {
+  readonly canvas: HTMLCanvasElement;
+  readonly px: Uint32Array;
+  private readonly context: CanvasRenderingContext2D;
+  private readonly image: ImageData;
+  /** What it shows now, and at which age. */
+  of: object | null = null;
+  age = -1;
+
+  constructor(
+    readonly w: number,
+    readonly h: number,
+  ) {
+    this.canvas = document.createElement("canvas");
+    this.canvas.width = w;
+    this.canvas.height = h;
+    const context = this.canvas.getContext("2d");
+    if (!context) throw new Error("2D canvas is not supported");
+    this.context = context;
+    this.image = context.createImageData(w, h);
+    this.px = new Uint32Array(this.image.data.buffer);
+  }
+
+  show(): void {
+    this.context.putImageData(this.image, 0, 0);
+  }
+}
+
+const MAX_BURSTS = 3;
+const FIELD_W = CONFIG.grid.width * S;
+const FIELD_H = CONFIG.grid.height * S;
+
+/** The bursts and the arcs on screen. */
+export class Strikes {
+  readonly bursts: Burst[] = [];
+  readonly arcs: FlameArc[] = [];
+  private readonly burstPanes: Pane[] = [];
+  private arcPane: Pane | null = null;
+
+  constructor() {
+    // Build the tables now, at load, so the first blow never waits.
+    tables();
+    tile();
+  }
+
+  clear(): void {
+    this.bursts.length = 0;
+    this.arcs.length = 0;
+  }
+
+  /** A burst behind an enemy. One that has just opened at the same place stands for both. */
+  burst(x: number, y: number, reach: number, tone: CharacterId, seed: number): void {
+    if (this.bursts.some((b) => b.age < 4 && Math.abs(b.x - x) < 20)) return;
+    if (this.bursts.length >= MAX_BURSTS) this.bursts.shift();
+    this.bursts.push({ x, y, reach: Math.min(MAX_REACH, reach * S), tone, seed, age: 0 });
+  }
+
+  /** An arc of fire along a sweep, `width` at its thickest, in canvas pixels. */
+  arc(sweep: Sweep, width: number, seed: number): void {
+    const wide = Math.min(88, Math.max(48, width));
+    this.arcs.length = 0;
+    this.arcs.push(layArc(sweep, wide, seed % 64, FIELD_W, FIELD_H));
+  }
+
+  step(): void {
+    for (const b of this.bursts) b.age++;
+    for (const a of this.arcs) a.age++;
+    while (this.bursts.length > 0 && this.bursts[0]!.age >= BURST_STEPS) this.bursts.shift();
+    if (this.arcs.length > 0 && this.arcs[0]!.age >= ARC_STEPS) this.arcs.length = 0;
+  }
+
+  /** Under the fighters. */
+  drawBehind(ctx: CanvasRenderingContext2D): void {
+    for (const b of this.bursts) {
+      let pane = this.burstPanes.find((p) => p.of === b);
+      if (!pane) {
+        pane = this.burstPanes.find((p) => !this.bursts.some((o) => o === p.of));
+        if (!pane) this.burstPanes.push((pane = new Pane(BURST, BURST)));
+        pane.of = b;
+        pane.age = -1;
+      }
+      // Painted again every step while it opens, then every other step.
+      const age = b.age < HOLD ? b.age : b.age & ~1;
+      if (pane.age !== age) {
+        paintBurst(b, pane.px);
+        pane.show();
+        pane.age = age;
+      }
+      const left = Math.round(b.x * S - HALF) / S;
+      const top = Math.round(b.y * S - HALF) / S;
+      ctx.drawImage(pane.canvas, left, top, BURST / S, BURST / S);
+    }
+    for (const a of this.arcs) {
+      const pane = (this.arcPane ??= new Pane(FIELD_W, FIELD_H));
+      const age = a.age < 8 ? a.age : a.age & ~1;
+      if (pane.of !== a || pane.age !== age) {
+        pane.px.fill(0);
+        paintArc(a, RAMP.pyro, pane.px);
+        pane.show();
+        pane.of = a;
+        pane.age = age;
+      }
+      ctx.drawImage(pane.canvas, 0, 0, FIELD_W / S, FIELD_H / S);
+    }
+  }
+}

@@ -421,8 +421,8 @@ async function regionHit(lvl, name, { fresh, level, ev, still }) {
 }
 
 /**
- * One element on the foe in front, then a second one that reacts with it, then a few steps so the
- * reaction is in full swing. `first` null skips the aura (a plain hit). `hp` set leaves the foe
+ * One element on the foe in front, then a second one that reacts with it (fire comes with Ember's
+ * skill, as it does in play), then a few steps so the reaction is in full swing. `first` null skips the aura (a plain hit). `hp` set leaves the foe
  * that much health, so the hit is the killing blow.
  */
 async function reaction(name, first, second, { fresh, level, ev, still }, amount = 40, steps = 6) {
@@ -433,7 +433,12 @@ async function reaction(name, first, second, { fresh, level, ev, still }, amount
     ${first ? `b.strikeEnemy("${first}", 8, b.enemy, false); ec.advance(40);` : ""}
     ec.effects.clear();
     ${name === "defeat" ? "for (const f of b.foes) f.hp = 20;" : ""}
-    b.strikeEnemy("${second}", ${amount}); ec.advance(${FRAMES > 1 ? 1 : steps}); return 1;`);
+    ${
+      second === "fire" && first
+        ? "for (let k = 0; k < 240 && !ec.abilities.useSkill(); k++) ec.advance(1);"
+        : `b.strikeEnemy("${second}", ${amount});`
+    }
+    ec.advance(${FRAMES > 1 ? 1 : steps}); return 1;`);
   await still(name, "ec.advance(4)");
 }
 

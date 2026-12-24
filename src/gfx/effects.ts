@@ -35,12 +35,14 @@ import {
   type Point,
 } from "./shapes";
 import { SIGIL_OF, drawSigil, type Sigil, type SigilKind } from "./sigils";
-import { css, mix } from "./color";
 import { REACTION_COLOR, THEME, cssColor } from "./palette";
 import { DamageNumbers } from "./numbers";
 import { Blasts } from "./blast";
-import { ARC_STEPS, arcPoints, drawFlameArc, type FlameArc } from "./flamearc";
-import { HERO_HEIGHT, HERO_WIDTH } from "../game/battle/hero";
+import { sweepOf } from "./flamearc";
+import { handOf } from "./heroes";
+import { Strikes } from "./strike";
+import { SWORD_LENGTH } from "./weaponfx";
+import { HERO_HEIGHT } from "../game/battle/hero";
 
 /** Colors come from the shared palette (see docs/effects.md). */
 const COLOR = {
@@ -89,17 +91,8 @@ const TONE_COLORS: Record<CharacterId, readonly [string, string]> = {
   cryo: [COLOR.iceMain, COLOR.iceHi],
 };
 
-/** The dark heart of the star behind a heavy blow, in each element: its deep tone, near black. */
-const SHADE = Object.fromEntries(
-  (["pyro", "hydro", "geo", "electro", "cryo"] as const).map((id) => [
-    id,
-    css(mix(THEME[id].deep, 0x0b0f1a, 0.72)),
-  ]),
-) as Record<CharacterId, string>;
-
 /** Colors of each sigil kind: (main, highlight). */
 const SIGIL_TONES: Record<SigilKind, readonly [string, string]> = {
-  star: TONE_COLORS.pyro,
   ripples: TONE_COLORS.hydro,
   hexes: TONE_COLORS.geo,
   orbit: TONE_COLORS.geo,
@@ -135,7 +128,7 @@ const REACTION_SHAKE: Record<ReactionName, number> = {
 };
 const SKILL_BANNER_STEPS = 46;
 /** The signs that open behind the enemy they strike. The others stand in front of the fighters. */
-const BEHIND: ReadonlySet<SigilKind> = new Set(["star", "ripples", "hexes", "flake"]);
+const BEHIND: ReadonlySet<SigilKind> = new Set(["ripples", "hexes", "flake"]);
 const BANNER_STEPS = 110;
 
 const PALETTE: string[] = Object.values(COLOR);
@@ -400,7 +393,7 @@ export class Effects {
   private bossCut: { enemy: EnemyKind; name: string; age: number } | null = null;
   private banner: { title: string; sub: string; age: number } | null = null;
   private sigils: Sigil[] = [];
-  private arcs: FlameArc[] = [];
+  private readonly strikes = new Strikes();
   /** Drawings that are just now fusing into solids: the clean shape snapping in. */
   private fusions: Fusion[] = [];
   /** Lightning from painted sparks to the shots they struck. */
@@ -412,6 +405,8 @@ export class Effects {
   private urgency = 0;
   private pulse = 0;
   private castSteps = 0;
+  /** How the weapon is held in the blow of a skill, or null for the cast of a burst. */
+  private blowAngle: number | null = null;
 
   /** Width of the field in cells, used for effects that cover the whole screen. */
   private readonly width = CONFIG.grid.width;
@@ -442,7 +437,7 @@ export class Effects {
     this.bossCut = null;
     this.banner = null;
     this.sigils = [];
-    this.arcs = [];
+    this.strikes.clear();
     this.fusions = [];
     this.zaps = [];
     this.blasts.clear();
@@ -481,6 +476,11 @@ export class Effects {
     return this.castSteps > 0;
   }
 
+  /** The angle of the hero's weapon while a skill's blow is held, or null. */
+  get blow(): number | null {
+    return this.castSteps > 0 ? this.blowAngle : null;
+  }
+
   /** A title across the middle of the screen, for example at the start of a wave. */
   showBanner(title: string, sub = ""): void {
     this.banner = { title, sub, age: 0 };
@@ -503,7 +503,7 @@ export class Effects {
         this.castSteps = 24;
         this.burst(e.x, e.y, 14, [main, hi, COLOR.white], 1.1, 28, 0);
         this.skillLook(e.character.id, e.x, e.y, battle);
-        if (e.character.id === "pyro") this.flameArc(battle);
+        this.blowAngle = this.skillBlow(e.character.id, battle);
         this.skillSigils(e.character.id, e.x, e.y, battle);
         this.skillBanner = { character: e.character, age: 0 };
         this.addShake(1);
@@ -579,7 +579,7 @@ export class Effects {
         );
         if (impact.tier === "huge") this.ring(enemy.x + 1, enemy.y + enemy.h / 2, 10, COLOR.white);
         if (e.element && !e.reaction && (impact.tier === "heavy" || impact.tier === "huge"))
-          this.addStar(enemy, SOLID_TONE[e.element]);
+          this.addBurst(enemy, SOLID_TONE[e.element]);
         this.addShake(impact.shake);
         // A huge blow always freezes; smaller ones wait out the cooldown of the last freeze.
         if (impact.stop > 0 && (this.stopCooldown === 0 || impact.tier === "huge")) {
@@ -596,8 +596,10 @@ export class Effects {
         this.burst(e.x, e.y, 5, [COLOR.red, COLOR.white], 0.5, 12, 0);
         const info = ATTACKS[e.attack];
         const tx = Math.max(30, Math.min(CONFIG.grid.width - 30, enemy.x + enemy.w / 2 - 6));
-        // Above the marks over the enemy: its shield's bar and its element badges.
-        const ny = Math.max(12, enemy.y - 24);
+        // Above the marks over the enemy (its shield's bar and its element badges), or under its
+        // feet when it flies too high for that.
+        const above = enemy.y - 31;
+        const ny = above >= 12 ? above : enemy.y + enemy.h + 9;
         this.addText(info.name, tx, ny, COLOR.white, 50);
         this.addText(info.technique, tx, ny + GLYPH_HEIGHT * LABEL + 1.5, COLOR.gold, 50);
         break;
@@ -1097,18 +1099,58 @@ export class Effects {
   }
 
   /**
-   * Ember's Flame Arc: a crescent of fire from her sword over to the side of the foe it strikes,
-   * bowing up by about a quarter of the way across (see flamearc.ts).
+   * How the weapon is held in a skill's blow: Terra's maul is slammed down, Volt's staff is thrust
+   * upright, Marin's pistol and Rime's lance point at the foe, and Ember's sword throws the arc.
    */
-  private flameArc(battle: Battle): void {
+  private skillBlow(id: CharacterId, battle: Battle): number {
+    const [hx, hy] = this.strikingHand(id, battle);
+    const r = battle.enemy.rect;
+    const S = CONFIG.grid.renderScale;
+    const aim = Math.atan2((r.y + r.h / 2) * S - hy, (r.x + r.w / 2) * S - hx);
+    switch (id) {
+      case "pyro":
+        return this.flameArc(battle, hx, hy);
+      case "geo":
+        return 0.45;
+      case "electro":
+        return -1.1;
+      default:
+        return Math.max(-0.7, Math.min(0.3, aim));
+    }
+  }
+
+  /** The weapon hand in a lunge, in canvas pixels. */
+  private strikingHand(id: CharacterId, battle: Battle): [number, number] {
+    const S = CONFIG.grid.renderScale;
+    const [px, py] = handOf(id, "strike", false, 0);
+    const { hero, groundY } = battle;
+    return [Math.round(hero.x) * S + px, (groundY - HERO_HEIGHT - Math.round(hero.lift)) * S + py];
+  }
+
+  /**
+   * Ember's Flame Arc (see flamearc.ts): a slash of fire that leaves the tip of her sword the way
+   * the blade points, bows over, and comes down on the foe. A foe close by gets a wide swing
+   * around her instead. Returns the angle of the sword.
+   */
+  private flameArc(battle: Battle, hx: number, hy: number): number {
     const S = CONFIG.grid.renderScale;
     const r = battle.enemy.rect;
-    const x0 = (battle.hero.centerX + HERO_WIDTH / 2 + 1) * S;
-    const y0 = (battle.groundY - HERO_HEIGHT * 0.55) * S;
-    const x1 = (r.x + 2) * S;
-    const y1 = (r.y + r.h * 0.45) * S;
-    const lift = Math.min(28 * S, 0.28 * Math.hypot(x1 - x0, y1 - y0));
-    this.arcs.push({ points: arcPoints(x0, y0, x1, y1, lift, 2), age: 0 });
+    const x1 = (r.x + r.w / 2) * S;
+    const y1 = (r.y + r.h * 0.75) * S;
+    const seed = this.rng.int(100000);
+    const far = Math.hypot(x1 - hx, y1 - hy);
+    if (far < 44 * S) {
+      const radius = Math.max(96, Math.min(150, far + 20));
+      this.strikes.arc({ cx: hx - 8, cy: hy, r: radius, from: -2.5, turn: 3 }, radius * 0.6, seed);
+      return 0.35;
+    }
+    const angle = Math.atan2(y1 - hy, x1 - hx) - 0.75;
+    const x0 = hx + Math.cos(angle) * SWORD_LENGTH;
+    const y0 = hy + Math.sin(angle) * SWORD_LENGTH;
+    const chord = Math.hypot(x1 - x0, y1 - y0);
+    const lift = (chord / 2) * Math.tan((Math.atan2(y1 - y0, x1 - x0) - angle) / 2);
+    this.strikes.arc(sweepOf(x0, y0, x1, y1, lift), 0.2 * chord, seed);
+    return angle;
   }
 
   /** Each character's skill has its own shape and color. */
@@ -1321,18 +1363,12 @@ export class Effects {
     this.sigils.push({ kind, x, y, age: 0, life, scale, big, seed: this.rng.int(100000) });
   }
 
-  /**
-   * The star that opens behind an enemy at a heavy blow, in the tones of the element. A skill asks
-   * for one and so does its damage: the second finds the first and adds nothing.
-   */
-  private addStar(enemy: Rect, tone: CharacterId): void {
+  /** The burst behind an enemy at a heavy blow, in the tones of the element (see strike.ts). */
+  private addBurst(enemy: Rect, tone: CharacterId): void {
     // Around the middle of the body; on a wide boss, around the side that was struck.
-    const x = enemy.x + Math.min(enemy.w / 2, 13);
-    const y = enemy.y + enemy.h / 2;
-    if (this.sigils.some((s) => s.kind === "star" && s.age < 4 && Math.abs(s.x - x) < 20)) return;
-    const reach = Math.min(30, Math.max(enemy.w, enemy.h) / 2 + 9);
-    this.addSigil("star", x, y, 20, reach / 20, false);
-    this.sigils[this.sigils.length - 1]!.tone = tone;
+    const x = enemy.x + Math.min(enemy.w / 2, 18);
+    const reach = Math.max(enemy.w, enemy.h) / 2 + 10;
+    this.strikes.burst(x, enemy.y + enemy.h / 2, reach, tone, this.rng.int(100000));
   }
 
   /** The signature picture of a skill: one technique per character. */
@@ -1358,7 +1394,7 @@ export class Effects {
         this.addSigil("bolt", x, y, 16, 1, false);
         break;
       case "pyro":
-        this.addStar(battle.enemy.rect, id);
+        this.addBurst(battle.enemy.rect, id);
         break;
       default:
         this.addSigil(SIGIL_OF[id], x, y, 34, 1, false);
@@ -1631,8 +1667,7 @@ export class Effects {
     if (this.skillBanner && ++this.skillBanner.age >= SKILL_BANNER_STEPS) this.skillBanner = null;
     for (const s of this.sigils) s.age++;
     this.sigils = this.sigils.filter((s) => s.age < s.life);
-    for (const a of this.arcs) a.age++;
-    this.arcs = this.arcs.filter((a) => a.age < ARC_STEPS);
+    this.strikes.step();
     for (const f of this.fusions) f.age++;
     this.fusions = this.fusions.filter((f) => f.age < FUSION_STEPS);
     for (const z of this.zaps) z.age++;
@@ -1655,18 +1690,18 @@ export class Effects {
   }
 
   /**
-   * What lies behind the fighters: the star of a heavy blow, the sign of a skill, and the balls of
+   * What lies behind the fighters: the burst of a heavy blow, the sign of a skill, and the balls of
    * fire of the reactions. They set the struck enemy off instead of covering it.
    */
   drawBehind(ctx: CanvasRenderingContext2D): void {
+    this.strikes.drawBehind(ctx);
     for (const s of this.sigils) if (BEHIND.has(s.kind)) this.drawSign(ctx, s);
     this.blasts.drawBehind(ctx);
   }
 
   private drawSign(ctx: CanvasRenderingContext2D, s: Sigil): void {
-    const [main, hi] = s.tone ? TONE_COLORS[s.tone] : SIGIL_TONES[s.kind];
-    const dark = SHADE[s.tone ?? "pyro"];
-    drawSigil(ctx, s, { main, hi, white: COLOR.white, dark }, CONFIG.grid.renderScale);
+    const [main, hi] = SIGIL_TONES[s.kind];
+    drawSigil(ctx, s, { main, hi, white: COLOR.white }, CONFIG.grid.renderScale);
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
@@ -1691,7 +1726,6 @@ export class Effects {
 
     for (const s of this.sigils) if (!BEHIND.has(s.kind)) this.drawSign(ctx, s);
     ctx.globalAlpha = 1;
-    for (const a of this.arcs) drawFlameArc(ctx, a, CONFIG.grid.renderScale);
     for (const f of this.fusions) drawFusion(ctx, f);
     ctx.globalAlpha = 1;
     for (const z of this.zaps) {

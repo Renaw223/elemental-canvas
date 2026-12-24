@@ -1186,7 +1186,11 @@ function tick(now: number): void {
   const title = battle.phase === "ready" && hud.title.visible;
   if (title) hud.title.tick(performance.now());
   else if (!bossIntro.covering)
-    renderer.draw(grid, battle, effects, { id: abilities.active.id, casting: effects.casting });
+    renderer.draw(grid, battle, effects, {
+      id: abilities.active.id,
+      casting: effects.casting,
+      blow: effects.blow,
+    });
 
   music.setFinalWave(battle.wave >= battle.waves);
   // Each place has its own themes; their recordings load while the story before the fight plays.
