@@ -1243,6 +1243,7 @@ function tick(now: number): void {
         : battle.isBossWave && battle.level.boss
           ? T.bossWave(battle.level.boss.title)
           : T.wave(battle.wave, battle.waves),
+    boss: battle.isBossWave && battle.phase !== "intermission",
     enemy: foeMax > 0 ? foeHp / foeMax : 0,
     shrine: battle.baseHp / CONFIG.base.hp,
     aura: battle.enemy.aura,

@@ -1,7 +1,6 @@
-// The heads-up display in plain DOM over the canvas: party portraits with energy rings, skill and
-// burst buttons, health bars, hints, and the menus (title, levels, pause, options, guides).
+// The heads-up display in plain DOM over the canvas: the fight's controls (painted in fightbar.ts),
+// health bars, hints, and the menus (title, levels, pause, options, guides).
 
-import { Element, type ElementId } from "../core/elements";
 import type { Aura } from "../game/battle/battle";
 import type { WeaponElement } from "../game/battle/weapons";
 import { PARTY } from "../game/party/characters";
@@ -15,7 +14,19 @@ import { TitleScreen, type TitleView } from "./titlescreen";
 import { TutorialCard } from "./tutorialcard";
 import { Joystick } from "../input/joystick";
 import { el } from "./dom";
-import { heroPages, portraitCanvas } from "./heropages";
+import {
+  SIZES,
+  barGem,
+  barSign,
+  dressStick,
+  filled,
+  paintAbility,
+  paintAura,
+  paintButton,
+  paintMember,
+  type Layout,
+} from "./fightbar";
+import { heroPages } from "./heropages";
 import { resultsContent, type ResultsView } from "./results";
 import { T } from "./strings";
 
@@ -51,6 +62,8 @@ export interface OptionsView {
 
 export interface BattleView {
   waveText: string;
+  /** The boss is on the field: its bar is the wide one. */
+  boss: boolean;
   /** 0..1 */
   enemy: number;
   /** 0..1 */
@@ -95,38 +108,6 @@ export interface LevelCard {
 /** Three stars, filled up to `n`. */
 export function starText(n: number): string {
   return "★".repeat(n) + "☆".repeat(Math.max(0, 3 - n));
-}
-
-/** Simple emblem for each element, drawn in the element's color. */
-const ICONS: Partial<Record<ElementId, string>> = {
-  [Element.Fire]:
-    '<path d="M12 2c.8 3.6 5 5.6 5 10.4a5 5 0 0 1-10 0c0-2 .9-3.3 2.2-4.4.1 1.9 1 2.9 2 3C10.4 7.6 10.6 4.6 12 2z"/>',
-  [Element.Water]: '<path d="M12 2.5C9.2 6.8 6 10.4 6 14.4a6 6 0 0 0 12 0c0-4-3.2-7.6-6-11.9z"/>',
-  [Element.Electro]: '<path d="M13.5 2 5.5 13.5H11L9.5 22l9-12H13z"/>',
-  [Element.Stone]:
-    '<path d="M12 2.2 19.6 7v10L12 21.8 4.4 17V7z"/><path d="M12 2.2v19.6M4.4 7l15.2 10M19.6 7 4.4 17" class="facet"/>',
-  [Element.Ice]:
-    '<path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9.2 3.6 12 6l2.8-2.4M9.2 20.4 12 18l2.8 2.4M3.6 11l3.4.9-1-3.5M20.4 11l-3.4.9 1-3.5M3.6 13l3.4-.9-1 3.5M20.4 13l-3.4-.9 1 3.5" class="stroke"/>',
-};
-
-/** A shield with a spark: the parry. */
-const SHIELD =
-  '<path d="M12 2 20 5v6c0 5.2-3.4 9.3-8 11-4.6-1.7-8-5.8-8-11V5z"/><path d="M12 6.5 13.4 10.6 17.5 12l-4.1 1.4L12 17.5l-1.4-4.1L6.5 12l4.1-1.4z" class="facet"/>';
-
-const STAR = '<path d="M12 1.5l2.6 7.9L22.5 12l-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z"/>';
-
-const AURA_VAR: Record<Aura, string> = {
-  fire: "var(--pyro)",
-  water: "var(--hydro)",
-  electro: "var(--electro)",
-  ice: "var(--cryo)",
-};
-
-function icon(inner: string): HTMLElement {
-  const wrap = el("span", "icon");
-  // Static markup from this file only, never player input.
-  wrap.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
-  return wrap;
 }
 
 /**
@@ -325,16 +306,25 @@ function guideLine(label: string, text: string): HTMLElement {
   return line;
 }
 
-function bar(className: string): { root: HTMLElement; fill: HTMLElement } {
+/** A bar: what is left, and behind it, for a moment, what was just lost. */
+function bar(className: string): { root: HTMLElement; set: (fraction: number) => void } {
   const root = el("div", `bar ${className}`);
-  const fill = el("div", "bar-fill");
-  root.append(fill);
-  return { root, fill };
+  root.append(el("div", "bar-trail"), el("div", "bar-fill"));
+  let shown = -1;
+  const set = (fraction: number): void => {
+    const steps = filled(fraction, 200);
+    if (steps === shown) return;
+    shown = steps;
+    root.style.setProperty("--part", String(steps / 200));
+  };
+  return { root, set };
 }
 
-function setBar(fill: HTMLElement, fraction: number): void {
-  fill.style.transform = `scaleX(${Math.max(0, Math.min(1, fraction))})`;
-}
+/** Phones and upright windows have their controls under the thumbs, others in one bar. */
+const TOUCH = "(pointer: coarse), (orientation: portrait)";
+
+/** The parry belongs to every hero, so it has the gold of the interface. */
+const PARRY_TONE = { hi: THEME.ui.cream, main: THEME.ui.gold, deep: 0x6a5530 };
 
 /** Defines the CSS color variables from the shared palette, so colors live in one place. */
 function applyTheme(): void {
@@ -352,22 +342,30 @@ function applyTheme(): void {
 
 /** The party, the ability buttons, the bars, the hint, and the start/end panel. Plain DOM. */
 export class Hud {
-  private readonly inkFill: HTMLElement;
-  private readonly shrineFill: HTMLElement;
-  private readonly enemyFill: HTMLElement;
-  private readonly auraDot: HTMLElement;
+  private readonly setShrine: (fraction: number) => void;
+  private readonly setEnemy: (fraction: number) => void;
+  /** Shows the ink that is left, 0 to 1. */
+  readonly setInk: (fraction: number) => void;
+  private readonly auraSign = el("canvas", "tile-art aura-sign");
+  private shownAura: Aura | null = null;
   private readonly weakChip: HTMLElement;
   private shownWeakness: WeaponElement | null = null;
+  private readonly top: HTMLElement;
   private readonly waveLabel: HTMLElement;
   private readonly members: HTMLButtonElement[] = [];
-  private readonly memberEnergy: HTMLElement[] = [];
-  private lastMembers = "";
+  private views: readonly MemberView[] = PARTY.map(() => ({ energy: 0, sealed: false }));
+  private active = 0;
+  private action: ActionView | null = null;
+  private soundOn = true;
   private swapWaiting = false;
+  private readonly palette: HTMLElement;
   private readonly clearButton: HTMLButtonElement;
   private readonly skillButton: HTMLButtonElement;
   private readonly burstButton: HTMLButtonElement;
   private readonly parryButton: HTMLButtonElement;
-  private readonly skillSecs: HTMLElement;
+  /** What each painted tile shows now, so that it is painted again only when that changes. */
+  private readonly painted = new Map<HTMLElement, string>();
+  private readonly touch = matchMedia(TOUCH);
   private readonly actions: HTMLElement;
   private readonly hintBox: HTMLElement;
   private readonly hintText: HTMLElement;
@@ -390,7 +388,6 @@ export class Hud {
   private readonly panelSecondary: HTMLButtonElement;
   private readonly panelThird: HTMLButtonElement;
   private onThirdClick: () => void = () => {};
-  private lastAction = "";
   /** The thumb stick for walking and jumping on phones. */
   readonly joystick = new Joystick();
 
@@ -403,88 +400,59 @@ export class Hud {
     this.title = new TitleScreen(handlers.onMenuMove);
     root.append(this.title.root);
 
-    const ink = bar("ink");
-    this.inkFill = ink.fill;
+    // Where the window is wider or taller than the field, the field hangs in a frame.
+    root.append(el("div", "side-band"), el("div", "side-band far"));
 
+    const vitals = el("div", "vitals");
     const shrine = bar("shrine");
-    this.shrineFill = shrine.fill;
-    shrine.root.append(el("span", "bar-label", T.shrine));
+    this.setShrine = shrine.set;
+    shrine.root.setAttribute("aria-label", T.shrine);
+    const ink = bar("ink");
+    this.setInk = ink.set;
+    ink.root.setAttribute("aria-label", T.ink);
+    vitals.append(barSign("ink"), ink.root, barSign("shrine"), shrine.root);
 
-    // Party column: one portrait tile per character
-    const palette = el("div", "palette");
-    PARTY.forEach((c, index) => {
-      const button = el("button", "swatch member");
+    const tile = (className: string, label: string, title: string): HTMLButtonElement => {
+      const button = el("button", className);
       button.type = "button";
-      button.setAttribute("aria-label", c.name);
-      button.dataset.element = c.id;
+      button.title = title;
+      button.setAttribute("aria-label", label);
+      button.append(el("canvas", "tile-art"));
+      return button;
+    };
 
-      const canvas = portraitCanvas(c, "portrait");
-
-      const badge = el("span", "badge");
-      badge.append(icon(ICONS[c.element] ?? ""));
-      const energy = el("span", "member-energy");
-      this.memberEnergy.push(energy);
-      button.append(
-        canvas,
-        energy,
-        badge,
-        el("span", "swatch-key", String(index + 1)),
-        el("span", "swatch-name", c.name),
-      );
-      button.title = `${c.name} (${index + 1}): ${c.perk.text}`;
+    // The party: one portrait tile per character.
+    this.palette = el("div", "palette");
+    PARTY.forEach((c, index) => {
+      const button = tile("swatch member", c.name, `${c.name} (${index + 1}): ${c.perk.text}`);
+      button.append(el("span", "swatch-name", c.name));
       button.addEventListener("click", () => handlers.onSelect(index));
       this.members.push(button);
-      palette.append(button);
+      this.palette.append(button);
     });
-    this.clearButton = el("button", "swatch clear");
-    this.clearButton.type = "button";
-    this.clearButton.title = "Clear the field (C)";
-    this.clearButton.setAttribute("aria-label", T.clear);
-    this.clearButton.append(
-      icon('<path d="M6 6l12 12M18 6 6 18" class="stroke"/>'),
-      el("span", "swatch-name", T.clear),
-    );
+    this.clearButton = tile("swatch clear", T.clear, "Clear the field (C)");
+    this.clearButton.append(el("span", "swatch-name", T.clear));
     this.clearButton.addEventListener("click", () => handlers.onClear());
-    palette.append(this.clearButton);
+    this.palette.append(this.clearButton);
 
-    const top = el("div", "top");
+    this.top = el("div", "top");
     this.waveLabel = el("div", "wave");
     const enemy = bar("enemy");
-    this.enemyFill = enemy.fill;
-    this.auraDot = el("span", "aura-dot");
-    this.auraDot.hidden = true;
+    this.setEnemy = enemy.set;
+    enemy.root.append(barGem(), barGem());
+    this.auraSign.hidden = true;
     this.weakChip = el("div", "weak-chip");
     this.weakChip.hidden = true;
-    top.append(this.waveLabel, enemy.root, this.weakChip, this.auraDot);
+    this.top.append(this.waveLabel, enemy.root, this.weakChip, this.auraSign);
 
-    // Ability buttons (right thumb): burst above, skill below
+    // The abilities, under the right thumb on a touch screen.
     this.actions = el("div", "actions");
-    this.burstButton = el("button", "ability burst-btn");
-    this.burstButton.type = "button";
-    this.burstButton.title = "Burst (Q)";
-    this.burstButton.setAttribute("aria-label", "Burst");
-    this.burstButton.append(icon(STAR), el("span", "ability-key", "Q"));
+    this.burstButton = tile("ability burst-btn", "Burst", "Burst (Q)");
     this.burstButton.addEventListener("click", () => handlers.onBurst());
-
-    this.skillButton = el("button", "ability skill-btn");
-    this.skillButton.type = "button";
-    this.skillButton.title = "Skill (E)";
-    this.skillButton.setAttribute("aria-label", "Skill");
-    this.skillSecs = el("span", "ability-secs");
-    this.skillButton.append(
-      el("span", "cooldown"),
-      icon(ICONS[Element.Fire] ?? ""),
-      this.skillSecs,
-      el("span", "ability-key", "E"),
-    );
+    this.skillButton = tile("ability skill-btn", "Skill", "Skill (E)");
     this.skillButton.addEventListener("click", () => handlers.onSkill());
-
-    // Parry: beside the skill, for the moment a shot or a rush reaches the hero.
-    this.parryButton = el("button", "ability parry-btn");
-    this.parryButton.type = "button";
-    this.parryButton.title = "Parry (R or Shift)";
-    this.parryButton.setAttribute("aria-label", "Parry");
-    this.parryButton.append(icon(SHIELD), el("span", "ability-key", "R"));
+    // The parry is for the moment a shot or a rush reaches the hero, so it acts on the press.
+    this.parryButton = tile("ability parry-btn", "Parry", "Parry (R or Shift)");
     this.parryButton.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       handlers.onParry();
@@ -527,26 +495,23 @@ export class Hud {
     this.fpsLabel = el("div", "fps");
     this.fpsLabel.hidden = true;
 
-    this.soundButton = el("button", "sound-btn");
-    this.soundButton.type = "button";
-    this.soundButton.title = "Sound (M)";
+    this.soundButton = tile("corner-btn sound-btn", T.soundOn, "Sound (M)");
     this.soundButton.addEventListener("click", () => handlers.onToggleSound());
 
-    this.pauseButton = el("button", "sound-btn pause-btn", T.pause);
-    this.pauseButton.type = "button";
-    this.pauseButton.title = "Pause (P or Esc)";
+    this.pauseButton = tile("corner-btn pause-btn", T.pause, "Pause (P or Esc)");
     this.pauseButton.addEventListener("click", () => handlers.onTogglePause());
     this.pauseButton.hidden = true;
 
     this.inkBar = ink.root;
     this.shrineBar = shrine.root;
 
+    dressStick(this.joystick.element);
+    const controls = el("div", "fight-bar");
+    controls.append(this.palette, this.actions);
     root.append(
-      ink.root,
-      shrine.root,
-      palette,
-      top,
-      this.actions,
+      vitals,
+      controls,
+      this.top,
       this.joystick.element,
       this.hintBox,
       this.panel,
@@ -554,6 +519,118 @@ export class Hud {
       this.soundButton,
       this.pauseButton,
       this.tutorialCard.element,
+    );
+    this.touch.addEventListener("change", () => this.paint());
+    this.paint();
+  }
+
+  private get layout(): Layout {
+    return this.touch.matches ? "touch" : "bar";
+  }
+
+  /** Paints a tile if what it shows has changed since the last time. */
+  private repaint(
+    button: HTMLElement,
+    look: object,
+    draw: (canvas: HTMLCanvasElement) => void,
+  ): void {
+    const key = JSON.stringify(look);
+    if (this.painted.get(button) === key) return;
+    this.painted.set(button, key);
+    draw(button.querySelector("canvas")!);
+  }
+
+  /** Brings every tile of the fight up to date. */
+  private paint(): void {
+    this.paintParty();
+    this.paintAbilities();
+    this.paintButtons();
+  }
+
+  private paintParty(): void {
+    const layout = this.layout;
+    const size = SIZES[layout];
+    this.members.forEach((button, i) => {
+      const view = this.views[i]!;
+      const look = {
+        energy: filled(view.energy, size.tile - 4) / (size.tile - 4),
+        selected: i === this.active,
+        sealed: view.sealed,
+      };
+      this.repaint(button, { look, layout }, (canvas) =>
+        paintMember(canvas, PARTY[i]!, String(i + 1), look, layout),
+      );
+    });
+  }
+
+  private paintAbilities(): void {
+    const layout = this.layout;
+    const size = SIZES[layout];
+    const c = PARTY[this.active]!;
+    const a = this.action;
+    const high = (wanted: number): number => (layout === "bar" ? size.tile : wanted);
+    const abilities = [
+      {
+        button: this.burstButton,
+        size: size.burst,
+        look: {
+          picture: "burst" as const,
+          tone: c.tone,
+          key: "Q",
+          ready: a?.burstReady ?? false,
+          charge: a?.energy ?? 0,
+          seconds: "",
+          sealed: a?.sealed ?? false,
+        },
+      },
+      {
+        button: this.skillButton,
+        size: size.skill,
+        look: {
+          picture: c.id,
+          tone: c.tone,
+          key: "E",
+          ready: a?.skillReady ?? false,
+          charge: 1 - (a?.skillCooldown ?? 0),
+          seconds: a && a.skillCooldown > 0 ? String(Math.ceil(a.skillSeconds)) : "",
+          sealed: a?.sealed ?? false,
+        },
+      },
+      {
+        button: this.parryButton,
+        size: size.parry,
+        look: {
+          picture: "shield" as const,
+          tone: PARRY_TONE,
+          key: "R",
+          ready: true,
+          calm: true,
+          charge: 1,
+          seconds: "",
+          sealed: false,
+        },
+      },
+    ];
+    for (const { button, size: wanted, look } of abilities) {
+      const rows = high(wanted) - 4;
+      const seen = { ...look, charge: filled(look.charge, rows) / rows };
+      this.repaint(button, { seen, layout }, (canvas) =>
+        paintAbility(canvas, seen, wanted, high(wanted), layout),
+      );
+    }
+  }
+
+  private paintButtons(): void {
+    const layout = this.layout;
+    const size = SIZES[layout];
+    this.repaint(this.clearButton, { layout }, (canvas) =>
+      paintButton(canvas, "clear", size.clear, layout === "bar" ? size.tile : size.clear),
+    );
+    this.repaint(this.pauseButton, { layout }, (canvas) =>
+      paintButton(canvas, "pause", size.corner),
+    );
+    this.repaint(this.soundButton, { layout, on: this.soundOn }, (canvas) =>
+      paintButton(canvas, this.soundOn ? "sound" : "mute", size.corner),
     );
   }
 
@@ -572,7 +649,9 @@ export class Hud {
   }
 
   setSound(on: boolean): void {
-    this.soundButton.textContent = on ? T.soundOn : T.soundOff;
+    this.soundOn = on;
+    this.soundButton.setAttribute("aria-label", on ? T.soundOn : T.soundOff);
+    this.paintButtons();
     this.soundButton.setAttribute("aria-pressed", String(on));
   }
 
@@ -582,22 +661,15 @@ export class Hud {
       button.classList.toggle("selected", i === activeIndex);
       button.setAttribute("aria-pressed", String(i === activeIndex));
     });
-    const c = PARTY[activeIndex]!;
-    this.actions.dataset.element = c.id;
-    // Swap the skill icon to the active element's emblem.
-    const skillIcon = this.skillButton.querySelector(".icon");
-    if (skillIcon) skillIcon.replaceWith(icon(ICONS[c.element] ?? ""));
-  }
-
-  /** fraction is 0..1. */
-  setInk(fraction: number): void {
-    setBar(this.inkFill, fraction);
+    this.active = activeIndex;
+    this.paint();
   }
 
   setBattle(view: BattleView): void {
-    setBar(this.enemyFill, view.enemy);
-    setBar(this.shrineFill, view.shrine);
+    this.setEnemy(view.enemy);
+    this.setShrine(view.shrine);
     if (this.waveLabel.textContent !== view.waveText) this.waveLabel.textContent = view.waveText;
+    this.top.classList.toggle("boss", view.boss);
     if (view.weakness !== this.shownWeakness) {
       this.shownWeakness = view.weakness;
       this.weakChip.hidden = view.weakness === null;
@@ -607,21 +679,18 @@ export class Hud {
         this.weakChip.style.setProperty("--weak", cssColor(TONE_OF[view.weakness].main));
       }
     }
-    this.auraDot.hidden = view.aura === null;
-    if (view.aura) this.auraDot.style.background = AURA_VAR[view.aura];
+    if (view.aura !== this.shownAura) {
+      this.shownAura = view.aura;
+      this.auraSign.hidden = view.aura === null;
+      if (view.aura) paintAura(this.auraSign, view.aura, TONE_OF[view.aura]);
+    }
   }
 
   setActions(view: ActionView): void {
-    const key = `${view.skillCooldown.toFixed(3)}|${view.skillSeconds.toFixed(1)}|${view.skillReady}|${view.energy.toFixed(3)}|${view.burstReady}|${view.sealed}`;
-    if (key === this.lastAction) return;
-    this.lastAction = key;
-    this.skillButton.classList.toggle("sealed", view.sealed);
-    this.burstButton.classList.toggle("sealed", view.sealed);
-    this.skillButton.style.setProperty("--cd", view.skillCooldown.toFixed(3));
-    this.skillSecs.textContent = view.skillCooldown > 0 ? String(Math.ceil(view.skillSeconds)) : "";
+    this.action = view;
     this.skillButton.classList.toggle("ready", view.skillReady);
-    this.burstButton.style.setProperty("--en", view.energy.toFixed(3));
     this.burstButton.classList.toggle("ready", view.burstReady);
+    this.paintAbilities();
   }
 
   /** Right after a swap the others wait a moment: the party column dims until they can step in. */
@@ -629,21 +698,13 @@ export class Hud {
     const waiting = fraction > 0;
     if (waiting === this.swapWaiting) return;
     this.swapWaiting = waiting;
-    this.members[0]?.parentElement?.classList.toggle("swap-wait", waiting);
+    this.palette.classList.toggle("swap-wait", waiting);
   }
 
-  /** Each member's energy bar and hex seal. */
+  /** Each member's energy and hex seal. */
   setMembers(views: readonly MemberView[]): void {
-    const key = views.map((v) => `${v.energy.toFixed(2)}${v.sealed ? "s" : ""}`).join("|");
-    if (key === this.lastMembers) return;
-    this.lastMembers = key;
-    views.forEach((v, i) => {
-      const bar = this.memberEnergy[i];
-      if (!bar) return;
-      bar.style.setProperty("--en", v.energy.toFixed(2));
-      bar.classList.toggle("full", v.energy >= 1);
-      this.members[i]?.classList.toggle("sealed", v.sealed);
-    });
+    this.views = views;
+    this.paintParty();
   }
 
   /** Shows a tutorial hint, or hides it when text is null. */

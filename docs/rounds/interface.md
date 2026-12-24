@@ -226,3 +226,25 @@ Three fresh judges per pair, scores out of 50, ours against the reference.
   rays of its sun were dim. The sky is now found in all four worlds.
 - What the bar judges still name: the Herald is drawn with far more detail than the heroes, the shrine
   and the backdrop. The pixel size is the same now, the density of the drawing is not.
+
+## Round 11 (2026-12-24): the controls of a fight on one pixel grid, clear of the fight
+
+- Change: the skill buttons no longer lie on the struck foe. On a wide window the party and the
+  abilities stand in one bar on the earth under the fight, where no fighter ever is. On a phone held
+  sideways the abilities stand in one column in the band beside the field, and the band itself is now
+  the frame the field hangs in. Every tile, bar, sign and the thumb stick is painted on one pixel
+  grid, close to the pixel of the field; the smooth rings and line icons are gone. The bar of a boss
+  is wider, and what was just lost stays white for a moment.
+- Pause and sound are pictures now, with their names for screen readers and as tooltips.
+- Touch targets are as large as before or larger in area: burst 72, skill 60, parry 52, party 58 by 48.
+- Progress vote (two judges on a hit on a boss at dusk, one on a hit by day): 3 of 3, 32.7 against
+  27.7. After the vote the bench got brighter and the bar two pixels lower, for the flaw the judges
+  named: a cramped, dim strip close to the hero's feet.
+- Against the reference (Sea of Stars, a fight): 0 of 3, 23.3 against 39.7. In bar test 4 it was 20.3
+  against 39.7.
+- What the bar judges still name: a wide empty sky over small fighters, foes in dashed circles, and no
+  moment in a plain fight. All three are drawn by the field.
+- The walk by keyboard and touch passed all 18 steps on the three views. The longer walk passed 38 of
+  39 on desktop and phone: the last tap, on Try again, came through late. The test browser sometimes
+  falls to a few frames a second after many touches. The build before this round does the same, and
+  a later run of 45 seconds did not show it, so the cause is open. Try it on a real phone.

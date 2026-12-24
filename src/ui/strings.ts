@@ -49,6 +49,7 @@ export const T = {
   wave: (wave: number, waves: number) => `Wave ${wave} / ${waves}`,
   waveIncoming: (wave: number) => `Wave ${wave} incoming`,
   shrine: "Shrine",
+  ink: "Ink",
   clear: "Clear",
   credit: "Sound effects and voices generated with elevenlabs.io",
   /** The title screen. */
