@@ -17,6 +17,7 @@ All primitives live in [src/gfx/shapes.ts](../src/gfx/shapes.ts) and are covered
 | Perspective projection        | `projectPerspective`, `projectShape` | Cube and pyramid wireframes                              |
 | Midpoint displacement         | `lightningPath`                      | Electro lightning (fractal line)                         |
 | Regular and star polygons     | `regularPolygon`, `starPolygon`      | Sigils, triangle and square shapes                       |
+| Histogram equalization        | `litTones` (`src/gfx/foes.ts`)       | The tones of an enemy lit up by a hit                    |
 
 Other techniques used in the scene: Bayer ordered dithering for the sky gradient, parallax layers
 for the scenery, automatic sprite outlines, a particle system, and a fixed 60 Hz timestep.
@@ -28,12 +29,12 @@ burst (`src/gfx/sigils.ts`). The technique name is shown on the skill banner. Th
 out in cells, then rasterized four times finer, at the sprites' pixel size: every line, circle and
 fill is still the same algorithm, with one canvas pixel to a pixel and lines two pixels wide.
 
-| Character | Element | Technique       | What is drawn                                                                                                                                                         |
-| --------- | ------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ember     | Pyro    | 2D Rotation     | A crescent of fire from her sword to the foe, its points one point turned around a center by a rotation matrix; a star polygon that rotates and scales while it fades |
-| Marin     | Hydro   | Midpoint Circle | Expanding concentric rings                                                                                                                                            |
-| Terra     | Geo     | Polygon Fill    | Filled hexagons and crystal spikes (also deal damage)                                                                                                                 |
-| Volt      | Electro | Fractal Line    | Jagged lightning built by midpoint displacement                                                                                                                       |
+| Character | Element | Technique       | What is drawn                                                                                                                                                            |
+| --------- | ------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ember     | Pyro    | 2D Rotation     | A crescent of fire from her sword to the foe, its points one point turned around a center by a rotation matrix; a star polygon that bursts open behind the foe and spins |
+| Marin     | Hydro   | Midpoint Circle | Expanding concentric rings                                                                                                                                               |
+| Terra     | Geo     | Polygon Fill    | Filled hexagons and crystal spikes (also deal damage)                                                                                                                    |
+| Volt      | Electro | Fractal Line    | Jagged lightning built by midpoint displacement                                                                                                                          |
 
 Terra is an attacker as well as a wall builder: Geo Spikes rise from the ground under the enemy
 and strike it, and a Geo hit on an enemy that carries an aura crystallizes it for extra damage.

@@ -866,6 +866,12 @@ interface Slot {
   h: number;
 }
 
+/**
+ * The blasts that burst out from behind the foe, so its figure stands against the fire instead of
+ * being lost in it. The others grow on its body (ice, crystals, bolts) and lie over it.
+ */
+const BEHIND: ReadonlySet<ReactionName> = new Set(["Overloaded", "Vaporize", "Melt"]);
+
 /** The reaction blasts on screen and their sparks. */
 export class Blasts {
   private readonly list: Blast[] = [];
@@ -992,28 +998,36 @@ export class Blasts {
     for (const slot of this.slots) slot.owner = null;
   }
 
-  /** The light, then each blast's pixels, then the sparks. */
+  /** Under the fighters: the light of every blast on the stage, and the balls of fire and steam. */
+  drawBehind(ctx: CanvasRenderingContext2D): void {
+    if (this.list.length === 0) return;
+    this.drawLights(ctx);
+    for (const b of this.list) if (BEHIND.has(b.name)) this.drawBody(ctx, b);
+  }
+
+  /** Over the fighters: the other blasts, and all the sparks. */
   draw(ctx: CanvasRenderingContext2D): void {
     if (this.list.length === 0 && this.sparks === 0) return;
-    this.drawLights(ctx);
-    for (const b of this.list) {
-      const slot = this.slotOf(b);
-      if (!slot) continue;
-      // A blast is painted again only when it has changed: every step while it bursts, every
-      // other step once it slows down to cool and drift. A fast screen never paints it twice.
-      const frame = b.age < 10 ? b.age : b.age & ~1;
-      if (slot.frame !== frame) {
-        slot.h = reachOf(b);
-        paintBlast(b, slot.pixels, slot.h);
-        slot.context.putImageData(slot.image, 0, 0, 0, 0, 2 * slot.h, 2 * slot.h);
-        slot.frame = frame;
-      }
-      const h = slot.h;
-      const left = Math.round(b.x * S - h) / S;
-      const top = Math.round(b.y * S - h) / S;
-      ctx.drawImage(slot.canvas, 0, 0, 2 * h, 2 * h, left, top, (2 * h) / S, (2 * h) / S);
-    }
+    for (const b of this.list) if (!BEHIND.has(b.name)) this.drawBody(ctx, b);
     this.drawSparks(ctx);
+  }
+
+  private drawBody(ctx: CanvasRenderingContext2D, b: Blast): void {
+    const slot = this.slotOf(b);
+    if (!slot) return;
+    // A blast is painted again only when it has changed: every step while it bursts, every
+    // other step once it slows down to cool and drift. A fast screen never paints it twice.
+    const frame = b.age < 10 ? b.age : b.age & ~1;
+    if (slot.frame !== frame) {
+      slot.h = reachOf(b);
+      paintBlast(b, slot.pixels, slot.h);
+      slot.context.putImageData(slot.image, 0, 0, 0, 0, 2 * slot.h, 2 * slot.h);
+      slot.frame = frame;
+    }
+    const h = slot.h;
+    const left = Math.round(b.x * S - h) / S;
+    const top = Math.round(b.y * S - h) / S;
+    ctx.drawImage(slot.canvas, 0, 0, 2 * h, 2 * h, left, top, (2 * h) / S, (2 * h) / S);
   }
 
   /** The blast's own picture, or a free one (null where there is no document to draw in). */

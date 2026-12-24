@@ -3,7 +3,17 @@ import { CONFIG } from "../src/config";
 import { BOSS_SCALE } from "../src/game/battle/battle";
 import { ENEMIES, type BossKind, type EnemyKind } from "../src/game/battle/enemies";
 import { ENEMY_PIXELS } from "../src/gfx/enemypixels";
-import { BOSS_EYES, FOE_FRAMES, FOE_MARGIN, FOE_PX, decodePixels, foeShift } from "../src/gfx/foes";
+import {
+  BOSS_EYES,
+  FOE_FRAMES,
+  FOE_MARGIN,
+  FOE_PX,
+  decodePixels,
+  foeShift,
+  litTones,
+} from "../src/gfx/foes";
+import { pack } from "../src/gfx/color";
+import { THEME } from "../src/gfx/palette";
 
 const KINDS = Object.keys(ENEMIES) as EnemyKind[];
 const RANKS = ["lesser", "boss"] as const;
@@ -49,6 +59,42 @@ describe("Enemy art", () => {
       const box = ENEMIES[kind].h * (rank === "boss" ? BOSS_SCALE : 1);
       expect(tall / box, `${kind} ${rank}`).toBeGreaterThan(0.7);
       expect(tall / box, `${kind} ${rank}`).toBeLessThan(1.5);
+    }
+  });
+});
+
+describe("An enemy lit up by a hit", () => {
+  const brightness = (p: number): number =>
+    Math.round((p & 255) * 0.299 + ((p >> 8) & 255) * 0.587 + ((p >> 16) & 255) * 0.114);
+
+  it("shows every tone of the element on every creature, dark or pale", () => {
+    for (const { kind, rank, art } of PICTURES) {
+      const { px } = decodePixels(art);
+      const tones = litTones(px, "fire");
+      const count = new Map<number, number>();
+      let solid = 0;
+      for (const p of px) {
+        if (!p) continue;
+        solid++;
+        const tone = tones[brightness(p)]!;
+        count.set(tone, (count.get(tone) ?? 0) + 1);
+      }
+      expect(count.size, `${kind} ${rank}`).toBeGreaterThanOrEqual(4);
+      // White on a good part of it, so the blow is felt, and never on most of it: the drawing of
+      // the creature stays readable.
+      const white = (count.get(pack(THEME.white)) ?? 0) / solid;
+      expect(white, `${kind} ${rank}`).toBeGreaterThan(0.25);
+      expect(white, `${kind} ${rank}`).toBeLessThan(0.55);
+    }
+  });
+
+  it("never turns a lighter pixel into a darker tone than a darker pixel", () => {
+    const { px } = decodePixels(PICTURES[0]!.art);
+    for (const light of ["fire", "water", "electro", "ice", "geo", "plain"] as const) {
+      const tones = litTones(px, light);
+      for (let b = 1; b < 256; b++) {
+        expect(brightness(tones[b]!)).toBeGreaterThanOrEqual(brightness(tones[b - 1]!));
+      }
     }
   });
 });

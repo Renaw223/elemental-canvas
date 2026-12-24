@@ -211,3 +211,52 @@ What the judges named, most often first:
 - Next flaw: where the arc lands, the struck foe is a white blob under the damage number, the element
   badges and the shield ring, so the hit reads as a pile of interface (3 of 3). One judge also found
   the arc too smooth and even, like a guide line.
+
+## Bar test 4 (2026-12-24, after round 7)
+
+The same four moments and the same four references as bar test 3. The judges used the same prompt, in
+a leaner setup that can only open the two images.
+
+| Moment                            | Reference              | Ours | Reference | Votes for ours |
+| --------------------------------- | ---------------------- | ---- | --------- | -------------- |
+| Day battle, skill lands (level 1) | Dead Cells, combat     | 23.7 | 37.3      | 0 of 3         |
+| Night battle, skill lands (lvl 6) | Dead Cells, combat     | 22.7 | 38.3      | 0 of 3         |
+| Overloaded reaction               | Noita, explosion       | 21.0 | 33.7      | 0 of 3         |
+| Boss fight (level 4)              | Blasphemous, boss duel | 22.0 | 41.7      | 0 of 3         |
+| **Mean**                          |                        | 22.3 | 37.8      | 0 of 12        |
+
+The best mean so far (17.8 in bar test 3), with the references level. What the judges named, most
+often first:
+
+- The struck foe is a white blob, or lost in the blast, with the damage number, the element badge,
+  the star and the shield ring stacked on top of it (9 of 12).
+- Ember stands idle and upright while her skill lands (4 of 12).
+- Flame Arc is a thin, even, smooth curve that reads as the path of a throw, not as a slash (all
+  three day judges).
+- The boss fight has no clash in it: a small drake, an empty stage, floating text, a badge with
+  nothing under it (3 of 12).
+
+## Round 8 (2026-12-24): the struck foe stays in sight
+
+- Change: at the instant of a heavy blow the foe is now the subject. The hit flash no longer paints it
+  solid white: the foe is redrawn in the tones of the element that struck it, white on almost half of
+  its body, with the tones given out by rank (histogram equalization, `litTones` in
+  `src/gfx/foes.ts`), so its own drawing stays readable. A star in the same tones opens behind it, a
+  dark heart in a burning rim that sets the bright body off against any sky. The damage number has
+  its own heavy digits and is knocked out of the body on the side away from the hero, a reaction's
+  stands over the blast, and the balls of fire and steam burst out from behind the foe. The element
+  badge no longer doubles in size as it lands. The screen shake now moves the finished scene inside
+  the canvas, so no black strip shows at the edges.
+- Progress vote, first try: 0 of 3. That version also darkened the whole stage behind the blow, tinted
+  the foe orange and used thin digits. All three judges saw a hazy blue wash that turned noon into
+  dusk. The contrast had to come from the foe and what is right behind it, not from the scene.
+- Progress vote, second try (a sheet of the day, night and frost `-hit` moments and `overloaded`,
+  desktop): 3 of 3 for the new build, with mean scores of 27.7 for the new build and 24.0 for the old.
+- The shot set now waits until the hero may use the skill, so the `-hit` moments no longer miss it.
+- Frame cost in a boss fight with a skill cast whenever it is ready and a strike every second, in the
+  phone view with the processor slowed four times: the star takes 0.25 ms a frame and the copy that
+  shakes the scene 0.31 ms. Whole frames took 10.4, 10.8 and 7.0 ms, against 9.3, 6.7 and 18.4 ms for
+  round 7 measured at the same moments; the machine was busy, so the parts say more than the totals.
+  Desktop 1.5 ms. `ec.music.stats.late` stayed at 0.
+- Next flaw: the star is a flat, hard-edged shape that reads as a sticker beside the fine flame of the
+  arc, and at night the star, the shield and the foe crowd against Ember (3 of 3).

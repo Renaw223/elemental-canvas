@@ -709,6 +709,7 @@ export class Battle {
       vy: 0,
       hopWait: 50 + slot * 25,
       flash: 0,
+      struckBy: null,
       knock: 0,
       recoil: 0,
       dead: false,
@@ -1118,10 +1119,11 @@ export class Battle {
     amount = this.traitDamage(e, amount, element, reaction);
     e.hp = Math.max(0, e.hp - amount);
     const impact = impactOf(amount, reaction !== undefined);
-    // Turn it white for a few frames and knock it back. The knockback is only drawn, so hits
+    // Light it up for a few frames and knock it back. The knockback is only drawn, so hits
     // never slow the enemy's march (that is what the Overloaded stagger is for). A boss is heavy
     // and is knocked back only half as far.
     e.flash = Math.max(e.flash, impact.flash);
+    e.struckBy = element ?? aura;
     e.knock = Math.max(e.knock, e.boss ? Math.ceil(impact.knock / 2) : impact.knock);
     const { rect } = e;
     this.events.push({

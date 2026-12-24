@@ -1,6 +1,6 @@
 /**
  * How hard a hit on the enemy feels. A hit is made "juicy" by five things that happen together
- * for a few frames: the enemy turns white, a sharp sound, sparks where it was struck, a short
+ * for a few frames: the enemy lights up, a sharp sound, sparks where it was struck, a short
  * knockback, and a tiny screen shake with a freeze (hit stop). Bigger hits get more of each, and
  * small repeated ticks (Electro-Charged, Hydro drops) get only the flash and a few sparks, so a
  * stream of small damage never makes the screen stutter.
@@ -10,7 +10,7 @@ export type ImpactTier = "light" | "normal" | "heavy" | "huge";
 
 export interface Impact {
   tier: ImpactTier;
-  /** Steps the enemy is drawn solid white. */
+  /** Steps the enemy is drawn lit up by the blow. */
   flash: number;
   /** Knockback in recoil units (about half a cell each), decays one per step. */
   knock: number;

@@ -7,6 +7,7 @@ import { Rng } from "../core/rng";
 import type { ReactionEvent } from "../core/simulation";
 import type { AbilityEvent } from "../game/party/abilities";
 import type { Battle, BattleEvent, Aura } from "../game/battle/battle";
+import type { Rect } from "../game/battle/types";
 import type { Character, CharacterId } from "../game/party/characters";
 import {
   GLYPH_HEIGHT,
@@ -34,6 +35,7 @@ import {
   type Point,
 } from "./shapes";
 import { SIGIL_OF, drawSigil, type Sigil, type SigilKind } from "./sigils";
+import { css, mix } from "./color";
 import { REACTION_COLOR, THEME, cssColor } from "./palette";
 import { DamageNumbers } from "./numbers";
 import { Blasts } from "./blast";
@@ -87,6 +89,14 @@ const TONE_COLORS: Record<CharacterId, readonly [string, string]> = {
   cryo: [COLOR.iceMain, COLOR.iceHi],
 };
 
+/** The dark heart of the star behind a heavy blow, in each element: its deep tone, near black. */
+const SHADE = Object.fromEntries(
+  (["pyro", "hydro", "geo", "electro", "cryo"] as const).map((id) => [
+    id,
+    css(mix(THEME[id].deep, 0x0b0f1a, 0.72)),
+  ]),
+) as Record<CharacterId, string>;
+
 /** Colors of each sigil kind: (main, highlight). */
 const SIGIL_TONES: Record<SigilKind, readonly [string, string]> = {
   star: TONE_COLORS.pyro,
@@ -124,6 +134,8 @@ const REACTION_SHAKE: Record<ReactionName, number> = {
   Shatter: 2,
 };
 const SKILL_BANNER_STEPS = 46;
+/** The signs that open behind the enemy they strike. The others stand in front of the fighters. */
+const BEHIND: ReadonlySet<SigilKind> = new Set(["star", "ripples", "hexes", "flake"]);
 const BANNER_STEPS = 110;
 
 const PALETTE: string[] = Object.values(COLOR);
@@ -566,6 +578,8 @@ export class Effects {
           impact.tier === "light" ? 0.9 : 1.6,
         );
         if (impact.tier === "huge") this.ring(enemy.x + 1, enemy.y + enemy.h / 2, 10, COLOR.white);
+        if (e.element && !e.reaction && (impact.tier === "heavy" || impact.tier === "huge"))
+          this.addStar(enemy, SOLID_TONE[e.element]);
         this.addShake(impact.shake);
         // A huge blow always freezes; smaller ones wait out the cooldown of the last freeze.
         if (impact.stop > 0 && (this.stopCooldown === 0 || impact.tier === "huge")) {
@@ -1307,6 +1321,20 @@ export class Effects {
     this.sigils.push({ kind, x, y, age: 0, life, scale, big, seed: this.rng.int(100000) });
   }
 
+  /**
+   * The star that opens behind an enemy at a heavy blow, in the tones of the element. A skill asks
+   * for one and so does its damage: the second finds the first and adds nothing.
+   */
+  private addStar(enemy: Rect, tone: CharacterId): void {
+    // Around the middle of the body; on a wide boss, around the side that was struck.
+    const x = enemy.x + Math.min(enemy.w / 2, 13);
+    const y = enemy.y + enemy.h / 2;
+    if (this.sigils.some((s) => s.kind === "star" && s.age < 4 && Math.abs(s.x - x) < 20)) return;
+    const reach = Math.min(30, Math.max(enemy.w, enemy.h) / 2 + 9);
+    this.addSigil("star", x, y, 20, reach / 20, false);
+    this.sigils[this.sigils.length - 1]!.tone = tone;
+  }
+
   /** The signature picture of a skill: one technique per character. */
   private skillSigils(id: CharacterId, x: number, y: number, battle: Battle): void {
     switch (id) {
@@ -1328,6 +1356,9 @@ export class Effects {
       }
       case "electro":
         this.addSigil("bolt", x, y, 16, 1, false);
+        break;
+      case "pyro":
+        this.addStar(battle.enemy.rect, id);
         break;
       default:
         this.addSigil(SIGIL_OF[id], x, y, 34, 1, false);
@@ -1420,7 +1451,8 @@ export class Effects {
       260,
       color,
       0,
-      1,
+      // Mostly a single pixel, so it reads as dust in the air.
+      this.rng.chance(0.25) ? 1 : 0,
     );
   }
 
@@ -1622,6 +1654,21 @@ export class Effects {
     if (!this.cutIn) this.numbers.draw(ctx);
   }
 
+  /**
+   * What lies behind the fighters: the star of a heavy blow, the sign of a skill, and the balls of
+   * fire of the reactions. They set the struck enemy off instead of covering it.
+   */
+  drawBehind(ctx: CanvasRenderingContext2D): void {
+    for (const s of this.sigils) if (BEHIND.has(s.kind)) this.drawSign(ctx, s);
+    this.blasts.drawBehind(ctx);
+  }
+
+  private drawSign(ctx: CanvasRenderingContext2D, s: Sigil): void {
+    const [main, hi] = s.tone ? TONE_COLORS[s.tone] : SIGIL_TONES[s.kind];
+    const dark = SHADE[s.tone ?? "pyro"];
+    drawSigil(ctx, s, { main, hi, white: COLOR.white, dark }, CONFIG.grid.renderScale);
+  }
+
   draw(ctx: CanvasRenderingContext2D): void {
     for (const g of this.ghosts) drawGhost(ctx, g);
     ctx.globalAlpha = 1;
@@ -1642,10 +1689,7 @@ export class Effects {
     }
     ctx.globalAlpha = 1;
 
-    for (const s of this.sigils) {
-      const [main, hi] = SIGIL_TONES[s.kind];
-      drawSigil(ctx, s, { main, hi, white: COLOR.white }, CONFIG.grid.renderScale);
-    }
+    for (const s of this.sigils) if (!BEHIND.has(s.kind)) this.drawSign(ctx, s);
     ctx.globalAlpha = 1;
     for (const a of this.arcs) drawFlameArc(ctx, a, CONFIG.grid.renderScale);
     for (const f of this.fusions) drawFusion(ctx, f);
