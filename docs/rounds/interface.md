@@ -226,7 +226,3 @@ Three fresh judges per pair, scores out of 50, ours against the reference.
   rays of its sun were dim. The sky is now found in all four worlds.
 - What the bar judges still name: the Herald is drawn with far more detail than the heroes, the shrine
   and the backdrop. The pixel size is the same now, the density of the drawing is not.
-- Left to do before this round is pushed: the balance tests were stopped halfway for the usage limit,
-  and the quick tests need one more full run. Types and format passed, and so did 526 of 527 quick
-  tests; the size test of the instruments ran out of time on a busy computer and passed by itself.
-  Merge main first, which has a faster version of that test.
