@@ -55,6 +55,19 @@ export const SIGIL_OF: Record<Exclude<CharacterId, "pyro">, SigilKind> = {
   cryo: "flake",
 };
 
+/** The dark violet around a bolt, so it stands out in a bright sky too. */
+const BOLT_EDGE = "#4b2c9e";
+
+/** The rays at the foot of a bolt: direction in lengths of the longest one, and thickness. */
+const FOOT = [
+  [-1.5, -0.1, 1],
+  [1.5, -0.1, 1],
+  [-0.95, -0.75, 0.8],
+  [0.95, -0.75, 0.8],
+  [-1.05, 0.5, 0.6],
+  [1.05, 0.5, 0.6],
+] as const;
+
 const easeOut = (t: number): number => 1 - (1 - t) ** 3;
 
 /** Draws one frame of a sigil. Call once per frame; `age` counts up to `life`. */
@@ -84,6 +97,31 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
       points.map(([x, y]) => [x * k, y * k] as const),
       color,
     );
+  /** A path as a band of square dots, from one width to another (canvas pixels) along its way. */
+  const thick = (
+    path: readonly Point[],
+    from: number,
+    to: number,
+    grow: number,
+    unit: number,
+    color: string,
+  ): void => {
+    ctx.fillStyle = color;
+    const n = path.length - 1;
+    for (let i = 0; i < n; i++) {
+      const [x0, y0] = path[i]!;
+      const [x1, y1] = path[i + 1]!;
+      const len = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * k || 1;
+      for (let d = 0; d <= len; d += 2) {
+        const f = d / len;
+        const w = Math.round((from + (to - from) * ((i + f) / n) + grow) * unit);
+        if (w < 1) continue;
+        const x = Math.round((x0 + (x1 - x0) * f) * k - w / 2);
+        const y = Math.round((y0 + (y1 - y0) * f) * k - w / 2);
+        ctx.fillRect(x, y, w, w);
+      }
+    }
+  };
   ctx.save();
   ctx.scale(1 / k, 1 / k);
   const t = Math.min(1, s.age / s.life);
@@ -135,24 +173,41 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
     }
     case "bolt": {
       // A fractal bolt from the sky to the target. It is rebuilt every few frames so it crackles.
-      const rng = new Rng(s.seed + Math.floor(s.age / 3));
-      const path = lightningPath([s.x, 0], [s.x, s.y], () => rng.next(), 0.28, 5);
-      ctx.globalAlpha = fade;
-      poly(path, c.main);
-      poly(
-        path.map(([px, py]) => [px + pen / k, py] as const),
-        c.hi,
-      );
-      // Two branches that split off partway down.
-      for (let b = 0; b < 2; b++) {
-        const from = path[Math.floor(path.length * (0.35 + b * 0.25))]!;
-        const to: Point = [from[0] + (rng.next() - 0.5) * 34, from[1] + 14 + rng.next() * 12];
-        const branch = lightningPath(from, to, () => rng.next(), 0.3, 3);
-        ctx.globalAlpha = 0.7 * fade;
-        poly(branch, c.hi);
+      // It has a body: a white core in two violet tones, thick when it strikes, thin as it dies.
+      const rng = new Rng(s.seed + Math.floor(s.age / 4));
+      const trunk = lightningPath([s.x, -4], [s.x, s.y], () => rng.next(), 0.26, 4);
+      const force = (t < 0.12 ? 1.35 : 1 - t * 0.75) * (s.big ? 1.25 : 1);
+      const limbs: { path: Point[]; from: number; to: number }[] = [
+        { path: trunk, from: 9 * force, to: 13 * force },
+      ];
+      // Branches split off on both sides and run out to a point.
+      for (let b = 0; b < 4; b++) {
+        const from = trunk[Math.floor(trunk.length * (0.22 + b * 0.18))]!;
+        const side = b & 1 ? 1 : -1;
+        const to: Point = [
+          from[0] + side * (9 + rng.next() * 13),
+          Math.min(s.y, from[1] + 9 + rng.next() * 14),
+        ];
+        const path = lightningPath(from, to, () => rng.next(), 0.34, 3);
+        limbs.push({ path, from: 6.5 * force, to: 1 });
       }
-      ctx.globalAlpha = 1;
-      line(s.x - 3, s.y, s.x + 3, s.y, c.white);
+      const u = k === 1 ? 0.25 : 1;
+      for (const [grow, color] of [
+        [4, BOLT_EDGE],
+        [0, c.main],
+        [-4, c.white],
+      ] as const) {
+        for (const limb of limbs) thick(limb.path, limb.from, limb.to, grow, u, color);
+      }
+      // Where it lands: short flat rays, so the strike has a foot.
+      const foot = (1 - t) * 9;
+      if (foot > 1) {
+        for (const [dx, dy, r] of FOOT) {
+          const end: Point = [s.x + dx * foot, s.y + dy * foot];
+          thick([[s.x, s.y], end], 7 * r * force, 1, 2, u, c.main);
+          thick([[s.x, s.y], end], 7 * r * force, 1, -2, u, c.white);
+        }
+      }
       break;
     }
     case "crystal": {

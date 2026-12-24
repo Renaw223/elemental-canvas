@@ -320,3 +320,40 @@ often first:
   stayed at 0.
 - Next flaw (3 of 3): the skill's band, "OPEN", the number and the falling ice pile up around the
   dragon's head.
+
+## Bar test 5 (2026-12-24, after round 11)
+
+Four pairs with the same references as before, three judges each. For the boss fight our shot is now
+`boss-hit`, a real clash; bar test 4 used `boss`, so that pair is not directly comparable.
+
+| Pair            | Ours (of 50) | Reference (of 50) | Votes for us |
+| --------------- | ------------ | ----------------- | ------------ |
+| Day combat      | 26, 26, 25   | 38, 37, 37        | 0 of 3       |
+| Night combat    | 27, 25, 29   | 34, 37, 38        | 0 of 3       |
+| Elemental blast | 25, 29, 27   | 32, 30, 33        | 0 of 3       |
+| Boss fight      | 22, 24, 27   | 39, 40, 42        | 0 of 3       |
+
+Mean 26.0 against 36.4 (bar test 4: 22.3 against 37.8): the best score so far, and in one vote on the
+blast only a point apart. What the judges named:
+
+- The skill buttons lie on the struck foe, its burst and the number (10 of 12). They belong to the
+  interface, whose loop has been told.
+- The Overloaded blast is a soft blob with a hairline ring and hair-thin lightning (all 3 judges of the
+  blast, and 1 of the boss fight).
+- The struck foe is a brown smear in the burst (4 of 12).
+
+## Round 12 (2026-12-24): an explosion with weight
+
+- Change: Overloaded is painted anew. Lumps of fire inside one dark, ragged edge swell and turn to
+  smoke from the outside in; a shock wave flies out in three thick arcs; fat bolts and chips of rock
+  with burning tails leave the ball. It is about a third larger on a plain foe. Volt's bolt has a body
+  too, a white core in two violet tones with branches, and comes down behind the foe. The column of
+  loose violet squares it left in the air shows only faintly now (the cells work as before).
+- Progress vote (`overloaded` and `boss-hit`, whole and close up, desktop): 3 of 3 for the new build,
+  with mean scores of 29.3 for the new build and 27.0 for the old. All three said that the ball was too
+  white and its edge too smooth. After the vote the white heart was made smaller, the edge ragged, and
+  the spikes shorter; that last touch was looked at but not voted on.
+- Frame cost in a boss fight, in the phone view with the processor slowed four times, at the same
+  moments (before that last touch): 7.4 ms against 9.2 ms for round 11. Desktop 1.5 ms.
+  `ec.music.stats.late` stayed at 0.
+- Next flaw: the struck foe in a plain level, and the flat day and night scenery beside the arenas.

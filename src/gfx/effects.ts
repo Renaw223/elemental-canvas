@@ -148,8 +148,10 @@ const SKILL_BANNER_STEPS = 46;
 /** Steps the name of an enemy's attack stays up. */
 const TAG_STEPS = 54;
 /** The signs that open behind the enemy they strike. The others stand in front of the fighters. */
-const BEHIND: ReadonlySet<SigilKind> = new Set(["ripples", "hexes", "flake"]);
+const BEHIND: ReadonlySet<SigilKind> = new Set(["ripples", "hexes", "flake", "bolt"]);
 const BANNER_STEPS = 110;
+/** Steps the Electro cells of a bolt stay on the field. */
+const COLUMN_STEPS = CONFIG.sim.lifetime.electro + 2;
 
 const PALETTE: string[] = Object.values(COLOR);
 const idx = (c: string): number => PALETTE.indexOf(c);
@@ -437,6 +439,11 @@ export class Effects {
   private fusions: Fusion[] = [];
   /** Lightning from painted sparks to the shots they struck. */
   private zaps: Zap[] = [];
+  /**
+   * The columns of Electro cells that Volt's bolts leave from the sky down. The cells still spark
+   * and stop shots, but the painted bolt is the picture, so the renderer shows them faintly.
+   */
+  private columns: { x: number; left: number }[] = [];
   /** Each reaction's own blast and light over the foe (see blast.ts). */
   readonly blasts: Blasts;
   private skillBanner: { character: Character; age: number } | null = null;
@@ -481,6 +488,7 @@ export class Effects {
     this.fusions = [];
     this.zaps = [];
     this.blasts.clear();
+    this.columns = [];
     this.skillBanner = null;
     this.urgency = 0;
     this.pulse = 0;
@@ -570,6 +578,7 @@ export class Effects {
           this.addFlash(COLOR.stoneHi, 0.16);
         } else {
           this.addSigil("bolt", e.x, e.y + 6, 14, 1, false);
+          this.addColumn(e.x);
           this.burst(e.x, e.y + 4, 10, [COLOR.electroHi, COLOR.white], 1, 18, 0);
           this.addFlash(COLOR.electroHi, 0.22);
         }
@@ -1263,8 +1272,9 @@ export class Effects {
           );
         }
         break;
-      case "electro": // a bright bolt column from the sky
-        this.column(x, 0, y, [COLOR.electroHi, COLOR.white, COLOR.electro]);
+      case "electro": // the bolt itself is a sign (see sigils.ts): here, its sparks where it lands
+        this.burst(x, y, 12, [COLOR.electroHi, COLOR.white, COLOR.electro], 1.6, 18, 0.02);
+        this.addColumn(x);
         this.addFlash(COLOR.electroHi, 0.18);
         break;
       case "cryo": {
@@ -1482,6 +1492,16 @@ export class Effects {
       default:
         this.addSigil(SIGIL_OF[id], x, y, 56, 1.6, true);
     }
+  }
+
+  private addColumn(x: number): void {
+    this.columns.push({ x: Math.round(x), left: COLUMN_STEPS });
+  }
+
+  /** Whether an Electro cell in this column belongs to a bolt that is already painted. */
+  isBoltColumn(x: number): boolean {
+    for (const c of this.columns) if (Math.abs(x - c.x) <= 6) return true;
+    return false;
   }
 
   /** A vertical line of sparks, used for lightning. */
@@ -1732,6 +1752,7 @@ export class Effects {
     this.fusions = this.fusions.filter((f) => f.age < FUSION_STEPS);
     for (const z of this.zaps) z.age++;
     this.blasts.step();
+    this.columns = this.columns.filter((c) => --c.left > 0);
     this.zaps = this.zaps.filter((z) => z.age < ZAP_STEPS);
     this.pulse++;
     // Urgency follows the shrine's health: nothing above 40%, full at 10%.
