@@ -91,6 +91,27 @@ describe("Reaction blasts", () => {
     expect(counts[Math.floor(counts.length * 0.6)]).toBeGreaterThan(100);
   });
 
+  it("an explosion is white in its heart, red farther out, and inked at its edge", () => {
+    const blasts = new Blasts();
+    blasts.add("Overloaded", 100, 60, 14, 16, 7);
+    for (let i = 0; i < 5; i++) blasts.step();
+    const b = blasts.all[0]!;
+    const h = reachOf(b);
+    const out = new Uint32Array(BUF * BUF);
+    paintBlast(b, out, h);
+    const heart = out[h * BUF + h]!;
+    expect(heart & 255).toBeGreaterThan(240);
+    expect((heart >>> 8) & 255).toBeGreaterThan(200);
+    // From the heart out to the left: the last pixel of the ball is dark.
+    let x = h;
+    while (x > 0 && out[h * BUF + x - 1] !== 0) x--;
+    expect(out[h * BUF + x]! & 255).toBeLessThan(80);
+    // By the end only smoke and rubble are left: nothing white.
+    while (b.age < b.life * 0.7) blasts.step();
+    paintBlast(b, out, reachOf(b));
+    expect(out.some((v) => v >>> 0 === 0xffffffff)).toBe(false);
+  });
+
   it("keeps a bounded number of blasts and sparks, and clears", () => {
     const blasts = new Blasts();
     for (let i = 0; i < 30; i++) blasts.add("Overloaded", 100, 60, 14, 16, i);

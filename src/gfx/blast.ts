@@ -57,12 +57,6 @@ const FIRE = bands([
   [0xe04058, 255],
   [0x9c2a50, 255],
 ]);
-const FIRE_SMOKE = bands([
-  [0xb3a3a6, 235],
-  [0x918189, 225],
-  [0x6f6274, 205],
-  [0x524a5e, 165],
-]);
 const MELT = bands([
   [0xffffff, 255],
   [0xffe6f6, 255],
@@ -143,7 +137,7 @@ function radiusOf(name: ReactionName, rx: number, ry: number): number {
   const base = Math.max(rx, ry);
   switch (name) {
     case "Overloaded":
-      return Math.min(68, Math.max(24, base * 0.8 + 12));
+      return Math.min(76, Math.max(40, base * 0.9 + 24));
     case "Melt":
       return Math.min(56, Math.max(16, base * 0.6 + 8));
     default:
@@ -330,17 +324,6 @@ function bolt(
   }
 }
 
-/** A ring of one or two pixels. */
-function ring(o: Uint32Array, h: number, radius: number, color: number, thick: number): void {
-  const n = Math.ceil(radius * 7.6) + 8;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    for (let k = 0; k < thick; k++) put(o, h, h + ca * (radius - k), h + sa * (radius - k), color);
-  }
-}
-
 /**
  * A ball of fire in hard bands that grows fast, then cools from the edge inward, rises, breaks
  * into holes, and turns to smoke (or steam).
@@ -393,23 +376,285 @@ function fireball(
   }
 }
 
-/** Overloaded: the fireball, a shock ring, and bolts thrown out of it at first. */
-function overloaded(o: Uint32Array, h: number, b: Blast): void {
-  const t = b.age / b.life;
-  if (t < 0.32) {
-    const n = 5;
-    const flick = b.age >> 1;
-    for (let i = 0; i < n; i++) {
-      const a = ((i + hash(b.seed, 40 + i)) / n) * Math.PI * 2;
-      const len = b.r * (1.3 + 0.6 * hash(b.seed + flick, 50 + i));
-      bolt(o, h, h, h, h + Math.cos(a) * len, h + Math.sin(a) * len, b.seed + flick * 13 + i, BOLT);
+/** The ink around an explosion, its smoke from lit to dark, its rubble, and its bolts. */
+const INK = pix(0x2a1226);
+const SOOT = bands([
+  [0xb45a5a, 255],
+  [0x7a4058, 255],
+  [0x503049, 255],
+  [0x38213a, 255],
+]);
+const RUBBLE = { hi: pix(0xffd9a0), mid: pix(0xb06a4a), deep: pix(0x5a3040) };
+const VIOLET = { core: pix(0xffffff), glow: pix(0xc9a4ff), deep: pix(0x6a3fd0) };
+
+/** A disc of one color, clipped to the box, filled row by row. */
+function disc(o: Uint32Array, h: number, cx: number, cy: number, r: number, color: number): void {
+  const side = 2 * h;
+  const y1 = Math.min(side - 1, Math.floor(h + cy + r));
+  for (let y = Math.max(0, Math.ceil(h + cy - r)); y <= y1; y++) {
+    const dy = y - h - cy;
+    const half = Math.sqrt(Math.max(0, r * r - dy * dy));
+    const x0 = Math.max(0, Math.ceil(h + cx - half));
+    const x1 = Math.min(side - 1, Math.floor(h + cx + half));
+    if (x1 >= x0) o.fill(color, y * BUF + x0, y * BUF + x1 + 1);
+  }
+}
+
+/** Coarse noise in blocks of two pixels, for the ragged edges between the tones of a fire. */
+let grainKept: Float32Array | null = null;
+const GRAIN = 128;
+function grain(): Float32Array {
+  if (grainKept) return grainKept;
+  const tex = tile();
+  const out = new Float32Array(GRAIN * GRAIN);
+  for (let y = 0; y < GRAIN; y++) {
+    for (let x = 0; x < GRAIN; x++) {
+      out[y * GRAIN + x] =
+        0.65 * noise(tex, x * 0.22, y * 0.22) + 0.35 * noise(tex, x * 0.55 + 9, y * 0.55 + 21);
     }
   }
-  fireball(o, h, b, FIRE, FIRE_SMOKE);
-  if (t < 0.42) {
-    const k = t / 0.42;
-    const radius = b.r * (0.7 + 1.45 * easeOut(k));
-    ring(o, h, radius, pix(0xfff1c9, Math.round(255 * (1 - k))), k < 0.45 ? 2 : 1);
+  return (grainKept = out);
+}
+
+/**
+ * A shock wave in three broken arcs, each thick in its middle and pointed at its ends, so it reads
+ * as a wave of air and not as a drawn circle.
+ */
+function shock(o: Uint32Array, h: number, b: Blast, radius: number, width: number): void {
+  const arcs = 3;
+  for (let i = 0; i < arcs; i++) {
+    const mid = ((i + 0.35 + 0.3 * hash(b.seed, 110 + i)) / arcs) * Math.PI * 2;
+    const half = 0.72 + 0.26 * hash(b.seed, 120 + i);
+    const steps = Math.ceil(half * 3.4 * radius);
+    for (let k = 0; k <= steps; k++) {
+      const u = (k / steps) * 2 - 1;
+      const w = width * Math.sqrt(1 - u * u) * (1 - 0.35 * Math.abs(u));
+      if (w < 1) continue;
+      const ca = Math.cos(mid + u * half);
+      const sa = Math.sin(mid + u * half);
+      for (let d = 0; d < w; d += 0.7) {
+        const color = d < w * 0.55 ? FIRE[0]! : d < w * 0.8 ? FIRE[2]! : FIRE[3]!;
+        put(o, h, h + ca * (radius - d), h + sa * (radius - d), color);
+      }
+    }
+  }
+}
+
+/** A jagged bolt with body: uneven runs between a few corners, tapering to its tip. */
+const TURNS = 7;
+const FX = new Float32Array(TURNS + 1);
+const FY = new Float32Array(TURNS + 1);
+function fatBolt(
+  o: Uint32Array,
+  h: number,
+  angle: number,
+  from: number,
+  to: number,
+  width: number,
+  seed: number,
+): void {
+  const ca = Math.cos(angle);
+  const sa = Math.sin(angle);
+  for (let i = 0; i <= TURNS; i++) {
+    const end = i === 0 || i === TURNS;
+    const d = from + ((to - from) * (i + (end ? 0 : 0.7 * (hash(seed, 20 + i) - 0.5)))) / TURNS;
+    const side = end ? 0 : (hash(seed, i) - 0.5) * (to - from) * 0.34;
+    FX[i] = ca * d - sa * side;
+    FY[i] = sa * d + ca * side;
+  }
+  for (let pass = 0; pass < 3; pass++) {
+    const color = pass === 0 ? VIOLET.deep : pass === 1 ? VIOLET.glow : VIOLET.core;
+    const more = pass === 0 ? 1.4 : pass === 1 ? 0 : -1;
+    for (let i = 0; i < TURNS; i++) {
+      const dx = FX[i + 1]! - FX[i]!;
+      const dy = FY[i + 1]! - FY[i]!;
+      const len = Math.hypot(dx, dy) || 1;
+      for (let k = 0; k <= len;) {
+        const f = k / len;
+        const r = (width / 2) * (1 - (0.85 * (i + f)) / TURNS) + more;
+        if (r < 0.5) break;
+        disc(o, h, FX[i]! + dx * f, FY[i]! + dy * f, r, color);
+        k += Math.max(1, r * 0.6);
+      }
+    }
+  }
+}
+
+/** A chip of rock: a turning triangle with a notch, dark at its edge and lit from the fire. */
+function chip(o: Uint32Array, h: number, x: number, y: number, r: number, turn: number): void {
+  for (let pass = 0; pass < 3; pass++) {
+    const k = pass === 0 ? r + 1.5 : pass === 1 ? r : r * 0.55;
+    const color = pass === 0 ? INK : pass === 1 ? RUBBLE.mid : RUBBLE.hi;
+    const cx = h + x - (pass === 2 ? r * 0.2 : 0);
+    const cy = h + y - (pass === 2 ? r * 0.25 : 0);
+    const px = (a: number, d: number): number => cx + Math.cos(turn + a) * k * d;
+    const py = (a: number, d: number): number => cy + Math.sin(turn + a) * k * d;
+    tri(o, h, px(0, 1.2), py(0, 1.2), px(1.7, 0.9), py(1.7, 0.9), px(3.6, 1), py(3.6, 1), color);
+    tri(o, h, px(0, 1.2), py(0, 1.2), px(3.6, 1), py(3.6, 1), px(5, 0.8), py(5, 0.8), color);
+  }
+}
+
+/** How far the edge of a lump of fire licks in and out, as a part of its radius. */
+const RAGGED = 0.62;
+const PUFFS = 13;
+const PX = new Float32Array(PUFFS);
+const PY = new Float32Array(PUFFS);
+const PR = new Float32Array(PUFFS);
+
+/**
+ * Overloaded: an explosion with a body. Points of white heat, then lumps of fire with an inked
+ * edge that swell, darken to smoke from the outside in and shrink away; a shock wave in thick
+ * arcs, fat bolts, and rubble with burning tails fly out of it.
+ */
+function overloaded(o: Uint32Array, h: number, b: Blast): void {
+  const t = b.age / b.life;
+  if (t > 0.03 && t < 0.33) {
+    const k = (t - 0.03) / 0.3;
+    shock(o, h, b, b.r * (1.05 + 0.62 * easeOut(k)), b.r * 0.17 * (1 - k * k) + 1.5);
+  }
+  if (t < 0.34) {
+    const out = easeOut(clamp01((t + 0.04) / 0.12));
+    const gone = clamp01((t - 0.12) / 0.22);
+    for (let i = 0; i < 4; i++) {
+      const a = ((i + 0.1 + 0.8 * hash(b.seed, 40 + i)) / 4) * Math.PI * 2;
+      const len = b.r * (1.5 + 0.35 * hash(b.seed, 50 + i));
+      const flick = b.seed + (b.age >> 2) * 13 + i * 5;
+      const start = b.r * (0.4 + 0.9 * gone);
+      if (start < len) {
+        const width = b.r * 0.15 * (1 - gone * 0.7) + 1.5;
+        fatBolt(o, h, a, start, start + (len - start) * out, width, flick);
+      }
+    }
+  }
+  // Rubble: thrown out hard, falling back, each piece with a tail of fire while it is hot.
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI * (0.02 + (0.96 * (i + hash(b.seed, 60 + i))) / 10);
+    const v = b.r * (0.12 + 0.08 * hash(b.seed, 70 + i));
+    const size = 1.5 + b.r * 0.085 * (0.35 + 1.1 * hash(b.seed, 80 + i) ** 2);
+    const spot = (age: number, y: boolean): number => {
+      const run = (1 - Math.pow(0.94, age)) / 0.06;
+      return y ? Math.sin(a) * v * run + 0.06 * age * age : Math.cos(a) * v * run;
+    };
+    if (t < 0.55) {
+      for (let k = 6; k >= 1; k--) {
+        const age = b.age - k * 0.8;
+        if (age < 0) continue;
+        const r = size * (1.45 - k * 0.19) * (1 - t * 1.1);
+        if (r > 0.6)
+          disc(o, h, spot(age, false), spot(age, true), r, FIRE[k < 2 ? 2 : k < 4 ? 3 : 4]!);
+      }
+    }
+    const left = size * (t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4);
+    if (left < 1.2) continue;
+    const turn = hash(b.seed, 130 + i) * 6 + b.age * 0.22;
+    chip(o, h, spot(b.age, false), spot(b.age, true), left, turn);
+  }
+  // The points of the first moment: long and thin, white in an orange rim, no two alike.
+  if (t < 0.08) {
+    const n = 13;
+    const reach = b.r * (1.1 + 0.5 * easeOut(clamp01(t / 0.07)));
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < n; i++) {
+        const a = ((i + 0.8 * hash(b.seed, 90 + i)) / n) * Math.PI * 2;
+        const len = reach * (0.55 + 0.6 * hash(b.seed, 140 + i)) * (pass ? 0.86 : 1);
+        const half = b.r * (0.12 + 0.12 * hash(b.seed, 160 + i)) * (pass ? 0.6 : 1);
+        const cx = Math.cos(a);
+        const cy = Math.sin(a);
+        const color = pass ? FIRE[0]! : FIRE[3]!;
+        tri(
+          o,
+          h,
+          h + cx * len,
+          h + cy * len,
+          h - cy * half,
+          h + cx * half,
+          h + cy * half,
+          h - cx * half,
+          color,
+        );
+      }
+    }
+  }
+  lumps(o, h, b, t);
+}
+
+/** The burning lumps of an explosion, one dark edge around them all. */
+function lumps(o: Uint32Array, h: number, b: Blast, t: number): void {
+  const rough = grain();
+  const grow = easeOut(clamp01((t + 0.03) / 0.16));
+  const cool = clamp01((t - 0.1) / 0.62);
+  const shrink = 1 - clamp01((t - 0.4) / 0.58) ** 1.6;
+  const lift = cool * cool * b.r * 0.7;
+  for (let i = 0; i < PUFFS; i++) {
+    const outer = i < 9;
+    const count = outer ? 9 : 4;
+    const a = ((i + 0.8 * hash(b.seed, 10 + i)) / count) * Math.PI * 2;
+    const far = outer ? 0.58 + 0.2 * hash(b.seed, 170 + i) : 0.3;
+    const away = far * b.r * (0.45 + 0.55 * grow) * (1 + 0.3 * cool);
+    PX[i] = Math.cos(a) * away * 1.08;
+    PY[i] = Math.sin(a) * away * 0.9 - lift * (0.5 + hash(b.seed, 20 + i));
+    const size = outer ? 0.24 + 0.24 * hash(b.seed, 30 + i) : 0.42;
+    PR[i] = b.r * size * (0.4 + 0.6 * grow) * shrink;
+  }
+  const side = 2 * h;
+  const rise = b.age >> 1;
+  // First the ink under every lump, then the lumps: the ink shows only around them all. Both
+  // follow the same noise, so the edge licks out in tongues and is never a clean circle.
+  for (let i = 0; i < PUFFS; i++) {
+    const r = PR[i]!;
+    if (r <= 1) continue;
+    const full = r * 1.22 + 2;
+    const y1 = Math.min(side - 1, Math.ceil(h + PY[i]! + full));
+    const x1 = Math.min(side - 1, Math.ceil(h + PX[i]! + full));
+    for (let y = Math.max(0, Math.floor(h + PY[i]! - full)); y <= y1; y++) {
+      const dy = y - h - PY[i]!;
+      const row = (((y >> 1) + rise) & (GRAIN - 1)) * GRAIN;
+      for (let x = Math.max(0, Math.floor(h + PX[i]! - full)); x <= x1; x++) {
+        const dx = x - h - PX[i]!;
+        const edge = r * (1 + (rough[row + (x >> 1)]! - 0.5) * RAGGED) + 2;
+        if (dx * dx + dy * dy <= edge * edge) o[y * BUF + x] = INK;
+      }
+    }
+  }
+  for (let i = 0; i < PUFFS; i++) {
+    const r = PR[i]!;
+    if (r <= 1) continue;
+    const x0 = Math.max(0, Math.floor(h + PX[i]! - r * 1.22));
+    const x1 = Math.min(side - 1, Math.ceil(h + PX[i]! + r * 1.22));
+    const y0 = Math.max(0, Math.floor(h + PY[i]! - r * 1.22));
+    const y1 = Math.min(side - 1, Math.ceil(h + PY[i]! + r * 1.22));
+    // Each lump has a heat of its own, and is lit on the side that faces the heart of the blast.
+    const tox = -PX[i]!;
+    const toy = -(PY[i]! + lift * 0.6);
+    const off = Math.hypot(tox, toy) || 1;
+    const own = (i < 9 ? 0.34 : 0.74) + 0.22 * hash(b.seed, 180 + i) - cool * 1.3;
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - h - PY[i]!;
+      const row = (((y >> 1) + rise) & (GRAIN - 1)) * GRAIN;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - h - PX[i]!;
+        const d2 = (dx * dx + dy * dy) / (r * r);
+        const n = rough[row + (x >> 1)]! - 0.5;
+        const edge = 1 + n * RAGGED;
+        if (d2 > edge * edge) continue;
+        const facing = (dx * tox + dy * toy) / (off * r);
+        const heat = own + facing * 0.34 - d2 * 0.34 + n * 0.75;
+        o[y * BUF + x] =
+          heat > 0.8
+            ? FIRE[0]!
+            : heat > 0.66
+              ? FIRE[1]!
+              : heat > 0.5
+                ? FIRE[2]!
+                : heat > 0.3
+                  ? FIRE[3]!
+                  : heat > 0.08
+                    ? FIRE[4]!
+                    : heat > -0.1
+                      ? FIRE[5]!
+                      : SOOT[heat > -0.25 ? 0 : heat > -0.5 ? 1 : heat > -0.8 ? 2 : 3]!;
+      }
+    }
   }
 }
 
@@ -686,9 +931,7 @@ export function reachOf(b: Blast): number {
   let reach = HALF_MAX;
   switch (b.name) {
     case "Overloaded":
-      reach = ball();
-      if (t < 0.32) reach = Math.max(reach, b.r * 2.3);
-      if (t < 0.42) reach = Math.max(reach, b.r * (0.7 + 1.45 * easeOut(t / 0.42)));
+      reach = HALF_MAX; // its rubble flies far
       break;
     case "Melt":
       reach = ball();
@@ -751,8 +994,8 @@ interface SparkPlan {
 const SPARKS: Record<ReactionName, readonly SparkPlan[]> = {
   Overloaded: [
     {
-      count: 34,
-      colors: [0xffffff, 0xffdf8a, 0xffaa55, 0xb98cff],
+      count: 14,
+      colors: [0xffffff, 0xffdf8a, 0xffaa55, 0xc9a4ff],
       kind: Kind.Streak,
       speed: [0.6, 1.6],
       lift: -0.2,

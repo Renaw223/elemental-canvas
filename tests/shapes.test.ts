@@ -219,7 +219,10 @@ describe("Fractal lightning", () => {
 
 describe("Sigils at the sprites' pixel size", () => {
   /** A context that only notes the box filled, in the units it is drawing in when filled. */
-  function box(k: number): { left: number; right: number; top: number; bottom: number } {
+  function box(
+    k: number,
+    kind: Sigil["kind"] = "hexes",
+  ): { left: number; right: number; top: number; bottom: number } {
     const b = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
     let scale = 1;
     const ctx = {
@@ -240,7 +243,7 @@ describe("Sigils at the sprites' pixel size", () => {
       },
     } as unknown as CanvasRenderingContext2D;
     const hexagon: Sigil = {
-      kind: "hexes",
+      kind,
       x: 60,
       y: 40,
       age: 10,
@@ -252,6 +255,13 @@ describe("Sigils at the sprites' pixel size", () => {
     drawSigil(ctx, hexagon, { main: "#f00", hi: "#ff0", white: "#fff" }, k);
     return b;
   }
+
+  it("a bolt comes all the way down from the sky to its target", () => {
+    const bolt = box(4, "bolt");
+    expect(bolt.top).toBeLessThanOrEqual(0);
+    expect(bolt.bottom).toBeGreaterThanOrEqual(40);
+    expect(bolt.right - bolt.left).toBeGreaterThan(10);
+  });
 
   it("draws the same shape in the same place, only finer", () => {
     const coarse = box(1);
