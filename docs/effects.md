@@ -36,7 +36,7 @@ shaded by their surroundings (bright edge facing the air, deeper edge facing dow
 | --------------- | ------------------------------- | ------------------------------------------------------------- | --------------- | -------------------- |
 | Vaporize        | Pyro meets Hydro                | White-orange puff of rising vapor cells, expanding ring       | Vaporize        | Light shake          |
 | Electro-Charged | Electro touches connected Hydro | Violet arc running through the water body, cells flicker pale | Electro-Charged | Flash, tiny freeze   |
-| Overloaded      | Pyro meets Electro              | Expanding shockwave ring, cells cleared, bright white flash   | Overloaded      | Strong shake, freeze |
+| Overloaded      | Pyro meets Electro              | Explosion with rubble and bolts, cells cleared, white flash   | Overloaded      | Strong shake, freeze |
 
 An enemy also carries an **aura** from the last element that touched it. Hitting it with a
 different element triggers a reaction bonus on top of the normal damage (see `docs` for the table
@@ -72,8 +72,9 @@ strokes two wide, in two tones, the lighter one on top.
   the near side only where the screen ends. A reaction's number stands over the blast. All of them
   stay on the screen, a big number clears small ones out of its way, and a reaction's name keeps room
   for the number that follows it.
-- Each reaction has a blast of its own, painted at the sprites' pixel size (`src/gfx/blast.ts`): a
-  ball of fire in hard bands that cools into smoke, with a shock ring and bolts thrown out of it
+- Each reaction has a blast of its own, painted at the sprites' pixel size (`src/gfx/blast.ts`): an
+  explosion of burning lumps inside one dark edge that swell, turn to smoke from the outside in and
+  shrink away, with a shock wave in thick arcs, fat bolts, and chips of rock with burning tails
   (Overloaded); puffs of steam boiling out of a hot core (Vaporize); a pink burst that cools into
   steam and spills molten drops (Melt); bolts crawling over the body and leaping off it
   (Electro-Charged); frost mist and ice spikes bursting out of the foe (Freeze); bright cracks, then
@@ -82,6 +83,9 @@ strokes two wide, in two tones, the lighter one on top.
   glints of one pixel. A blast is painted again only when it changes, every step while it bursts and
   every other step once it cools. The balls of fire and steam (Overloaded, Vaporize, Melt) burst out
   from behind the foe, which stands dark against them; the others grow on its body.
+- Volt's bolt has a body: a white core in two violet tones, thick when it strikes and thin as it
+  dies, with branches that run out to a point (`src/gfx/sigils.ts`). It comes down behind the foe. The
+  Electro cells it leaves on the field still spark and stop shots, but show only faintly.
 - The skill banner is a slim dark band in the sky, right of the party's portraits and the hero's
   name, so it never covers the enemies below or the interface. It is painted at the sprites' pixel
   size: edges in the hero's colors, the skill's name in a 5x7 title font (`drawTitle` in

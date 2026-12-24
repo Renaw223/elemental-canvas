@@ -22,6 +22,8 @@ import { plotPolyline } from "./shapes";
  */
 /** Frames in which the light of a place changes. */
 const FADE_FRAMES = 36;
+/** The alpha of cells that only trail behind a painted bolt. */
+const FAINT = 0x38000000;
 
 export class Renderer {
   private readonly ctx: CanvasRenderingContext2D;
@@ -321,7 +323,8 @@ export class Renderer {
             break;
           }
           case Element.Electro:
-            pixels[i] = (i + this.frame) & 1 ? c.electroHi : c.electro;
+            if (effects?.isBoltColumn(x)) pixels[i] = (FAINT | (c.electro & 0xffffff)) >>> 0;
+            else pixels[i] = (i + this.frame) & 1 ? c.electroHi : c.electro;
             break;
           case Element.Ice:
             // Ice is lit like stone, with diagonal glints; just before it melts it flickers to water.
