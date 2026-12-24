@@ -45,5 +45,13 @@ export function impactOf(amount: number, reaction = false): Impact {
   return { tier, ...TIERS[tier] };
 }
 
+/**
+ * A hard blow: a heavy or huge hit, or one from a skill or burst (`heavy`) that is not just a tick. A
+ * burst of its element opens behind the enemy, which stands dark against it.
+ */
+export function isHardBlow(tier: ImpactTier, heavy: boolean): boolean {
+  return tier === "heavy" || tier === "huge" || (heavy && tier === "normal");
+}
+
 /** Steps after a freeze before the next hit may freeze the game again. */
 export const HIT_STOP_COOLDOWN = 12;

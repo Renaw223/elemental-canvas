@@ -3,7 +3,7 @@ import { CONFIG } from "../src/config";
 import { Grid } from "../src/core/grid";
 import { Battle, type BattleEvent } from "../src/game/battle/battle";
 import { DEFAULT_LEVEL } from "../src/game/campaign/levels";
-import { IMPACT_THRESHOLDS, impactOf, impactTier } from "../src/game/battle/impact";
+import { IMPACT_THRESHOLDS, impactOf, impactTier, isHardBlow } from "../src/game/battle/impact";
 import { enemyOffset } from "../src/game/battle/motion";
 
 function arena(): Battle {
@@ -66,5 +66,15 @@ describe("Hit impact", () => {
     expect(battle.enemyKnock).toBe(0);
     // The knockback is only drawn: the enemy itself did not move back.
     expect(battle.enemy.px).toBeLessThanOrEqual(startX);
+  });
+});
+
+describe("hard blows", () => {
+  it("are the heavy and huge hits, and a skill's own hit unless it is a tick", () => {
+    expect(isHardBlow("heavy", false)).toBe(true);
+    expect(isHardBlow("huge", false)).toBe(true);
+    expect(isHardBlow("normal", true)).toBe(true);
+    expect(isHardBlow("normal", false)).toBe(false);
+    expect(isHardBlow("light", true)).toBe(false);
   });
 });

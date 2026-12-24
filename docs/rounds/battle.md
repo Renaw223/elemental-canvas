@@ -260,3 +260,38 @@ often first:
   Desktop 1.5 ms. `ec.music.stats.late` stayed at 0.
 - Next flaw: the star is a flat, hard-edged shape that reads as a sticker beside the fine flame of the
   arc, and at night the star, the shield and the foe crowd against Ember (3 of 3).
+
+## Round 9 (2026-12-24): the blow
+
+- Change: the hero's skill now looks like a blow. Ember lunges, feet wide and body leaning in, with her
+  arm and sword stretched out, and the Flame Arc leaves the tip of the blade as a broad slash: a
+  white-hot edge, then pale, orange and red flame torn into tongues that stream back to the sword. A
+  foe close by gets a wide swing around her. The flat star behind the foe is now a burst of flame
+  painted pixel by pixel, in every element's tones. All five heroes lunge, and their weapons are drawn
+  in the hand of every pose at the sprites' pixel size, with a crescent behind every swing. The name
+  of an enemy's attack no longer covers its badges.
+- The shot set now stages the fire reactions with Ember's skill, as they happen in play.
+- Progress vote (a sheet of `day-hit`, `night-hit`, `overloaded` and `frost-hit`, desktop): 3 of 3 for
+  the new build, with mean scores of 27.3 for the new build and 22.3 for the old. The old arc read as
+  "a trajectory guide or fishing line".
+- Frame cost in a boss fight, in the phone view with the processor slowed four times: 11.6 and 14.0 ms
+  against 11.2 and 13.4 ms for round 8 at the same moments. Desktop 1.6 ms. `ec.music.stats.late`
+  stayed at 0.
+- Next flaw (3 of 3): the lit foe has the same white and orange as the burst and the slash, so the two
+  melt into one shape, worst at night where the foe stands next to Ember.
+
+## Round 10 (2026-12-24): the foe stands out from the burst
+
+- Change: at the instant of a hard blow the foe now stands dark in front of a white-hot burst, inside a
+  bright edge, instead of white on orange. Its shield blinks out for that moment. The burst, the slash
+  and the damage number are placed by the foe's picture and not by its smaller hit box, so the burst
+  sits behind the middle of the body and the number beside it. Every skill hit counts as a hard blow.
+  A stunned hero blinks at half strength and never disappears.
+- Progress vote (a sheet of `day-hit`, `night-hit`, `overloaded` and `frost-hit`, desktop): 3 of 3 for
+  the new build, with mean scores of 26.3 for the new build and 24.0 for the old. All three named the
+  old build's cream-white foe that melts into the slash.
+- Frame cost in a boss fight, in the phone view with the processor slowed four times: 14.3 ms against
+  14.5 ms for round 9 at the same moment. Desktop 1.5 ms. `ec.music.stats.late` stayed at 0.
+- Next flaw (2 of 3): the skill's banner and the names over the foes, with their graphics terms, are the
+  loudest type on the screen and read as developer text. One judge: the slash is the same smooth
+  ribbon in every scene.

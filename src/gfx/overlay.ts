@@ -15,10 +15,12 @@ import {
   type Battle,
   shieldOf,
   type Enemy,
+  type Rect,
 } from "../game/battle/battle";
 import type { CharacterId } from "../game/party/characters";
 import type { Projectile } from "../game/battle/types";
-import { heroSprite, type HeroPose } from "./heroes";
+import type { WeaponStyle } from "../game/battle/weapons";
+import { handOf, heroSprite, poseRoom, type HeroPose } from "./heroes";
 import { cssColor, THEME } from "./palette";
 import {
   CUBE_EDGES,
@@ -39,7 +41,7 @@ import { drawHazards } from "./hazards";
 import { drawCharge, drawElementMark, drawGlow, drawShield } from "./marks";
 import { drawSolids } from "./solidfx";
 import { shrineSprite } from "./sprites";
-import { FOE_PX, foeFrame, foeSprite, type FoeSprite } from "./foes";
+import { FOE_PX, foeFrame, foeShape, foeSprite, type FoeSprite } from "./foes";
 import { drawComboPips, drawHeroShots, drawHeroWeapon } from "./weaponfx";
 
 const AURA_ELEMENT = {
@@ -72,7 +74,6 @@ export function drawBattle(
   drawHazards(ctx, battle, tick, "behind");
   if (hero) {
     drawHero(ctx, battle, tick, hero);
-    drawHeroWeapon(ctx, battle, tick);
     drawComboPips(ctx, battle);
   }
   drawHeroShots(ctx, battle, tick);
@@ -135,11 +136,22 @@ function drawAbsoluteZero(ctx: CanvasRenderingContext2D, battle: Battle, tick: n
   ctx.globalAlpha = 1;
 }
 
+/** How each weapon is held to parry, in radians: across the body, or up for the short ones. */
+const PARRY: Record<WeaponStyle, number> = {
+  sword: 0.9,
+  hammer: 0.7,
+  bow: -1.1,
+  orb: -1.3,
+  spear: 0.8,
+};
+
 /** The active party member. Where it stands and how it moves come from `battle.hero`. */
 export interface HeroView {
   id: CharacterId;
   /** Show the casting pose. */
   casting: boolean;
+  /** The angle of the weapon while a skill's blow is held, in radians: 0 points at the foe. */
+  blow?: number | null;
 }
 
 function drawHero(
@@ -149,10 +161,11 @@ function drawHero(
   view: HeroView,
 ): void {
   const hero = battle.hero;
-  // A stunned hero blinks.
-  if (hero.stagger > 0 && (tick >> 1) & 1) return;
+  // A stunned hero blinks, but never quite out of sight.
+  ctx.globalAlpha = hero.stagger > 0 && (tick >> 1) & 1 ? 0.5 : 1;
   // The pose tells the story: braced while an attack is coming, cheering after a wave is won,
   // kneeling when the shrine falls.
+  const blow = view.blow ?? null;
   const pose: HeroPose =
     battle.phase === "lost"
       ? "kneel"
@@ -160,16 +173,14 @@ function drawHero(
         ? "cheer"
         : battle.parrying
           ? "parry"
-          : battle.warning && hero.grounded && !view.casting && battle.swingLeft === 0
-            ? "guard"
-            : "idle";
-  const sprite = heroSprite(
-    view.id,
-    view.casting,
-    (tick >> 5) & 1 ? 1 : 0,
-    pose === "idle" ? hero.walkFrame : 0,
-    pose,
-  );
+          : blow !== null || (battle.weapon.melee && battle.swingLeft > 0)
+            ? "strike"
+            : battle.warning && hero.grounded && !view.casting
+              ? "guard"
+              : "idle";
+  const casting = view.casting && pose !== "strike";
+  const bob = (tick >> 5) & 1 ? 1 : 0;
+  const sprite = heroSprite(view.id, casting, bob, pose === "idle" ? hero.walkFrame : 0, pose);
   // A soft shadow on the ground, shrinking as the hero jumps.
   ctx.fillStyle = "rgba(8, 12, 24, 0.35)";
   const shrink = Math.min(4, Math.round(hero.lift / 2));
@@ -178,11 +189,18 @@ function drawHero(
   // quarter of its size.
   ctx.drawImage(
     sprite,
-    Math.round(hero.x) - 0.25,
+    Math.round(hero.x) - 0.25 - poseRoom(pose) / 4,
     battle.groundY - 22 - 0.25 - Math.round(hero.lift),
     sprite.width / 4,
     sprite.height / 4,
   );
+  const [px, py] = handOf(view.id, pose, casting || pose === "parry", bob);
+  drawHeroWeapon(ctx, battle, tick, {
+    x: Math.round(hero.x) + px / 4,
+    y: battle.groundY - 22 - Math.round(hero.lift) + py / 4,
+    angle: pose === "parry" ? PARRY[battle.weapon.style] : pose === "strike" ? blow : null,
+  });
+  ctx.globalAlpha = 1;
   if (battle.blazing) {
     // Blazing Blade: flames lick up from Ember's sword hand.
     const hand = battle.heroHand;
@@ -250,6 +268,25 @@ function foeZoom(enemy: Enemy): { rank: "lesser" | "boss"; zoom: number } {
   return { rank, zoom: enemy.scale / (rank === "boss" ? BOSS_SCALE : 1) / FOE_PX };
 }
 
+/**
+ * The part of the field an enemy's picture fills, in cells, and the middle of its body. The picture
+ * is often wider and taller than the box that hits land on.
+ */
+export function foeBody(enemy: Enemy): Rect & { cx: number; cy: number } {
+  const { rank, zoom } = foeZoom(enemy);
+  const s = foeShape(enemy.kind, rank);
+  const x = enemy.rect.x + enemy.rect.w / 2;
+  const y = enemy.rect.y + enemy.rect.h;
+  return {
+    x: x + s.left * zoom,
+    y: y + s.top * zoom,
+    w: (s.right - s.left) * zoom,
+    h: -s.top * zoom,
+    cx: x + s.midX * zoom,
+    cy: y + s.midY * zoom,
+  };
+}
+
 /** Draws a foe standing on the bottom middle of its box. Positions snap to the art's own pixels. */
 function drawFoeSprite(
   ctx: CanvasRenderingContext2D,
@@ -284,6 +321,8 @@ function drawFoe(
   const r = enemy.rect;
   // A hit lights it up for a few frames in the tones of its element (see game/battle/impact.ts).
   const light = enemy.flash > 0 ? (enemy.struckBy ?? "plain") : null;
+  // A heavy blow with an element has a bright burst behind it: the enemy stands dark against it.
+  const dark = light !== null && light !== "plain" && enemy.struckHard;
   const arriving =
     enemy.enter > 0 ? enterPose(enemy.kind, Math.min(1, enemy.enter / ENTER_STEPS)) : null;
   const move = enemyOffset(
@@ -301,7 +340,7 @@ function drawFoe(
   const shadowW = Math.max(6, Math.round(r.w * (1 - Math.min(0.5, height / 80))));
   // The shadow stays on the ground under the enemy, which shows where it is coming in.
   const shadowX = Math.round(r.x + r.w / 2 - shadowW / 2 + (arriving?.dx ?? 0));
-  // Lit up by a hit it casts none: the star of the blow is the light behind it.
+  // Lit up by a hit it casts none: the burst of the blow is the light behind it.
   if (!gone && !light && (!arriving || arriving.alpha > 0.4)) {
     ctx.fillRect(shadowX, battle.groundY - 1, shadowW, 1);
   }
@@ -352,7 +391,7 @@ function drawFoe(
   const { rank, zoom } = foeZoom(enemy);
   drawFoeSprite(
     ctx,
-    foeSprite(enemy.kind, rank, frame, glow, light),
+    foeSprite(enemy.kind, rank, frame, glow, light, dark),
     r.x + r.w / 2 + move.dx + (arriving?.dx ?? 0),
     r.y + r.h + move.dy + (arriving?.dy ?? 0),
     zoom,
@@ -360,7 +399,8 @@ function drawFoe(
   ctx.globalAlpha = 1;
   // Its shield, in the color of the element that cracks it.
   const shield = shieldOf(enemy);
-  if (shield && !gone && !arriving) {
+  // It blinks out for the moment of a heavy blow, so nothing lies between the eye and the enemy.
+  if (shield && !gone && !arriving && !dark) {
     drawShield(ctx, shield, { x: r.x + move.dx, y: r.y + move.dy, w: r.w, h: r.h }, tick);
   }
   if (enemy.aura && !gone && !arriving) {
@@ -466,7 +506,8 @@ function drawFallingEnemy(
   const pose = defeatPose(enemy.kind, t, gap);
   const { rank, zoom } = foeZoom(enemy);
   const light = t < 0.12 ? (enemy.struckBy ?? "plain") : null;
-  const sprite = foeSprite(enemy.kind, rank, frame, null, light);
+  const dark = light !== "plain" && enemy.struckHard;
+  const sprite = foeSprite(enemy.kind, rank, frame, null, light, dark);
   const w = sprite.canvas.width * zoom;
   const h = sprite.canvas.height * zoom;
   const cx = enemy.rect.x + enemy.rect.w / 2 - sprite.centerX * zoom + pose.dx + w / 2;

@@ -9,6 +9,7 @@ import {
   FOE_MARGIN,
   FOE_PX,
   decodePixels,
+  foeShape,
   foeShift,
   litTones,
 } from "../src/gfx/foes";
@@ -88,13 +89,40 @@ describe("An enemy lit up by a hit", () => {
     }
   });
 
+  it("stands dark against the burst of a heavy blow, with a few parts that catch its light", () => {
+    for (const { kind, rank, art } of PICTURES) {
+      const { px } = decodePixels(art);
+      const tones = litTones(px, "ice", true);
+      const seen = [...px].filter((p) => p !== 0).map((p) => brightness(tones[brightness(p)]!));
+      const share = (from: number, to: number): number =>
+        seen.filter((b) => b >= from && b < to).length / seen.length;
+      expect(share(0, 90), `${kind} ${rank}`).toBeGreaterThan(0.5);
+      expect(share(150, 256), `${kind} ${rank}`).toBeGreaterThan(0.03);
+      expect(share(150, 256), `${kind} ${rank}`).toBeLessThan(0.35);
+    }
+  });
+
   it("never turns a lighter pixel into a darker tone than a darker pixel", () => {
     const { px } = decodePixels(PICTURES[0]!.art);
     for (const light of ["fire", "water", "electro", "ice", "geo", "plain"] as const) {
-      const tones = litTones(px, light);
-      for (let b = 1; b < 256; b++) {
-        expect(brightness(tones[b]!)).toBeGreaterThanOrEqual(brightness(tones[b - 1]!));
+      for (const dark of [false, true]) {
+        const tones = litTones(px, light, dark);
+        for (let b = 1; b < 256; b++) {
+          expect(brightness(tones[b]!)).toBeGreaterThanOrEqual(brightness(tones[b - 1]!));
+        }
       }
+    }
+  });
+
+  it("knows where every creature's body lies over the point it stands on", () => {
+    for (const { kind, rank } of PICTURES) {
+      const s = foeShape(kind, rank);
+      expect(s.left, kind).toBeLessThan(0);
+      expect(s.right, kind).toBeGreaterThan(0);
+      expect(s.midX, kind).toBeGreaterThan(s.left);
+      expect(s.midX, kind).toBeLessThan(s.right);
+      expect(s.midY, kind).toBeGreaterThan(s.top);
+      expect(s.midY, kind).toBeLessThan(0);
     }
   });
 });

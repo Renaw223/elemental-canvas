@@ -126,6 +126,19 @@ The shake copies the finished scene over itself, moved by whole canvas pixels, s
 along an edge still shows the scene and never a black gap. The HUD, the stroke being drawn and the
 damage numbers stay still.
 
+## The hero's blow
+
+- **The lunge.** For the first 24 steps of a skill, and through every swing of a melee weapon, the hero
+  lunges: feet wide, the body leaning into it (a shear of the sprite's rows), the weapon arm turned a
+  quarter and stretched out, the other arm swung back (`lunge` in `src/gfx/heroes.ts`). The weapon is
+  held in the hand of every pose (`handOf`).
+- **The weapons** are polygons laid out along the x axis, turned around the hand, and only then filled,
+  so their pixels stay whole and as fine as the hero's (`src/gfx/weaponfx.ts`). A swing leaves a
+  crescent behind the blade, full at the blade and thin where the swing began.
+- **Flame Arc** leaves the tip of Ember's sword the way the blade points and comes down on the foe. A
+  foe close by gets a wide swing around her instead. The cut is white-hot and sharp; the flame trails
+  off inward in tongues that stream back toward the sword (`src/gfx/flamearc.ts`).
+
 ## Hit impact
 
 Every hit on the enemy is made to feel solid with the same five things at once, scaled by how hard
@@ -133,9 +146,13 @@ the hit is (`src/game/battle/impact.ts`):
 
 1. **Flash**: the enemy lights up for a few frames in the tones of the element that struck it, white
    on almost half of its body, inside a dark edge one pixel wide. Its own drawing stays readable in
-   the light (`litTones` in `src/gfx/foes.ts`). A heavy blow also opens a star behind it, in the same
-   tones: a dark heart in a burning rim, which sets the bright body off against any sky, then the
-   points thin out to needles and are gone.
+   the light (`litTones` in `src/gfx/foes.ts`). A hard blow (a heavy or huge hit, or a skill's own hit)
+   turns this around: a burst of flame in the same element opens behind the enemy
+   (`src/gfx/strike.ts`), white-hot in the middle, and the enemy stands dark in front of it inside a
+   bright edge, with only its brightest parts catching the light. Its shield blinks out for that
+   moment. The burst turns, opens from the middle, breaks into flecks and is gone after 24 steps. The
+   burst, the slash and the damage number are placed by the enemy's picture (`foeBody` in
+   `src/gfx/overlay.ts`), which is often larger than the box that hits land on.
 2. **Sound**: a sharp whack (a bright noise click over a quick knock); heavy hits add a low thump.
 3. **Particles**: sparks bounce off the struck side, back toward the hero, in white, gold, and the
    element's color.

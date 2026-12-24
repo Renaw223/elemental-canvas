@@ -29,7 +29,7 @@ import {
   type Vec,
 } from "../drawing/transform";
 import { HERO_HEIGHT, HERO_WIDTH, Hero } from "./hero";
-import { impactOf } from "./impact";
+import { impactOf, isHardBlow } from "./impact";
 import { DEFAULT_LEVEL, waveKinds, type LevelDef } from "../campaign/levels";
 import { resolveReaction, type Aura, type ReactionName, type Resolved } from "./reactions";
 import {
@@ -710,6 +710,7 @@ export class Battle {
       hopWait: 50 + slot * 25,
       flash: 0,
       struckBy: null,
+      struckHard: false,
       knock: 0,
       recoil: 0,
       dead: false,
@@ -1122,8 +1123,13 @@ export class Battle {
     // Light it up for a few frames and knock it back. The knockback is only drawn, so hits
     // never slow the enemy's march (that is what the Overloaded stagger is for). A boss is heavy
     // and is knocked back only half as far.
+    const hard = isHardBlow(impact.tier, heavy);
+    // The small hits that come with a heavy blow never paint over it.
+    if (hard || e.flash === 0 || !e.struckHard) {
+      e.struckBy = element ?? aura;
+      e.struckHard = hard;
+    }
     e.flash = Math.max(e.flash, impact.flash);
-    e.struckBy = element ?? aura;
     e.knock = Math.max(e.knock, e.boss ? Math.ceil(impact.knock / 2) : impact.knock);
     const { rect } = e;
     this.events.push({
