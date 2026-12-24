@@ -12,17 +12,17 @@ describe("the world behind the results screen", () => {
   it("lights the sun in a few flat steps that never get brighter outward", () => {
     const seen = new Set<number>();
     for (let y = -200; y <= 200; y += 3)
-      for (let x = -200; x <= 200; x += 3) seen.add(Math.round(sunLight(x, y).light * 100));
+      for (let x = -200; x <= 200; x += 3) seen.add(Math.round(sunLight(x, y) * 100));
     expect(seen.size).toBeLessThanOrEqual(11);
-    expect(sunLight(0, 0)).toEqual({ light: 0.92, disc: true });
+    expect(sunLight(0, 0)).toBe(0.92);
     // Along one ray the light only falls, and far away there is none.
     let last = 1;
     for (let r = 0; r < 260; r += 2) {
-      const { light } = sunLight(r * Math.cos(0.02), r * Math.sin(0.02));
+      const light = sunLight(r * Math.cos(0.02), r * Math.sin(0.02));
       expect(light).toBeLessThanOrEqual(last);
       last = light;
     }
-    expect(sunLight(400, 0).light).toBe(0);
+    expect(sunLight(400, 0)).toBe(0);
   });
 
   it("leaves a lost world darker than a won one everywhere, and the earth dark under the words", () => {
