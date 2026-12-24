@@ -154,6 +154,12 @@ function backdropCanvas(): HTMLCanvasElement {
   return c;
 }
 
+/** The world behind the results screen: this level's backdrop, and the row its ground starts at. */
+const resultsStage = () => ({
+  backdrop: backdropCanvas(),
+  ground: battle.groundY * scenery.scale,
+});
+
 /** What the boss intro of the current level shows, or null when the level has no boss. */
 /**
  * Bosses whose weakness the player has found by hitting them with it. Until then a boss shows no
@@ -826,6 +832,7 @@ function showDefeat(): void {
       note: T.lostNote(battle.wave, battle.waves),
       words: hint ? T.lostHint(hint) : "",
       stats: resultStats(stats),
+      stage: resultsStage(),
     },
     { label: T.tryAgain, onClick: restart },
     [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],
@@ -855,6 +862,7 @@ function showLevelClear(): void {
           ),
           words: level.ending,
           stats: resultStats(stats),
+          stage: resultsStage(),
         },
         { label: T.nextLevel, onClick: () => playLevel(next.id) },
         [{ label: T.levels, onClick: openLevels }, MENU_BUTTON],

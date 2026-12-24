@@ -1,0 +1,325 @@
+// The world behind the results screen. The camera is close to the party: the level's own backdrop at
+// the sprites' pixel size, with the light of the moment laid over it. A boss brings an eclipse, so a
+// win brings the sun back: it comes up behind the party in flat rings and rays, lights the edges of
+// the heroes, and drops of paint fall. After a loss the world is nearly dark. Under the feet the
+// picture goes on as earth, and the words and buttons stand on that.
+// Everything is painted once, when the screen opens; the page only moves the finished pictures.
+
+import type { Tone } from "../gfx/palette";
+import { el } from "./dom";
+
+export interface StageView {
+  /** The backdrop of the level at the sprites' pixel size. */
+  backdrop: HTMLCanvasElement;
+  /** The row of the picture the ground starts at. */
+  ground: number;
+}
+
+/** Rows of ground in sight under the party before the earth with the words begins. */
+export const GROUND_ROWS = 15;
+/** Rows of earth painted under that. */
+const EARTH_ROWS = 170;
+
+type Rgb = readonly [number, number, number];
+/** The color the shade has, and the light that comes up behind a party that won. */
+const WON_SHADE: Rgb = [26, 14, 58];
+const LOST_SHADE: Rgb = [22, 8, 22];
+const EARTH_SHADE: Rgb = [15, 9, 26];
+const SUN: Rgb = [255, 214, 138];
+const GLOW: Rgb = [255, 158, 92];
+
+/** The rings of the rising sun: up to this distance (in pixels), this much of its light. */
+const RINGS = [
+  { reach: 62, light: 0.92, disc: true },
+  { reach: 70, light: 0.6, disc: false },
+  { reach: 92, light: 0.42, disc: false },
+  { reach: 124, light: 0.27, disc: false },
+  { reach: 168, light: 0.14, disc: false },
+] as const;
+
+/** How far over the ground the middle of the sun stands, in pixels. */
+const SUN_RISE = 62;
+/** Rays around the sun, and how far they reach. */
+const RAYS = 18;
+const RAY_REACH = 250;
+
+/** The sun's light at a point, in flat steps, `dx` and `dy` pixels from its middle. */
+export function sunLight(dx: number, dy: number): { light: number; disc: boolean } {
+  const far = Math.hypot(dx, dy);
+  const ring = RINGS.find((r) => far <= r.reach);
+  if (ring?.disc) return { light: ring.light, disc: true };
+  // Every second wedge around the disc is a ray, one step brighter than the ring it crosses.
+  const wedge = Math.floor((Math.atan2(dy, dx) / (Math.PI * 2) + 1) * RAYS * 2 + 0.5) % 2 === 0;
+  const ray = wedge && far <= RAY_REACH ? 0.09 : 0;
+  return { light: (ring?.light ?? 0) + ray, disc: false };
+}
+
+/**
+ * How much shade lies on a point of the scene, 0 to 1: `u` from -1 to 1 across the picture, `v` the
+ * height over the ground (1 at the top of the picture).
+ */
+export function sceneShade(u: number, v: number, won: boolean): number {
+  const far = Math.hypot(u * 1.25, v * 1.1);
+  return won ? Math.min(0.78, 0.2 + far * 0.72) : Math.min(0.95, 0.66 + far * 0.4);
+}
+
+/** How dark the earth is `depth` rows under the ground line; words stand on it from row 20 down. */
+export function earthShade(depth: number, won: boolean): number {
+  return Math.min(0.93, (won ? 0.1 : 0.5) + depth * 0.034);
+}
+
+export interface Stage {
+  /** Everything over the earth: its last row is GROUND_ROWS under the ground line. */
+  scene: HTMLCanvasElement;
+  /** The earth below, joining the scene without a seam. */
+  earth: HTMLCanvasElement;
+  /** Blades of grass that stand in front of the party's feet. */
+  grass: HTMLCanvasElement;
+}
+
+/**
+ * Which pixels of the backdrop are open sky (1), found by spreading down from the top row: the sky
+ * changes a little from pixel to pixel, and hills, trees and towers start with a jump. `d` is RGBA.
+ */
+export function skyMask(d: Uint8ClampedArray, w: number, rows: number): Uint8Array {
+  const sky = new Uint8Array(w * rows);
+  const open: number[] = [];
+  for (let x = 0; x < w; x++) {
+    sky[x] = 1;
+    open.push(x);
+  }
+  const visit = (from: number, to: number): void => {
+    if (sky[to]) return;
+    const a = from * 4;
+    const b = to * 4;
+    const jump =
+      Math.abs(d[a]! - d[b]!) + Math.abs(d[a + 1]! - d[b + 1]!) + Math.abs(d[a + 2]! - d[b + 2]!);
+    if (jump > SKY_JUMP) return;
+    sky[to] = 1;
+    open.push(to);
+  };
+  while (open.length > 0) {
+    const k = open.pop()!;
+    const x = k % w;
+    // Steps of two and four pixels cross the dot pattern in which two tones of the sky meet.
+    for (const far of [1, 2, 4]) {
+      if (x >= far) visit(k, k - far);
+      if (x < w - far) visit(k, k + far);
+      if (k >= w * far) visit(k, k - w * far);
+      if (k + w * far < sky.length) visit(k, k + w * far);
+    }
+  }
+  return sky;
+}
+/** The largest step between two neighbors of the sky, over the three channels together. */
+const SKY_JUMP = 22;
+/** Whatever is brighter than this in the sky (clouds, stars, the moon) stands behind the sun. */
+const SKY_THING = 150;
+
+const toward = (from: number, to: number, t: number): number => from + (to - from) * t;
+
+/** Cuts `rows` rows from `y` out of a picture. */
+function cut(from: HTMLCanvasElement, y: number, rows: number, className: string) {
+  const canvas = el("canvas", className);
+  canvas.width = from.width;
+  canvas.height = rows;
+  canvas.getContext("2d")?.drawImage(from, 0, -y);
+  return canvas;
+}
+
+/** Paints the world with the light of the moment on it. */
+export function paintStage(view: StageView, won: boolean): Stage {
+  const { backdrop, ground } = view;
+  const w = backdrop.width;
+  const h = ground + GROUND_ROWS + EARTH_ROWS;
+  const whole = el("canvas", "");
+  whole.width = w;
+  whole.height = h;
+  const ctx = whole.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return { scene: whole, earth: whole, grass: whole };
+  ctx.drawImage(backdrop, 0, 0);
+  // The picture ends a little under the grass. Its earth goes on mirrored, then mirrored again.
+  const soil = Math.max(1, Math.floor((backdrop.height - ground) / 2));
+  for (let y = backdrop.height; y < h; y++) {
+    const k = (y - backdrop.height) % (soil * 2);
+    const from = backdrop.height - 1 - (k < soil ? k : soil * 2 - 1 - k);
+    ctx.drawImage(backdrop, 0, from, w, 1, (y * 37) % 60 > 30 ? 0 : -(w >> 3), y, w, 1);
+    ctx.drawImage(backdrop, 0, from, w >> 3, 1, w - (w >> 3), y, w >> 3, 1);
+  }
+  const image = ctx.getImageData(0, 0, w, h);
+  const d = image.data;
+  const dark = won ? WON_SHADE : LOST_SHADE;
+  const sunY = ground - SUN_RISE;
+  const sky = won ? skyMask(d, w, ground) : null;
+  for (let y = 0; y < h; y++) {
+    const v = (ground - y) / ground;
+    const under = y - ground;
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const shade = under < 0 ? sceneShade((x / w) * 2 - 1, v, won) : earthShade(under, won);
+      const sun = won && under < 0 ? sunLight(x + 0.5 - w / 2, y + 0.5 - sunY) : null;
+      const tint = under < 0 ? dark : EARTH_SHADE;
+      // Hills, trees and towers stand in front of the rings and rays: little of their light shows.
+      if (sun && !sun.disc && !sky![y * w + x]) {
+        const bright = d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11 > SKY_THING;
+        if (!bright) sun.light *= 0.35;
+      }
+      const light = sun?.disc ? SUN : GLOW;
+      // After a loss the colors go out as well.
+      const gray = won ? 0 : (d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11) * 0.7;
+      for (let c = 0; c < 3; c++) {
+        const own = won ? d[i + c]! : d[i + c]! * 0.3 + gray;
+        const lit = toward(own, tint[c]!, shade);
+        d[i + c] = sun ? toward(lit, light[c]!, sun.light) : lit;
+      }
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  return {
+    scene: cut(whole, 0, ground + GROUND_ROWS, "results-scene"),
+    earth: cut(whole, ground + GROUND_ROWS, EARTH_ROWS, "results-soil"),
+    grass: grassFront(d, w, ground),
+  };
+}
+
+/** Height of the blade of grass in a column, 0 for none: tufts of two to six blades with gaps. */
+export function bladeHeight(x: number): number {
+  const tuft = Math.sin(x * 0.21) + Math.sin(x * 0.087 + 1.3);
+  if (tuft < 0.35) return 0;
+  const tall = Math.abs(Math.sin(x * 12.9898) * 43758.5453) % 1;
+  return x % 2 === 0 ? Math.round(2 + tall * 4 * Math.min(1, tuft)) : Math.round(tall * 2);
+}
+
+const GRASS_ROWS = 10;
+
+/** Blades in the colors of the ground they grow from. */
+function grassFront(scene: Uint8ClampedArray, w: number, ground: number): HTMLCanvasElement {
+  const canvas = el("canvas", "results-grass");
+  canvas.width = w;
+  canvas.height = GRASS_ROWS;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  for (let x = 0; x < w; x++) {
+    const tall = bladeHeight(x);
+    for (let k = 0; k < tall; k++) {
+      const i = ((ground + 1) * w + x) * 4;
+      const t = 0.62 + (k / 6) * 0.5;
+      ctx.fillStyle = `rgb(${[0, 1, 2].map((c) => Math.round(Math.min(255, scene[i + c]! * t))).join()})`;
+      ctx.fillRect(x, GRASS_ROWS - 1 - k, 1, 1);
+    }
+  }
+  return canvas;
+}
+
+/**
+ * The pixels of a figure that the open air touches from above or from the side of the sun (`side` -1
+ * for the left, 1 for the right, 0 for both). `solid` holds 1 for each pixel of the figure. Gaps
+ * inside it, between an arm and the body, are not open air: light there would only look like noise.
+ */
+export function litEdge(solid: Uint8Array, w: number, h: number, side: number): Uint8Array {
+  // The open air, spread in from the border around the picture.
+  const wide = w + 2;
+  const air = new Uint8Array(wide * (h + 2));
+  const open = [0];
+  air[0] = 1;
+  while (open.length > 0) {
+    const k = open.pop()!;
+    const x = k % wide;
+    const y = Math.floor(k / wide);
+    for (const [nx, ny] of [
+      [x - 1, y],
+      [x + 1, y],
+      [x, y - 1],
+      [x, y + 1],
+    ] as const) {
+      if (nx < 0 || ny < 0 || nx >= wide || ny >= h + 2 || air[ny * wide + nx]) continue;
+      const inside = nx > 0 && ny > 0 && nx <= w && ny <= h;
+      if (inside && solid[(ny - 1) * w + nx - 1]) continue;
+      air[ny * wide + nx] = 1;
+      open.push(ny * wide + nx);
+    }
+  }
+  const lit = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!solid[y * w + x]) continue;
+      const at = (y + 1) * wide + x + 1;
+      if (air[at - wide] || (side <= 0 && air[at - 1]) || (side >= 0 && air[at + 1]))
+        lit[y * w + x] = 1;
+    }
+  return lit;
+}
+
+/**
+ * The sun's light along the edge of a hero, just inside the dark outline, so their shape stays
+ * whole in front of the sun. Their feet sink a little into the shade.
+ */
+export function sunEdge(sprite: HTMLCanvasElement, side: number): HTMLCanvasElement {
+  const { width: w, height: h } = sprite;
+  const ctx = sprite.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return sprite;
+  const image = ctx.getImageData(0, 0, w, h);
+  const d = image.data;
+  const solid = Uint8Array.from({ length: w * h }, (_, k) => (d[k * 4 + 3]! > 127 ? 1 : 0));
+  const outline = litEdge(solid, w, h, 0);
+  const inner = solid.map((on, k) => (on && !outline[k] ? 1 : 0));
+  const lit = litEdge(inner, w, h, side);
+  for (let y = 0; y < h; y++) {
+    const deep = (y / h) ** 2 * 0.3;
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x;
+      const t = lit[k] ? 0.62 - (y / h) * 0.3 : 0;
+      for (let c = 0; c < 3; c++) {
+        const own = toward(d[k * 4 + c]!, WON_SHADE[c]!, deep);
+        d[k * 4 + c] = toward(own, SUN[c]!, t);
+      }
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  return sprite;
+}
+
+/** A drop of paint, two sizes: rows of [first column, width]. */
+const DROPS = [
+  [
+    [1, 1],
+    [0, 3],
+    [0, 3],
+  ],
+  [
+    [2, 1],
+    [1, 3],
+    [0, 5],
+    [0, 5],
+    [1, 3],
+  ],
+] as const;
+
+/**
+ * Drops of paint in the party's colors, spread over a picture that repeats downward: its upper half
+ * is the same as its lower half, so it can slide by half its height for ever.
+ */
+export function paintRain(tones: readonly Tone[], w: number, h: number): HTMLCanvasElement {
+  const canvas = el("canvas", "results-rain");
+  canvas.width = w;
+  canvas.height = h * 2;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  const count = Math.round((w * h) / 2600);
+  for (let k = 0; k < count; k++) {
+    // An even spread without a random generator: steps of the golden ratio and its square.
+    const x = Math.floor(((k * 0.7548776662) % 1) * (w - 6));
+    const y = Math.floor(((k * 0.5698402911) % 1) * (h - 6));
+    const tone = tones[k % tones.length]!;
+    const drop = DROPS[k % 3 === 0 ? 1 : 0]!;
+    for (const top of [y, y + h]) {
+      drop.forEach(([from, long], row) => {
+        ctx.fillStyle = `#${tone.main.toString(16).padStart(6, "0")}`;
+        ctx.fillRect(x + from, top + row, long, 1);
+      });
+      ctx.fillStyle = `#${tone.hi.toString(16).padStart(6, "0")}`;
+      ctx.fillRect(x + (drop.length > 3 ? 1 : 0), top + (drop.length > 3 ? 2 : 1), 1, 1);
+    }
+  }
+  return canvas;
+}
