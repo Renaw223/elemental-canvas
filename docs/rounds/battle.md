@@ -404,3 +404,17 @@ judges named:
 - Phone and portrait views were shot and looked at: nothing broken.
 - Next: the explosion is drawn in flat, outlined bands, which three judges call a sticker beside the
   grainy sprites and the dithered sky. It needs their grain.
+- Paused here for the usage limit. Types, tests and format pass on a clean copy; the balance tests
+  were stopped halfway and the frame cost in a boss fight is not measured, so this round is not
+  pushed yet.
+
+## Round 15 (2026-12-24): grain on the explosion, not kept
+
+- Tried: the bands of the explosion woven into each other with noise at two sizes and an ordered
+  dither, and a burnt red edge instead of ink.
+- Progress vote (`boss-hit` and `overloaded` close up, desktop): 0 of 3, with mean scores of 26.0 for
+  the new build and 27.7 for the old. On the boss the bolt ran into the back of the blast with no
+  point of impact, and the tongues of fire were short. The pair was not quite fair: chance gave the
+  two boss shots different bolts and tongues.
+- Next: let the foot of the bolt meet the heart of the blast on a boss, then test the grain again with
+  the same seed in both shots.
