@@ -141,17 +141,15 @@ const bossIntro = new BossIntro(hudRoot.parentElement ?? document.body, (beat) =
   }
 });
 
-/** The level's backdrop and floor as a small canvas, for the far layer of the boss intro. */
+/** The level's backdrop and floor at the sprites' pixel size, for the far layer of the boss intro. */
 function backdropCanvas(): HTMLCanvasElement {
   const c = document.createElement("canvas");
-  c.width = width;
-  c.height = height;
+  c.width = width * scenery.scale;
+  c.height = height * scenery.scale;
   const ctx = c.getContext("2d");
   if (!ctx) return c;
-  const image = ctx.createImageData(width, height);
-  const px = new Uint32Array(image.data.buffer);
-  px.set(scenery.background.subarray(0, width * height));
-  px.set(scenery.floor.subarray(0, (height - battle.groundY) * width), battle.groundY * width);
+  const image = ctx.createImageData(c.width, c.height);
+  new Uint32Array(image.data.buffer).set(scenery.picture.subarray(0, c.width * c.height));
   ctx.putImageData(image, 0, 0);
   return c;
 }
