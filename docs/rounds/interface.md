@@ -99,3 +99,37 @@ screen 7.7. What the judges named, worst first:
 - All three judges named one flaw of the new scene: the box cut the hero on the field off at the
   neck. The field moves up since then, checked by eye in the shots and not judged again.
 - All 89 story lines were measured in the box on the three views: none runs out of it.
+
+## Round 6 (2026-12-24): the boss title card is painted in the boss's own pixels
+
+- Change: the eclipse, the mist and the far backdrop behind a boss were smooth and out of focus.
+  They are now painted on the pixel grid of the boss's sprite, with their light cut into a few steps
+  that meet in a dither pattern (`src/ui/pixelstage.ts`). The light of the eclipse lies on the water
+  in short strokes, and the name is set in the large bold pixel type.
+- Progress vote (desktop): 3 of 3, 31.7 against 26.3.
+- All three judges named one flaw of the new card: a straight seam where the water cut the mist, and
+  a boss with no ground under its feet. The mist now drifts over the shore, and the boss stands on a
+  flat black rock with a lit edge. That was checked by eye in the shots of all eight bosses and not judged
+  again on its own.
+- Painting the layers takes 45 ms in place of 39 ms on the development machine, still ahead of time
+  and in small pieces.
+
+## Bar test 3 (2026-12-24, after round 6)
+
+| Moment               | Reference                     | Ours | Reference | Votes for ours |
+| -------------------- | ----------------------------- | ---- | --------- | -------------- |
+| Battle HUD           | Sea of Stars, battle          | 22.0 | 41.7      | 0 of 3         |
+| Story dialog         | Hades, dialog                 | 29.0 | 43.0      | 0 of 3         |
+| Character title card | Hollow Knight, name card      | 32.0 | 38.7      | 0 of 3         |
+| Win screen           | Sea of Stars, level up        | 26.7 | 40.0      | 0 of 3         |
+| Heroes screen        | Sea of Stars, party equipment | 27.0 | 40.3      | 0 of 3         |
+| **Mean**             |                               | 27.3 | 40.7      | 0 of 15        |
+
+The mean of ours over the three bar tests: 22.5, 25.7, 27.3. The gap: 17.6, 15.6, 13.4. The story
+scene gained the most since bar test 2, 5.7 points. What the judges named, worst first:
+
+- One pixel scale: smooth round portraits and skill buttons on the battle HUD (3 of 3), round
+  avatar frames on the Heroes screen (3 of 3), a smooth ring on the title card (3 of 3), and in the
+  story scene a finely drawn Herald before a flat, coarse tower, clouds and trees (3 of 3).
+- Win: one narrow column "stacked like a web page", with two blocks of small text (3 of 3).
+- Heroes: the ring is a "muddy crescent", not fire (3 of 3), and the texts float without a frame.

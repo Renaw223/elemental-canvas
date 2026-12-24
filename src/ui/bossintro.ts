@@ -26,6 +26,7 @@ import {
 } from "../gfx/bossstage";
 import { css, mix } from "../gfx/color";
 import { BOSS_EYES, FOE_FRAMES, FOE_MARGIN, foeSprite } from "../gfx/foes";
+import { ledge, pixelLight, waterLight } from "./pixelstage";
 import { T } from "./strings";
 
 /** When each beat of the cutscene happens, in milliseconds from the start. */
@@ -118,11 +119,34 @@ const eyesOf = (v: BossIntroView): HTMLCanvasElement => {
   );
 };
 
+/** Small creatures stay smaller than tall ones, but never too small for the stage. */
+const tallness = (h: number): number => Math.min(1, Math.max(0.66, h / 176));
+
+/**
+ * Pixels of the boss's sprite to the height of the window. Every layer is painted on this grid,
+ * so the light, the mist and the water have pixels of the same size as the boss.
+ */
+const rowsOf = (v: BossIntroView): number => {
+  const h = still(v).canvas.height;
+  return h / (0.6 * tallness(h));
+};
+
 /** How each layer of the stage is baked. Each one is a small piece of work of its own. */
 const LAYERS = {
   sky: (v: BossIntroView) => gradedSky(v.backdrop),
-  corona: (v: BossIntroView) => coronaCanvas(BOSS_LIGHT[v.kind]),
-  mist: (v: BossIntroView) => mistCanvas(mix(0x8b93b8, BOSS_LIGHT[v.kind], 0.22)),
+  corona: (v: BossIntroView) => {
+    const size = Math.round(rowsOf(v) * 0.96);
+    return pixelLight(coronaCanvas(BOSS_LIGHT[v.kind], size), size, size, 7);
+  },
+  mist: (v: BossIntroView) => {
+    const w = Math.round(rowsOf(v) * 1.78);
+    const h = Math.round(rowsOf(v) * 0.3);
+    return pixelLight(mistCanvas(mix(0x8b93b8, BOSS_LIGHT[v.kind], 0.22), w, h), w, h, 5);
+  },
+  water: (v: BossIntroView) =>
+    waterLight(BOSS_LIGHT[v.kind], Math.round(rowsOf(v) * 0.8), Math.round(rowsOf(v) * 0.31)),
+  rock: (v: BossIntroView) =>
+    ledge(BOSS_LIGHT[v.kind], Math.round(still(v).canvas.width * 0.9 + 40), 15),
   eyes: eyesOf,
   glare: (v: BossIntroView) => glowCanvas(eyesOf(v), BOSS_LIGHT[v.kind], GLOW_PAD),
   mirror: (v: BossIntroView) => reflectionCanvas(still(v).canvas, still(v).baseY),
@@ -239,8 +263,15 @@ export class BossIntro {
     const vars: Record<string, string> = {
       "--accent": css(BOSS_LIGHT[view.kind]),
       "--ratio": String(w / h),
-      // Small creatures stay smaller than tall ones, but never too small for the stage.
-      "--tall": String(Math.min(1, Math.max(0.66, h / 176))),
+      "--tall": String(tallness(h)),
+      "--rows": String(h),
+      "--mist-w": String(stage.mist.width),
+      "--mist-h": String(stage.mist.height),
+      "--light-w": String(stage.water.width),
+      "--light-h": String(stage.water.height),
+      "--corona": String(stage.corona.width),
+      "--rock-w": String(stage.rock.width),
+      "--rock-h": String(stage.rock.height),
       // Halfway between the middle of the body and the middle of the picture: a long train or a
       // wing does not push the face off center.
       "--center": String((centerX / w + 0.5) / 2),
@@ -274,8 +305,10 @@ export class BossIntro {
     scene.append(
       layer(stage.sky, "bi-sky"),
       layer(stage.corona, "bi-corona"),
-      mist("back"),
       el("div", "bi-water"),
+      layer(stage.water, "bi-shine"),
+      mist("back"),
+      layer(stage.rock, "bi-rock"),
       figure,
       mist("feet"),
       ash,
