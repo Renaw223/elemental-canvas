@@ -1174,31 +1174,68 @@ body {
 
 /* Heroes (see src/ui/heropages.ts) --------------------------------------------------------------- */
 
-/* No box: the scene behind goes dark all around, and the hero stands in front of a painted ring. */
+/* The hero stands on a canvas painted in their element that fills the screen, and what they do stands
+   beside them in a frame. --zoom is the size of one painted pixel, for the hero and the scene. */
 .panel.heroes {
-  --zoom: 4;
-  width: min(96vw, 920px);
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  padding: 10px 16px;
-  border-radius: 0;
-  background: rgba(8, 10, 22, 0.86);
-  box-shadow: 0 0 0 100vmax rgba(8, 10, 22, 0.86);
+  --zoom: 4px;
+  /* Where the hero stands: across the stage, and up from its lower edge. */
+  --at: 25%;
+  --floor: 178px;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 22px 0 20px;
+  grid-template-columns: 50% minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 0;
+  background: #0b0a1c;
+  box-shadow: none;
+  overflow: hidden auto;
 }
 
-.panel.heroes .panel-extra {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  width: 100%;
+.panel.heroes .panel-extra,
+.hero-page {
+  display: contents;
+}
+
+.panel.heroes .ornament {
+  display: none;
+}
+
+.panel.heroes .panel-title {
+  grid-area: 1 / 1;
+  font-size: var(--title);
+  line-height: 1;
+  color: transparent;
+  background: linear-gradient(180deg, #fffdf2 0 46%, #ffe7ac 46% 60%, #f6c469 60% 74%, #dd8f45 74%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  filter: drop-shadow(2px 0 0 #160c28) drop-shadow(-2px 0 0 #160c28) drop-shadow(0 -2px 0 #160c28)
+    drop-shadow(0 4px 0 #160c28);
+}
+
+.panel.heroes .panel-body {
+  grid-area: 2 / 1;
+  max-width: 44ch;
+  margin: 10px 0 0;
+  text-wrap: balance;
+  color: var(--cream);
+  text-shadow:
+    0 2px 0 #160c28,
+    2px 0 0 #160c28,
+    -2px 0 0 #160c28,
+    0 -2px 0 #160c28;
 }
 
 .hero-tabs {
+  grid-area: 4 / 1;
+  align-self: end;
   display: flex;
   justify-content: center;
-  gap: 18px;
+  gap: 16px;
 }
-
 .hero-tab {
   touch-action: manipulation;
   display: grid;
@@ -1222,6 +1259,11 @@ body {
 .hero-tab-name {
   font: 600 16px / 1 var(--serif);
   letter-spacing: 1px;
+  text-shadow:
+    0 2px 0 #160c28,
+    2px 0 0 #160c28,
+    -2px 0 0 #160c28,
+    0 -2px 0 #160c28;
 }
 
 .hero-tab:hover .hero-tab-face {
@@ -1236,62 +1278,55 @@ body {
   filter: none;
 }
 
-.hero-page {
-  display: grid;
-  grid-template-columns: 352px minmax(0, 1fr);
-  gap: 36px;
-  align-items: center;
-  min-height: calc(92px * var(--zoom));
-  text-align: left;
-}
-
-.hero-figure {
+.hero-stage {
   position: relative;
-  display: grid;
-  place-items: end center;
-  height: calc(90px * var(--zoom));
+  grid-area: 1 / 1 / -1 / -1;
+  z-index: -1;
+  align-self: stretch;
+  justify-self: stretch;
+  /* The stage reaches under the padding of the panel. */
+  margin: -22px 0 -20px;
+  overflow: hidden;
 }
 
-.hero-figure > * {
-  grid-area: 1 / 1;
+.hero-stage > * {
+  position: absolute;
   image-rendering: pixelated;
 }
 
-/* The floor under their feet. */
-.hero-figure::before {
-  content: "";
-  grid-area: 1 / 1;
-  width: 78%;
-  height: calc(8px * var(--zoom));
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.75), transparent);
+.hero-scene {
+  left: calc(var(--at) - 150 * var(--zoom));
+  bottom: calc(var(--floor) - 70 * var(--zoom));
+  width: calc(480 * var(--zoom));
+  max-width: none;
 }
 
-.hero-ring {
-  align-self: center;
-  width: calc(88px * var(--zoom));
-  height: calc(88px * var(--zoom));
-  opacity: 0.85;
-  -webkit-mask: conic-gradient(from 47deg, #000 var(--sweep), transparent 0);
-  mask: conic-gradient(from 47deg, #000 var(--sweep), transparent 0);
-  animation: hero-paint 0.6s ease-out both;
-}
-
-/* How far the brush has gone around. */
-@property --sweep {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 360deg;
-}
-
-@keyframes hero-paint {
-  from {
-    --sweep: 0deg;
-  }
+.hero-shadow {
+  left: calc(var(--at) - 17 * var(--zoom));
+  bottom: calc(var(--floor) - 5 * var(--zoom));
+  width: calc(34 * var(--zoom));
+  height: calc(4 * var(--zoom));
+  background: rgba(10, 6, 24, 0.6);
+  clip-path: polygon(
+    10% 0,
+    90% 0,
+    90% 25%,
+    100% 25%,
+    100% 75%,
+    90% 75%,
+    90% 100%,
+    10% 100%,
+    10% 75%,
+    0 75%,
+    0 25%,
+    10% 25%
+  );
 }
 
 .hero-body {
-  position: relative;
-  height: calc(90px * var(--zoom));
+  left: calc(var(--at) - 29 * var(--zoom));
+  bottom: calc(var(--floor) - 3 * var(--zoom));
+  width: calc(58 * var(--zoom));
 }
 
 .hero-body.breathe {
@@ -1313,197 +1348,296 @@ body {
 }
 
 .hero-words {
-  position: relative;
+  --edge: var(--tone);
+  grid-area: 1 / 2 / 4 / 3;
+  align-self: center;
+  justify-self: center;
   display: grid;
-  gap: 11px;
-  min-width: 0;
+  gap: 16px;
+  width: min(100% - 48px, 600px);
+  margin-top: 24px;
+  padding: 22px 26px 24px;
+  text-align: left;
+  background: rgba(13, 11, 28, 0.95);
+  box-shadow:
+    0 -4px var(--edge),
+    0 4px var(--edge),
+    -4px 0 var(--edge),
+    4px 0 var(--edge),
+    0 0 0 8px rgba(9, 7, 20, 0.85);
 }
 
 .hero-name {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
   gap: 14px;
-  font: 600 var(--huge) / 1 var(--serif);
-  letter-spacing: 2px;
+  font: 600 var(--title) / 0.9 var(--serif);
   color: var(--cream);
 }
 
 .hero-element {
-  font: 600 16px / 1 var(--serif);
-  letter-spacing: 2px;
+  font: 600 var(--read) / 1 var(--serif);
   text-transform: uppercase;
   color: var(--tone);
 }
 
 .hero-role {
-  margin: 0 0 4px;
-  font: 600 16px / 1.3 var(--serif);
-  color: rgba(246, 240, 226, 0.9);
+  margin: 0;
+  padding-bottom: 14px;
+  border-bottom: 2px solid color-mix(in srgb, var(--tone) 45%, transparent);
+  font: 600 16px / 1.4 var(--serif);
+  color: var(--tone-hi);
 }
 
 .hero-ability {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
 }
 
-.hero-key {
+.hero-tile {
+  --edge: color-mix(in srgb, var(--tone) 65%, #0b0a1c);
+  position: relative;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 0;
-  box-shadow: 0 0 0 1px var(--tone);
+  width: 48px;
+  height: 48px;
+  background: color-mix(in srgb, var(--tone) 20%, #0b0a1c);
+  box-shadow:
+    0 -2px var(--edge),
+    0 2px var(--edge),
+    -2px 0 var(--edge),
+    2px 0 var(--edge);
+}
+
+.pixel-icon {
+  width: 36px;
+  height: 36px;
+  image-rendering: pixelated;
+}
+
+.hero-key {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
   font: 600 16px / 1 var(--serif);
-  color: var(--tone-hi);
-}
-
-.hero-key:empty {
-  box-shadow: none;
-}
-
-.hero-key:empty::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  rotate: 45deg;
-  background: var(--tone);
+  color: var(--cream);
+  background: #0b0a1c;
+  box-shadow: inset 0 0 0 2px var(--edge);
 }
 
 .hero-ability-head {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 12px;
+}
+
+.hero-ability-name {
+  font: 600 var(--read) / 1 var(--serif);
+  color: var(--cream);
 }
 
 .hero-kind {
-  font: 600 16px / 1.3 var(--serif);
-  letter-spacing: 1px;
+  font: 600 16px / 1.1 var(--serif);
   text-transform: uppercase;
   color: var(--tone);
 }
 
-.hero-ability-name {
-  font: 600 16px / 1.2 var(--serif);
-  color: var(--cream);
-}
-
 .hero-cost {
   margin-left: auto;
+  font: 600 16px / 1.1 var(--serif);
   white-space: nowrap;
-  font: 600 16px / 1.2 var(--serif);
-  color: rgba(246, 240, 226, 0.8);
+  color: var(--tone-hi);
 }
 
 .hero-ability-text {
-  margin: 2px 0 0;
-  text-wrap: pretty;
-  font: 600 16px / 1.3 var(--serif);
-  color: rgba(246, 240, 226, 0.9);
+  margin: 5px 0 0;
+  font: 600 16px / 1.35 var(--serif);
+  color: rgba(246, 240, 226, 0.92);
 }
 
-@media (max-width: 760px), (max-height: 600px) {
-  .panel.heroes {
-    --zoom: 3;
-  }
+.panel.heroes .panel-buttons {
+  grid-area: 4 / 2;
+  align-self: end;
+  margin: 0;
+}
 
-  .hero-page {
-    grid-template-columns: 264px minmax(0, 1fr);
-    gap: 18px;
+@media (min-width: 1500px) and (min-height: 840px) {
+  .panel.heroes {
+    --zoom: 5px;
+    --floor: 210px;
   }
 }
 
-/* Upright phones: the hero stands on top and the words below. */
-@media (max-width: 560px) {
+@media (min-width: 1800px) and (min-height: 980px) {
   .panel.heroes {
-    --zoom: 2;
+    --zoom: 6px;
+    --floor: 230px;
+  }
+}
+
+@media (max-height: 690px) {
+  .panel.heroes {
+    --zoom: 3px;
+    --floor: 150px;
   }
 
-  /* The line about the number keys is of no use here. */
+  .panel.heroes .panel-title {
+    font-size: var(--huge);
+  }
+
+  .hero-words {
+    gap: 10px;
+    padding: 14px 20px 16px;
+  }
+
+  .hero-name {
+    font-size: var(--huge);
+  }
+}
+
+/* Upright phones and narrow windows: the hero on top, the words under them, and all of it scrolls. */
+@media (max-width: 860px) and (min-height: 481px) {
+  .panel.heroes {
+    --zoom: 2px;
+    --at: 50%;
+    padding: 50px 0 14px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto calc(98 * var(--zoom)) auto auto auto;
+  }
+
+  .panel.heroes .panel-title,
   .panel.heroes .panel-body {
     display: none;
   }
 
   .hero-tabs {
+    grid-area: 1 / 1;
     gap: 12px;
   }
 
-  .hero-page {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+  .hero-stage {
+    grid-area: 1 / 1 / 4 / 2;
+    height: calc(50px + 84px + 98 * var(--zoom));
+    --floor: 14px;
+    margin: -50px 0 0;
   }
 
-  .hero-name {
-    justify-content: center;
-    font-size: var(--huge);
+  .hero-words {
+    grid-area: 3 / 1;
+    width: calc(100% - 28px);
+    margin-top: 6px;
+    padding: 14px 14px 16px;
+    gap: 12px;
   }
 
-  .hero-role {
-    text-align: center;
+  .hero-ability {
+    gap: 14px;
+  }
+
+  .panel.heroes .panel-buttons {
+    grid-area: 5 / 1;
+    margin-top: 18px;
   }
 }
 
-/* Phones on their side: the title steps away and the tabs stand in a column. */
+/* Phones on their side: the tabs stand in a column at the edge, the words fill the right side. */
 @media (max-height: 480px) and (orientation: landscape) {
   .panel.heroes {
-    padding: 0 8px;
-    gap: 6px;
+    --zoom: 3px;
+    --at: 26%;
+    --floor: 66px;
+    padding: 0;
+    grid-template-columns: 44% minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
-  .panel.heroes :is(.panel-title, .ornament, .panel-body) {
+  .panel.heroes .panel-title,
+  .panel.heroes .panel-body {
     display: none;
   }
 
-  .panel.heroes .panel-extra {
-    grid-template-columns: 52px minmax(0, 1fr);
-    gap: 14px;
-    align-items: center;
-  }
-
   .hero-tabs {
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: center;
+    justify-self: start;
     flex-direction: column;
-    gap: 7px;
-  }
-
-  .hero-tab-face {
-    width: 40px;
-    height: 40px;
+    gap: 10px;
+    margin-left: 14px;
   }
 
   .hero-tab-name {
     display: none;
   }
 
-  .hero-page {
-    min-height: 0;
+  .hero-tab-face {
+    width: 46px;
+    height: 46px;
+  }
+
+  .hero-stage {
+    margin: 0;
   }
 
   .hero-words {
-    gap: 6px;
+    grid-area: 1 / 2 / 3 / 3;
+    width: calc(100% - 26px);
+    margin: 46px 0 8px;
+    padding: 6px 12px;
+    gap: 3px;
   }
 
   .hero-name {
-    font-size: var(--huge);
+    font-size: 32px;
   }
 
   .hero-role {
-    margin: 0;
-    font-size: 16px;
+    padding-bottom: 4px;
+    line-height: 1.2;
   }
 
-  .hero-ability-name {
-    font-size: 16px;
+  .hero-ability {
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .hero-tile {
+    width: 24px;
+    height: 24px;
+  }
+
+  .pixel-icon {
+    width: 24px;
+    height: 24px;
   }
 
   .hero-ability-text {
-    font-size: 16px;
-    line-height: 1.3;
+    margin-top: 0;
+    line-height: 1.15;
+  }
+
+  .panel.heroes .panel-buttons {
+    grid-area: 2 / 1;
+    justify-self: center;
+    /* Under the hero, clear of the column of tabs. */
+    margin: 0 0 10px 42px;
   }
 
   .panel.heroes .panel-button {
-    height: 38px;
-    margin-top: 0;
+    height: 36px;
+  }
+}
+
+/* On a touch screen the letters of the keys mean nothing. */
+@media (pointer: coarse) {
+  .hero-key {
+    display: none;
   }
 }
 
@@ -2563,7 +2697,6 @@ body {
   .member-energy.full,
   .result-star.won,
   .result-hero,
-  .hero-ring,
   .hero-body.breathe {
     animation: none;
   }

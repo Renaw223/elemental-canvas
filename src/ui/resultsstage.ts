@@ -28,13 +28,15 @@ const EARTH_SHADE: Rgb = [15, 9, 26];
 const SUN: Rgb = [255, 214, 138];
 const GLOW: Rgb = [255, 158, 92];
 
-/** The rings of the rising sun: up to this distance (in pixels), this much of its light. */
+/** Up to this distance from its middle (in pixels) the rising sun is a disc... */
+const DISC = 62;
+const DISC_LIGHT = 0.92;
+/** ...with rings around it: their reach, and how much light they hold. */
 const RINGS = [
-  { reach: 62, light: 0.92, disc: true },
-  { reach: 70, light: 0.6, disc: false },
-  { reach: 92, light: 0.42, disc: false },
-  { reach: 124, light: 0.27, disc: false },
-  { reach: 168, light: 0.14, disc: false },
+  [70, 0.6],
+  [92, 0.42],
+  [124, 0.27],
+  [168, 0.14],
 ] as const;
 
 /** How far over the ground the middle of the sun stands, in pixels. */
@@ -44,14 +46,19 @@ const RAYS = 18;
 const RAY_REACH = 250;
 
 /** The sun's light at a point, in flat steps, `dx` and `dy` pixels from its middle. */
-export function sunLight(dx: number, dy: number): { light: number; disc: boolean } {
-  const far = Math.hypot(dx, dy);
-  const ring = RINGS.find((r) => far <= r.reach);
-  if (ring?.disc) return { light: ring.light, disc: true };
+export function sunLight(dx: number, dy: number): number {
+  const far = Math.sqrt(dx * dx + dy * dy);
+  if (far <= DISC) return DISC_LIGHT;
+  if (far > RAY_REACH) return 0;
+  let light = 0;
+  for (const [reach, ring] of RINGS)
+    if (far <= reach) {
+      light = ring;
+      break;
+    }
   // Every second wedge around the disc is a ray, one step brighter than the ring it crosses.
   const wedge = Math.floor((Math.atan2(dy, dx) / (Math.PI * 2) + 1) * RAYS * 2 + 0.5) % 2 === 0;
-  const ray = wedge && far <= RAY_REACH ? 0.09 : 0;
-  return { light: (ring?.light ?? 0) + ray, disc: false };
+  return wedge ? light + 0.09 : light;
 }
 
 /**
@@ -59,7 +66,7 @@ export function sunLight(dx: number, dy: number): { light: number; disc: boolean
  * height over the ground (1 at the top of the picture).
  */
 export function sceneShade(u: number, v: number, won: boolean): number {
-  const far = Math.hypot(u * 1.25, v * 1.1);
+  const far = Math.sqrt((u * 1.25) ** 2 + (v * 1.1) ** 2);
   return won ? Math.min(0.78, 0.2 + far * 0.72) : Math.min(0.95, 0.66 + far * 0.4);
 }
 
@@ -83,26 +90,26 @@ export interface Stage {
  */
 export function skyMask(d: Uint8ClampedArray, w: number, rows: number): Uint8Array {
   const sky = new Uint8Array(w * rows);
-  const open: number[] = [];
-  for (let x = 0; x < w; x++) {
-    sky[x] = 1;
-    open.push(x);
-  }
+  const open = new Int32Array(w * rows);
+  let count = 0;
+  const take = (to: number): void => {
+    sky[to] = 1;
+    open[count++] = to;
+  };
   const visit = (from: number, to: number): void => {
     if (sky[to]) return;
     const a = from * 4;
     const b = to * 4;
     const jump =
       Math.abs(d[a]! - d[b]!) + Math.abs(d[a + 1]! - d[b + 1]!) + Math.abs(d[a + 2]! - d[b + 2]!);
-    if (jump > SKY_JUMP) return;
-    sky[to] = 1;
-    open.push(to);
+    if (jump <= SKY_JUMP) take(to);
   };
-  while (open.length > 0) {
-    const k = open.pop()!;
+  for (let x = 0; x < w; x++) take(x);
+  while (count > 0) {
+    const k = open[--count]!;
     const x = k % w;
     // Steps of two and four pixels cross the dot pattern in which two tones of the sky meet.
-    for (const far of [1, 2, 4]) {
+    for (let far = 1; far <= 4; far *= 2) {
       if (x >= far) visit(k, k - far);
       if (x < w - far) visit(k, k + far);
       if (k >= w * far) visit(k, k - w * far);
@@ -154,24 +161,30 @@ export function paintStage(view: StageView, won: boolean): Stage {
   for (let y = 0; y < h; y++) {
     const v = (ground - y) / ground;
     const under = y - ground;
+    const [tr, tg, tb] = under < 0 ? dark : EARTH_SHADE;
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
+      let r = d[i]!;
+      let g = d[i + 1]!;
+      let b = d[i + 2]!;
+      const luma = r * 0.3 + g * 0.59 + b * 0.11;
+      let sun = 0;
+      if (won && under < 0) {
+        sun = sunLight(x + 0.5 - w / 2, y + 0.5 - sunY);
+        // Hills, trees and towers stand in front of the rings and rays: little of their light shows.
+        if (sun > 0 && sun < DISC_LIGHT && luma <= SKY_THING && !sky![y * w + x]) sun *= 0.35;
+      }
+      if (!won) {
+        // After a loss the colors go out as well.
+        r = r * 0.3 + luma * 0.7;
+        g = g * 0.3 + luma * 0.7;
+        b = b * 0.3 + luma * 0.7;
+      }
       const shade = under < 0 ? sceneShade((x / w) * 2 - 1, v, won) : earthShade(under, won);
-      const sun = won && under < 0 ? sunLight(x + 0.5 - w / 2, y + 0.5 - sunY) : null;
-      const tint = under < 0 ? dark : EARTH_SHADE;
-      // Hills, trees and towers stand in front of the rings and rays: little of their light shows.
-      if (sun && !sun.disc && !sky![y * w + x]) {
-        const bright = d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11 > SKY_THING;
-        if (!bright) sun.light *= 0.35;
-      }
-      const light = sun?.disc ? SUN : GLOW;
-      // After a loss the colors go out as well.
-      const gray = won ? 0 : (d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11) * 0.7;
-      for (let c = 0; c < 3; c++) {
-        const own = won ? d[i + c]! : d[i + c]! * 0.3 + gray;
-        const lit = toward(own, tint[c]!, shade);
-        d[i + c] = sun ? toward(lit, light[c]!, sun.light) : lit;
-      }
+      const [lr, lg, lb] = sun >= DISC_LIGHT ? SUN : GLOW;
+      d[i] = toward(toward(r, tr, shade), lr, sun);
+      d[i + 1] = toward(toward(g, tg, shade), lg, sun);
+      d[i + 2] = toward(toward(b, tb, shade), lb, sun);
     }
   }
   ctx.putImageData(image, 0, 0);

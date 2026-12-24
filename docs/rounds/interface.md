@@ -165,3 +165,43 @@ scene gained the most since bar test 2, 5.7 points. What the judges named, worst
 - Win and loss were checked on levels 1, 2, 5 and 7 with large numbers, on desktop, phone and
   portrait: nothing is cut off or covered, and every button can be reached. Keyboard and touch were
   walked through on the three views as well, from the menu to the boss card (18 steps each).
+
+## Round 9 (2026-12-24): each hero stands on a canvas painted in their element
+
+- Change: the Heroes screen is new. The hero stands large in a scene that fills the screen, painted in
+  code at their own pixel size and in the tones of their element: a wall of flame, a rising sea, a
+  fan of crystal, a storm, a range of ice. What they do stands beside them in one frame, with a small
+  pixel picture for each ability, names in large type and the key on the picture. The muddy ring is
+  gone. On a phone on its side the portraits stand in a column at the edge.
+- Progress vote (desktop, Ember): 3 of 3, 36.0 against 25.7, the widest margin so far.
+- Against the reference (Sea of Stars, party equipment): 0 of 3, 33.0 against 38.0. The gap of this
+  screen went from 13.3 to 5.0, and on impact ours leads, 8.0 against 5.0.
+- All three judges of the progress vote found the flames as loud as the hero. Since then every scene
+  lies a step behind the hero and the brightest flames are lower and darker. Checked by eye on all
+  five pages and three views, not judged again.
+- What the bar judges still name: small, dense descriptions, and a scene drawn flatter than the hero.
+- Painting the results stage of round 8 now takes 61 to 109 ms in place of 84 to 163 on the
+  development machine. A hero's scene takes 20 to 60 ms, once.
+
+## Bar test 4 (2026-12-24): five screens against the references
+
+Three fresh judges per pair, scores out of 50, ours against the reference.
+
+| Screen     | Bar test 3   | Bar test 4   | Votes  |
+| ---------- | ------------ | ------------ | ------ |
+| Battle     | 22.0 to 41.7 | 20.3 to 39.7 | 0 of 3 |
+| Story      | 29.0 to 43.0 | 26.7 to 41.7 | 0 of 3 |
+| Title card | 32.0 to 38.7 | 30.3 to 39.3 | 0 of 3 |
+| Win        | 26.7 to 40.0 | 29.3 to 39.7 | 0 of 3 |
+| Heroes     | 27.0 to 40.3 | 33.0 to 38.0 | 0 of 3 |
+| Mean       | 27.3 to 40.7 | 27.9 to 39.7 |        |
+
+- No screen has won a vote yet. The mean gap went from 13.4 to 11.7. The two screens rebuilt since the
+  last test closed in by 2.9 and 8.3 points; the three left alone scored a little lower than before,
+  which also shows how far fresh judges differ on the same picture.
+- The Heroes score is of the first version of round 9, before its scenes were darkened.
+- Named by all nine judges of battle, story and title card: several pixel scales in one picture. In
+  the story the speaker is finer than the scene behind and is cut off flat by the dialog box. On the
+  title card a smooth ring and soft fog stand behind a pixel boss. In the battle the shrine and the
+  clouds are coarser than the hand, the bell and the heroes.
+- Next: the story scene painted at the pixel size of the speaker, who stands on its ground.
