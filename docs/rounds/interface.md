@@ -244,3 +244,7 @@ Three fresh judges per pair, scores out of 50, ours against the reference.
   against 39.7.
 - What the bar judges still name: a wide empty sky over small fighters, foes in dashed circles, and no
   moment in a plain fight. All three are drawn by the field.
+- The walk by keyboard and touch passed all 18 steps on the three views. The longer walk passed 38 of
+  39 on desktop and phone: the last tap, on Try again, came through late. The test browser sometimes
+  falls to a few frames a second after many touches. The build before this round does the same, and
+  a later run of 45 seconds did not show it, so the cause is open. Try it on a real phone.
