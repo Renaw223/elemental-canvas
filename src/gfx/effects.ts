@@ -1917,7 +1917,8 @@ export class Effects {
     const settle = Math.round(14 * (1 - Math.min(1, age / 5)) ** 3);
     // A quiet caption on the strip of earth, clear of the fight, the party and the buttons.
     const w = bandWidth(character.skillName, character.technique, true);
-    const left = Math.round((CONFIG.grid.width * S - w) / 2);
+    // A little right of the middle: in a narrow window the party reaches further than the abilities.
+    const left = Math.round((CONFIG.grid.width * S - w) / 2) + 32;
     const top = CONFIG.grid.height * S - LINE_HEIGHT - 3;
     this.drawBand(ctx, character.skillName, character.technique, left + dx, top, {
       main,
