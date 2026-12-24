@@ -86,8 +86,10 @@ export interface Enemy {
   lift: number;
   vy: number;
   hopWait: number;
-  /** Steps of the white flash, of the knockback, and of the lunge after it fires (drawing). */
+  /** Steps of the flash as it is hit, of the knockback, and of the lunge after it fires (drawing). */
   flash: number;
+  /** The element of the blow behind the flash, which lights it up in its tones; null for none. */
+  struckBy: WeaponElement | null;
   knock: number;
   recoil: number;
   /** Beaten: it falls apart for FALL_STEPS while the others fight on. */

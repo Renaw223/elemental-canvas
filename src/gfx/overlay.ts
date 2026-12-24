@@ -282,8 +282,8 @@ function drawFoe(
   const glow = enemy.aura ? auraColor(enemy.aura) : null;
   const def = ENEMIES[enemy.kind];
   const r = enemy.rect;
-  // A hit turns it solid white for a few frames (see game/battle/impact.ts).
-  const flash = enemy.flash > 0;
+  // A hit lights it up for a few frames in the tones of its element (see game/battle/impact.ts).
+  const light = enemy.flash > 0 ? (enemy.struckBy ?? "plain") : null;
   const arriving =
     enemy.enter > 0 ? enterPose(enemy.kind, Math.min(1, enemy.enter / ENTER_STEPS)) : null;
   const move = enemyOffset(
@@ -301,7 +301,8 @@ function drawFoe(
   const shadowW = Math.max(6, Math.round(r.w * (1 - Math.min(0.5, height / 80))));
   // The shadow stays on the ground under the enemy, which shows where it is coming in.
   const shadowX = Math.round(r.x + r.w / 2 - shadowW / 2 + (arriving?.dx ?? 0));
-  if (!gone && (!arriving || arriving.alpha > 0.4)) {
+  // Lit up by a hit it casts none: the star of the blow is the light behind it.
+  if (!gone && !light && (!arriving || arriving.alpha > 0.4)) {
     ctx.fillRect(shadowX, battle.groundY - 1, shadowW, 1);
   }
   // A slime rises out of a puddle of water.
@@ -351,7 +352,7 @@ function drawFoe(
   const { rank, zoom } = foeZoom(enemy);
   drawFoeSprite(
     ctx,
-    foeSprite(enemy.kind, rank, frame, glow, flash),
+    foeSprite(enemy.kind, rank, frame, glow, light),
     r.x + r.w / 2 + move.dx + (arriving?.dx ?? 0),
     r.y + r.h + move.dy + (arriving?.dy ?? 0),
     zoom,
@@ -432,9 +433,9 @@ function drawFoe(
 const AURA_STEPS = Math.round(CONFIG.battle.auraSec * CONFIG.loop.simHz);
 
 /**
- * The element now on the enemy, as a small mark over its head (see marks.ts). The mark pops in big
- * (a scale about its middle), and blinks in its last second as a warning that the aura is about to
- * fade.
+ * The element now on the enemy, as a small mark over its head (see marks.ts). It swells a little as
+ * the element lands (a scale about its middle), and blinks in its last second as a warning that the
+ * aura is about to fade.
  */
 function drawAuraMark(
   ctx: CanvasRenderingContext2D,
@@ -445,7 +446,7 @@ function drawAuraMark(
   tick: number,
 ): void {
   const age = Math.max(0, AURA_STEPS - stepsLeft);
-  const s = age < 6 ? 2 - age / 6 : 1;
+  const s = age < 6 ? 1 - age / 36 : 5 / 6;
   if (stepsLeft < 60 && (tick >> 3) & 1) return;
   const bob = (tick >> 4) & 1;
   const cx = Math.round(x);
@@ -464,7 +465,8 @@ function drawFallingEnemy(
   const gap = Math.max(0, battle.groundY - (enemy.rect.y + enemy.rect.h));
   const pose = defeatPose(enemy.kind, t, gap);
   const { rank, zoom } = foeZoom(enemy);
-  const sprite = foeSprite(enemy.kind, rank, frame, null, t < 0.12);
+  const light = t < 0.12 ? (enemy.struckBy ?? "plain") : null;
+  const sprite = foeSprite(enemy.kind, rank, frame, null, light);
   const w = sprite.canvas.width * zoom;
   const h = sprite.canvas.height * zoom;
   const cx = enemy.rect.x + enemy.rect.w / 2 - sprite.centerX * zoom + pose.dx + w / 2;

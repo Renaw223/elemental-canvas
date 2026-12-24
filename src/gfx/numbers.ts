@@ -1,16 +1,28 @@
 // Damage numbers. They are drawn after everything else on the canvas (Renderer.draw), with a dark
 // edge all around, so no sprite, band, flash, or letterbox ever covers one. A stream of small hits
 // adds up into one number; a skill, a burst, or a reaction gets its own, larger, and each reaction
-// has a color of its own (REACTION_COLOR in palette.ts) with its name over the number in small
-// letters. The sizes keep the enemy in view: a number tells what a hit did, the hit itself is the
-// show.
+// has a color of its own (REACTION_COLOR in palette.ts) with its name over the number. The hit
+// itself is the show, so a number never lies on the enemy: it is knocked out of the body on the
+// side away from the hero, and a reaction's stands above the blast.
 
 import { CONFIG } from "../config";
 import type { ReactionName } from "../game/battle/reactions";
 import type { Rect } from "../game/battle/types";
 import type { WeaponElement } from "../game/battle/weapons";
-import { GLYPH_HEIGHT, drawOutlined, textWidth } from "./font";
+import { css, mix } from "./color";
+import {
+  GLYPH_HEIGHT,
+  NUMERAL_HEIGHT,
+  TITLE_HEIGHT,
+  drawOutlined,
+  drawTitle,
+  textWidth,
+  titleWidth,
+} from "./font";
 import { REACTION_COLOR, TONE_OF, cssColor } from "./palette";
+
+/** Pixels of the screen canvas to a cell. */
+const S = CONFIG.grid.renderScale;
 
 export interface Hit {
   amount: number;
@@ -39,21 +51,37 @@ export interface DamageNumber {
   fresh: number;
 }
 
-/** For how long later hits of the same kind are added to a number, and how long it stays. */
-const RANKS: Record<NumberRank, { merge: number; life: number; scale: number }> = {
-  tick: { merge: CONFIG.effects.damageNumberEvery, life: 44, scale: 0.75 },
-  heavy: { merge: 10, life: 64, scale: 1.25 },
-  reaction: { merge: 22, life: 76, scale: 1.25 },
+/**
+ * For how long later hits of the same kind are added to a number, how long it stays, and its size:
+ * canvas pixels to a pixel of the heavy digits.
+ */
+const RANKS: Record<NumberRank, { merge: number; life: number; px: number }> = {
+  tick: { merge: CONFIG.effects.damageNumberEvery, life: 44, px: 2 },
+  heavy: { merge: 10, life: 64, px: 3 },
+  reaction: { merge: 22, life: 76, px: 3 },
 };
 /** More than this many at once and the oldest small ones go first. */
 const MAX_NUMBERS = 14;
 const LABEL_GAP = 1;
-/** The reaction's name (or WEAK) over a number: half-size letters, two canvas pixels each. */
+/** WEAK over a number: the small font at half size, two canvas pixels to a letter pixel. */
 const LABEL_SCALE = 0.5;
+/** A reaction's name over its number: the title font, two canvas pixels to a letter pixel. */
+const NAME_PX = 2;
 
 export function colorOf(n: Pick<DamageNumber, "reaction" | "element">): string {
   if (n.reaction) return REACTION_COLOR[n.reaction];
   return n.element ? cssColor(TONE_OF[n.element].main) : "#ffffff";
+}
+
+/** The two tones of a number: the upper half of its digits catches the light. */
+function facesOf(n: DamageNumber): [string, string] {
+  if (n.reaction) {
+    const color = REACTION_COLOR[n.reaction];
+    return [css(mix(parseInt(color.slice(1), 16), 0xffffff, 0.6)), color];
+  }
+  if (!n.element) return ["#ffffff", "#d9dde6"];
+  const tone = TONE_OF[n.element];
+  return [cssColor(tone.hi), cssColor(tone.main)];
 }
 
 function labelOf(n: DamageNumber): string {
@@ -61,19 +89,25 @@ function labelOf(n: DamageNumber): string {
   return n.weak && n.rank !== "tick" ? "WEAK" : "";
 }
 
+/** Width and height of the name over a number, in cells. */
+function labelBox(n: DamageNumber): { w: number; h: number } {
+  const label = labelOf(n);
+  if (!label) return { w: 0, h: 0 };
+  return n.reaction
+    ? { w: titleWidth(label, NAME_PX) / S, h: (TITLE_HEIGHT * NAME_PX) / S }
+    : { w: textWidth(label, LABEL_SCALE), h: GLYPH_HEIGHT * LABEL_SCALE };
+}
+
 /** The room a number takes around its middle: half its width, and above and below. */
 export function numberBox(n: DamageNumber): { half: number; up: number; down: number } {
-  const { scale } = RANKS[n.rank];
-  const label = labelOf(n);
+  const { px } = RANKS[n.rank];
+  const label = labelBox(n);
   // A reaction's name keeps room for the number that follows it, so the two never cover others.
-  const tall = n.amount > 0 || n.rank === "reaction" ? GLYPH_HEIGHT * scale : 0;
-  const wide = Math.max(
-    textWidth(label, LABEL_SCALE),
-    textWidth(String(Math.round(n.amount)), scale),
-  );
+  const tall = n.amount > 0 || n.rank === "reaction" ? (NUMERAL_HEIGHT * px) / S : 0;
+  const wide = Math.max(label.w, titleWidth(String(Math.round(n.amount)), px, true) / S);
   return {
     half: wide / 2 + 1,
-    up: tall / 2 + (label ? GLYPH_HEIGHT * LABEL_SCALE + LABEL_GAP : 0) + 1,
+    up: tall / 2 + (label.h ? label.h + LABEL_GAP : 0) + 1,
     down: tall / 2 + 1,
   };
 }
@@ -113,12 +147,18 @@ export class DamageNumbers {
       element,
       weak: h.weak ?? false,
       x: cx,
-      // Over its head, so the enemy and what happens to it stay in sight.
-      y: h.rect.y - 4,
+      y: h.rect.y,
       age: 0,
       fresh: 0,
     };
     this.place(n, h.rect);
+    // A big number takes the best spot: small ones in its way have been read, and go.
+    if (rank !== "tick") {
+      for (let i = this.list.length - 1; i >= 0; i--) {
+        const o = this.list[i]!;
+        if (o.rank === "tick" && overlaps(n, o)) this.list.splice(i, 1);
+      }
+    }
     if (this.list.length >= MAX_NUMBERS) {
       const small = this.list.findIndex((o) => o.rank === "tick");
       this.list.splice(Math.max(0, small), 1);
@@ -132,31 +172,53 @@ export class DamageNumbers {
     this.hit({ amount: 0, rect, reaction });
   }
 
-  /** Looks for a free spot: over the body first, then beside it, then further up. */
+  /**
+   * Looks for a free spot off the body, so the struck enemy stays in sight. A hit's number is
+   * knocked out of it on the side away from the hero, or goes over its head when others are in the
+   * way, and to the near side only where the screen ends; a reaction's stands over the blast.
+   */
   private place(n: DamageNumber, r: Rect): void {
     const box = boxOf(n);
-    const side = r.w / 2 + box.half;
-    const spots: [number, number][] = [
-      [0, 0],
-      [0, -13],
-      [0, 13],
-      [0, -26],
-      [-side, -4],
-      [side, -4],
-      [-side, 10],
-      [side, 10],
-      [-side, -18],
-      [side, -18],
+    const cx = r.x + r.w / 2;
+    // The drawing reaches a little past the box it is hit in.
+    const right = r.x + r.w + box.half + 4;
+    const left = r.x - box.half - 4;
+    const side = r.y;
+    // Clear of the element badge over its head.
+    const over = r.y - 10 - box.down;
+    const far: [number, number][] = [
+      [right, side],
+      [right, side + 12],
+      [right, side - 12],
     ];
-    const { x, y } = n;
-    for (const [dx, dy] of spots) {
-      n.x = x + dx;
-      n.y = y + dy;
+    const near: [number, number][] = [
+      [left, side],
+      [left, side + 12],
+    ];
+    const above: [number, number][] = [
+      [cx, over],
+      [cx, over - 12],
+      [cx, over - 24],
+    ];
+    const room = right + box.half + 1 <= CONFIG.grid.width;
+    const beside = room ? [...far, ...above, ...near] : [...near, ...above];
+    const spots = n.rank === "reaction" ? [...above, ...far, ...near] : beside;
+    for (const [x, y] of spots) {
+      n.x = x;
+      n.y = y;
       this.keepInside(n);
-      if (!this.list.some((o) => o.age < RANKS[o.rank].life - 8 && overlaps(n, o))) return;
+      // Pushed back over the body by the edge of the screen: not a free spot.
+      if (Math.abs(n.x - x) > 2 || Math.abs(n.y - y) > 6) continue;
+      const taken = this.list.some(
+        (o) =>
+          o.age < RANKS[o.rank].life - 8 &&
+          (o.rank !== "tick" || n.rank === "tick") &&
+          overlaps(n, o),
+      );
+      if (!taken) return;
     }
-    n.x = x;
-    n.y = y;
+    n.x = cx;
+    n.y = over;
     this.keepInside(n);
   }
 
@@ -188,45 +250,53 @@ export class DamageNumbers {
   }
 }
 
+/** How far a number has floated up, in cells: fast at first, then slower. */
+function riseOf(n: DamageNumber): number {
+  return 7 * (1 - Math.exp(-n.age / 14));
+}
+
+/** Whether a new number would cover an older one, now or once both have floated up. */
 function overlaps(a: DamageNumber, b: DamageNumber): boolean {
   const p = boxOf(a);
   const q = boxOf(b);
-  return (
-    Math.abs(a.x - b.x) < p.half + q.half && a.y - p.up < b.y + q.down && b.y - q.up < a.y + p.down
-  );
+  if (Math.abs(a.x - b.x) >= p.half + q.half) return false;
+  const risen = b.y - riseOf(b);
+  return a.y - p.up < b.y + q.down && risen - q.up < a.y + p.down;
 }
 
-/** Canvas pixels are a quarter of a cell: snapping to them keeps the letters sharp. */
-const snap = (v: number): number =>
-  Math.round(v * CONFIG.grid.renderScale) / CONFIG.grid.renderScale;
-
 function drawNumber(ctx: CanvasRenderingContext2D, n: DamageNumber): void {
-  const { life, scale: full } = RANKS[n.rank];
+  const { life, px: size } = RANKS[n.rank];
   const left = life - n.age;
   ctx.globalAlpha = left < 12 ? left / 12 : 1;
-  // It pops in large and settles (an ease-out), and again whenever a hit is added to it.
-  const pop = n.fresh < 7 ? 1 + 0.6 * (1 - n.fresh / 7) ** 2 : 1;
-  const grown = n.amount >= 60 && n.rank !== "tick" ? full * 1.25 : full;
-  const scale = snap(grown * pop);
-  // It rises fast and slows down.
-  const y = n.y - 7 * (1 - Math.exp(-n.age / 14));
-  const color = colorOf(n);
-  const text = String(Math.max(1, Math.round(n.amount)));
-  const tall = n.amount > 0 ? GLYPH_HEIGHT * scale : 0;
+  // It pops in one size larger and white, and again whenever a hit is added to it. Sizes are whole
+  // canvas pixels, so the digits stay as crisp as the sprites.
+  const px = size + (n.fresh < 4 ? 1 : 0);
+  const y = (n.y - riseOf(n)) * S;
+  const x = n.x * S;
+  const [hi, main] = facesOf(n);
+  const tall = n.amount > 0 ? NUMERAL_HEIGHT * px : 0;
   if (n.amount > 0) {
-    const face = n.fresh < 3 ? "#ffffff" : color;
-    drawOutlined(
+    const text = String(Math.max(1, Math.round(n.amount)));
+    const fresh = n.fresh < 3;
+    drawTitle(
       ctx,
       text,
-      snap(n.x - textWidth(text, scale) / 2),
-      snap(y - tall / 2),
-      face,
-      scale,
+      Math.round(x - titleWidth(text, px, true) / 2),
+      Math.round(y - tall / 2),
+      px,
+      S,
+      fresh ? "#ffffff" : hi,
+      fresh ? hi : main,
+      undefined,
+      n.rank === "tick" ? 1 : 2,
+      true,
     );
   }
   const label = labelOf(n);
   if (!label) return;
-  const ly = snap(y - tall / 2 - GLYPH_HEIGHT * LABEL_SCALE - LABEL_GAP);
-  const lx = snap(n.x - textWidth(label, LABEL_SCALE) / 2);
-  drawOutlined(ctx, label, lx, ly, color, LABEL_SCALE);
+  const box = labelBox(n);
+  const lx = Math.round(x - (box.w * S) / 2);
+  const ly = Math.round(y - tall / 2 - (box.h + LABEL_GAP) * S);
+  if (n.reaction) drawTitle(ctx, label, lx, ly, NAME_PX, S, hi, main, undefined, 2);
+  else drawOutlined(ctx, label, lx / S, ly / S, main, LABEL_SCALE);
 }

@@ -218,13 +218,18 @@ function prepareBoss(): void {
     whenIdle(step);
   };
   whenIdle(() => {
-    // One frame of the idle loop per free moment, then the layers of the intro.
-    let frame = 0;
+    // One frame of the idle loop per free moment, then the boss lit up by each element (a hit), then
+    // the layers of the intro.
+    const lights = ["fire", "water", "geo", "electro", "ice", "plain"] as const;
+    const pictures = FOE_FRAMES + lights.length;
+    let k = 0;
     const bake = (left: () => number): void => {
-      do foeSprite(boss.kind, "boss", frame++);
-      while (frame < FOE_FRAMES && left() > 8);
-      if (frame < FOE_FRAMES) return whenIdle(bake);
-      foeSprite(boss.kind, "boss", 0, null, true);
+      do {
+        if (k < FOE_FRAMES) foeSprite(boss.kind, "boss", k);
+        else foeSprite(boss.kind, "boss", 0, null, lights[k - FOE_FRAMES]);
+        k++;
+      } while (k < pictures && left() > 8);
+      if (k < pictures) return whenIdle(bake);
       whenIdle(step);
     };
     whenIdle(bake);

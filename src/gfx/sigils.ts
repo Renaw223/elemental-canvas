@@ -6,7 +6,6 @@ import {
   lightningPath,
   linePixels,
   regularPolygon,
-  starPolygon,
   type Point,
 } from "./shapes";
 
@@ -14,8 +13,8 @@ import {
  * Each party member has a signature picture, built from one graphics technique and drawn with
  * the primitives in shapes.ts:
  *
- * - Ember (Pyro):  2D rotation: a star polygon spinning and growing (burst: two stars turning
- *   in opposite directions inside growing circles).
+ * - Ember (Pyro):  2D rotation: a star polygon that bursts open and spins. Every other heavy blow
+ *   opens one too, in the tones of its element.
  * - Marin (Hydro): the midpoint circle algorithm: rings spreading out, with a sine wave.
  * - Terra (Geo):   polygon fill and scaling: hexagons that grow from nothing and rise; the burst
  *   rotates a ring of them around the shrine.
@@ -41,12 +40,16 @@ export interface Sigil {
   /** A stronger version for bursts. */
   big: boolean;
   seed: number;
+  /** Whose tones it wears, when not those of its kind (the star of a heavy blow). */
+  tone?: CharacterId;
 }
 
 export interface SigilColors {
   main: string;
   hi: string;
   white: string;
+  /** The dark heart of the star. */
+  dark: string;
 }
 
 export const SIGIL_OF: Record<CharacterId, SigilKind> = {
@@ -58,6 +61,27 @@ export const SIGIL_OF: Record<CharacterId, SigilKind> = {
 };
 
 const easeOut = (t: number): number => 1 - (1 - t) ** 3;
+const TAU = Math.PI * 2;
+
+/** The star of a blow has twelve points, a long one and a short one in turn. */
+const STAR_POINTS = 12;
+
+/**
+ * The corners of the star of a blow: tips at `reach` from the middle, each a little longer or
+ * shorter and off its even place, so it reads as a blow and not as a badge; notches at `notch`.
+ */
+function blowStar(s: Sigil, reach: number, notch: number, spin: number): Point[] {
+  const rng = new Rng(s.seed);
+  const out: Point[] = [];
+  for (let i = 0; i < STAR_POINTS; i++) {
+    const a = spin + (i / STAR_POINTS) * TAU + (rng.next() - 0.5) * 0.2;
+    const r = reach * (i % 2 === 0 ? 1 : 0.68) * (0.86 + rng.next() * 0.28);
+    out.push([s.x + Math.cos(a) * r, s.y + Math.sin(a) * r]);
+    const b = spin + ((i + 0.5) / STAR_POINTS) * TAU;
+    out.push([s.x + Math.cos(b) * notch, s.y + Math.sin(b) * notch]);
+  }
+  return out;
+}
 
 /** Draws one frame of a sigil. Call once per frame; `age` counts up to `life`. */
 export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColors, k = 1): void {
@@ -93,21 +117,17 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
 
   switch (s.kind) {
     case "star": {
-      const r = s.scale * (4 + 15 * easeOut(t));
-      const spin = s.age * 0.22;
-      ctx.globalAlpha = 0.45 * fade;
-      const star = starPolygon(s.x, s.y, r, r * 0.45, 5, spin);
-      fill(star, c.main);
-      ctx.globalAlpha = fade;
-      poly(star, c.hi, true);
-      if (s.big) {
-        // A second star turns the other way, and circles grow around both.
-        const star2 = starPolygon(s.x, s.y, r * 1.7, r * 0.8, 6, -spin * 0.8);
-        ctx.globalAlpha = 0.8 * fade;
-        poly(star2, c.main, true);
-        circle(s.x, s.y, r * 1.2, c.hi);
-        circle(s.x, s.y, r * 2, c.main);
-      }
+      // It opens behind the enemy as the blow lands: a dark heart that sets the lit figure off,
+      // inside a burning rim. Then the points thin out to needles, fly out, and are gone. It is
+      // solid all the way: nothing shows through it, and nothing fades.
+      const open = easeOut(Math.min(1, (s.age + 1) / 3));
+      const close = Math.max(0, (s.age - 6) / Math.max(1, s.life - 6));
+      const r = 20 * s.scale * (0.5 + 0.5 * open + 0.25 * close);
+      const notch = r * 0.52 * (1 - close) ** 2;
+      const spin = s.age * 0.05;
+      fill(blowStar(s, r, notch, spin), c.main);
+      fill(blowStar(s, r * 0.9, notch * 0.88, spin), c.hi);
+      if (close < 0.6) fill(blowStar(s, r * 0.76, notch * 0.76, spin), c.dark);
       break;
     }
     case "ripples": {

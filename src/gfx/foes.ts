@@ -1,6 +1,9 @@
 import type { BossKind, EnemyKind } from "../game/battle/enemies";
+import type { WeaponElement } from "../game/battle/weapons";
+import { mix, pack } from "./color";
 import { ENEMY_PIXELS, type EnemyPixels } from "./enemypixels";
 import { PIXEL_ALPHABET } from "./heropixels";
+import { TONE_OF, type Tone } from "./palette";
 
 /**
  * The enemies as pixel sprites at four pixels per cell, the same as the heroes, from the pixel art
@@ -182,8 +185,50 @@ export interface FoeSprite {
 
 const cache = new Map<string, HTMLCanvasElement>();
 
-/** The edge of a hit flash: the ink of the marks over the enemies (#0b0f1a), packed. */
-const FLASH_EDGE = 0xff1a0f0b;
+/** What lights an enemy up as it is hit: the element of the blow, or a plain one. */
+export type FoeLight = WeaponElement | "plain";
+
+/** The ink of the marks over the enemies: the edge of a figure lit up by a hit. */
+const INK = 0x0b0f1a;
+/** A blow without an element: steel and white. */
+const PLAIN: Tone = { main: 0xaab4c8, hi: 0xf4f0e6, deep: 0x4c5570 };
+
+/** The share of a figure's pixels that is no lighter than each of the first four tones. */
+const LIT_SHARES = [0.08, 0.2, 0.36, 0.54] as const;
+
+/**
+ * The tones a figure takes as it is lit up, one for each brightness from 0 to 255: its shadows in a
+ * deep edge of the element, then the element's deep, main and high tones, and white on almost half
+ * of it. The tones go by rank (a histogram, equalized), not by brightness, so a dark creature lights
+ * up as much as a pale one, and its own drawing stays readable in the white.
+ */
+export function litTones(px: Uint32Array, light: FoeLight): Uint32Array {
+  const tone: Tone = light === "plain" ? PLAIN : TONE_OF[light];
+  const colors = [mix(tone.deep, INK, 0.6), tone.deep, tone.main, tone.hi, 0xffffff].map(pack);
+  const count = new Uint32Array(256);
+  let total = 0;
+  for (const p of px) {
+    if (!p) continue;
+    count[brightness(p)]!++;
+    total++;
+  }
+  const out = new Uint32Array(256);
+  let below = 0;
+  for (let b = 0; b < 256; b++) {
+    // The middle of the pixels of this brightness, in the order from dark to light.
+    const rank = (below + count[b]! / 2) / Math.max(1, total);
+    below += count[b]!;
+    let k = 0;
+    while (k < LIT_SHARES.length && rank > LIT_SHARES[k]!) k++;
+    out[b] = colors[k]!;
+  }
+  return out;
+}
+
+/** The brightness of a packed pixel, 0 to 255 (the weights of the eye for red, green and blue). */
+function brightness(p: number): number {
+  return Math.round((p & 255) * 0.299 + ((p >> 8) & 255) * 0.587 + ((p >> 16) & 255) * 0.114);
+}
 
 /** Every empty pixel next to the figure, as a one pixel ring in `color` (packed). */
 function outline(px: Uint32Array, w: number, h: number, color: number): void {
@@ -199,23 +244,23 @@ function outline(px: Uint32Array, w: number, h: number, color: number): void {
 
 /**
  * One frame of an enemy. `glow` (0xRRGGBB) rings it with the color of the element it carries;
- * `flash` fills it with white for the moment it is hit, inside a dark edge.
+ * `light` lights it up in the tones of the blow for the moment it is hit, inside a dark edge.
  */
 export function foeSprite(
   kind: EnemyKind,
   rank: FoeRank,
   frame: number,
   glow: number | null = null,
-  flash = false,
+  light: FoeLight | null = null,
 ): FoeSprite {
   const art = still(kind, rank);
   const at = {
     centerX: FOE_MARGIN + art.width * CENTER[kind],
     baseY: FOE_MARGIN + art.height,
   };
-  // A flash lasts a few frames: one white picture is enough for it.
-  const f = flash ? 0 : ((frame % FOE_FRAMES) + FOE_FRAMES) % FOE_FRAMES;
-  const key = `${kind}:${rank}:${f}:${flash ? "flash" : (glow ?? "")}`;
+  // A flash lasts a few frames: one lit picture is enough for it.
+  const f = light ? 0 : ((frame % FOE_FRAMES) + FOE_FRAMES) % FOE_FRAMES;
+  const key = `${kind}:${rank}:${f}:${light ?? glow ?? ""}`;
   let canvas = cache.get(key);
   if (canvas) return { canvas, ...at };
 
@@ -229,6 +274,7 @@ export function foeSprite(
   const image = ctx.createImageData(w, h);
   const px = new Uint32Array(image.data.buffer);
   const phase = (f / FOE_FRAMES) * Math.PI * 2;
+  const lit = light ? litTones(art.px, light) : null;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const sx = x - FOE_MARGIN;
@@ -240,12 +286,12 @@ export function foeSprite(
       const ay = Math.round(sy - dy);
       if (ax < 0 || ay < 0 || ax >= art.width || ay >= art.height) continue;
       const p = art.px[ay * art.width + ax]!;
-      if (p) px[y * w + x] = flash ? 0xffffffff : p;
+      if (p) px[y * w + x] = lit ? lit[brightness(p)]! : p;
     }
   }
-  if (flash) {
-    // A dark edge around the white, so its shape still reads against a bright sky, snow or fire.
-    outline(px, w, h, FLASH_EDGE);
+  if (light) {
+    // A dark edge around the light, so its shape still reads against a bright sky, snow or fire.
+    outline(px, w, h, pack(INK));
   } else if (glow !== null) {
     const bgr = ((glow & 255) << 16) | (glow & 0xff00) | (glow >> 16);
     outline(px, w, h, (0xff000000 | bgr) >>> 0);

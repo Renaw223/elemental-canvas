@@ -83,6 +83,26 @@ describe("Damage numbers", () => {
     }
   });
 
+  it("a hit's number stays off the enemy, on the side away from the hero when there is room", () => {
+    const numbers = new DamageNumbers();
+    const n = numbers.hit({ amount: 39, rect: body, element: "fire", heavy: true });
+    const box = numberBox(n);
+    expect(n.x - box.half).toBeGreaterThanOrEqual(body.x + body.w);
+    numbers.clear();
+    // No room between it and the right edge of the screen: the other side.
+    const edge = { ...body, x: CONFIG.grid.width - body.w - 4 };
+    const m = numbers.hit({ amount: 39, rect: edge, element: "fire", heavy: true });
+    expect(m.x + numberBox(m).half).toBeLessThanOrEqual(edge.x);
+  });
+
+  it("a reaction's name and number stand over the enemy, clear of its body", () => {
+    const numbers = new DamageNumbers();
+    const low = { ...body, y: 62 };
+    const n = numbers.hit({ amount: 92, rect: low, reaction: "Overloaded" });
+    expect(n.x).toBeCloseTo(low.x + low.w / 2, 5);
+    expect(n.y + numberBox(n).down).toBeLessThanOrEqual(low.y);
+  });
+
   it("fades away in the end", () => {
     const numbers = new DamageNumbers();
     numbers.hit({ amount: 5, rect: body, reaction: "Shatter" });

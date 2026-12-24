@@ -249,7 +249,7 @@ describe("Sigils at the sprites' pixel size", () => {
       big: false,
       seed: 1,
     };
-    drawSigil(ctx, star, { main: "#f00", hi: "#ff0", white: "#fff" }, k);
+    drawSigil(ctx, star, { main: "#f00", hi: "#ff0", white: "#fff", dark: "#000" }, k);
     return b;
   }
 

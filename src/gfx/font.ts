@@ -169,18 +169,41 @@ const TITLE_ROWS: Record<string, string[]> = {
 
 export const TITLE_HEIGHT = 7;
 
-/** Width in canvas pixels of a title drawn `px` canvas pixels to a font pixel, outline left out. */
-export function titleWidth(text: string, px: number): number {
+/** Heavy digits, 6x8 with strokes two font pixels wide: the damage numbers. */
+const NUMERAL_ROWS: Record<string, string[]> = {
+  "0": ["011110", "111111", "110011", "110011", "110011", "110011", "111111", "011110"],
+  "1": ["0011", "0111", "1111", "0011", "0011", "0011", "0011", "0011"],
+  "2": ["111110", "111111", "000011", "011111", "111110", "110000", "111111", "111111"],
+  "3": ["111110", "111111", "000011", "001111", "001111", "000011", "111111", "111110"],
+  "4": ["110011", "110011", "110011", "111111", "111111", "000011", "000011", "000011"],
+  "5": ["111111", "111111", "110000", "111110", "111111", "000011", "111111", "111110"],
+  "6": ["011111", "111111", "110000", "111110", "111111", "110011", "111111", "011110"],
+  "7": ["111111", "111111", "000011", "000111", "001110", "001100", "001100", "001100"],
+  "8": ["011110", "111111", "110011", "011110", "111111", "110011", "111111", "011110"],
+  "9": ["011110", "111111", "110011", "111111", "011111", "000011", "111111", "111110"],
+};
+
+export const NUMERAL_HEIGHT = 8;
+
+/** The picture of a letter of the title font, or of a heavy digit. */
+function rowsOf(ch: string, heavy: boolean): string[] {
+  return (heavy ? NUMERAL_ROWS[ch] : undefined) ?? TITLE_ROWS[ch] ?? TITLE_ROWS[" "]!;
+}
+
+/**
+ * Width in canvas pixels of a title drawn `px` canvas pixels to a font pixel, outline left out.
+ * `heavy` counts digits in the heavy cut.
+ */
+export function titleWidth(text: string, px: number, heavy = false): number {
   let w = 0;
-  for (const ch of text.toUpperCase())
-    w += ((TITLE_ROWS[ch] ?? TITLE_ROWS[" "]!)[0]!.length + 1) * px;
+  for (const ch of text.toUpperCase()) w += (rowsOf(ch, heavy)[0]!.length + 1) * px;
   return Math.max(0, w - px);
 }
 
 /**
  * Draws a title with its top left corner on canvas pixel (x, y), while the context draws in cells
- * of `cell` canvas pixels: a dark edge of one canvas pixel all around, then the letters, in `color`
- * over their upper rows and `low` under them.
+ * of `cell` canvas pixels: a dark edge of `rim` canvas pixels all around, then the letters, in
+ * `color` over their upper rows and `low` under them. `heavy` draws digits in the heavy cut.
  */
 export function drawTitle(
   ctx: CanvasRenderingContext2D,
@@ -192,21 +215,24 @@ export function drawTitle(
   color: string,
   low = color,
   edge = "#0b0f1a",
+  rim = 1,
+  heavy = false,
 ): void {
   const upper = text.toUpperCase();
+  const grown = px + rim * 2;
   for (const pass of [0, 1]) {
     let left = x;
     for (const ch of upper) {
-      const rows = TITLE_ROWS[ch] ?? TITLE_ROWS[" "]!;
+      const rows = rowsOf(ch, heavy);
       const width = rows[0]!.length;
-      for (let r = 0; r < TITLE_HEIGHT; r++) {
+      for (let r = 0; r < rows.length; r++) {
         ctx.fillStyle = pass === 0 ? edge : r < 4 ? color : low;
         for (let c = 0; c < width; c++) {
           if (rows[r]![c] !== "1") continue;
           const gx = left + c * px;
           const gy = y + r * px;
           if (pass === 0)
-            ctx.fillRect((gx - 1) / cell, (gy - 1) / cell, (px + 2) / cell, (px + 2) / cell);
+            ctx.fillRect((gx - rim) / cell, (gy - rim) / cell, grown / cell, grown / cell);
           else ctx.fillRect(gx / cell, gy / cell, px / cell, px / cell);
         }
       }
