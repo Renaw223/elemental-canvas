@@ -815,3 +815,71 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - How far to trust it: half of the votes for round 24 are from the day before. Taken only from this
   day it was 4.0 by day and 6.0 at night, with three judges each, which gives the same answer.
 - Kept from this round: the shot `ember-boss` (Ember's skill on the boss of level 2).
+
+## Round 27 (2026-12-26): the boss scene, three versions, none kept
+
+- What changed: the arena goes dark away from the blow, enemy shots are drawn as fine as the figures,
+  and the burst of a hit lies on the body of the boss with light around it.
+- Same rule as round 26: six fresh judges, half of them with the pictures swapped, and a version
+  stays only if its distance to the reference is smaller. Round 24 was judged again on the same day.
+
+| Version                                             | Ours | Reference | Distance |
+| --------------------------------------------------- | ---- | --------- | -------- |
+| Round 24, in the game now                           | 31.5 | 40.5      | 9.0      |
+| 1. The whole arena dark                             | 31.0 | 40.8      | 9.8      |
+| 2. Dark only away from the blow, the shrine lit     | 31.2 | 41.2      | 10.0     |
+| 3. A small burst on the body, light from it on both | 31.5 | 40.7      | 9.2      |
+
+- Result: none is closer, so none is in the game. Side by side with round 24, version 1 won 3 of 4
+  votes, version 2 won 4 of 4, and version 3 won 1 of 2. A change that wins against our own build can
+  still be no closer to the reference.
+- What nearly all named: mixed pixel sizes and styles (smooth glows, thick lightning, large letters),
+  and a murky backdrop with little contrast.
+- Found on the way: the burned cells behind the fire slash on a flying boss form a blocky shape that
+  two voters took for a rendering bug. It is in the game now and still to be fixed.
+
+## Round 28 (2026-12-26): a new land behind the fight, five versions, none kept
+
+- Why: rounds 25 and 26 pointed at the scenery. The new land has twelve layers of distance with haze by
+  depth, one light from the sun or the moon with lit edges, an aqueduct, ruined towers, pine woods,
+  mountains, a road, and trees and walls near the frame, for day, dusk, night and frost.
+- Same rule: six fresh judges for each scene and version, half of them with the pictures swapped. A
+  version stays only if it is closer to the references by day and at night. Distance is the reference
+  less ours:
+
+| Version                                               | Day | Night | Boss |
+| ----------------------------------------------------- | --- | ----- | ---- |
+| Round 24, in the game now                             | 5.0 | 5.9   | 9.0  |
+| 1. The new land                                       | 4.2 | 5.8   |      |
+| 2. A calmer night, the same land in the boss arenas   |     | 6.3   | 10.2 |
+| 3. Fire that streams off the blade, light on the land | 0.7 | 6.0   |      |
+| 4. The fire dithered like the land, finer digits      | 5.2 | 5.7   |      |
+| 5. A trail of the blade, a lunge, a shorter fire      | 4.7 | 6.2   |      |
+
+- Versions 3 to 5 have the new land, with the old painting in the boss arenas.
+- Result: nothing is in the game from this round. By day most versions are a little closer. At night
+  none is: 5.7 to 6.3 against 5.9 is a tie.
+- How far to trust it: the 0.7 of version 3 is most likely luck. All six of its judges chose the
+  picture they saw second, and the next six, on nearly the same scene, gave 5.2. The reference itself
+  moved from 35.5 to 38.0 between the two. With six judges, differences of a point or two mean
+  nothing, and with five versions tried, one good number was to be expected.
+- One more test, outside the rule: version 5 side by side with round 24, six judges, half swapped.
+
+| Build     | Votes  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| --------- | ------ | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Version 5 | 4 of 6 | 32.0  | 6.0         | 6.7   | 6.7    | 6.0      | 6.7    |
+| Round 24  | 2 of 6 | 30.2  | 7.8         | 5.3   | 6.5    | 5.8      | 4.7    |
+
+- So the new land looks richer and more finished, and five of six call the old one flat, empty or
+  unfinished. But all six also find the new picture harder to read, and this round was not allowed to
+  cost any readability. That alone would have held it back.
+- What was blamed on version 5: the middle ground is as bright and busy as the fighters (6 of 6), and
+  the trail of the blade and the fire near the foe look like two effects that have nothing to do with
+  each other (6 of 6). In the arenas the new land was too warm and busy behind the boss.
+- What that suggests: keep the shapes of the new land, but take contrast and detail out of the band
+  behind the fighters, and keep the slash one unbroken line from the sword to the foe. Ask for the
+  score in readability first, side by side with round 24, before going back to the references.
+- Cost on a phone slowed four times, new against round 24 side by side: the land alone took 13.7
+  against 13.1, 13.6 against 13.6 and 13.9 against 14.5 ms a frame. Version 5 took 12.3 against 11.7,
+  13.4 against 12.7 and 12.5 against 12.3 ms, but its slowest frame was 168 to 184 ms against 95 to
+  110, so the first swing would have to be prepared ahead. No late notes in either.
