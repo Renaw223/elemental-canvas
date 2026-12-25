@@ -278,3 +278,25 @@ After about 30 seconds of the long walk the page fell to 1 or 2 frames a second.
   `tools/shotset.mjs`. With them the long walk passed all 39 steps on desktop and on a phone.
 - Not measured: a real phone. These numbers say the game does not slow down with time or touches; they do
   not say how fast a phone draws it.
+
+## Round 12 (2026-12-25): the graphics terms beside the hero, tried four ways and not kept
+
+Bar judges named the term under the skill's name ("Midpoint Circle") as the worst flaw of a fight, so it
+was moved to the hero on the field, with the skill's name alone in the middle. Each design met the build
+before it at the same moment: Marin's and Volt's skill at 1280 by 720, and Volt's on a phone.
+
+| Design                                            | Votes  | Mean, new against old | What the judges named                 |
+| ------------------------------------------------- | ------ | --------------------- | ------------------------------------- |
+| A picture and the term between two portraits      | 0 of 3 | 24.0 against 27.7     | a debug tooltip that splits the party |
+| The hero's tile grows into a card: skill and term | 0 of 3 | 26.7 against 29.7     | the skill's name stands there twice   |
+| The same card with the hero's name and the term   | 0 of 3 | 27.0 against 29.0     | a swollen card, a crowded lower edge  |
+| Name and term without a box, a shorter bar        | 0 of 3 | 26.7 against 28.0     | a label that splits the party         |
+
+- On desktop the last design came close, 29 against 29 and 29 against 30. On the phone it lost 22 against 25.
+- The old place is still named: "debug-like", "developer jargon", in the way of the blow. The judges object
+  to the term itself wherever it stands, and to an announcement in two places more than to one.
+- Nothing of it is in the game: the terms stand where they stood. The field's own terms (the attack over a
+  foe, the drawn solids, the burst) were not touched.
+- Not a matter for this vote: how well a player reads the terms. All four designs had them on screen all the
+  time, legible at 1280x720, 1060x640, 1720x968, 844x390, 667x375 and upright.
+- The two other tools that start a browser now do it without background updates, like the shot set.

@@ -23,6 +23,11 @@ const chrome = spawn(
     "--headless=new",
     `--remote-debugging-port=${PORT}`,
     `--user-data-dir=${profile}`,
+    // Without background updates: they can hold a page without a window at one frame a second.
+    "--disable-component-update",
+    "--disable-background-networking",
+    "--disable-sync",
+    "--disable-default-apps",
     "about:blank",
   ],
   { stdio: "ignore" },
