@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { leanOf, shadowSource } from "../src/ui/storyground";
+import { SHRINE_PAD, SHRINE_W, paintShrine } from "../src/gfx/shrine";
 import { panes } from "../src/ui/storystage";
 
 describe("story ground", () => {
@@ -16,14 +17,15 @@ describe("story ground", () => {
     expect(shadowSource(0, 12, 0).up).toBeGreaterThan(shadowSource(0, 6, 0).up);
   });
 
-  it("lights the windows of a tower and leaves its pale stone dark", () => {
-    const [cream, orange, dark] = [
-      [250, 240, 200, 255],
-      [250, 170, 60, 255],
-      [40, 40, 60, 255],
-    ];
-    const row = [cream, cream, dark, orange, cream, orange, dark, cream] as number[][];
-    const lit = panes(Uint8ClampedArray.from(row.flat()), 8, 1);
-    expect([...lit]).toEqual([0, 0, 0, 1, 1, 1, 0, 0]);
+  it("lights the lamp in the lantern room of the shrine and nothing below or beside it", () => {
+    const w = SHRINE_W + SHRINE_PAD * 2;
+    const tower = new Uint8ClampedArray(paintShrine(0).buffer);
+    const floor = 55 + SHRINE_PAD;
+    const lit = panes(tower, w, floor);
+    const rows = [...lit.keys()].filter((k) => lit[k]).map((k) => Math.floor(k / w));
+    expect(rows.length).toBeGreaterThan(100);
+    expect(Math.max(...rows)).toBeLessThan(floor);
+    // The roofs and their gold stay dark: the window begins below the upper roof.
+    expect(Math.min(...rows)).toBeGreaterThan(30 + SHRINE_PAD);
   });
 });

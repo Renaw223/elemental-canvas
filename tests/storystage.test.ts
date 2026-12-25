@@ -6,7 +6,6 @@ import {
   bodyLight,
   edgeLight,
   enter,
-  openSky,
   openingCast,
   speakerLight,
   stepsToAir,
@@ -60,16 +59,6 @@ describe("story stage", () => {
   it("never puts a hero in the place of Lumi or the Herald while they talk", () => {
     for (const cast of play("lumi", "pyro", "hydro", "geo", "lumi"))
       expect(cast.right).toBe("lumi");
-  });
-
-  it("takes specks out of the sky and out of what stands before it", () => {
-    const sky = new Uint8Array(100).fill(1);
-    sky[55] = 0;
-    expect(openSky(sky, 10, 5, 5)).toBe(true);
-    const wall = new Uint8Array(100);
-    wall[55] = 1;
-    expect(openSky(wall, 10, 5, 5)).toBe(false);
-    expect(openSky(sky, 10, 0, 0)).toBe(true);
   });
 
   it("keeps one brightness in the disc behind the speaker and falls to nothing around it", () => {

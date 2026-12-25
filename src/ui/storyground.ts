@@ -56,24 +56,23 @@ function shaded(at: Standing, lightX: number, x: number, y: number): number {
 }
 
 /**
- * Paints the ground from the horizon to the viewer. `tone` is the color of the grass in the dusk and
+ * Paints the ground from the horizon to the viewer, rows `from` up to `to`. `tone` is the color of the grass in the dusk and
  * `light` that of the one light, which comes from column `lightX` behind the people.
  */
 export function paintFloor(
-  canvas: HTMLCanvasElement,
+  w: number,
   tone: readonly number[],
   light: number,
   lightX: number,
   people: readonly Standing[],
-): ImageData | null {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  const { width: w, height: h } = canvas;
-  const image = ctx.createImageData(w, h);
+  from: number,
+  to: number,
+): ImageData {
+  const image = new ImageData(w, to - from);
   const lamp = [16, 8, 0].map((s) => (light >> s) & 255);
-  for (let y = 0; y < h; y++)
+  for (let y = from; y < to; y++)
     for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
+      const i = ((y - from) * w + x) * 4;
       // The light lies on the grass in a wide pool that opens toward the viewer.
       const u = (x + 0.5 - lightX) / (74 + y * 2.4);
       const pool = Math.max(0, 1 - u * u) * Math.max(0, 1 - y / 82);
@@ -95,7 +94,6 @@ export function paintFloor(
         image.data[i + k] = Math.min(255, tone[k]! * own + lamp[k]! * lit * 0.5);
       image.data[i + 3] = 255;
     }
-  ctx.putImageData(image, 0, 0);
   return image;
 }
 

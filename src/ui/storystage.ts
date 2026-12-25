@@ -176,11 +176,22 @@ export function underLight(clean: ImageData, color: number, side: number): Image
     h,
     side,
   );
+  // The side that is turned away from the light sinks into the dark, so the figure gets a body.
+  const away = side === 0 ? null : litEdge(body, w, h, -side);
+  const behind =
+    away &&
+    litEdge(
+      body.map((on, k) => (on && !away[k] ? 1 : 0)),
+      w,
+      h,
+      -side,
+    );
   for (let k = 0; k < w * h; k++) {
     if (!solid[k]) continue;
     const v = Math.floor(k / w) / h;
     const light = rim[k] ? edgeLight(0, v) : inner[k] ? edgeLight(1, v) : 0;
-    const dusk = 1 - 0.34 * Math.max(0, v - 0.45);
+    const turned = rim[k] || inner[k] ? 1 : away?.[k] ? 0.66 : behind?.[k] ? 0.82 : 1;
+    const dusk = (1 - 0.34 * Math.max(0, v - 0.45)) * turned;
     for (let c = 0; c < 3; c++) {
       const own = d[k * 4 + c]! * dusk;
       const lamp = Math.min(255, ((color >> (16 - c * 8)) & 255) * bright);
@@ -191,34 +202,80 @@ export function underLight(clean: ImageData, color: number, side: number): Image
 }
 
 /** What is left of the light in the windows: warm, and less than the light behind the speaker. */
-const LAMP = [1, 0.82, 0.5] as const;
+const LAMP = [1, 0.86, 0.58] as const;
 
-/** The panes of a tower's windows (1): bright patches that turn to orange toward their edge. */
-export function panes(d: Uint8ClampedArray, w: number, h: number): Uint8Array {
-  const bright = (k: number): boolean => d[k * 4]! > 200 && d[k * 4 + 3]! > 127;
-  const seen = new Uint8Array(w * h);
-  const lit = new Uint8Array(w * h);
-  for (let start = 0; start < w * h; start++) {
-    if (seen[start] || !bright(start)) continue;
-    const patch = [start];
-    seen[start] = 1;
-    let orange = 0;
-    for (let n = 0; n < patch.length; n++) {
-      const k = patch[n]!;
-      if (d[k * 4]! - d[k * 4 + 2]! > 110) orange++;
-      const x = k % w;
-      for (const next of [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w])
-        if (next >= 0 && next < w * h && !seen[next] && bright(next)) {
-          seen[next] = 1;
-          patch.push(next);
-        }
-    }
-    if (orange > patch.length * 0.25) for (const k of patch) lit[k] = 1;
-  }
-  return lit;
+/** The colors a lit window is painted with (gfx/shrine.ts). */
+const PANE = [0xffffff, 0xffe9a8, 0xffbe5c, 0xc9772e] as const;
+
+/** The panes of the window in the tower's lantern room (1), the only one a lamp still burns in. */
+export function panes(d: Uint8ClampedArray, w: number, rows: number): Uint8Array {
+  return Uint8Array.from({ length: d.length / 4 }, (_, k) => {
+    const color = (d[k * 4]! << 16) | (d[k * 4 + 1]! << 8) | d[k * 4 + 2]!;
+    return k < w * rows && d[k * 4 + 3]! > 127 && PANE.some((c) => c === color) ? 1 : 0;
+  });
 }
 
-/** The shrine the party keeps, dark in the dusk, with the lamps in its windows lit. */
+/** The rows of the tower down to the floor of its lantern room. */
+const LANTERN = 55;
+
+/** How far the light of a lamp reaches around its window, in pixels. */
+const GLOW = 6;
+
+/** Ivy on the shrine: where a strand begins, and how far it hangs, in pixels of the tower. */
+const IVY = [
+  [9, 76, 30],
+  [13, 76, 19],
+  [17, 75, 9],
+  [62, 76, 24],
+  [58, 76, 12],
+  [21, 32, 16],
+  [50, 32, 9],
+] as const;
+
+/** Tiles that slid off the roofs: x, y, and how wide the gap is. */
+const GAPS = [
+  [47, 64, 5],
+  [15, 66, 4],
+  [43, 20, 4],
+] as const;
+
+/** A thousand years on the walls of the shrine: ivy, moss on the steps, tiles that are gone. */
+function weather(d: Uint8ClampedArray, w: number, h: number, dusk: readonly number[]): void {
+  const noise = (x: number, y: number): number => {
+    const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const put = (x: number, y: number, tone: readonly number[]): void => {
+    const i = (y * w + x) * 4;
+    if (x < 0 || y < 0 || x >= w || y >= h || d[i + 3]! < 128) return;
+    for (let k = 0; k < 3; k++) d[i + k] = tone[k]! * dusk[k]! * 1.5;
+  };
+  const LEAF = [
+    [30, 52, 44],
+    [52, 86, 62],
+    [84, 124, 78],
+  ] as const;
+  for (const [gx, gy, wide] of GAPS)
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < wide; x++)
+        if (y < 3 || x % 2) put(gx + x, gy + y, y === 0 ? [20, 16, 24] : [38, 30, 36]);
+  for (const [x, y, long] of IVY)
+    for (let n = 0; n < long; n++) {
+      const sway = Math.round(Math.sin(n * 0.55 + x) * 1.3);
+      const wide = n < long * 0.65 ? 2 : 1;
+      for (let dx = -wide; dx <= wide; dx++) {
+        const v = noise(x + dx, y + n);
+        if (v > 0.26) put(x + sway + dx, y + n, LEAF[v > 0.82 ? 2 : v > 0.5 ? 1 : 0]);
+      }
+    }
+  for (let x = 0; x < w; x++)
+    for (const step of [124, 129, 134]) {
+      const bed = noise(x >> 2, step);
+      if (bed > 0.7) for (let n = 0; n < 1 + bed * 2; n++) put(x, step + n, LEAF[n === 0 ? 1 : 0]);
+    }
+}
+
+/** The shrine the party keeps, old and dark in the dusk, with the lamp in its upper window lit. */
 export function shrine(grim: boolean): HTMLCanvasElement {
   const canvas = el("canvas", "");
   canvas.width = SHRINE_W;
@@ -229,11 +286,25 @@ export function shrine(grim: boolean): HTMLCanvasElement {
   const image = ctx.getImageData(0, 0, SHRINE_W, SHRINE_H);
   const d = image.data;
   const dusk = grim ? [0.35, 0.24, 0.38] : [0.33, 0.37, 0.54];
-  const lit = panes(d, SHRINE_W, SHRINE_H);
+  const lit = panes(d, SHRINE_W, LANTERN);
   for (let i = 0; i < d.length; i += 4) {
     const tint = lit[i / 4] ? LAMP : dusk;
     for (let k = 0; k < 3; k++) d[i + k] = d[i + k]! * tint[k]!;
   }
+  weather(d, SHRINE_W, SHRINE_H, dusk);
+  // The lamps warm the stone around their windows.
+  for (let y = GLOW; y < LANTERN + GLOW; y++)
+    for (let x = 0; x < SHRINE_W; x++) {
+      const at = y * SHRINE_W + x;
+      if (lit[at] || d[at * 4 + 3]! < 128) continue;
+      let near = GLOW + 1;
+      for (let dy = -GLOW; dy <= GLOW; dy++)
+        for (let dx = -GLOW; dx <= GLOW; dx++)
+          if (lit[at + dy * SHRINE_W + dx] && x + dx >= 0 && x + dx < SHRINE_W)
+            near = Math.min(near, Math.sqrt(dx * dx + dy * dy));
+      const warm = near > GLOW ? 0 : flatStep(1 - near / (GLOW + 1), x, y, 4, 0.8) * 0.75;
+      for (let k = 0; k < 3; k++) d[at * 4 + k] = d[at * 4 + k]! * (1 + warm * [1.9, 1, 0.2][k]!);
+    }
   ctx.putImageData(image, 0, 0);
   return canvas;
 }
@@ -318,48 +389,33 @@ export function speakerLight(far: number): number {
   return far >= REACH ? 0 : 0.56 * (1 - (far - DISC) / (REACH - DISC)) ** 1.5;
 }
 
-/** Whether the sky is open around a pixel: most of the 25 pixels about it are. Leaves no specks. */
-export function openSky(sky: Uint8Array, w: number, x: number, y: number): boolean {
-  let open = 0;
-  for (let dy = -2; dy <= 2; dy++)
-    for (let dx = -2; dx <= 2; dx++) {
-      // Past the edge of the picture, the edge goes on.
-      const at = Math.min(w - 1, Math.max(0, x + dx));
-      const row = Math.min(sky.length / w - 1, Math.max(0, y + dy));
-      open += sky[row * w + at]!;
-    }
-  return open > 14;
-}
-
-/** openSky() for every pixel of the sky at once. */
-export function openMap(sky: Uint8Array<ArrayBuffer>, w: number): Uint8Array<ArrayBuffer> {
-  return sky.map((_, k) => (openSky(sky, w, k % w, Math.floor(k / w)) ? 1 : 0));
-}
-
 /**
- * Paints the light behind the speaker on a layer over the scene, its middle at column `cx` and row
- * `cy`; `sky` is an openMap(). What stands in front of the sky takes a quarter of it.
+ * The light behind the speaker for a layer over the scene, rows `from` up to `to`. Its middle is at
+ * column `cx` and row `cy`; `sky` tells where there is only air. What stands in front of the sky
+ * takes a little of the light, without the disc.
  */
 export function paintLight(
-  canvas: HTMLCanvasElement,
+  w: number,
   sky: Uint8Array,
   cx: number,
   cy: number,
   color: number,
-): ImageData | null {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  const { width: w, height: h } = canvas;
-  ctx.clearRect(0, 0, w, h);
-  const foot = Math.min(h, Math.floor(sky.length / w));
-  if (foot <= 0) return null;
-  const image = ctx.createImageData(w, foot);
-  for (let y = 0; y < foot; y++)
+  from: number,
+  to: number,
+): ImageData {
+  const image = new ImageData(w, to - from);
+  for (let y = from; y < to; y++)
     for (let x = 0; x < w; x++) {
       const far = Math.sqrt((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2);
       // Outside the disc it falls in fine steps with a pattern in every seam, like the painted sky.
-      const light = far <= DISC ? speakerLight(far) : flatStep(speakerLight(far), x, y, 14, 0.8);
-      const i = (y * w + x) * 4;
+      const air = sky[y * w + x] === 1;
+      const light = !air
+        ? flatStep(Math.max(0, 0.17 * (1 - far / REACH)), x, y, 26, 0.8)
+        : far <= DISC
+          ? speakerLight(far)
+          : flatStep(speakerLight(far), x, y, 14, 0.8);
+      const i = ((y - from) * w + x) * 4;
+      if (light === 0 && far < REACH) continue;
       if (light === 0) {
         // Away from the light the evening closes in, so the eye stays with the speaker.
         const night = flatStep(Math.min(1, (far - REACH) / 190), x, y, 9, 0.8);
@@ -370,8 +426,7 @@ export function paintLight(
       image.data[i] = (color >> 16) & 255;
       image.data[i + 1] = (color >> 8) & 255;
       image.data[i + 2] = color & 255;
-      image.data[i + 3] = (sky[y * w + x] ? light : light / 4) * 255;
+      image.data[i + 3] = light * 255;
     }
-  ctx.putImageData(image, 0, 0);
   return image;
 }
