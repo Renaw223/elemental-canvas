@@ -561,3 +561,33 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
 - Without the picture (a slow network) the card stays with its first shot. Painting the close shot takes 15 to
   30 ms on the test computer in two pieces, each no heavier than the layers of the first shot, and is done
   ahead of time during the fight. Not measured on a real phone.
+
+## Round 26 (2026-12-25): a land behind the story, and a change of speaker without a halt
+
+- All six judges of round 24 named the plain scenery beside the Herald. New (`src/ui/storyland.ts`): mountains,
+  a forest, the ruins of an aqueduct and of three sister towers with ivy, a wall of field stones, markers,
+  trees with leaf clusters, tall grass, and boughs in the upper corners. The sky keeps the colors of the level.
+- Every pixel of the land knows how far away it is, so the light behind the speaker finds the edge of every
+  ridge and stone, and the far layers sink into its glow.
+- The shrine is old now: ivy, moss, missing tiles. The lamp in its upper window is lit, the only one left, as
+  the Herald says. The side of a person that is turned away from the light goes dark.
+
+| Compared with              | Votes  | Ours against it | Gap                 |
+| -------------------------- | ------ | --------------- | ------------------- |
+| Round 24                   | 3 of 3 | 33.0 to 29.3    |                     |
+| Hades, the still of before | 0 of 3 | 33.3 to 42.7    | 9.3 (round 24: 9.7) |
+
+- The gap to Hades hardly moved, but no judge names the scenery as plain any more. All six now name one
+  thing: the Herald, the hero and the tower are drawn with different amounts of detail. Two also miss a
+  close view of the one who speaks. More scenery will not help; the figures come next.
+- While a line is read, the pictures for the next speaker are painted in bands of 48 rows, one every 40 ms.
+  Measured in the browser with the processor slowed down four times, on the opening scene of level 1:
+
+| Four times slower                        | Before        | Now          |
+| ---------------------------------------- | ------------- | ------------ |
+| Change of speaker, 1.8 s after the line  | 400 to 530 ms | 15 to 45 ms  |
+| Change of speaker, tapped on after 0.5 s | 420 to 480 ms | 20 to 300 ms |
+| Opening of the scene                     | 0.95 s        | 1.25 s       |
+
+- The opening got slower by about 0.3 s there (about 0.1 s on the test computer), the price of the land.
+  Not measured on a real phone.

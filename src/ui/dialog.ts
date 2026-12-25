@@ -4,6 +4,7 @@ import { THEME, cssColor } from "../gfx/palette";
 import { withoutLight } from "./onelight";
 import { onGrid } from "./results";
 import { GROUND_ROWS, paintStage, type StageView } from "./resultsstage";
+import { airOf, lightLand, paintLand, type Land } from "./storyland";
 import {
   FEET_ROW,
   FLOOR_ROWS,
@@ -18,7 +19,6 @@ import {
   figureOf,
   lightHeight,
   openingCast,
-  openMap,
   paintLight,
   shrine,
   underLight,
@@ -38,6 +38,24 @@ function lookOf(who: Speaker): { name: string; color: number } {
 
 /** The Herald stands almost twice as tall as the party, so his scenes are framed for him. */
 const isTall = (who: Speaker): boolean => who === "herald" || who === "orin";
+
+/** The pictures of one person, each with its pixels before any light falls on it. */
+type Person = readonly (readonly [HTMLCanvasElement, ImageData])[];
+
+/** One picture the light of a speaker falls on. The same key always gives the same picture. */
+interface Piece {
+  key: string;
+  canvas: HTMLCanvasElement;
+  /** The row of the canvas the picture begins in. */
+  top: number;
+  paint: () => ImageData | null;
+}
+
+/** How many rows of the land, the sky and the ground are painted in one go. */
+const BAND = 48;
+
+/** The pause between two pieces that are painted ahead, in milliseconds: a few frames go by. */
+const AHEAD = 40;
 
 /** The row of ground the shrine stands on, a little behind the people. */
 const SHRINE_ROW = 5;
@@ -85,14 +103,13 @@ export class StoryDialog {
   private speaker: Speaker | null = null;
   private onDone: () => void = () => {};
   private cast: Cast = { left: null, right: null };
-  /** Pictures of this scene that are already painted, by who speaks and who stands where. */
+  /** Pictures of this scene that are already painted, by what they show and where the light is. */
   private painted = new Map<string, ImageData>();
+  /** Runs while the pictures for the next speaker are painted. */
+  private ahead: number | null = null;
   private readonly figures: Record<Side, HTMLElement>;
-  /** The pictures of the people before any light falls on them. */
-  private clean: Record<Side, (readonly [HTMLCanvasElement, ImageData])[]> = {
-    left: [],
-    right: [],
-  };
+  /** The people of this scene. */
+  private people = new Map<Speaker, Person>();
   /** The layer with the light behind the speaker, and where the sky is open for it. */
   private light: HTMLCanvasElement | null = null;
   private sky = new Uint8Array(0);
@@ -104,7 +121,7 @@ export class StoryDialog {
   private towerArt: HTMLCanvasElement | null = null;
   /** The painted world, and its pixels before the light behind the speaker falls on them. */
   private scene: HTMLCanvasElement | null = null;
-  private sceneClean: ImageData | null = null;
+  private land: Land | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -208,6 +225,8 @@ export class StoryDialog {
   finish(): void {
     if (!this.open) return;
     this.stopTyping();
+    if (this.ahead !== null) window.clearTimeout(this.ahead);
+    this.ahead = null;
     this.root.hidden = true;
     const done = this.onDone;
     this.onDone = () => {};
@@ -229,6 +248,7 @@ export class StoryDialog {
         this.figures[s].classList.toggle("speaks", s === side);
       this.shine();
     }
+    this.ahead ??= window.setTimeout(() => this.prepare(), AHEAD);
 
     this.shown = 0;
     this.text.textContent = "";
@@ -247,6 +267,7 @@ export class StoryDialog {
   /** Paints the world of the scene. The ground is where the figures stand. */
   private setStage(grim: boolean): void {
     this.painted.clear();
+    this.people.clear();
     const { backdrop, ground } = this.place();
     // The light behind the speaker is the only one: the level's own sun or moon is out.
     const view = { backdrop: withoutLight(backdrop, ground), ground };
@@ -255,9 +276,11 @@ export class StoryDialog {
     light.width = scene.width;
     light.height = scene.height;
     this.light = light;
-    this.sky = openMap(sky, scene.width);
     this.scene = scene;
-    this.sceneClean = scene.getContext("2d")?.getImageData(0, 0, scene.width, scene.height) ?? null;
+    this.tone = grassTone(backdrop, ground, grim);
+    const world = scene.getContext("2d")?.getImageData(0, 0, scene.width, scene.height);
+    this.land = world ? paintLand(world, sky, ground, this.tone) : null;
+    this.sky = this.land ? airOf(this.land) : new Uint8Array(0);
     const floor = document.createElement("canvas");
     floor.width = scene.width;
     floor.height = FLOOR_ROWS;
@@ -266,7 +289,6 @@ export class StoryDialog {
     sparks.width = scene.width;
     sparks.height = scene.height * 2;
     this.sparks = sparks;
-    this.tone = grassTone(backdrop, ground, grim);
     const tower = shrine(grim);
     this.towerArt = tower;
     this.tower = tower.getContext("2d")?.getImageData(0, 0, tower.width, tower.height) ?? null;
@@ -286,136 +308,154 @@ export class StoryDialog {
     );
   }
 
+  /** The pictures of one of the cast, as they are and before any light falls on them. */
+  private person(who: Speaker): Person {
+    let person = this.people.get(who);
+    if (!person) {
+      person = figureOf(who).flatMap((c) => {
+        const image = c.getContext("2d")?.getImageData(0, 0, c.width, c.height);
+        return image ? [[onGrid(c), image] as const] : [];
+      });
+      this.people.set(who, person);
+    }
+    return person;
+  }
+
   /** Brings the cast onto the stage. Whoever already stands there stays. */
   private stand(cast: Cast): void {
     for (const side of ["left", "right"] as const) {
       const who = cast[side];
       if (who === this.cast[side]) continue;
-      const pictures = who ? figureOf(who).map((c) => onGrid(c)) : [];
-      this.figures[side].replaceChildren(...pictures);
-      this.clean[side] = pictures.flatMap((c) => {
-        const image = c.getContext("2d")?.getImageData(0, 0, c.width, c.height);
-        return image ? [[c, image] as const] : [];
-      });
+      this.figures[side].replaceChildren(...(who ? this.person(who).map(([c]) => c) : []));
       this.figures[side].dataset.who = who ?? "";
     }
     this.cast = cast;
   }
 
-  /** Puts the light behind the one who speaks, and its shine on the edges of both people. */
+  /** Puts the light behind the one who speaks, and its shine on everything around them. */
   private shine(): void {
-    if (!this.light || !this.speaker) return;
-    const color = lookOf(this.speaker).color;
+    if (!this.speaker) return;
+    for (const piece of this.pieces(this.speaker, this.cast)) {
+      const image = this.painted.get(piece.key) ?? this.paint(piece);
+      if (!image) continue;
+      const { canvas, top } = piece;
+      // The stone of the words is as large as its box.
+      if (canvas === this.slab) [canvas.width, canvas.height] = [image.width, image.height];
+      canvas.getContext("2d")?.putImageData(image, 0, top);
+    }
+    if (this.sparks)
+      paintSparks(this.sparks, this.lightX(this.speaker, this.cast), lookOf(this.speaker).color);
+  }
+
+  private paint({ key, paint }: Piece): ImageData | null {
+    const image = paint();
+    if (image) this.painted.set(key, image);
+    return image;
+  }
+
+  /**
+   * While a line is read, the pictures for the next one who speaks are painted, a small piece at a
+   * time, so the light changes without a halt.
+   */
+  private prepare(): void {
+    if (this.ahead !== null) window.clearTimeout(this.ahead);
+    this.ahead = null;
+    const next = this.lines.slice(this.index).find((line) => line.who !== this.speaker);
+    if (!next || !this.open) return;
+    const cast = enter(this.cast, next.who, this.speaker);
+    const waiting = [cast.left, cast.right].find((who) => who && !this.people.has(who));
+    let more = true;
+    if (waiting) this.person(waiting);
+    else {
+      const piece = this.pieces(next.who, cast).find(({ key }) => !this.painted.has(key));
+      if (piece) more = this.paint(piece) !== null;
+      else more = false;
+    }
+    if (more) this.ahead = window.setTimeout(() => this.prepare(), AHEAD);
+  }
+
+  /** The column of the scene the light stands in when `who` speaks. */
+  private lightX(who: Speaker, cast: Cast): number {
+    return this.column(this.figures[cast.left === who ? "left" : "right"], "--x");
+  }
+
+  /** The column of the scene a thing stands in, `name` pixels from the middle. */
+  private column(el: HTMLElement, name: string): number {
+    return (this.scene?.width ?? 0) / 2 + Number(getComputedStyle(el).getPropertyValue(name));
+  }
+
+  /** Everything the light of a speaker falls on, each with the way to paint it. */
+  private pieces(speaker: Speaker, cast: Cast): Piece[] {
+    const { scene, land, light, sky, floor, tower, towerArt, tone } = this;
+    if (!scene || !land || !light || !floor || !tower || !towerArt) return [];
+    const { color } = lookOf(speaker);
+    const x = this.lightX(speaker, cast);
+    const y = scene.height - GROUND_ROWS - lightHeight(speaker);
+    const shrineX = this.column(this.root, "--shrine");
+    const pieces: Piece[] = [];
+    // Where the light stands and what color it has decides about all of them.
+    const add = (
+      canvas: HTMLCanvasElement,
+      what: string,
+      paint: () => ImageData | null,
+      top = 0,
+    ): void => void pieces.push({ key: [what, x, y, color, top].join(), canvas, top, paint });
+    const bands = (
+      canvas: HTMLCanvasElement,
+      what: string,
+      rows: number,
+      paint: (from: number, to: number) => ImageData,
+    ): void => {
+      for (let from = 0; from < rows; from += BAND)
+        add(canvas, what, () => paint(from, Math.min(rows, from + BAND)), from);
+    };
+    const people: Standing[] = [{ picture: tower, cx: shrineX, feet: SHRINE_ROW, mirrored: false }];
     for (const side of ["left", "right"] as const) {
-      const who = this.cast[side];
+      const who = cast[side];
+      // Lumi is light: none falls on it, and it throws no shadow.
       if (!who || who === "lumi") continue;
-      const toward = who === this.speaker ? 0 : side === "left" ? 1 : -1;
+      const toward = who === speaker ? 0 : side === "left" ? 1 : -1;
       // A hero on the right is drawn mirrored (style.css), and so is the light on them.
       const mirrored = side === "right" && !isTall(who);
-      for (const [canvas, clean] of this.clean[side])
-        canvas
-          .getContext("2d")
-          ?.putImageData(underLight(clean, color, mirrored ? -toward : toward), 0, 0);
+      const from = mirrored ? -toward : toward;
+      this.person(who).forEach(([canvas, clean], n) =>
+        add(canvas, [who, n, from].join(), () => underLight(clean, color, from)),
+      );
+      const picture = this.person(who)[0]?.[1];
+      const cx = this.column(this.figures[side], "--x");
+      if (picture) people.push({ picture, cx, feet: FEET_ROW, mirrored });
     }
-    const style = getComputedStyle(
-      this.figures[this.cast.left === this.speaker ? "left" : "right"],
+
+    // The hills, the trees and the ruins; the shrine; the sky; the ground with the shadows.
+    const rows = sky.length / scene.width;
+    bands(scene, "land", rows, (from, to) => lightLand(land, x, y, color, 0.9, from, to));
+    const { width: w, height: h, data } = tower;
+    const [left, top] = [shrineX - w / 2, scene.height - GROUND_ROWS + SHRINE_ROW - h];
+    const open = (cx: number, cy: number): boolean =>
+      cx < 0 || cx >= w || cy < 0 || cy >= h || data[(cy * w + cx) * 4 + 3]! < 128;
+    add(towerArt, `shrine${shrineX}`, () =>
+      backLight(tower, h, open, x - left, y - top, color, 0.86),
     );
-    const x = this.light.width / 2 + Number(style.getPropertyValue("--x"));
-    const ground = this.light.height - GROUND_ROWS;
-    const y = ground - lightHeight(this.speaker);
-    const { light, sky } = this;
-    this.shineAround(x, y, color);
-    this.once("light", x, light, () => paintLight(light, sky, x, y, color));
-    if (this.sparks) paintSparks(this.sparks, x, color);
-    this.shineBelow(x, color);
-  }
+    bands(light, "light", rows, (from, to) => paintLight(scene.width, sky, x, y, color, from, to));
+    const where = people.map((one) => one.cx + (one.mirrored ? "m" : "")).join();
+    const who = [cast.left, cast.right].join();
+    bands(floor, `floor${where}${who}`, FLOOR_ROWS, (from, to) =>
+      paintFloor(scene.width, tone, color, x, people, from, to),
+    );
 
-  /** Paints a picture the first time it is needed, and lays the finished one down after that. */
-  private once(
-    what: string,
-    x: number,
-    canvas: HTMLCanvasElement,
-    paint: () => ImageData | null,
-  ): void {
-    const key = [what, x, this.speaker, this.cast.left, this.cast.right].join();
-    const done = this.painted.get(key);
-    if (done) canvas.getContext("2d")?.putImageData(done, 0, 0);
-    else {
-      const image = paint();
-      if (image) this.painted.set(key, image);
-    }
-  }
-
-  /** The same light on the hills, the trees and the shrine. */
-  private shineAround(x: number, y: number, color: number): void {
-    const { scene, sceneClean, tower, towerArt, sky } = this;
-    if (scene && sceneClean) {
-      const w = scene.width;
-      const rows = Math.floor(sky.length / w);
-      const open = (cx: number, cy: number): boolean =>
-        cx >= 0 && cx < w && cy >= 0 && cy < rows && sky[cy * w + cx] === 1;
-      this.once("scene", x, scene, () => {
-        const image = backLight(sceneClean, rows, open, x, y, color, 0.8);
-        scene.getContext("2d")?.putImageData(image, 0, 0);
-        return image;
-      });
-    }
-    if (tower && towerArt) {
-      const { width: w, height: h, data } = tower;
-      const shrineX = Number(getComputedStyle(this.root).getPropertyValue("--shrine"));
-      const left = this.light!.width / 2 + shrineX - w / 2;
-      const top = this.light!.height - GROUND_ROWS + SHRINE_ROW - h;
-      const open = (cx: number, cy: number): boolean =>
-        cx < 0 || cx >= w || cy < 0 || cy >= h || data[(cy * w + cx) * 4 + 3]! < 128;
-      towerArt
-        .getContext("2d")
-        ?.putImageData(backLight(tower, h, open, x - left, y - top, color, 0.86), 0, 0);
-    }
-  }
-
-  /** The same light on the ground, where everyone throws a shadow, and on the stone of the words. */
-  private shineBelow(lightX: number, color: number): void {
-    if (!this.floor) return;
-    const mid = this.floor.width / 2;
-    const at = (el: HTMLElement, name: string): number =>
-      Number(getComputedStyle(el).getPropertyValue(name));
-    const people: Standing[] = [];
-    if (this.tower)
-      people.push({
-        picture: this.tower,
-        cx: mid + at(this.root, "--shrine"),
-        feet: SHRINE_ROW,
-        mirrored: false,
-      });
-    for (const side of ["left", "right"] as const) {
-      const who = this.cast[side];
-      const picture = this.clean[side][0]?.[1];
-      // Lumi is light, and light throws no shadow.
-      if (!who || who === "lumi" || !picture) continue;
-      people.push({
-        picture,
-        cx: mid + at(this.figures[side], "--x"),
-        feet: FEET_ROW,
-        mirrored: side === "right" && !isTall(who),
-      });
-    }
-    const { floor, tone } = this;
-    this.once("floor", lightX, floor, () => paintFloor(floor, tone, color, lightX, people));
-
-    const px = parseFloat(getComputedStyle(this.root).getPropertyValue("--px"));
-    const bit = parseFloat(getComputedStyle(this.root).getPropertyValue("--bit"));
+    // The stone under the words, with its peak toward the speaker.
+    const style = getComputedStyle(this.root);
+    const [px, bit] = ["--px", "--bit"].map((name) => parseFloat(style.getPropertyValue(name)));
     const box = this.box.getBoundingClientRect();
-    const speaker = window.innerWidth / 2 + (lightX - mid) * px;
-    const w = Math.round(box.width / bit);
-    const point = Math.round((speaker - box.left) / bit);
-    paintSlab(
-      this.slab,
-      w,
-      Math.round(box.height / bit),
-      color,
-      this.tone,
-      Math.max(20, Math.min(w - 20, point)),
-    );
+    const [sw, sh] = [Math.round(box.width / bit!), Math.round(box.height / bit!)];
+    const at = window.innerWidth / 2 + (x - scene.width / 2) * px!;
+    const point = Math.max(20, Math.min(sw - 20, Math.round((at - box.left) / bit!)));
+    add(this.slab, ["slab", sw, sh, point].join(), () => {
+      const slab = document.createElement("canvas");
+      paintSlab(slab, sw, sh, color, tone, point);
+      return slab.getContext("2d")?.getImageData(0, 0, sw, sh) ?? null;
+    });
+    return pieces;
   }
 
   private stopTyping(): void {
