@@ -112,10 +112,12 @@ kept, so they sit in the scene at the scale of the foes they mark.
 - The element on an enemy is a badge over its head: the element's mark (a flame, a drop, a turning
   diamond, a hexagon, a flake) on a dark disc rimmed in the element's deep tone. It pops in large,
   settles, bobs, and blinks in its last second before the aura fades.
-- A shield is a bubble over the body in the color of the element that cracks it, clear in the
-  middle and thicker toward the rim, with a crescent of light at the upper left. A ring of plates
-  stands on its rim and the plates go out one by one as it wears down; a bar over the enemy shows
-  what is left, with the element's badge at its end.
+- A shield is a ward in front of the body, made of the element that cracks it: tongues of flame, a
+  running wave, plates of cut stone, two crossing bolts, or shards of ice. It bends round the side
+  that faces the hero, thick in the middle and thin at its ends, and breaks away from the ends as it
+  wears down. Fire, water and lightning move through four pictures; stone and ice stand still. A
+  faint light of the same color lies on the air around the body, and a bar over the enemy shows what
+  is left, with the element's badge at its end.
 - An enemy about to fire holds a ball of rose light at its muzzle that pulses while sparks are drawn
   in toward it, and dots of two pixels mark the path of the shot.
 - The name of an attack being wound up stands over the enemy on a small dark band that leans, with

@@ -246,9 +246,10 @@ free, her Inferno ends Absolute Zero at once, and Pyro hits the dragon for 1.5 t
 | Charm Doll   | Witch   | One of the charms she sewed for a child     | Pyro              |
 | Frost Crow   | Dragon  | A bird from the same sketch, never finished | Pyro              |
 
-A shield is always drawn in the color of the element that cracks it (`src/gfx/marks.ts`): a bubble
-over the body, a ring of plates on its rim that go out as it wears down, a bar, and the mark of the
-element, all painted at the sprites' pixel size. That
+A shield is always made of the element that cracks it (`shellTones` in `src/gfx/marks.ts`): flames,
+water, stone, lightning or ice in front of the body, a bar, and the mark of the element, all painted
+at the sprites' pixel size. The ward is an ellipse seen as a distance field: each pixel knows how far
+it lies from the curve and how far along it, and the element's rule turns the two into a tone. That
 element wears it down three times faster and goes through at full strength; every other hit does
 half damage while the shield holds. The HUD names the weakness of the enemy in front, also for a
 boss that has no shield.

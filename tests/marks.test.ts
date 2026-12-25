@@ -1,37 +1,57 @@
 import { describe, expect, it } from "vitest";
-import { PLATES, RING, ringTones } from "../src/gfx/marks";
+import type { WeaponElement } from "../src/game/battle/weapons";
+import { PIECES, SHELL, shellTones } from "../src/gfx/marks";
 
-/** How many pixels of a ring show a standing plate, and where the leftmost of them lies. */
-function standing(lit: number): { count: number; left: number; w: number; faint: number } {
-  const { w, tones } = ringTones(12, 9, lit);
+const ELEMENTS: WeaponElement[] = ["fire", "water", "geo", "electro", "ice"];
+
+/** How many pixels of a shell are painted, and how far they reach. */
+function painted(element: WeaponElement, left: number) {
+  const { w, h, tones } = shellTones(element, 12, 9, left);
   let count = 0;
-  let faint = 0;
-  let left = w;
+  let front = w;
+  let back = 0;
+  let top = h;
   tones.forEach((t, i) => {
-    if (t === RING.main || t === RING.hi) {
-      count++;
-      left = Math.min(left, i % w);
-    }
-    if (t === RING.faint) faint++;
+    if (t === SHELL.none) return;
+    count++;
+    front = Math.min(front, i % w);
+    back = Math.max(back, i % w);
+    top = Math.min(top, Math.floor(i / w));
   });
-  return { count, left, w, faint };
+  return { count, front, back, top, w, h };
 }
 
-describe("Shield marks", () => {
-  it("a shield loses its plates as it wears down, and the fallen ones leave a faint line", () => {
-    const full = standing(PLATES);
-    const half = standing(PLATES / 2);
-    const none = standing(0);
-    expect(full.count).toBeGreaterThan(half.count);
-    expect(half.count).toBeGreaterThan(0);
-    expect(none.count).toBe(0);
-    expect(full.faint).toBe(0);
-    expect(none.faint).toBeGreaterThan(half.faint);
+describe("Shields of the foes", () => {
+  it("a shell breaks away piece by piece, until nothing of it is left", () => {
+    for (const element of ELEMENTS) {
+      const full = painted(element, PIECES);
+      const half = painted(element, PIECES / 2);
+      expect(full.count, element).toBeGreaterThan(half.count);
+      expect(half.count, element).toBeGreaterThan(painted(element, 1).count);
+      expect(painted(element, 1).count, element).toBeGreaterThan(0);
+      expect(painted(element, 0).count, element).toBe(0);
+    }
   });
 
-  it("the plates stand clockwise from the top, so half a shield is its right half", () => {
-    const half = standing(PLATES / 2);
-    expect(half.left).toBeGreaterThanOrEqual(half.w / 2 - 2);
-    expect(standing(PLATES).left).toBeLessThan(6);
+  it("the ends break first, so what is left still stands between the hero and the foe", () => {
+    for (const element of ELEMENTS) {
+      const full = painted(element, PIECES);
+      const worn = painted(element, 4);
+      expect(worn.back, element).toBeLessThan(worn.w / 2);
+      expect(worn.top, element).toBeGreaterThan(full.top);
+      expect(worn.front, element).toBeLessThan(worn.w / 4);
+    }
+  });
+
+  it("each element has a shape of its own", () => {
+    const shapes = ELEMENTS.map((e) =>
+      shellTones(e, 12, 9, PIECES).tones.map((t) => (t === SHELL.none ? 0 : 1)),
+    );
+    for (let a = 0; a < shapes.length; a++) {
+      for (let b = a + 1; b < shapes.length; b++) {
+        const differ = shapes[a]!.reduce((n, v, i) => n + (v === shapes[b]![i] ? 0 : 1), 0);
+        expect(differ, `${ELEMENTS[a]} and ${ELEMENTS[b]}`).toBeGreaterThan(300);
+      }
+    }
   });
 });
