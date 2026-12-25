@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CONFIG } from "../src/config";
 import { buildScenery } from "../src/gfx/scenery";
 
@@ -16,6 +16,36 @@ describe("Scenery picture", () => {
       for (const px of s.picture) if (px >>> 24 !== 0xff) clear++;
       expect(clear, stage).toBe(0);
     }
+  });
+
+  it("paints an arena ahead in small pieces, and it is the same picture", async () => {
+    vi.resetModules();
+    const { buildScenery: atOnce } = await import("../src/gfx/scenery");
+    vi.resetModules();
+    const ahead = await import("../src/gfx/scenery");
+    for (const stage of STAGES) {
+      const whole = atOnce(stage, width, height, groundY, k, true);
+      let pieces = 1;
+      while (!ahead.paintArenaAhead(stage, width, height, groundY)) pieces++;
+      expect(pieces, stage).toBeGreaterThan(20);
+      const joined = ahead.buildScenery(stage, width, height, groundY, k, true);
+      expect(
+        Buffer.compare(Buffer.from(joined.picture.buffer), Buffer.from(whole.picture.buffer)),
+      ).toBe(0);
+      expect(joined.arena).toBe(true);
+    }
+  });
+
+  it("finishes an arena that was only begun when the boss is already there", async () => {
+    vi.resetModules();
+    const ahead = await import("../src/gfx/scenery");
+    for (let i = 0; i < 9; i++) ahead.paintArenaAhead("dusk", width, height, groundY);
+    const late = ahead.buildScenery("dusk", width, height, groundY, k, true);
+    const whole = buildScenery("dusk", width, height, groundY, k, true);
+    expect(
+      Buffer.compare(Buffer.from(late.picture.buffer), Buffer.from(whole.picture.buffer)),
+    ).toBe(0);
+    expect(ahead.paintArenaAhead("dusk", width, height, groundY)).toBe(true);
   });
 
   it("has detail inside a cell, not one flat color per cell", () => {

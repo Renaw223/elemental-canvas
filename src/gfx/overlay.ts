@@ -2,7 +2,7 @@
 // enemies with their aura marks, attack warnings, every shot in flight, and the Absolute Zero frost.
 
 import { CONFIG } from "../config";
-import { ENEMIES, type EnemyKind } from "../game/battle/enemies";
+import { type BossKind, ENEMIES, type EnemyKind } from "../game/battle/enemies";
 import { bezier, swoopControl } from "../game/battle/actions";
 import { defeatPose, enemyOffset, enterPose } from "../game/battle/motion";
 import { ELEMENTS, Element, isSolidCell } from "../core/elements";
@@ -74,6 +74,29 @@ function eclipseLight(battle: Battle): number | null {
   if (!battle.isBossWave || battle.phase !== "fighting") return null;
   const kind = battle.level.boss?.kind;
   return kind ? BOSS_RIM[kind] : null;
+}
+
+/**
+ * The pictures that change their light when this boss arrives, each as a small piece of work that can
+ * be done ahead: the shrine in its three states, and every hero standing, walking and braced.
+ */
+export function eclipsePictures(boss: BossKind, heroes: readonly CharacterId[]): (() => void)[] {
+  const rim = BOSS_RIM[boss];
+  const work = ([0, 1, 2] as const).map(
+    (damage) => () => void againstLight(shrinePicture(damage, false), rim, 0.5),
+  );
+  const poses = [
+    [0, 0, "idle"],
+    [1, 0, "idle"],
+    [0, 1, "idle"],
+    [0, 2, "idle"],
+    [0, 0, "guard"],
+  ] as const;
+  for (const id of heroes) {
+    for (const [bob, walk, pose] of poses)
+      work.push(() => void againstLight(heroSprite(id, false, bob, walk, pose), rim, 1));
+  }
+  return work;
 }
 
 /** Draws the shrine, the enemy, and the shots on top of the grid. `tick` drives small idle motion. */

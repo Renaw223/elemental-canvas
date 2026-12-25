@@ -45,9 +45,10 @@ import { FOE_FRAMES, foeSprite } from "./gfx/foes";
 import { FixedStepper } from "./core/stepper";
 import { Tutorial, type Lesson } from "./game/campaign/tutorial";
 import { Effects } from "./gfx/effects";
+import { eclipsePictures } from "./gfx/overlay";
 import { THEME, cssColor } from "./gfx/palette";
 import { Renderer } from "./gfx/renderer";
-import { buildScenery, type Scenery, type Stage } from "./gfx/scenery";
+import { buildScenery, paintArenaAhead, type Scenery, type Stage } from "./gfx/scenery";
 import { attachStrokeInput } from "./input/pointer";
 import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "./ui/fullscreen";
 import { Hud, starText } from "./ui/hud";
@@ -231,12 +232,29 @@ function prepareBoss(): void {
     } while (left() > 8);
     whenIdle(step);
   };
-  whenIdle(() => {
-    // The arena first. Then one frame of the idle loop per free moment, then the boss as each
-    // element strikes it, lit up and dark (a light and a heavy hit), then the layers of the intro.
-    arenaOf(scenery.stage);
+  // The arena first, one layer per free moment at least.
+  const paint = (left: () => number): void => {
+    if (`${battle.level.id}:${scenery.stage}` !== key) return;
+    do {
+      if (paintArenaAhead(scenery.stage, width, height, battle.groundY)) return whenIdle(sprites);
+    } while (left() > 8);
+    whenIdle(paint);
+  };
+  const pictures = eclipsePictures(
+    boss.kind,
+    PARTY.map((c) => c.id),
+  );
+  const relight = (left: () => number): void => {
+    do pictures.shift()?.();
+    while (pictures.length > 0 && left() > 8);
+    whenIdle(pictures.length > 0 ? relight : step);
+  };
+  const sprites = (): void => {
+    // Then one frame of the idle loop per free moment, then the boss as each element strikes it, lit
+    // up and dark (a light and a heavy hit), then the shrine and the heroes in the light of the
+    // eclipse, then the layers of the intro.
     const lights = ["fire", "water", "geo", "electro", "ice", "plain"] as const;
-    const pictures = FOE_FRAMES + lights.length * 2 - 1;
+    const frames = FOE_FRAMES + lights.length * 2 - 1;
     let k = 0;
     const bake = (left: () => number): void => {
       do {
@@ -246,12 +264,13 @@ function prepareBoss(): void {
           foeSprite(boss.kind, "giant", 0, null, lights[i % lights.length], i >= lights.length);
         }
         k++;
-      } while (k < pictures && left() > 8);
-      if (k < pictures) return whenIdle(bake);
-      whenIdle(step);
+      } while (k < frames && left() > 8);
+      if (k < frames) return whenIdle(bake);
+      whenIdle(relight);
     };
     whenIdle(bake);
-  });
+  };
+  whenIdle(paint);
 }
 
 /** Plays the boss intro for the current level, then shows the boss banner. */
