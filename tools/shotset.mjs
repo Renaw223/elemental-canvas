@@ -201,6 +201,10 @@ const SHOTS = {
     about: "the boss fight of level 4, as Volt's skill lands in the middle of the boss's attack",
     run: (t) => bossBlow("boss-hit", 4, 3, t),
   },
+  "ember-boss": {
+    about: "the boss fight of level 2, as Ember's skill lands in the middle of the boss's attack",
+    run: (t) => bossBlow("ember-boss", 2, 0, t),
+  },
   "dragon-hit": {
     about: "the last boss, as Ember's skill lands in the middle of the boss's attack",
     run: (t) => bossBlow("dragon-hit", 8, 0, t),
