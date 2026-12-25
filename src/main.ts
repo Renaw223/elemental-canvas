@@ -150,15 +150,15 @@ const bossIntro = new BossIntro(hudRoot.parentElement ?? document.body, (beat) =
   }
 });
 
-/** The level's backdrop and floor at the sprites' pixel size, for the far layer of the boss intro. */
-function backdropCanvas(): HTMLCanvasElement {
+/** A backdrop and its floor at the sprites' pixel size, for the scenes that stand outside the field. */
+function backdropCanvas(from: Scenery = scenery): HTMLCanvasElement {
   const c = document.createElement("canvas");
-  c.width = width * scenery.scale;
-  c.height = height * scenery.scale;
+  c.width = width * from.scale;
+  c.height = height * from.scale;
   const ctx = c.getContext("2d");
   if (!ctx) return c;
   const image = ctx.createImageData(c.width, c.height);
-  new Uint32Array(image.data.buffer).set(scenery.picture.subarray(0, c.width * c.height));
+  new Uint32Array(image.data.buffer).set(from.picture.subarray(0, c.width * c.height));
   ctx.putImageData(image, 0, 0);
   return c;
 }
@@ -197,7 +197,9 @@ function bossIntroView(): BossIntroView | null {
     title: boss.title,
     line: boss.line,
     trait: TRAITS[ENEMIES[boss.kind].trait!],
-    backdrop: backdropCanvas(),
+    // The arena under the eclipse has a black sun of its own; the card brings the eclipse itself.
+    backdrop: backdropCanvas(buildScenery(currentStage(), width, height, battle.groundY)),
+    ground: battle.groundY * scenery.scale,
     reduced: effects.reduced,
   };
 }

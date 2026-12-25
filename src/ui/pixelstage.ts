@@ -88,6 +88,38 @@ export function waterLight(accent: number, w: number, h: number): HTMLCanvasElem
   return canvas;
 }
 
+/**
+ * Light lying low over the water behind the boss's feet, 0 to 1, at `u` from -1 to 1 across and
+ * `v` from 0 at the water to 1 at its upper edge.
+ */
+export function footShine(u: number, v: number): number {
+  const across = Math.max(0, 1 - u * u) ** 2;
+  return across * Math.max(0, 1 - v) ** 1.8;
+}
+
+/** That light as a layer: the legs of the boss stand dark against it. `accent` is 0xrrggbb. */
+export function footLight(accent: number, w: number, h: number): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  const image = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const light = footShine(((x + 0.5) / w) * 2 - 1, (h - 1 - y) / h);
+      for (let k = 0; k < 3; k++) {
+        const c = (accent >> (16 - k * 8)) & 255;
+        // Hotter where it is brightest.
+        image.data[i + k] = Math.round(c + (255 - c) * 0.35 * light);
+      }
+      image.data[i + 3] = Math.round(flatStep(light, x, y, 7, 0.5) * 255);
+    }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
 /** How far the rock's top edge dips and its foot hangs down at a column, in pixels. */
 export function ledgeEdge(x: number, w: number, h: number): { top: number; foot: number } {
   const u = Math.abs((x + 0.5) / w - 0.5) * 2;
