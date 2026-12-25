@@ -3530,8 +3530,6 @@ body {
 }
 
 /* Four shadows of two pixels leave the corners open: a frame drawn on the grid. */
-.panel-button,
-.panel-secondary,
 .story-skip,
 .swatch-name,
 #rotate-hint {
@@ -3544,13 +3542,103 @@ body {
     2px 0 var(--edge);
 }
 
+/* Buttons are slabs of brass and of dark stone, drawn on a grid of twelve pixels: a dark outline
+   with cut corners, light on the upper edge, two nails, and a thick lower edge. The middle of the
+   picture stretches, the corners stay (nine slices). --dot is the size of one drawn pixel. */
+:root {
+  --slab-brass: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%231d0f26' d='M2 0h8v1h-8z'/%3E%3Cpath fill='%231d0f26' d='M1 1h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M2 1h8v1h-8z'/%3E%3Cpath fill='%231d0f26' d='M10 1h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 2h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M1 2h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M2 2h8v1h-8z'/%3E%3Cpath fill='%23d2a04f' d='M10 2h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M11 2h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 3h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M1 3h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M2 3h1v1h-1z'/%3E%3Cpath fill='%23c08f45' d='M3 3h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M4 3h4v1h-4z'/%3E%3Cpath fill='%23c08f45' d='M8 3h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M9 3h1v1h-1z'/%3E%3Cpath fill='%23d2a04f' d='M10 3h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M11 3h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 4h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M1 4h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M2 4h8v1h-8z'/%3E%3Cpath fill='%23d2a04f' d='M10 4h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M11 4h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 5h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M1 5h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M2 5h8v1h-8z'/%3E%3Cpath fill='%23d2a04f' d='M10 5h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M11 5h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 6h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M1 6h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M2 6h8v1h-8z'/%3E%3Cpath fill='%23d2a04f' d='M10 6h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M11 6h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 7h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M1 7h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M2 7h8v1h-8z'/%3E%3Cpath fill='%23d2a04f' d='M10 7h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M11 7h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 8h1v1h-1z'/%3E%3Cpath fill='%23d2a04f' d='M1 8h10v1h-10z'/%3E%3Cpath fill='%231d0f26' d='M11 8h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 9h1v1h-1z'/%3E%3Cpath fill='%23a06a30' d='M1 9h10v1h-10z'/%3E%3Cpath fill='%231d0f26' d='M11 9h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M1 10h1v1h-1z'/%3E%3Cpath fill='%23a06a30' d='M2 10h8v1h-8z'/%3E%3Cpath fill='%231d0f26' d='M10 10h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M2 11h8v1h-8z'/%3E%3C/svg%3E");
+  --slab-stone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%23120a1e' d='M2 0h8v1h-8z'/%3E%3Cpath fill='%23120a1e' d='M1 1h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M2 1h8v1h-8z'/%3E%3Cpath fill='%23120a1e' d='M10 1h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 2h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M1 2h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M2 2h8v1h-8z'/%3E%3Cpath fill='%23352a52' d='M10 2h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M11 2h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 3h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M1 3h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M2 3h1v1h-1z'/%3E%3Cpath fill='%232c2347' d='M3 3h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M4 3h4v1h-4z'/%3E%3Cpath fill='%232c2347' d='M8 3h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M9 3h1v1h-1z'/%3E%3Cpath fill='%23352a52' d='M10 3h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M11 3h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 4h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M1 4h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M2 4h8v1h-8z'/%3E%3Cpath fill='%23352a52' d='M10 4h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M11 4h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 5h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M1 5h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M2 5h8v1h-8z'/%3E%3Cpath fill='%23352a52' d='M10 5h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M11 5h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 6h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M1 6h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M2 6h8v1h-8z'/%3E%3Cpath fill='%23352a52' d='M10 6h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M11 6h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 7h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M1 7h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M2 7h8v1h-8z'/%3E%3Cpath fill='%23352a52' d='M10 7h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M11 7h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 8h1v1h-1z'/%3E%3Cpath fill='%23352a52' d='M1 8h10v1h-10z'/%3E%3Cpath fill='%23120a1e' d='M11 8h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 9h1v1h-1z'/%3E%3Cpath fill='%23241c3c' d='M1 9h10v1h-10z'/%3E%3Cpath fill='%23120a1e' d='M11 9h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M1 10h1v1h-1z'/%3E%3Cpath fill='%23241c3c' d='M2 10h8v1h-8z'/%3E%3Cpath fill='%23120a1e' d='M10 10h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M2 11h8v1h-8z'/%3E%3C/svg%3E");
+  --slab-sunk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%230c0716' d='M2 0h8v1h-8z'/%3E%3Cpath fill='%230c0716' d='M1 1h10v1h-10z'/%3E%3Cpath fill='%230c0716' d='M0 2h2v1h-2z'/%3E%3Cpath fill='%231d1530' d='M2 2h9v1h-9z'/%3E%3Cpath fill='%230c0716' d='M11 2h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 3h2v1h-2z'/%3E%3Cpath fill='%231d1530' d='M2 3h1v1h-1z'/%3E%3Cpath fill='%2333284f' d='M3 3h1v1h-1z'/%3E%3Cpath fill='%231d1530' d='M4 3h4v1h-4z'/%3E%3Cpath fill='%2333284f' d='M8 3h1v1h-1z'/%3E%3Cpath fill='%231d1530' d='M9 3h2v1h-2z'/%3E%3Cpath fill='%230c0716' d='M11 3h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 4h2v1h-2z'/%3E%3Cpath fill='%231d1530' d='M2 4h9v1h-9z'/%3E%3Cpath fill='%230c0716' d='M11 4h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 5h2v1h-2z'/%3E%3Cpath fill='%231d1530' d='M2 5h9v1h-9z'/%3E%3Cpath fill='%230c0716' d='M11 5h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 6h2v1h-2z'/%3E%3Cpath fill='%231d1530' d='M2 6h9v1h-9z'/%3E%3Cpath fill='%230c0716' d='M11 6h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 7h2v1h-2z'/%3E%3Cpath fill='%231d1530' d='M2 7h9v1h-9z'/%3E%3Cpath fill='%230c0716' d='M11 7h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 8h1v1h-1z'/%3E%3Cpath fill='%231d1530' d='M1 8h10v1h-10z'/%3E%3Cpath fill='%230c0716' d='M11 8h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 9h1v1h-1z'/%3E%3Cpath fill='%2333284f' d='M1 9h10v1h-10z'/%3E%3Cpath fill='%230c0716' d='M11 9h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M1 10h1v1h-1z'/%3E%3Cpath fill='%2333284f' d='M2 10h8v1h-8z'/%3E%3Cpath fill='%230c0716' d='M10 10h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M2 11h8v1h-8z'/%3E%3C/svg%3E");
+}
+
+.panel-button,
+.panel-secondary,
+.results-stats {
+  --dot: 3px;
+  border: 1px solid transparent;
+  border-image: var(--slab-brass) 5 fill / calc(5 * var(--dot)) stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.panel-secondary {
+  border-image-source: var(--slab-stone);
+}
+
+.results-stats {
+  border-image-source: var(--slab-sunk);
+}
+
+.panel-button,
+.panel-secondary {
+  padding-bottom: calc(2 * var(--dot));
+}
+
 .panel-button {
-  --edge: #d9b266;
-  background: linear-gradient(
-    #fff1c4 0 2px,
-    #ecd08a 2px calc(100% - 4px),
-    #b98f45 calc(100% - 4px)
-  );
+  letter-spacing: 1px;
+  text-shadow: 0 2px 0 rgba(255, 243, 198, 0.75);
+}
+
+.panel-secondary {
+  text-shadow: 0 2px 0 #1a1230;
+}
+
+.panel-button:active,
+.panel-secondary:active {
+  translate: 0 var(--dot);
+}
+
+@media (max-height: 690px), (max-width: 900px) {
+  .panel-button,
+  .panel-secondary,
+  .results-stats {
+    --dot: 2px;
+  }
+}
+
+/* The way on, on the results screen, is the loudest thing after the title. */
+@media (min-width: 901px) and (min-height: 691px) {
+  .panel.results .panel-button {
+    height: 63px;
+    font-size: 32px;
+  }
+
+  .panel.results .panel-secondary {
+    height: 51px;
+  }
+}
+
+.panel.results .results-stats {
+  margin-right: 24px;
+  padding: 12px 18px 15px;
+}
+
+@media (max-width: 900px) and (min-height: 481px) {
+  .panel.results .results-stats {
+    margin-inline: 12px;
+    padding-inline: 10px;
+  }
+}
+
+/* A phone on its side has no room for the pictures or the slab. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .panel.results .results-stats {
+    margin-right: 0;
+    padding: 0 var(--side) 14px;
+    border-image: none;
+  }
+
+  .result-icon {
+    display: none;
+  }
+}
+
+.result-icon {
+  align-self: center;
+  width: calc(11 * var(--dot));
+  height: calc(11 * var(--dot));
+  image-rendering: pixelated;
 }
 
 /* Portraits in the guides are square tiles in the same open frame. */
