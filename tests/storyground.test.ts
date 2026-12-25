@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { leanOf, shadowSource } from "../src/ui/storyground";
-import { SHRINE_PAD, SHRINE_W, paintShrine } from "../src/gfx/shrine";
-import { panes } from "../src/ui/storystage";
+import { TOWER, paintTower } from "../src/ui/storyshrine";
 
 describe("story ground", () => {
   it("throws shadows away from the light, and straight at the viewer right in front of it", () => {
@@ -18,14 +17,23 @@ describe("story ground", () => {
   });
 
   it("lights the lamp in the lantern room of the shrine and nothing below or beside it", () => {
-    const w = SHRINE_W + SHRINE_PAD * 2;
-    const tower = new Uint8ClampedArray(paintShrine(0).buffer);
-    const floor = 55 + SHRINE_PAD;
-    const lit = panes(tower, w, floor);
-    const rows = [...lit.keys()].filter((k) => lit[k]).map((k) => Math.floor(k / w));
-    expect(rows.length).toBeGreaterThan(100);
-    expect(Math.max(...rows)).toBeLessThan(floor);
-    // The roofs and their gold stay dark: the window begins below the upper roof.
-    expect(Math.min(...rows)).toBeGreaterThan(30 + SHRINE_PAD);
+    const { data, lit } = paintTower();
+    const cells = [...lit.keys()].filter((k) => lit[k]);
+    const rows = cells.map((k) => Math.floor(k / TOWER.w));
+    const cols = cells.map((k) => k % TOWER.w);
+    expect(cells.length).toBeGreaterThan(100);
+    // Between the upper roof and the lower one, in the middle of the wall.
+    expect(Math.min(...rows)).toBeGreaterThan(34);
+    expect(Math.max(...rows)).toBeLessThan(66);
+    expect(Math.max(...cols.map((x) => Math.abs(x - TOWER.w / 2)))).toBeLessThan(12);
+    for (const k of cells) expect(data[k * 4 + 3]).toBe(255);
+  });
+
+  it("builds a shrine that stands on its last row and fills its picture", () => {
+    const { data } = paintTower();
+    const solid = (x: number, y: number): boolean => data[(y * TOWER.w + x) * 4 + 3] === 255;
+    const foot = Array.from({ length: TOWER.w }, (_, x) => solid(x, TOWER.h - 1));
+    expect(foot.filter(Boolean).length).toBeGreaterThan(TOWER.w * 0.9);
+    expect(solid(TOWER.w / 2, 0)).toBe(true);
   });
 });

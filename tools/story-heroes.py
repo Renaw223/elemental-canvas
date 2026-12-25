@@ -1,10 +1,11 @@
-"""Turns the hero pictures in art/heroes/ into the figures of the story scenes, src/ui/storypixels.ts.
+"""Cuts the people of the story scenes, src/ui/storypixels.ts, from the pictures in art/.
 
-The heroes of the field are 88 pixels tall with a large head, made to be read at a small size. In a
-story scene a hero stands next to the Herald, whose picture is finer and whose head is small. So
-these figures are cut from the same pictures again, 106 pixels tall: the head is scaled down more
-than the body, the figure turns a little toward the other person, the outline is one pixel wide and takes a dark shade of the color beside it, and each
-picture keeps more of its own colors.
+The pictures are pixel art already: each has a grid of its own, about ten picture pixels to a cell for
+a hero and four for the Herald. Here every figure is read on that grid, one color for each cell, and
+nothing is made smaller. So the hero, small and simple on the field, and the Herald have cells
+of the same size, an outline of one cell, and about as many colors, and stand beside each other as
+drawn by one hand. The plain cloth of the heroes also gets folds and a band of ornament along
+its trim, like the robe of the Herald.
 
 Usage: python -I tools/story-heroes.py [preview_dir]
 """
@@ -14,147 +15,195 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-W, H = 72, 106
-# Rows of the head, down to the chin, and how many rows it takes to blend into the body's width.
-HEAD, BLEND = 32, 10
-COLORS = 40
-# The pictures look at the viewer. To turn a figure toward the other person, the middle of a round
-# head or body moves further than its sides. How far, as a share of its half width, and that half
-# width as a share of the height of the figure.
-TURN_HEAD, TURN_BODY = 0.34, 0.2
-HALF_HEAD, HALF_BODY = 0.16, 0.13
+# Colors of a figure: the common ones, and some more for small bright spots like the eyes.
+COLORS, ACCENTS = 38, 14
 ROOT = Path(__file__).resolve().parent.parent
-# File, and where the chin is as a share of the height of the figure.
-HEROES = {
-    "pyro": ("ember", 0.33),
-    "hydro": ("marin", 0.325),
-    "geo": ("terra", 0.315),
-    "electro": ("volt", 0.31),
-    "cryo": ("rime", 0.27),
+# Picture, the columns to read, and about how many picture pixels are in a cell, down and across.
+PEOPLE = {
+    "pyro": ("heroes/ember", 0, 10.56, 10.06),
+    "hydro": ("heroes/marin", 0, 9.2, 8.62),
+    "geo": ("heroes/terra", 0, 9.76, 9.66),
+    "electro": ("heroes/volt", 0, 9.8, 9.75),
+    "cryo": ("heroes/rime", 0, 7.75, 8.0),
+    "herald": ("enemies/herald", 800, 4.0, 4.0),
 }
+# The share of the height of a hero that is head; the cloth begins below it.
+CHIN = 0.36
 ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
-def cut(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    img = np.asarray(Image.open(path).convert("RGB")).astype(np.int32)
-    corners = np.concatenate([c.reshape(-1, 3) for c in (img[:24, :24], img[:24, -24:], img[-24:, :24], img[-24:, -24:])])
-    return img, np.abs(img - np.median(corners, axis=0)).sum(axis=2) > 40
+def lines(img: np.ndarray, axis: int, about: float) -> tuple[float, float]:
+    """The size of a cell and where the first one begins, from where the colors change."""
+    change = np.abs(np.diff(img.astype(float), axis=axis)).sum(axis=2)
+    change = np.minimum(change * (change > 40), 150).sum(axis=1 - axis)
+    at = np.arange(len(change)) + 1
+    best = (0.0, about, 0.0)
+    for size in np.arange(about * 0.96, about * 1.04, 0.005):
+        wave = (change * np.exp(2j * np.pi * at / size)).sum()
+        if abs(wave) > best[0]:
+            best = (abs(wave), size, (np.angle(wave) / (2 * np.pi)) % 1 * size)
+    return best[1], best[2]
 
 
-def solid_around(solid: np.ndarray) -> np.ndarray:
+def read(name: str, left: int, tall: float, wide: float) -> np.ndarray:
+    """The figure with one color for each cell, -1 where it is empty, cropped to it."""
+    img = np.asarray(Image.open(ROOT / "art" / f"{name}.png").convert("RGB"))[:, left:]
+    ch, y0 = lines(img, 0, tall)
+    cw, x0 = lines(img, 1, wide)
+    ys = np.arange(y0, img.shape[0] - ch * 0.7, ch)
+    xs = np.arange(x0, img.shape[1] - cw * 0.7, cw)
+    out = np.zeros((len(ys), len(xs), 3), dtype=np.int32)
+    for j, y in enumerate(ys):
+        for i, x in enumerate(xs):
+            cell = img[int(y + ch * 0.25) : int(y + ch * 0.75) + 1, int(x + cw * 0.25) : int(x + cw * 0.75) + 1]
+            out[j, i] = np.median(cell.reshape(-1, 3), axis=0)
+    back = np.median(np.concatenate([out[:2].reshape(-1, 3), out[-2:].reshape(-1, 3)]), axis=0)
+    solid = np.abs(out - back).sum(axis=2) > 40
+    # Lone cells are dirt in the picture.
+    solid &= around(solid) > 0
+    out[~solid] = -1
+    rows, cols = np.nonzero(solid)
+    return out[rows.min() : rows.max() + 1, cols.min() : cols.max() + 1]
+
+
+def around(solid: np.ndarray) -> np.ndarray:
     """How many of the four neighbours of each cell are solid."""
     pad = np.pad(solid.astype(int), 1)
     return pad[:-2, 1:-1] + pad[2:, 1:-1] + pad[1:-1, :-2] + pad[1:-1, 2:]
 
 
-def figure(img: np.ndarray, mask: np.ndarray, chin: float) -> np.ndarray:
-    """The figure as H by W colors, -1 where it is empty."""
-    ys, xs = np.nonzero(mask)
-    top, bottom = ys.min(), ys.max() + 1
-    tall = bottom - top
-    lower = ys > top + tall * 0.55
-    center = (xs[lower].min() + xs[lower].max() + 1) / 2
-    neck = top + tall * chin
-    head = (neck - top) / HEAD
-    body = (bottom - neck) / (H - HEAD)
-
-    colors = img[mask].astype(np.uint8).reshape(1, -1, 3)
-    q = Image.fromarray(colors, "RGB").quantize(colors=COLORS, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-    pal = np.array(q.getpalette()[: COLORS * 3]).reshape(-1, 3).astype(np.int32)
-    index = np.argmin(((img.reshape(-1, 3)[:, None, :] - pal[None, :, :]) ** 2).sum(axis=2), axis=1).reshape(img.shape[:2])
-
-    out = np.full((H, W, 3), -1, dtype=np.int32)
-    for gy in range(H):
-        ya = top + gy * head if gy < HEAD else neck + (gy - HEAD) * body
-        yb = ya + (head if gy < HEAD else body)
-        # Hair falls past the chin, so the width changes over a few rows and not at once.
-        t = min(1.0, max(0.0, (gy - HEAD + 3) / BLEND))
-        wide = head + (body - head) * t
-        half = tall * (HALF_HEAD + (HALF_BODY - HALF_HEAD) * t)
-        turn = half * (TURN_HEAD + (TURN_BODY - TURN_HEAD) * t)
-
-        def source(x: float) -> float:
-            u = (x - center) / half
-            return x - turn * max(0.0, 1 - u * u)
-
-        for gx in range(W):
-            xa = center + (gx - W / 2) * wide
-            y0, y1, x0, x1 = int(round(ya)), int(round(yb)), int(round(source(xa))), int(round(source(xa + wide)))
-            if x0 < 0 or x1 > img.shape[1]:
-                continue
-            m = mask[y0:y1, x0:x1]
-            if m.size == 0 or m.mean() < 0.5:
-                continue
-            out[gy, gx] = pal[np.bincount(index[y0:y1, x0:x1][m], minlength=COLORS).argmax()]
-    solid = out[:, :, 0] >= 0
-    out[solid & (solid_around(solid) == 0)] = -1
+def centered(px: np.ndarray) -> np.ndarray:
+    """As much room on both sides of the feet, so a figure stands on its middle column."""
+    h, w = px.shape[:2]
+    feet = np.nonzero((px[int(h * 0.8) :, :, 0] >= 0).any(axis=0))[0]
+    middle = int(round((feet.min() + feet.max() + 1) / 2))
+    half = max(middle, w - middle)
+    out = np.full((h, half * 2, 3), -1, dtype=np.int32)
+    out[:, half - middle : half - middle + w] = px
     return out
 
 
-def fine_outline(out: np.ndarray) -> np.ndarray:
-    """Takes the outer ring of a thick outline away and tints what is left with the color inside it."""
-    solid = out[:, :, 0] >= 0
-    dark = solid & (out.sum(axis=2) < 110)
-    edge = solid & (solid_around(solid) < 4)
-    behind = np.zeros_like(solid)
-    pad = np.pad(dark & ~edge, 1)
-    behind |= pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:]
-    out[edge & dark & behind] = -1
-    solid = out[:, :, 0] >= 0
-    edge = solid & (solid_around(solid) < 4)
-    result = out.copy()
-    for y, x in zip(*np.nonzero(edge & (out.sum(axis=2) < 150))):
-        near = [
-            out[j, i]
-            for j in range(max(0, y - 2), min(H, y + 3))
-            for i in range(max(0, x - 2), min(W, x + 3))
-            if solid[j, i] and out[j, i].sum() >= 150
-        ]
-        if near:
-            result[y, x] = (np.mean(near, axis=0) * 0.24 + np.array([8, 6, 14])).astype(int)
-    return result
+def dressed(px: np.ndarray) -> np.ndarray:
+    """Folds in the plain cloth, and a band of small ornament along its trim."""
+    out = px.copy()
+    h, w = px.shape[:2]
+    solid = px[..., 0] >= 0
+    luma = (px * np.array([0.3, 0.59, 0.11])).sum(axis=2)
+    r, g, b = (px[..., k] for k in range(3))
+    skin = (r > 150) & (r - b > 40) & (r - b < 130) & (g > 100) & (luma > 125)
+    start = int(h * CHIN)
+    # Cloth is where the cells around a cell have nearly its own color.
+    plain = np.zeros((h, w), dtype=bool)
+    for y in range(max(2, start), h - 2):
+        for x in range(2, w - 2):
+            if not solid[y, x] or skin[y, x]:
+                continue
+            near = px[y - 1 : y + 2, x - 1 : x + 2].reshape(-1, 3)
+            if (near[:, 0] < 0).any():
+                continue
+            plain[y, x] = np.abs(near - px[y, x]).sum(axis=1).max() < 66
+    for y in range(start, h):
+        cols = np.nonzero(solid[y])[0]
+        if not len(cols):
+            continue
+        # The folds fall from the shoulders and open with the coat.
+        middle, half = w / 2, max(8.0, min(34.0, (cols.max() - cols.min() + 1) / 2))
+        for x in range(w):
+            if not plain[y, x]:
+                continue
+            u = (x + 0.5 - middle) / half
+            wave = np.sin(u * 13 + 0.6 * np.sin(y * 0.11 + u * 3)) + 0.55 * np.sin(u * 29 + y * 0.045 + 1.7)
+            tone = 2 if wave > 0.95 else 1 if wave > 0.3 else -1 if wave < -0.75 else 0
+            if tone == 0:
+                continue
+            own = px[y, x].astype(float)
+            dark = luma[y, x] < 70
+            if dark:
+                add = np.array([15, 13, 20]) * tone if tone > 0 else np.array([-9, -9, -8])
+                out[y, x] = np.clip(own + add * (1 if tone > 0 else 1), 4, 255)
+            else:
+                by = {2: 1.12, 1: 1.05, -1: 0.86}[tone]
+                out[y, x] = np.clip(own * by + (0 if tone > 0 else np.array([0, 0, 5])), 0, 255)
+    # Trim: gold or bright cells on dark cloth, or a line of another color on light cloth.
+    gold = solid & (r > 140) & (g > 85) & (r - b > 70) & ~skin
+    gold |= solid & (b > 170) & (b - g > 60) & (luma < 140)
+    pale = luma > 110
+    gold[:start] = False
+    reach = np.full((h, w), 99)
+    reach[gold] = 0
+    for step in range(1, 5):
+        pad = np.pad(reach, 1, constant_values=99)
+        near = np.minimum.reduce([pad[:-2, 1:-1], pad[2:, 1:-1], pad[1:-1, :-2], pad[1:-1, 2:]])
+        reach = np.minimum(reach, np.where(near + 1 == step, step, 99))
+    for y in range(start, h):
+        for x in range(w):
+            cold = pale[y, x] and b[y, x] > r[y, x]
+            if cold or not plain[y, x] or not 2 <= reach[y, x] <= 4:
+                continue
+            at = (x + y * 2) % 7
+            if (reach[y, x], at) not in ((2, 0), (3, 1), (3, 6), (4, 0), (2, 3)):
+                continue
+            j, i = min(
+                ((j, i) for j in range(max(0, y - 4), min(h, y + 5)) for i in range(max(0, x - 4), min(w, x + 5)) if gold[j, i]),
+                key=lambda c: abs(c[0] - y) + abs(c[1] - x),
+            )
+            out[y, x] = px[j, i] * 0.62 + px[y, x] * 0.1
+    return out
 
 
-def reduce(out: np.ndarray) -> tuple[list[str], list[str]]:
-    solid = out[:, :, 0] >= 0
-    q = Image.fromarray(out[solid].astype(np.uint8).reshape(1, -1, 3), "RGB").quantize(colors=COLORS, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+def encode(px: np.ndarray) -> tuple[str, str]:
+    """The palette, six digits to a color, and the rows: a count before a letter that repeats."""
+    solid = px[..., 0] >= 0
+    q = Image.fromarray(px[solid].astype(np.uint8).reshape(1, -1, 3), "RGB").quantize(
+        colors=COLORS, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
+    )
     pal = np.array(q.getpalette()[: COLORS * 3]).reshape(-1, 3).astype(np.int32)
-    index = np.full((H, W), -1)
-    index[solid] = np.argmin(((out[solid][:, None, :] - pal[None, :, :]) ** 2).sum(axis=2), axis=1)
+    # Then, one after the other, the cells that no color of the palette comes near.
+    cells = px[solid]
+    for _ in range(ACCENTS):
+        off = ((cells[:, None, :] - pal[None]) ** 2).sum(axis=2).min(axis=1)
+        worst = cells[off.argmax()]
+        same = ((cells - worst) ** 2).sum(axis=1) < 500
+        pal = np.vstack([pal, cells[same].mean(axis=0).astype(np.int32)])
+    index = np.full(solid.shape, -1)
+    index[solid] = np.argmin(((px[solid][:, None, :] - pal[None]) ** 2).sum(axis=2), axis=1)
     used = sorted({int(i) for i in index[solid]}, key=lambda i: int(pal[i].sum()))
-    char = {i: ALPHABET[n] for n, i in enumerate(used)}
-    rows = ["".join(char[int(v)] if v >= 0 else "." for v in row) for row in index]
-    return ["#%02x%02x%02x" % tuple(int(v) for v in pal[i]) for i in used], rows
-
-
-def preview(palette: list[str], rows: list[str], path: Path) -> None:
-    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch != ".":
-                c = palette[ALPHABET.index(ch)]
-                im.putpixel((x, y), (int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16), 255))
-    im.save(path)
+    letter = {i: ALPHABET[n] for n, i in enumerate(used)} | {-1: "."}
+    rows = []
+    for row in index:
+        line, last, run = "", None, 0
+        for cell in [*(letter[int(v)] for v in row), None]:
+            if cell == last:
+                run += 1
+                continue
+            if last is not None:
+                line += (str(run) if run > 1 else "") + last
+            last, run = cell, 1
+        rows.append(line)
+    return "".join("%02x%02x%02x" % tuple(int(v) for v in pal[i]) for i in used), "/".join(rows)
 
 
 def main() -> None:
-    out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else None
     blocks = []
-    for hero, (file, chin) in HEROES.items():
-        img, mask = cut(ROOT / "art" / "heroes" / f"{file}.png")
-        palette, rows = reduce(fine_outline(figure(img, mask, chin)))
-        if out_dir:
-            preview(palette, rows, out_dir / f"{hero}.png")
-        body = "\n".join(f'      "{r}",' for r in rows)
-        pal = "\n".join(f'      "{c}",' for c in palette)
-        blocks.append(f"  {hero}: {{\n    palette: [\n{pal}\n    ],\n    rows: [\n{body}\n    ],\n  }},")
+    for who, (name, left, tall, wide) in PEOPLE.items():
+        px = centered(read(name, left, tall, wide))
+        if who != "herald":
+            px = dressed(px)
+        palette, rows = encode(px)
+        print(who, px.shape[:2], len(palette) // 6, "colors")
+        if folder:
+            rgba = np.zeros((*px.shape[:2], 4), dtype=np.uint8)
+            rgba[..., :3] = np.maximum(px, 0)
+            rgba[..., 3] = (px[..., 0] >= 0) * 255
+            Image.fromarray(rgba).save(folder / f"{who}.png")
+        blocks.append(f'  {who}: {{\n    width: {px.shape[1]},\n    palette: "{palette}",\n    rows: "{rows}",\n  }},')
     text = (
-        "// Made by tools/story-heroes.py from the pictures in art/heroes/.\n"
-        "// Each letter is an entry of the palette (a is the first) and a dot is empty.\n\n"
+        "// Made by tools/story-heroes.py from the pictures in art/. Do not edit by hand.\n\n"
         'import type { CharacterId } from "../game/party/characters";\n'
-        'import type { HeroPixels } from "../gfx/heropixels";\n\n'
-        "/** The heroes as they stand in the story scenes. */\n"
-        "export const STORY_PIXELS: Record<CharacterId, HeroPixels> = {\n" + "\n".join(blocks) + "\n};\n"
+        'import type { EnemyPixels } from "../gfx/enemypixels";\n\n'
+        "/** The people of the story scenes, run-length coded like the enemies of the field. */\n"
+        'export const STORY_PIXELS: Record<CharacterId | "herald", EnemyPixels> = {\n' + "\n".join(blocks) + "\n};\n"
     )
     (ROOT / "src" / "ui" / "storypixels.ts").write_text(text, encoding="utf-8", newline="\n")
     print("wrote src/ui/storypixels.ts")
