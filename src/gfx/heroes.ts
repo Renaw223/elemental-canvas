@@ -32,7 +32,7 @@ export function poseRoom(pose: HeroPose): number {
   return pose === "strike" ? REACH_ROOM : 0;
 }
 
-interface Box {
+export interface Box {
   x: number;
   y: number;
   w: number;
@@ -44,14 +44,14 @@ interface Box {
  * from the shoulder to the fingertips. `feet` is the first row below the coat, where only the
  * legs are; `mid` is the column between the two feet.
  */
-interface Rig {
+export interface Rig {
   left: Box;
   right: Box;
   feet: number;
   mid: number;
 }
 
-const RIG: Record<CharacterId, Rig> = {
+export const RIG: Record<CharacterId, Rig> = {
   pyro: {
     left: { x: 13, y: 36, w: 6, h: 21 },
     right: { x: 37, y: 36, w: 6, h: 21 },
@@ -85,7 +85,7 @@ const RIG: Record<CharacterId, Rig> = {
 };
 
 /** The spark in a casting hand, in the hero's element. */
-const SPARK: Record<CharacterId, { main: string; hi: string }> = {
+export const SPARK: Record<CharacterId, { main: string; hi: string }> = {
   pyro: { main: css(THEME.pyro.main), hi: css(THEME.pyro.hi) },
   hydro: { main: css(THEME.hydro.main), hi: css(THEME.hydro.hi) },
   geo: { main: css(THEME.geo.main), hi: css(THEME.geo.hi) },
@@ -94,7 +94,7 @@ const SPARK: Record<CharacterId, { main: string; hi: string }> = {
 };
 
 /** A picture as a grid of colors; null is empty. */
-type Grid = (string | null)[][];
+export type Grid = (string | null)[][];
 
 const W = HERO_ART_WIDTH;
 const H = HERO_ART_HEIGHT;
@@ -105,7 +105,7 @@ function empty(width = W): Grid {
 
 const pictures = new Map<CharacterId, Grid>();
 
-function picture(id: CharacterId): Grid {
+export function picture(id: CharacterId): Grid {
   let grid = pictures.get(id);
   if (grid) return grid;
   const { palette, rows } = HERO_PIXELS[id];
@@ -139,7 +139,7 @@ function paste(out: Grid, src: Grid, box: Box, dx: number, dy: number, flip = fa
   return placed;
 }
 
-const OUTLINE = "#14121f";
+export const OUTLINE = "#14121f";
 
 /** Rings a part drawn over the body (a raised arm over the hair) with the outline color. */
 function ring(out: Grid, part: Set<number>): void {
@@ -305,7 +305,7 @@ export function heroSprite(
   return sprite;
 }
 
-function bakeGrid(grid: Grid): HTMLCanvasElement {
+export function bakeGrid(grid: Grid): HTMLCanvasElement {
   const width = grid[0]!.length;
   return bake(width, H, OUTLINE, (rect) => {
     grid.forEach((row, y) => {

@@ -787,7 +787,8 @@ body {
 .results-stars {
   display: flex;
   align-items: flex-end;
-  gap: calc(5 * var(--px));
+  gap: calc(6 * var(--px));
+  translate: 0 calc(-4 * var(--px));
 }
 
 .result-star {
@@ -1097,6 +1098,13 @@ body {
 
   .result-slot + .result-slot {
     margin-left: calc(-23 * var(--px));
+  }
+}
+
+/* The smallest phones on their side: the party closes ranks, clear of the numbers beside it. */
+@media (max-height: 480px) and (max-width: 720px) and (orientation: landscape) {
+  .result-slot + .result-slot {
+    margin-left: calc(-31 * var(--px));
   }
 }
 
