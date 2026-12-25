@@ -480,3 +480,24 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
   844x390. At 667x375 only Rime's page scrolls, as it did before, and its frame reaches under the sound
   button. Walk 18 of 18 on desktop, phone and upright.
 - Named by all six judges: the hero is small and stiff, and stands before flames as bright as she is.
+
+## Round 23 (2026-12-25): heroes who hold their weapons
+
+- Flaw, named by all six judges of round 22: the hero is small and stiff, and sinks into flames as bright
+  as she is.
+- First try, not shipped: the lunge of the fight with the weapon of the fight in front of it. It took 2 of 3
+  votes, but only 30.3 against 29.7, and lost ground to the reference (31.0 against 39.7). All six judges
+  called the sword pasted on: the hand was hidden behind the grip.
+- Change: every hero stands at five pixels to one instead of four, feet apart, with a fist drawn over the
+  grip of a weapon in finer detail (`src/ui/herofigure.ts`, `src/ui/heroarms.ts`). Maul, staff and lance
+  stand on the ground, sword and pistol are held up, and some have the other hand on the hip. A calm light
+  in the tone of the element lies behind them, and the scene around it is darker. The title moved to the
+  corner, clear of the weapons.
+- Vote: 3 of 3 against round 22, 33.3 against 28.0.
+- Against the Sea of Stars still: 0 of 3, 32.0 against 39.0. The gap was 6.0 after round 22, so this round
+  brought nothing there. Impact is ahead (6.7 against 5.0), craft and cohesion are behind (6.0 against 8.0
+  and 5.7 against 8.3).
+- Looked at: all five heroes at 1280x720, and some of them in the other five sizes. On phones held on their
+  side the tall weapons reach past the upper edge. Fight and win look as before. Walk 18 of 18 on desktop,
+  phone and upright.
+- Still named: the sword is smoother than the figure, and hero, scenery and small text differ in grain.

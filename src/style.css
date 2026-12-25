@@ -1317,10 +1317,10 @@ body {
 /* The hero stands on a canvas painted in their element that fills the screen, and what they do stands
    beside them in a frame. --zoom is the size of one painted pixel, for the hero and the scene. */
 .panel.heroes {
-  --zoom: 4px;
+  --zoom: 5px;
   /* Where the hero stands: across the stage, and up from its lower edge. */
   --at: 25%;
-  --floor: 178px;
+  --floor: 128px;
   isolation: isolate;
   width: 100%;
   height: 100%;
@@ -1344,8 +1344,11 @@ body {
   display: none;
 }
 
+/* The title keeps to the corner: the weapons reach up beside it. */
 .panel.heroes .panel-title {
   grid-area: 1 / 1;
+  justify-self: start;
+  margin-left: 36px;
   font-size: var(--title);
   line-height: 1;
   color: transparent;
@@ -1358,9 +1361,10 @@ body {
 
 .panel.heroes .panel-body {
   grid-area: 2 / 1;
-  max-width: 44ch;
-  margin: 10px 0 0;
-  text-wrap: balance;
+  justify-self: start;
+  max-width: 30ch;
+  margin: 10px 0 0 38px;
+  text-align: left;
   color: var(--cream);
   text-shadow:
     0 2px 0 #160c28,
@@ -1442,9 +1446,9 @@ body {
 }
 
 .hero-shadow {
-  left: calc(var(--at) - 17 * var(--zoom));
+  left: calc(var(--at) - 22 * var(--zoom));
   bottom: calc(var(--floor) - 5 * var(--zoom));
-  width: calc(34 * var(--zoom));
+  width: calc(58 * var(--zoom));
   height: calc(4 * var(--zoom));
   background: rgba(10, 6, 24, 0.6);
   clip-path: polygon(
@@ -1464,9 +1468,10 @@ body {
 }
 
 .hero-body {
-  left: calc(var(--at) - 29 * var(--zoom));
+  /* The picture has room for the weapon around the hero (FIGURE in herofigure.ts). */
+  left: calc(var(--at) - 93 * var(--zoom));
   bottom: calc(var(--floor) - 3 * var(--zoom));
-  width: calc(58 * var(--zoom));
+  width: calc(186 * var(--zoom));
 }
 
 .hero-body.breathe {
@@ -1650,22 +1655,22 @@ body {
 
 @media (min-width: 1500px) and (min-height: 840px) {
   .panel.heroes {
-    --zoom: 5px;
-    --floor: 210px;
+    --zoom: 7px;
+    --floor: 150px;
   }
 }
 
 @media (min-width: 1800px) and (min-height: 980px) {
   .panel.heroes {
-    --zoom: 6px;
-    --floor: 230px;
+    --zoom: 8px;
+    --floor: 170px;
   }
 }
 
 @media (max-height: 690px) {
   .panel.heroes {
-    --zoom: 3px;
-    --floor: 150px;
+    --zoom: 4px;
+    --floor: 118px;
   }
 
   .panel.heroes .panel-title {
@@ -1707,7 +1712,7 @@ body {
     --at: 50%;
     padding: 50px 0 14px;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto calc(98 * var(--zoom)) auto auto auto;
+    grid-template-rows: auto calc(114 * var(--zoom)) auto auto auto;
   }
 
   .panel.heroes .panel-title,
@@ -1722,7 +1727,7 @@ body {
 
   .hero-stage {
     grid-area: 1 / 1 / 4 / 2;
-    height: calc(50px + 84px + 98 * var(--zoom));
+    height: calc(50px + 84px + 114 * var(--zoom));
     --floor: 14px;
     margin: -50px 0 0;
   }

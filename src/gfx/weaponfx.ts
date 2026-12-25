@@ -36,15 +36,15 @@ const easeOut = (t: number): number => 1 - (1 - t) ** 3;
 const S = CONFIG.grid.renderScale;
 
 /** One piece of a weapon: a polygon, or a line two points long. x runs along it from the hand. */
-type Part = readonly [color: string, ...shape: Point[]];
+export type Part = readonly [color: string, ...shape: Point[]];
 
-const box = (x0: number, y0: number, x1: number, y1: number): Point[] => [
+export const box = (x0: number, y0: number, x1: number, y1: number): Point[] => [
   [x0, y0],
   [x1, y0],
   [x1, y1],
   [x0, y1],
 ];
-const disc = (x: number, r: number): Point[] => regularPolygon(x, 0, r, 16);
+export const disc = (x: number, r: number): Point[] => regularPolygon(x, 0, r, 16);
 
 const STEEL = "#f4f7fb";
 const STEEL_LOW = "#9db0cc";
@@ -119,20 +119,16 @@ const PARTS: Record<WeaponStyle, readonly Part[]> = {
 /** From the hand to the tip of Ember's sword, in canvas pixels. */
 export const SWORD_LENGTH = 57;
 /** From the hand to the edge of a weapon's picture, and the angle between two of its pictures. */
-const REACH = 70;
+export const REACH = 70;
 const ANGLE = Math.PI / 32;
 const sprites = new Map<string, HTMLCanvasElement>();
 
-/** A weapon turned around the hand: its shape is rotated and then filled, so its pixels stay whole. */
-function weaponSprite(style: WeaponStyle, angle: number): HTMLCanvasElement {
-  const turn = Math.round(angle / ANGLE);
-  const key = `${style}:${turn}`;
-  let sprite = sprites.get(key);
-  if (sprite) return sprite;
+/** Parts turned around the hand: the shapes are rotated and then filled, so their pixels stay whole. */
+export function turnParts(parts: readonly Part[], angle: number): HTMLCanvasElement {
   const side = REACH * 2 + 1;
-  sprite = bake(side, side, OUTLINE, (rect) => {
-    for (const [color, ...shape] of PARTS[style]) {
-      const turned = shape.map((p) => translate2d(rotate2d(p, turn * ANGLE), REACH, REACH));
+  return bake(side, side, OUTLINE, (rect) => {
+    for (const [color, ...shape] of parts) {
+      const turned = shape.map((p) => translate2d(rotate2d(p, angle), REACH, REACH));
       if (turned.length === 2) {
         const [a, b] = turned as [Point, Point];
         for (const [x, y] of linePixels(a[0], a[1], b[0], b[1])) rect(color, x, y, 1, 1);
@@ -141,7 +137,14 @@ function weaponSprite(style: WeaponStyle, angle: number): HTMLCanvasElement {
       }
     }
   });
-  sprites.set(key, sprite);
+}
+
+/** A weapon at an angle, made once and kept. */
+function weaponSprite(style: WeaponStyle, angle: number): HTMLCanvasElement {
+  const turn = Math.round(angle / ANGLE);
+  const key = `${style}:${turn}`;
+  let sprite = sprites.get(key);
+  if (!sprite) sprites.set(key, (sprite = turnParts(PARTS[style], turn * ANGLE)));
   return sprite;
 }
 
