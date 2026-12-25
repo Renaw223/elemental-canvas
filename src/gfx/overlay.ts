@@ -41,7 +41,16 @@ import { drawHazards } from "./hazards";
 import { drawCharge, drawElementMark, drawGlow, drawShield } from "./marks";
 import { drawSolids } from "./solidfx";
 import { SHRINE_H, SHRINE_PAD, shrinePicture } from "./shrine";
-import { FOE_PX, foeFrame, foeShape, foeSprite, type FoeRank, type FoeSprite } from "./foes";
+import { againstLight } from "./backlight";
+import {
+  BOSS_RIM,
+  FOE_PX,
+  foeFrame,
+  foeShape,
+  foeSprite,
+  type FoeRank,
+  type FoeSprite,
+} from "./foes";
 import { drawComboPips, drawHeroShots, drawHeroWeapon } from "./weaponfx";
 
 const AURA_ELEMENT = {
@@ -59,6 +68,13 @@ const ROSE = cssColor(THEME.rose);
 const ROSE_DEEP = cssColor(THEME.roseDeep);
 const GOLD = cssColor(THEME.ui.gold);
 const HEX = "#b77cff";
+
+/** The color of the eclipse while a boss is fought, or null under a plain sky. */
+function eclipseLight(battle: Battle): number | null {
+  if (!battle.isBossWave || battle.phase !== "fighting") return null;
+  const kind = battle.level.boss?.kind;
+  return kind ? BOSS_RIM[kind] : null;
+}
 
 /** Draws the shrine, the enemy, and the shots on top of the grid. `tick` drives small idle motion. */
 export function drawBattle(
@@ -181,7 +197,9 @@ function drawHero(
               : "idle";
   const casting = view.casting && pose !== "strike";
   const bob = (tick >> 5) & 1 ? 1 : 0;
-  const sprite = heroSprite(view.id, casting, bob, pose === "idle" ? hero.walkFrame : 0, pose);
+  let sprite = heroSprite(view.id, casting, bob, pose === "idle" ? hero.walkFrame : 0, pose);
+  const eclipse = eclipseLight(battle);
+  if (eclipse !== null) sprite = againstLight(sprite, eclipse, 1);
   // A soft shadow on the ground, shrinking as the hero jumps.
   ctx.fillStyle = "rgba(8, 12, 24, 0.35)";
   const shrink = Math.min(4, Math.round(hero.lift / 2));
@@ -233,6 +251,34 @@ function drawHero(
   }
 }
 
+/**
+ * The weight of a boss on the ground: a deep shadow under it that spreads over the stones toward the
+ * hero, away from the eclipse, a row at a time as an ellipse in steps. It pales as the boss rises.
+ */
+function drawWeight(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  groundY: number,
+  width: number,
+  height: number,
+): void {
+  const S = CONFIG.grid.renderScale;
+  const rows = 5 * S;
+  ctx.fillStyle = "#05060e";
+  for (const [share, alpha] of [
+    [1, 0.3],
+    [0.72, 0.4],
+  ] as const) {
+    ctx.globalAlpha = alpha * (1 - Math.min(0.7, height / 40));
+    for (let i = 0; i < rows * share; i++) {
+      const half = width * 0.95 * share * Math.sqrt(1 - (i / (rows * share)) ** 2);
+      const x = Math.round((cx - half * 1.15) * S) / S;
+      ctx.fillRect(x, groundY + i / S, Math.round(half * 2 * S) / S, 1 / S);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
   const { x, y } = battle.shrine;
   const hp = battle.baseHp / CONFIG.base.hp;
@@ -240,7 +286,9 @@ function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number)
   const flash = battle.shrineFlash > 0 && (battle.shrineFlash & 2) !== 0;
   const S = CONFIG.grid.renderScale;
   const { w, h } = battle.shrine;
-  const tower = shrinePicture(damage, flash);
+  const eclipse = flash ? null : eclipseLight(battle);
+  const plain = shrinePicture(damage, flash);
+  const tower = eclipse === null ? plain : againstLight(plain, eclipse, 0.5);
   // It stands on the ground line, over the middle of its box, and is a little wider than it.
   const left = x + w / 2 - tower.width / S / 2;
   const top = y + h - (SHRINE_H + SHRINE_PAD) / S;
@@ -358,6 +406,7 @@ function drawFoe(
   if (!gone && !light && (!arriving || arriving.alpha > 0.4)) {
     ctx.fillRect(shadowX, battle.groundY - 1, shadowW, 1);
   }
+  if (enemy.boss && !gone && !arriving) drawWeight(ctx, r.x + r.w / 2, battle.groundY, r.w, height);
   // A slime rises out of a puddle of water.
   if (enemy.kind === "slime" && arriving) {
     ctx.fillStyle = cssColor(THEME.hydro.main);
@@ -518,7 +567,8 @@ function drawAuraMark(
   if (stepsLeft < 60 && (tick >> 3) & 1) return;
   const bob = (tick >> 4) & 1;
   const cx = Math.round(x);
-  const cy = Math.round(y) - bob;
+  // Under the boss's bar and the lines below it, however high the enemy flies.
+  const cy = Math.max(cx > 58 && cx < 134 ? 29 : 9, Math.round(y)) - bob;
   drawElementMark(ctx, aura, cx, cy, s, tick);
 }
 

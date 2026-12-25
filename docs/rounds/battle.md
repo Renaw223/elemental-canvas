@@ -510,3 +510,22 @@ The blast came closest so far. The boss pair fell from 28.7 in bar test 6 to 25.
   first boss, no late notes. The first three pairs were 12.7, 5.3 and 4.3 against 5.1, 5.2 and 3.8:
   the 12.7 did not come back. Each picture of a shield is painted once and kept (1 to 2 ms on
   desktop).
+
+## Round 20 (2026-12-25): a boss fight has one light
+
+- Why: the boss pair fell from 28.7 to 25.3 in bar test 7. Next to its reference our arena was one
+  middle red all over, the shrine stood in it as white as by day, and the hero sank into the ground.
+- Change, drawing only: the eclipse is the one light. The arena darkens away from it, the floor is
+  paved with worn slabs, and the boss throws a deep shadow on them. The hero and the shrine stand
+  against the light: their colors sink and the edges that face the eclipse catch it.
+- Vote (`boss-hit` above `dragon-hit`, desktop): 2 of 3 for the new light, 28.0 against 27.3. The
+  third found the frozen peak too dark.
+- After the vote, looked at but not voted on: the frozen peak is lighter. All three judges named a
+  smear of text under the ice dragon's bar: the word OPEN rose into "WEAK TO", and the badge of the
+  element on the boss hid behind the bar. Both now stay below those lines.
+- Cost on a phone slowed four times, against round 19 in pairs run side by side: 7.0, 9.3 and 5.4
+  against 6.8, 8.6 and 5.1 ms a frame, one late note in eight runs, on the old build. A first pair
+  ran while the computer was busy (29.7 against 29.3 ms). Desktop 1.2 ms.
+- Painting a place takes longer than before round 18, once for each: 50 to 160 ms on desktop against
+  15 to 55. The arena is painted ahead, in an idle moment before the boss comes. Not measured on a
+  slow phone.

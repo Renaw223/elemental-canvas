@@ -313,7 +313,12 @@ export function buildScenery(
   }
   canopy(p, k, pal, light, stage === "frost");
   floor(p, pal, ground, stage, rng);
-  if (arena) cracks(p, ground, ARENAS[stage].corona, k);
+  if (arena) {
+    paving(p, ground, pal, k);
+    // Snow throws more of the light back.
+    gloom(p, ECLIPSE.x * k, ECLIPSE.y * k, ground, k, stage === "frost" ? 0.68 : 0.88);
+    cracks(p, ground, ARENAS[stage].corona, k);
+  }
 
   const scenery: Scenery = {
     stage,
@@ -896,6 +901,69 @@ function floor(p: Pic, pal: Palette, ground: number, stage: Stage, rng: Rng): vo
         if ((dx * dx) / (rw * rw + 0.5) + (dy * dy) / (rh * rh + 0.5) > 1) continue;
         put(p, x + dx, y + dy, dy === rh ? stoneDark : dx + dy < -1 ? stoneLit : stone);
       }
+    }
+  }
+}
+
+/** The floor of an arena: worn slabs of stone in rows, each with a lit edge and a dark joint. */
+function paving(p: Pic, ground: number, pal: Palette, k: number): void {
+  const rows = p.h - ground;
+  let y0 = 0;
+  for (let row = 0; y0 < rows; row++) {
+    // The slabs grow toward the viewer.
+    const tall = Math.round((2 + row * 0.9) * k);
+    const wide = Math.round((9 + row * 4) * k);
+    for (let y = y0; y < Math.min(rows, y0 + tall); y++) {
+      for (let x = 0; x < p.w; x++) {
+        const at = x + (row % 2) * (wide >> 1) + (y - y0) * 0.5;
+        const n = Math.floor(at / wide);
+        const u = at - n * wide;
+        const tone =
+          0.1 + 0.34 * hash(n, row, 91) + (hash(x >> 1, (ground + y) >> 1, 92) - 0.5) * 0.1;
+        let c = mix(pal.rock, pal.rockLit, tone);
+        const v = y - y0;
+        if (v === 0) c = mix(pal.rockLit, 0xffffff, 0.12);
+        else if (v === 1 && bayer(x, y) < 0.5) c = pal.rockLit;
+        if (v >= tall - 2 || u < 2) c = mix(pal.rock, 0x000000, 0.55);
+        else if (u >= wide - 2) c = mix(pal.rockLit, 0xffffff, 0.06);
+        // A chipped corner here and there.
+        if (hash(n, row, 93) < 0.3 && u + v * 1.4 < 9) c = mix(pal.rock, 0x000000, 0.4);
+        put(p, x, ground + y, c);
+      }
+    }
+    y0 += tall;
+  }
+}
+
+/**
+ * The dark of an arena: the farther from the eclipse, the less light, in even steps with an ordered
+ * dither between them. Only the light side of the stage keeps its colors.
+ */
+function gloom(p: Pic, cx: number, cy: number, ground: number, k: number, deep: number): void {
+  const STEPS = 7;
+  // The light for each distance, looked up by its square, so no pixel needs a root or a power.
+  const FINE = 1024;
+  const byFar = new Float32Array(FINE + 1);
+  for (let i = 0; i <= FINE; i++) byFar[i] = 1.06 - 0.86 * (i / FINE) ** 0.45;
+  const scale = FINE / (112 * k) ** 2;
+  // What is left of a color in each step, and the little of the dark's own color that comes in.
+  const keep = Array.from({ length: STEPS + 1 }, (_, i) => 1 - (1 - i / STEPS) * deep);
+  for (let y = 0; y < p.h; y++) {
+    const dy2 = (y - cy) ** 2;
+    for (let x = 0; x < p.w; x++) {
+      const dx = (x - cx) * 0.8;
+      let light = byFar[Math.min(FINE, Math.floor((dx * dx + dy2) * scale))]!;
+      // The floor is lit where the eclipse stands over it.
+      if (y >= ground) light = Math.max(light, 0.86 - Math.abs(x - cx) / (120 * k));
+      const step = Math.floor(Math.min(0.999, light) * STEPS + bayer(x, y));
+      if (step >= STEPS) continue;
+      const t = keep[step]!;
+      const i = y * p.w + x;
+      const v = p.px[i]!;
+      const r = (v & 255) * t + 4 * (1 - t);
+      const g = ((v >>> 8) & 255) * t + 3 * (1 - t);
+      const b = ((v >>> 16) & 255) * t + 10 * (1 - t);
+      p.px[i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
     }
   }
 }
