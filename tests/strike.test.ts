@@ -3,7 +3,7 @@ import { BURST, BURST_STEPS, RAMP, paintBurst, type Burst } from "../src/gfx/str
 import { handOf } from "../src/gfx/heroes";
 
 function paint(age: number, reach = 84, heart = 0): Uint32Array {
-  const b: Burst = { x: 0, y: 0, reach, tone: "pyro", seed: 77, heart, age };
+  const b: Burst = { x: 0, y: 0, reach, tone: "pyro", seed: 77, heart, aimed: false, age };
   const out = new Uint32Array(BURST * BURST);
   paintBurst(b, out);
   return out;

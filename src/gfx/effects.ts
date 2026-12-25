@@ -2,6 +2,7 @@
 // frame), damage numbers, reaction words, rings, sigils, screen shake, flashes, and hit stop.
 // It reacts to battle and ability events and never changes the game state.
 
+import { CastLight } from "./castlight";
 import { CONFIG } from "../config";
 import { Rng } from "../core/rng";
 import type { ReactionEvent } from "../core/simulation";
@@ -144,6 +145,16 @@ const BROKEN_WORD: Record<SignatureAttack, readonly [word: string, color: string
 
 const CUT_IN_STEPS = 48;
 /** How hard each reaction shakes the screen. */
+/** The element whose light a reaction throws on the world. */
+const REACTION_TONE: Record<ReactionName, CharacterId> = {
+  Overloaded: "pyro",
+  Vaporize: "hydro",
+  Melt: "pyro",
+  "Electro-Charged": "electro",
+  Freeze: "cryo",
+  Shatter: "cryo",
+  Crystallize: "geo",
+};
 const REACTION_SHAKE: Record<ReactionName, number> = {
   Vaporize: 0.8,
   Overloaded: 2.2,
@@ -154,6 +165,8 @@ const REACTION_SHAKE: Record<ReactionName, number> = {
   Shatter: 2,
 };
 const SKILL_BANNER_STEPS = 46;
+/** Steps the blow has to itself before the name of the skill comes up. */
+const NAME_AFTER = 16;
 /** Steps the name of an enemy's attack stays up. */
 const TAG_STEPS = 54;
 /** The signs that open behind the enemy they strike. The others stand in front of the fighters. */
@@ -452,6 +465,8 @@ export class Effects {
   private banner: { title: string; sub: string; age: number } | null = null;
   private sigils: Sigil[] = [];
   private readonly strikes = new Strikes();
+  /** The light of a blow on the world, drawn by the renderer under everything that fights. */
+  readonly light = new CastLight();
   private readonly shapes = new SkillShapes();
   /** Drawings that are just now fusing into solids: the clean shape snapping in. */
   private fusions: Fusion[] = [];
@@ -503,6 +518,7 @@ export class Effects {
     this.banner = null;
     this.sigils = [];
     this.strikes.clear();
+    this.light.clear();
     this.shapes.clear();
     this.fusions = [];
     this.zaps = [];
@@ -570,9 +586,11 @@ export class Effects {
         this.castSteps = 24;
         this.burst(...landing(battle, e.x, e.y), 14, [main, hi, COLOR.white], 1.1, 28, 0);
         this.skillLook(e.character.id, e.x, e.y, battle);
+        if (!this.reduced) this.light.strike(...landing(battle, e.x, e.y), e.character.id);
         this.blowAngle = this.skillBlow(e.character.id, battle);
         this.skillSigils(e.character.id, e.x, e.y, battle);
-        this.skillBanner = { character: e.character, age: 0 };
+        // First the blow, then its name.
+        this.skillBanner = { character: e.character, age: -NAME_AFTER };
         this.addShake(1);
         break;
       case "strike":
@@ -639,7 +657,9 @@ export class Effects {
         const seen = foeBody(foe);
         const left = Math.max(seen.x, enemy.x - 8);
         const right = Math.min(seen.x + seen.w, enemy.x + enemy.w + 8);
-        const rect = foe.boss ? frontOf(foe) : { ...enemy, x: left, w: right - left };
+        // A foe that is thrown back leans into the place of its number, which makes room.
+        const room = isHardBlow(e.impact.tier, e.heavy ?? false) ? 6 : 0;
+        const rect = foe.boss ? frontOf(foe) : { ...enemy, x: left, w: right - left + room };
         this.numbers.hit({ ...e, rect, front: foe.boss });
         // The juice of a hit (game/battle/impact.ts): sparks bounce off the side that was struck, back
         // toward the hero, then a tiny shake and a freeze of a few frames.
@@ -710,14 +730,19 @@ export class Effects {
           const w = Math.min(body.w, 46);
           const x = body.x + Math.max(w / 2, body.w * 0.37);
           const y = body.y + body.h * (body.w > 52 ? 0.26 : 0.55);
-          this.blasts.add(e.name, x, y, w, body.h, seed, true);
+          this.blasts.add(e.name, x, y, w, body.h, seed, true, true);
           // The fire of an explosion there is a wheel of flame behind the shoulders, white where the
           // blow has struck.
           if (e.name === "Overloaded") {
             const [hx, hy] = landing(battle, x, y);
             this.strikes.burst(hx + 9, hy + 5, 25, "pyro", seed % 100000, 8);
           }
-        } else this.blasts.add(e.name, e.x, e.y, e.w, e.h, seed);
+          this.light.react(...landing(battle, x, y), REACTION_TONE[e.name]);
+        } else {
+          this.blasts.add(e.name, e.x, e.y, e.w, e.h, seed);
+          this.light.react(e.x, e.y, REACTION_TONE[e.name]);
+        }
+        this.strikes.douse();
         this.addShake(REACTION_SHAKE[e.name]);
         if (e.name === "Overloaded") {
           this.addFlash(COLOR.overloaded, 0.12);
@@ -1239,7 +1264,7 @@ export class Effects {
     const ty = (body.cy + body.h * (body.w > 36 ? 0.05 : 0.2)) * S;
     // A foe close by gets a wide swing around her.
     const x1 = Math.max(tx, x + 120);
-    const width = Math.min(88, Math.max(56, Math.hypot(x1 - x, ty - y) * 0.2));
+    const width = Math.min(70, Math.max(48, Math.hypot(x1 - x, ty - y) * 0.155));
     const path = pathTo(x, y, ARM + SWORD_LENGTH - 14, x1, ty);
     this.strikes.cut(path, width, this.rng.int(100000));
   }
@@ -1463,7 +1488,9 @@ export class Effects {
     const reach = Math.max(body.w, body.h) / 2 + 8;
     // The white heart lies where the blow lands: on a small foe at its near side, never behind it.
     const heart = enemy.boss ? 0 : body.w * 0.42;
-    this.strikes.burst(x, y, reach, tone, this.rng.int(100000), heart);
+    // It flies on the way the blow went. A bolt comes from above, and a boss would hide it.
+    const aimed = !enemy.boss && tone !== "electro";
+    this.strikes.burst(x, y, reach, tone, this.rng.int(100000), heart, aimed);
   }
 
   /** The signature picture of a skill: one technique per character. */
@@ -1771,6 +1798,8 @@ export class Effects {
       t.y -= 0.18;
     }
     for (let i = this.tags.length - 1; i >= 0; i--) {
+      // The names of attacks step back while a blow lands, and lose none of their time.
+      if (this.light.now > 0.4) continue;
       if (++this.tags[i]!.age >= TAG_STEPS) this.tags.splice(i, 1);
     }
     for (let i = this.texts.length - 1; i >= 0; i--) {
@@ -1793,6 +1822,7 @@ export class Effects {
     for (const s of this.sigils) s.age++;
     this.sigils = this.sigils.filter((s) => s.age < s.life);
     this.strikes.step();
+    this.light.step();
     this.shapes.step();
     for (const f of this.fusions) f.age++;
     this.fusions = this.fusions.filter((f) => f.age < FUSION_STEPS);
@@ -1915,7 +1945,7 @@ export class Effects {
     if (this.cutIn) this.drawCutIn(ctx, this.cutIn.character, this.cutIn.age);
     else if (this.bossCut) this.drawBossCutIn(ctx, this.bossCut);
     else if (this.banner) this.drawBanner(ctx, this.banner.title, this.banner.sub, this.banner.age);
-    if (this.skillBanner && !this.cutIn) {
+    if (this.skillBanner && this.skillBanner.age >= 0 && !this.cutIn) {
       this.drawSkillBanner(ctx, this.skillBanner.character, this.skillBanner.age);
     }
     this.drawUrgency(ctx);
@@ -1975,7 +2005,7 @@ export class Effects {
       flash: tag.age < 3,
       settle: Math.round(10 * (1 - Math.min(1, tag.age / 5)) ** 3),
       speed: tag.age * 4,
-      alpha: 1 - out,
+      alpha: (1 - out) * (1 - Math.min(1, this.light.now * 2.5)),
     });
   }
 

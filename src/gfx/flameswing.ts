@@ -206,19 +206,16 @@ export function paintFire(
     const k = at[q]!;
     const x = k % w;
     const y = (k - x) / w;
-    if (d < 0) {
-      out[k] = ramp[0]!;
-      continue;
-    }
+    if (d < 0) continue;
     const v = d / Math.max(6, deep);
     // Streaks stretched along the cut.
     const n = noise(tex, i * 0.045 + d * 0.08 - age * 0.5, d * 0.22 + shift) - 0.5;
     const grain = (BAYER[((y & 3) << 2) | (x & 3)]! - 7.5) * 0.006;
     const heat = 1.6 - s * 0.95 - v * 1.1 + n * 1.1 * Math.min(1, v * 3) - cool * 0.8 + grain;
     const c = heat > 1.08 ? 4 : heat > 0.7 ? 3 : heat > 0.36 ? 2 : heat > 0.1 ? 1 : 0;
-    // The oldest and coolest of it breaks up into flecks, never the body of the fire.
-    const worn = (0.42 - heat) * 0.9 + cool * 0.35;
-    if (c < 2 && noise(tex, x * 0.31 + shift, y * 0.31 + age * 0.3) < worn) continue;
+    // Away from the cut it breaks up into flecks, never the body of the fire.
+    const worn = (0.66 - heat) * 0.95 + cool * 0.35;
+    if (c < 3 && noise(tex, x * 0.31 + shift, y * 0.31 + age * 0.3) < worn) continue;
     out[k] = ramp[c]!;
   }
 }
