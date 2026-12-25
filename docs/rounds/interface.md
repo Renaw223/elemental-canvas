@@ -300,3 +300,21 @@ before it at the same moment: Marin's and Volt's skill at 1280 by 720, and Volt'
 - Not a matter for this vote: how well a player reads the terms. All four designs had them on screen all the
   time, legible at 1280x720, 1060x640, 1720x968, 844x390, 667x375 and upright.
 - The two other tools that start a browser now do it without background updates, like the shot set.
+
+## Round 13 (2026-12-25): the boss card, with an omen that can be read
+
+The judges had called the ring and the mist smooth filters over pixel art. Three designs met the build
+before them, two pairs on the Ember Drake and one on the Ice Dragon, at 1280 by 720.
+
+| Design                                                                        | Votes  | Mean, new against old | What the judges named                      |
+| ----------------------------------------------------------------------------- | ------ | --------------------- | ------------------------------------------ |
+| The light in flat tones with a ragged edge                                    | 1 of 3 | 32.0 against 33.0     | a paper cut-out, a stain                   |
+| The light in fine rays, one pixel wide                                        | 1 of 3 | 30.7 against 32.0     | a line effect pasted behind the sprite     |
+| The old round light in finer steps, the omen in the size of the line above it | 3 of 3 | 34.3 against 31.7     | the boss is dim at the feet and stands low |
+
+- All three judges of the last vote named the tiny third line as the old card's worst flaw, so most of the
+  win is the lettering. The omen now has the size of the line over it, in the boss's color.
+- The mist lies on the boss's own pixel grid in every strip; the front one had pixels twice as large.
+- Still named: the glow and the haze look softer than the boss. Drawing the light harder lost twice, so
+  the next try should be the boss itself: larger, and brighter at the feet.
+- The words of the omens did not change.

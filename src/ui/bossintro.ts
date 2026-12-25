@@ -136,12 +136,12 @@ const LAYERS = {
   sky: (v: BossIntroView) => gradedSky(v.backdrop),
   corona: (v: BossIntroView) => {
     const size = Math.round(rowsOf(v) * 0.96);
-    return pixelLight(coronaCanvas(BOSS_LIGHT[v.kind], size), size, size, 7);
+    return pixelLight(coronaCanvas(BOSS_LIGHT[v.kind], size), size, size, 9, 0.6);
   },
   mist: (v: BossIntroView) => {
     const w = Math.round(rowsOf(v) * 1.78);
     const h = Math.round(rowsOf(v) * 0.3);
-    return pixelLight(mistCanvas(mix(0x8b93b8, BOSS_LIGHT[v.kind], 0.22), w, h), w, h, 5);
+    return pixelLight(mistCanvas(mix(0x8b93b8, BOSS_LIGHT[v.kind], 0.22), w, h), w, h, 5, 0.45);
   },
   water: (v: BossIntroView) =>
     waterLight(BOSS_LIGHT[v.kind], Math.round(rowsOf(v) * 0.8), Math.round(rowsOf(v) * 0.31)),

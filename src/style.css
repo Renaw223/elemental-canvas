@@ -2852,8 +2852,7 @@ body {
 }
 
 .bi-mist.front {
-  --grain: calc(var(--px) * 2);
-  bottom: 8%;
+  bottom: 14%;
 }
 
 .bi-mist.front .bi-slide {
@@ -2931,7 +2930,7 @@ body {
   position: absolute;
   left: 5%;
   right: 5%;
-  bottom: max(5%, calc(var(--safe-bottom) + 14px));
+  bottom: max(calc(5% - 14px), calc(var(--safe-bottom) + 14px));
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -3000,7 +2999,7 @@ body {
 
 .bi-trait {
   margin: 0;
-  font: 600 16px / 1.3 var(--serif);
+  font: 400 var(--read) / 1.1 var(--serif);
   color: color-mix(in srgb, var(--accent) 45%, #f6f0e2);
   opacity: 0;
 }
@@ -3480,6 +3479,7 @@ body {
 @media (max-width: 900px), (max-height: 560px) {
   .story-text,
   .bi-line,
+  .bi-trait,
   .title-item {
     font-weight: 600;
   }
