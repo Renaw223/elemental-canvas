@@ -2,9 +2,11 @@
 // they do in a frame beside them. Five portraits turn the pages.
 
 import { PARTY, type Character } from "../game/party/characters";
-import { drawPortrait, heroSprite } from "../gfx/heroes";
+import { drawPortrait } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
 import { el, spriteCopy } from "./dom";
+import { heroFigure } from "./herofigure";
+import { heroFrame } from "./heroframe";
 import { heroScene, pixelIcon, type IconName } from "./herostage";
 import { T } from "./strings";
 
@@ -32,8 +34,8 @@ function figure(c: Character): HTMLElement {
   box.append(
     spriteCopy(heroScene(c.id, c.tone), "hero-scene"),
     el("div", "hero-shadow"),
-    spriteCopy(heroSprite(c.id, true, 0), "hero-body"),
-    spriteCopy(heroSprite(c.id, true, 1), "hero-body breathe"),
+    spriteCopy(heroFigure(c.id, c.tone, 0), "hero-body"),
+    spriteCopy(heroFigure(c.id, c.tone, 1), "hero-body breathe"),
   );
   return box;
 }
@@ -64,9 +66,18 @@ function heroPage(c: Character): HTMLElement[] {
   const words = el("div", "hero-words");
   const name = el("div", "hero-name", c.name);
   name.append(el("span", "hero-element", c.elementName));
+  const banner = el("div", "hero-banner");
+  banner.append(name, el("p", "hero-role", c.role));
+  const small = el("div", "hero-smaller");
+  small.append(
+    ability(c, "charge", T.guideCharge, c.chargeText),
+    ability(c, "brush", T.guideDrawing, c.perk.text),
+  );
+  const { frame, band } = heroFrame(c.id, c.tone);
+  words.style.setProperty("--frame", frame);
+  words.style.setProperty("--band", band);
   words.append(
-    name,
-    el("p", "hero-role", c.role),
+    banner,
     ability(c, c.id, T.guideSkill, c.skillText, {
       key: "E",
       name: c.skillName,
@@ -77,8 +88,7 @@ function heroPage(c: Character): HTMLElement[] {
       name: c.burstName,
       cost: T.guideEnergy(c.burstCost),
     }),
-    ability(c, "charge", T.guideCharge, c.chargeText),
-    ability(c, "brush", T.guideDrawing, c.perk.text),
+    small,
   );
   return [figure(c), words];
 }

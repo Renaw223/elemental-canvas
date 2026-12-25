@@ -375,7 +375,7 @@ export function heroSprite(
 
 export function bakeGrid(grid: Grid): HTMLCanvasElement {
   const width = grid[0]!.length;
-  return bake(width, H, OUTLINE, (rect) => {
+  return bake(width, grid.length, OUTLINE, (rect) => {
     grid.forEach((row, y) => {
       for (let x = 0; x < width; x++) {
         const color = row[x];

@@ -61,9 +61,15 @@ const SLEEVES: Record<CharacterId, Sleeve> = {
   },
 };
 
-/** A raised arm from the shoulder over the elbow to the hand, outward and up. */
-const ELBOW = [7, -6] as const;
-const HAND = [11, -21] as const;
+type Joint = readonly [out: number, down: number];
+/** How an arm is held: its elbow and its hand, in pixels from the shoulder. */
+export interface Reach {
+  elbow: Joint;
+  hand: Joint;
+}
+
+/** An arm thrown up: outward and up. */
+const UP: Reach = { elbow: [7, -6], hand: [11, -21] };
 /** Where along the arm the cuff and the hand begin, in pixels from the shoulder. */
 const CUFF_FROM = 16.5;
 const HAND_FROM = 20;
@@ -118,20 +124,30 @@ function bareSide(out: Grid, art: Grid, box: Box, side: -1 | 1, drape: number): 
   }
 }
 
-/** Draws an arm raised from its shoulder. */
-function raise(out: Grid, id: CharacterId, box: Box, side: -1 | 1): void {
+/** Draws an arm from its shoulder. `at` is where the hero's box starts in the grid. */
+export function raise(
+  out: Grid,
+  id: CharacterId,
+  box: Box,
+  side: -1 | 1,
+  { elbow, hand: end }: Reach = UP,
+  at: readonly [number, number] = [CHEER_ROOM, 0],
+): void {
   const wear = SLEEVES[id];
-  const sx = CHEER_ROOM + (side < 0 ? box.x + box.w - 3 : box.x + 2);
-  const sy = box.y + 3;
+  const sx = at[0] + (side < 0 ? box.x + box.w - 3 : box.x + 2);
+  const sy = at[1] + box.y + 3;
   const joints = [
     [0, 0],
-    [ELBOW[0] * side, ELBOW[1]],
-    [HAND[0] * side, HAND[1]],
+    [elbow[0] * side, elbow[1]],
+    [end[0] * side, end[1]],
   ] as const;
   const wide = out[0]!.length;
   const placed = new Map<number, number>();
-  for (let y = sy + HAND[1] - 5; y <= sy + 5; y++) {
-    for (let x = sx - 17; x <= sx + 17; x++) {
+  const top = Math.min(0, elbow[1], end[1]) - 5;
+  const foot = Math.max(0, elbow[1], end[1]) + 5;
+  const far = Math.max(elbow[0], end[0]) + 6;
+  for (let y = sy + top; y <= sy + foot; y++) {
+    for (let x = sx - far; x <= sx + far; x++) {
       // The nearest point of the arm, and how far along it that is.
       let best = Infinity;
       let along = 0;
@@ -154,7 +170,7 @@ function raise(out: Grid, id: CharacterId, box: Box, side: -1 | 1): void {
       const cuff = along >= CUFF_FROM;
       const hand = along >= HAND_FROM;
       const thick = hand ? 3.1 : cuff ? 4.1 : 3 + (along / CUFF_FROM) * 0.6;
-      if (best > thick || y < 0 || x < 0 || x >= wide) continue;
+      if (best > thick || y < 0 || y >= out.length || x < 0 || x >= wide) continue;
       const lit = (-dx * 0.5 - dy * 0.85) / thick;
       const [bright, dim] = hand ? wear.hand : wear.cuff;
       const sleeve = lit > 0.4 ? wear.hi : lit < -0.35 ? wear.lo : wear.main;
@@ -163,10 +179,10 @@ function raise(out: Grid, id: CharacterId, box: Box, side: -1 | 1): void {
     }
   }
   // An outline where the arm passes over the hair, but none where it grows out of the shoulder.
-  for (const [at, along] of placed) {
+  for (const [spot, along] of placed) {
     if (along < SHOULDER) continue;
-    const x = at % wide;
-    const y = (at - x) / wide;
+    const x = spot % wide;
+    const y = (spot - x) / wide;
     for (const [nx, ny] of [
       [x - 1, y],
       [x + 1, y],
@@ -298,21 +314,26 @@ function dance(out: Grid, art: Grid, rig: Rig, step: Step): void {
   }
 }
 
-/** The pixels of a cheering hero. */
-export function cheerGrid(id: CharacterId, up: Raised, step: Step = "wide"): Grid {
+/** The hero without the arms that are not at rest, the feet apart, and empty columns at the sides. */
+export function openGrid(id: CharacterId, up: Raised, step: Step = "wide"): Grid {
   const rig: Rig = RIG[id];
   const art = picture(id);
   const room = new Array<null>(CHEER_ROOM).fill(null);
   const out: Grid = art.map((row) => [...room, ...row, ...room]);
-  laugh(out, id);
   dance(out, art, rig, step);
   const drape = DRAPE[id] ?? 0;
-  const left = up === "left" || up === "both";
-  const right = up === "right" || up === "both";
-  if (left) bareSide(out, art, rig.left, -1, drape);
-  if (right) bareSide(out, art, rig.right, 1, drape);
-  if (left) raise(out, id, rig.left, -1);
-  if (right) raise(out, id, rig.right, 1);
+  if (up === "left" || up === "both") bareSide(out, art, rig.left, -1, drape);
+  if (up === "right" || up === "both") bareSide(out, art, rig.right, 1, drape);
+  return out;
+}
+
+/** The pixels of a cheering hero. */
+export function cheerGrid(id: CharacterId, up: Raised, step: Step = "wide"): Grid {
+  const { left, right } = RIG[id];
+  const out = openGrid(id, up, step);
+  laugh(out, id);
+  if (up === "left" || up === "both") raise(out, id, left, -1);
+  if (up === "right" || up === "both") raise(out, id, right, 1);
   return out;
 }
 
