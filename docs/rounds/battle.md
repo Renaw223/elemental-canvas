@@ -529,3 +529,24 @@ The blast came closest so far. The boss pair fell from 28.7 in bar test 6 to 25.
 - Painting a place takes longer than before round 18, once for each: 50 to 160 ms on desktop against
   15 to 55. The arena is painted ahead, in an idle moment before the boss comes. Not measured on a
   slow phone.
+
+## Bar test 8 (2026-12-25), after round 20
+
+Four pairs with the same references as before, three judges each: ours 30.4, the references 35.8, and
+3 of 12 votes for ours. Test 7 was 25.8 against 37.2 with 1 vote.
+
+| Pair       | Ours       | Reference  | Votes for ours |
+| ---------- | ---------- | ---------- | -------------- |
+| Day hit    | 28, 30, 28 | 36, 38, 37 | 0 of 3         |
+| Night hit  | 32, 31, 31 | 37, 37, 37 | 0 of 3         |
+| Blast      | 32, 30, 32 | 31, 31, 31 | 3 of 3         |
+| Boss fight | 30, 32, 29 | 39, 37, 39 | 0 of 3         |
+
+- Nobody named the empty sky, the small fighters or the dashed circles any more.
+- Named most, 6 of 12: Ember's flame arc is a flat, hard-edged crescent that looks pasted on. It
+  begins at the tip of a still blade, held by a hero who hardly moves.
+- Next, 5 of 12: too much piles up on the foe at the hit (bolt, cloud, ring, spikes, outline), so its
+  silhouette is lost. All three judges of the boss pair said so.
+- The bands with the graphics terms were named by 2 of 12, after 11 of 12 in test 7.
+- After round 20 the word OPEN on a boss moved again, to a place under its breast: it lay on the
+  lines under the boss's bar, and on a phone behind an icon.
