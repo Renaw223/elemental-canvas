@@ -318,3 +318,17 @@ before them, two pairs on the Ember Drake and one on the Ice Dragon, at 1280 by 
 - Still named: the glow and the haze look softer than the boss. Drawing the light harder lost twice, so
   the next try should be the boss itself: larger, and brighter at the feet.
 - The words of the omens did not change.
+
+## Round 14 (2026-12-25): the light behind the speaker is back
+
+The new backdrops have leaves along the top and a bridge across the sky. The search for open sky began at
+the top row and stopped at every edge, so it found leaves instead of sky, and the light behind the one who
+speaks shrank to a pink sliver at the top of the picture.
+
+- The search now begins on a row that is mostly sky and follows the sky's color row by row, up and down.
+  Checked by eye on the day, dusk, night and frost backdrops, and by a test with leaves, a hill and a
+  pattern of two tones. The rays after a win use the same search.
+- The vote, the opening scene against the build before it at 1280 by 720: 3 of 3, 32.0 against 28.7.
+- Still named: the hero is small and round where the Herald is tall and finely drawn, so the two look
+  drawn for different games (two of three), and the hard rings of the light (one of three).
+- Around the moon the search still leaves a dark patch, so a speaker's light there has a ragged edge.
