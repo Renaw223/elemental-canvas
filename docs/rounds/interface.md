@@ -663,3 +663,29 @@ Six judges for each try, half with the pictures swapped. The code of round 27 st
 - Turning pages faster than about one in half a second can still meet a hero whose land is not painted yet; it
   fades in. On a phone held sideways at 667 by 375 the frame of Rime runs past the lower edge, as it did
   before; the button stays in view. Not measured on a real phone.
+
+## Round 30 (2026-12-26): the story on a phone, closer when upright; sideways tried and not kept
+
+- Noted after round 27: upright there is unused sky over the Herald; sideways the stone cuts Ember at the hip and
+  the top of the shrine leaves the screen.
+- A phone has two or three real pixels for each one of the page, so a painted pixel can be 1.5 or 2.5 wide and
+  stay sharp. Upright the scenes with the Herald go from 2 to 2.5 (2.33 on a density of 3), from 800 pixels of height
+  on. The horns now reach the top of the picture and both people stand in full view, feet included.
+- Stills at a density of 2, half of the pairs swapped. The reference is a wide picture beside an upright one.
+
+| Version, against             | Votes  | Ours against it | Gap  |
+| ---------------------------- | ------ | --------------- | ---- |
+| Upright, round 29            | 3 of 3 | 33.0 to 31.3    |      |
+| Upright, Hades               | 0 of 2 | 34.0 to 42.0    | 8.0  |
+| Upright before, Hades        | 0 of 2 | 32.0 to 43.0    | 11.0 |
+| Sideways from further, r. 29 | 2 of 3 | 32.3 to 30.3    |      |
+| Sideways from further, Hades | 0 of 4 | 32.5 to 42.3    | 9.8  |
+| Sideways before, Hades       | 0 of 4 | 32.8 to 42.0    | 9.3  |
+
+- Sideways the painted pixel went from 2 to 1.5: the whole shrine, and Ember down to the knee. Two judges liked it
+  better than before, one saw the speakers "shrink into a wide band of scenery". The gap to the reference did
+  not get smaller, so it is not kept. Two judges for each version came first, then two more, all four counted.
+- What they still name in both: the stone cuts the people off, and a hero with a large head beside the Herald
+  looks like two games.
+- Looked at upright at 360x800, 390x844, 412x915 and 430x932, and 360x700, which keeps the old size. Not tried on
+  a real phone.
