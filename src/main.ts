@@ -1211,6 +1211,7 @@ function tick(now: number): void {
       id: abilities.active.id,
       casting: effects.casting,
       blow: effects.blow,
+      swing: effects.swing,
     });
 
   music.setFinalWave(battle.wave >= battle.waves);

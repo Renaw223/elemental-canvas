@@ -1,4 +1,4 @@
-// The great shapes of three skills. Ember has her arc of fire (flamearc.ts) and Volt his bolt
+// The great shapes of three skills. Ember has her swing of fire (flameswing.ts) and Volt his bolt
 // (sigils.ts); here are the other heroes' own: a torrent that falls on every foe (Marin's Downpour),
 // a row of stone fangs that ends under the foe (Terra's Geo Spikes), and a cluster of ice that bursts
 // up beneath it (Rime's Frost Spire). They stand behind the foes, at the sprites' pixel size.

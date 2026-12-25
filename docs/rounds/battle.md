@@ -550,3 +550,26 @@ Four pairs with the same references as before, three judges each: ours 30.4, the
 - The bands with the graphics terms were named by 2 of 12, after 11 of 12 in test 7.
 - After round 20 the word OPEN on a boss moved again, to a place under its breast: it lay on the
   lines under the boss's bar, and on a phone behind an icon.
+
+## Round 21 (2026-12-25): Ember's fire is a swing
+
+- Why: 6 of 12 judges in bar test 8 named the flame arc, a flat crescent beside a still blade.
+- Change, drawing only: arm and blade turn around her shoulder from over her head to low in front,
+  and her body goes from upright to deep over her front foot. The fire starts at the tip of the blade,
+  flies on along a spiral around the same shoulder and comes down on the foe. It is white where it
+  cuts now, thins and cools behind that, and burns away from her end once the blade is down. Damage,
+  timing and reach are the same.
+- Votes, each with a still by day, nine moments in a row and a still of a boss (`day-hit`, `swing`
+  and `dragon-hit`, desktop), new against old, three fresh judges each time:
+  - Ember dashes to the foe: 0 of 3, 23.7 against 31.3. She looked pasted on its head. Thrown away.
+  - She stays, with fire on the blade and a wave: 2 of 3, 29.3 against 27.7. Two shapes and slivers.
+  - One shape, the blade down at once: 2 of 3, 28.3 against 28.3. The fire began behind the shrine.
+  - The fire leaves the tip of a blade that takes seven steps to come down: 3 of 3, 28.7 against
+    26.7. This one stays. It was the fourth try, so the vote is a little kinder than a single one.
+- Still named on the stronger picture: once the blade is low, the fire hangs in the air without it.
+- The shot set gains `swing`, for judging a motion (`--only swing --frames 9`).
+- Cost on a phone slowed four times with the skill pressed all the time, new against old side by
+  side: 15.7 against 15.0 and 15.1 against 15.0 ms a frame, no late notes. The computer was busier
+  than in earlier rounds, so only the difference counts. Desktop 1.9 ms.
+- Seen at 844 x 390 and 667 x 375. On the small one Ember stands behind the stick and a number at the
+  right edge lies under the skill buttons, both as before.

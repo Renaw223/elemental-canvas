@@ -38,8 +38,8 @@ import { SIGIL_OF, drawSigil, type Sigil, type SigilKind } from "./sigils";
 import { REACTION_COLOR, THEME, cssColor } from "./palette";
 import { DamageNumbers } from "./numbers";
 import { Blasts } from "./blast";
-import { sweepOf } from "./flamearc";
-import { handOf } from "./heroes";
+import { bladeAt, pathTo } from "./flameswing";
+import { ARM, handOf, shoulderOf } from "./heroes";
 import { foeBody } from "./overlay";
 import { SkillShapes } from "./skillshapes";
 import { Strikes } from "./strike";
@@ -1188,7 +1188,7 @@ export class Effects {
 
   /**
    * How the weapon is held in a skill's blow: Terra's maul is slammed down, Volt's staff is thrust
-   * upright, Marin's pistol and Rime's lance point at the foe, and Ember's sword throws the arc.
+   * upright, Marin's pistol and Rime's lance point at the foe, and Ember swings her sword over her head (flameSwing).
    */
   private skillBlow(id: CharacterId, battle: Battle): number {
     const [hx, hy] = this.strikingHand(id, battle);
@@ -1197,7 +1197,8 @@ export class Effects {
     const aim = Math.atan2((r.y + r.h / 2) * S - hy, (r.x + r.w / 2) * S - hx);
     switch (id) {
       case "pyro":
-        return this.flameArc(battle, hx, hy);
+        this.flameSwing(battle);
+        return 0.35;
       case "geo":
         return 0.45;
       case "electro":
@@ -1216,29 +1217,29 @@ export class Effects {
   }
 
   /**
-   * Ember's Flame Arc (see flamearc.ts): a slash of fire that leaves the tip of her sword the way
-   * the blade points, bows over, and comes down on the foe. A foe close by gets a wide swing
-   * around her instead. Returns the angle of the sword.
+   * Ember's Flame Arc (see flameswing.ts): a swing over her head that opens out into a wave of fire
+   * and comes down on the foe.
    */
-  private flameArc(battle: Battle, hx: number, hy: number): number {
+  private flameSwing(battle: Battle): void {
     const S = CONFIG.grid.renderScale;
+    const { hero, groundY } = battle;
     const body = foeBody(battle.enemy);
-    const x1 = (body.w > 36 ? body.x + 12 : body.cx) * S;
-    const y1 = (body.cy + body.h * 0.15) * S;
-    const seed = this.rng.int(100000);
-    const far = Math.hypot(x1 - hx, y1 - hy);
-    if (far < 44 * S) {
-      const radius = Math.max(96, Math.min(150, far + 20));
-      this.strikes.arc({ cx: hx - 8, cy: hy, r: radius, from: -2.5, turn: 3 }, radius * 0.6, seed);
-      return 0.35;
-    }
-    const angle = Math.atan2(y1 - hy, x1 - hx) - 0.75;
-    const x0 = hx + Math.cos(angle) * SWORD_LENGTH;
-    const y0 = hy + Math.sin(angle) * SWORD_LENGTH;
-    const chord = Math.hypot(x1 - x0, y1 - y0);
-    const lift = (chord / 2) * Math.tan((Math.atan2(y1 - y0, x1 - x0) - angle) / 2);
-    this.strikes.arc(sweepOf(x0, y0, x1, y1, lift), 0.2 * chord, seed);
-    return angle;
+    const [sx, sy] = shoulderOf("pyro", -1.2);
+    const x = Math.round(hero.x) * S + sx;
+    const y = (groundY - HERO_HEIGHT - Math.round(hero.lift)) * S + sy;
+    const tx = (body.w > 36 ? body.x + 18 : body.cx + 2) * S;
+    const ty = (body.cy + body.h * (body.w > 36 ? 0.05 : 0.2)) * S;
+    // A foe close by gets a wide swing around her.
+    const x1 = Math.max(tx, x + 120);
+    const width = Math.min(88, Math.max(56, Math.hypot(x1 - x, ty - y) * 0.2));
+    const path = pathTo(x, y, ARM + SWORD_LENGTH - 14, x1, ty);
+    this.strikes.cut(path, width, this.rng.int(100000));
+  }
+
+  /** The angle of Ember's blade while her swing lasts, or null. */
+  get swing(): number | null {
+    const swing = this.strikes.swing;
+    return swing && this.castSteps > 0 ? bladeAt(swing.age) : null;
   }
 
   /** Each character's skill has its own shape and color. */

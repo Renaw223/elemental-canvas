@@ -165,24 +165,45 @@ function clear(grid: Grid, box: Box): void {
   }
 }
 
+/** From the shoulder to the grip along a stretched arm, in sprite pixels. */
+export const ARM = 17;
+
 /** How much lower the body sits in a lunge, how far its head comes forward, and its stride. */
 const LUNGE = { down: 6, lean: 12, stride: 10, rise: -0.22 };
 
+/** How a lunge stands: how low, how far its head leads, and how far apart its feet are. */
+type Stance = Pick<typeof LUNGE, "down" | "lean" | "stride">;
+
+/**
+ * The stance of a swing at an angle of the arm: upright with the blade behind the head, and deep
+ * over the front foot once it is through.
+ */
+function stanceOf(turn: number): Stance {
+  const t = Math.max(0, Math.min(1, (turn + 2.2) / 2.6));
+  return {
+    down: Math.round(1 + 8 * t),
+    lean: Math.round(2 + 15 * t),
+    stride: Math.round(3 + 10 * t),
+  };
+}
+
 /** How far a row of a lunging body slides toward the foe: a shear, so the head leads. */
-function leanAt(rig: Rig, y: number): number {
-  return Math.round(LUNGE.lean * Math.pow(Math.max(0, 1 - y / rig.feet), 0.8)) - 3;
+function leanAt(rig: Rig, y: number, lean: number = LUNGE.lean): number {
+  return Math.round(lean * Math.pow(Math.max(0, 1 - y / rig.feet), 0.8)) - 3;
 }
 
 /**
  * The lunge of a blow. The feet stand far apart, the body leans into it, the weapon arm is turned a
- * quarter around its shoulder and stretched out in front, and the other arm swings back.
+ * quarter around its shoulder and stretched out in front, and the other arm swings back. With an
+ * angle the arm is turned to it instead (0 points at the foe), for a swing.
  */
-function lunge(id: CharacterId): Grid {
+function lunge(id: CharacterId, turn: number | null = null): Grid {
   const rig = RIG[id];
   const art = picture(id);
   const out = empty(W + 2 * REACH_ROOM);
   const legs = H - rig.feet;
-  const { down, stride, rise } = LUNGE;
+  const { rise } = LUNGE;
+  const { down, stride, lean } = turn === null ? LUNGE : stanceOf(turn);
   paste(out, art, { x: 0, y: rig.feet, w: rig.mid, h: legs }, REACH_ROOM - stride, 0);
   paste(out, art, { x: rig.mid, y: rig.feet, w: W - rig.mid, h: legs }, REACH_ROOM + stride, 0);
 
@@ -196,7 +217,7 @@ function lunge(id: CharacterId): Grid {
   const left = rig.left;
   for (let r = 0; r < left.h; r++) {
     for (let c = 0; c < left.w; c++) {
-      const x = REACH_ROOM + left.x + c + leanAt(rig, left.y) - Math.round(r * 0.5);
+      const x = REACH_ROOM + left.x + c + leanAt(rig, left.y, lean) - Math.round(r * 0.5);
       put(back, art[left.y + r]![left.x + c], x, left.y + r + down - Math.round(r * 0.15));
     }
   }
@@ -205,10 +226,26 @@ function lunge(id: CharacterId): Grid {
   clear(body, rig.right);
   clear(body, rig.left);
   for (let y = 0; y < rig.feet; y++) {
-    paste(out, body, { x: 0, y, w: W, h: 1 }, REACH_ROOM + leanAt(rig, y), down);
+    paste(out, body, { x: 0, y, w: W, h: 1 }, REACH_ROOM + leanAt(rig, y, lean), down);
   }
   const right = rig.right;
   const shoulder = REACH_ROOM + right.x + leanAt(rig, right.y) - 1;
+  if (turn !== null) {
+    // Every pixel around the shoulder is turned back to the resting arm to find its color.
+    const [sx, sy] = shoulderOf(id, turn);
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    for (let dy = -right.h; dy <= right.h; dy++) {
+      for (let dx = -right.h; dx <= right.h; dx++) {
+        const r = Math.round(dx * cos + dy * sin) + 1;
+        const c = Math.round(dx * sin - dy * cos + (right.w - 1) / 2);
+        if (r < 0 || r >= right.h || c < 0 || c >= right.w) continue;
+        put(front, art[right.y + r]![right.x + c], REACH_ROOM + sx + dx, sy + dy);
+      }
+    }
+    ring(out, front);
+    return out;
+  }
   for (let r = 0; r < right.h; r++) {
     for (let c = 0; c < right.w; c++) {
       const y = right.y + down + 1 + (right.w - 1 - c) + Math.round(r * rise);
@@ -217,6 +254,37 @@ function lunge(id: CharacterId): Grid {
   }
   ring(out, front);
   return out;
+}
+
+/** Where the shoulder of the weapon arm is in a swing, in sprite pixels of the hero's box. */
+export function shoulderOf(id: CharacterId, turn: number): [number, number] {
+  const { right } = RIG[id];
+  const { down, lean } = stanceOf(turn);
+  return [
+    right.x + leanAt(RIG[id], right.y, lean) + 1,
+    right.y + down + 1 + Math.floor(right.w / 2),
+  ];
+}
+
+/** The weapon hand of a swing at an angle, in sprite pixels of the hero's box. */
+export function swingHand(id: CharacterId, angle: number): Point {
+  const [x, y] = shoulderOf(id, snap(angle));
+  return [x + Math.cos(angle) * ARM, y + Math.sin(angle) * ARM];
+}
+
+/** The angle between two pictures of a swing. */
+const SWING_ANGLE = Math.PI / 16;
+const snap = (angle: number): number => Math.round(angle / SWING_ANGLE) * SWING_ANGLE;
+
+/** A lunge with the weapon arm turned to an angle: one moment of a swing. */
+export function swingSprite(id: CharacterId, angle: number): HTMLCanvasElement {
+  const turn = Math.round(angle / SWING_ANGLE);
+  const key = `${id}:swing:${turn}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const sprite = bakeGrid(lunge(id, turn * SWING_ANGLE));
+  cache.set(key, sprite);
+  return sprite;
 }
 
 /** Where the weapon hand is in a pose, in sprite pixels from the top left of the hero's box. */

@@ -14,7 +14,7 @@ import {
  * the primitives in shapes.ts:
  *
  * - Ember (Pyro):  2D rotation: an arc of fire and a turning burst of flame, both painted pixel by
- *   pixel (flamearc.ts and strike.ts).
+ *   pixel (flameswing.ts and strike.ts).
  * - Marin (Hydro): the midpoint circle algorithm: rings spreading out, with a sine wave.
  * - Terra (Geo):   polygon fill and scaling: hexagons that grow from nothing and rise; the burst
  *   rotates a ring of them around the shrine.
