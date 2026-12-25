@@ -1753,9 +1753,16 @@ body {
     gap: 14px;
   }
 
+  /* The way out stays in view while the words scroll under it. */
   .panel.heroes .panel-buttons {
+    position: sticky;
+    bottom: -14px;
+    z-index: 1;
     grid-area: 5 / 1;
-    margin-top: 18px;
+    justify-self: stretch;
+    margin: 0 0 -14px;
+    padding: 26px 0 14px;
+    background: linear-gradient(180deg, transparent, #0b0a1c 22px);
   }
 }
 
