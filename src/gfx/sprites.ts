@@ -21,7 +21,7 @@ export function bake(
   const canvas = document.createElement("canvas");
   canvas.width = width + PAD * 2;
   canvas.height = height + PAD * 2;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("2D canvas is not supported");
 
   draw((color, x, y, w, h) => {
