@@ -26,19 +26,34 @@ function shrink(from: HTMLCanvasElement, w: number, h: number) {
   return { canvas, ctx, image: ctx.getImageData(0, 0, canvas.width, canvas.height) };
 }
 
-/** A layer of light or mist: its alpha falls in steps, its color stays. */
+/**
+ * Like stepped(), but the steps are flat shapes: the pattern only stands in the narrow seam where two
+ * of them meet. `seam` is the share of a step it takes.
+ */
+export function flatStep(value: number, x: number, y: number, steps: number, seam: number): number {
+  const at = Math.min(1, Math.max(0, value)) * steps;
+  const low = Math.floor(at);
+  const part = (at - low - 0.5) / seam + 0.5;
+  return Math.min(steps, low + (part > BAYER[(y & 3) * 4 + (x & 3)]! ? 1 : 0)) / steps;
+}
+
+/**
+ * A layer of light or mist: its alpha falls in steps, its color stays. With a `seam` below 1 the
+ * steps are flat shapes with a patterned edge.
+ */
 export function pixelLight(
   from: HTMLCanvasElement,
   w: number,
   h: number,
   steps: number,
+  seam = 1,
 ): HTMLCanvasElement {
   const { canvas, ctx, image } = shrink(from, w, h);
   const d = image.data;
   for (let y = 0; y < canvas.height; y++)
     for (let x = 0; x < canvas.width; x++) {
       const i = (y * canvas.width + x) * 4 + 3;
-      d[i] = Math.round(stepped(d[i]! / 255, x, y, steps) * 255);
+      d[i] = Math.round(flatStep(d[i]! / 255, x, y, steps, seam) * 255);
     }
   ctx.putImageData(image, 0, 0);
   return canvas;

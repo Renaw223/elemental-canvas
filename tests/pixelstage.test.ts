@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ledgeEdge, stepped } from "../src/ui/pixelstage";
+import { flatStep, ledgeEdge, stepped } from "../src/ui/pixelstage";
 
 describe("boss stage at the sprites' pixel size", () => {
   it("cuts light into a few steps and keeps nothing and full light as they are", () => {
@@ -37,5 +37,20 @@ describe("boss stage at the sprites' pixel size", () => {
       expect(edges[0]!.foot - edges[0]!.top).toBeLessThanOrEqual(1);
       expect(edges[w - 1]!.foot - edges[w - 1]!.top).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe("The light of the boss card", () => {
+  it("cuts a value into flat steps with a pattern only in the seam between two", () => {
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) {
+        expect(flatStep(0, x, y, 4, 0.3)).toBe(0);
+        expect(flatStep(1, x, y, 4, 0.3)).toBe(1);
+        expect(flatStep(0.05, x, y, 4, 0.3)).toBe(0);
+        expect(flatStep(0.2, x, y, 4, 0.3)).toBe(0.25);
+        expect(flatStep(0.07, x, y, 4, 1)).toBe(stepped(0.07, x, y, 4));
+      }
+    const seam = new Set([0, 1, 2, 3].map((x) => flatStep(0.125, x, 0, 4, 0.3)));
+    expect(seam.size).toBe(2);
   });
 });
