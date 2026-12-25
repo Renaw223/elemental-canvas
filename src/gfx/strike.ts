@@ -48,6 +48,8 @@ export interface Burst {
   readonly reach: number;
   readonly tone: CharacterId;
   readonly seed: number;
+  /** How far its white heart lies from the middle, toward the hero, in canvas pixels. */
+  readonly heart: number;
   age: number;
 }
 
@@ -119,9 +121,12 @@ export function paintBurst(b: Burst, out: Uint32Array): void {
         const grain = (BAYER[((y & 3) << 2) | (i & 3)]! - 7.5) * 0.012;
         const within = (d - hole) / r + n * 0.3;
         if (within < 0) continue;
-        // Hottest in the middle, and along the spine of every tongue.
-        const core = Math.max(0, 0.56 - d / r) * 3.4;
-        const heat = Math.min(within * 8, inside * 2.7 + core) * (1 - 0.45 * cool) + grain;
+        // Hottest in the heart, and along the spine of every tongue. With the heart off to the side,
+        // the rest stays below white, so a foe in the middle keeps its shape.
+        const off = b.heart ? Math.hypot(i - y * BURST + 0.5 - HALF + b.heart, y + 0.5 - HALF) : d;
+        const core = Math.max(0, (b.heart ? 0.52 : 0.56) - off / r) * 3.4;
+        const depth = b.heart ? Math.min(inside * 2.2, 0.72) : inside * 2.7;
+        const heat = Math.min(within * 8, depth + core) * (1 - 0.45 * cool) + grain;
         const k = heat > 1.42 ? 4 : heat > 0.86 ? 3 : heat > 0.4 ? 2 : heat > 0.15 ? 1 : 0;
         out[i] = ramp[k]!;
       }
@@ -181,10 +186,18 @@ export class Strikes {
   }
 
   /** A burst behind an enemy. One that has just opened at the same place stands for both. */
-  burst(x: number, y: number, reach: number, tone: CharacterId, seed: number): void {
+  burst(x: number, y: number, reach: number, tone: CharacterId, seed: number, heart = 0): void {
     if (this.bursts.some((b) => b.age < 4 && Math.abs(b.x - x) < 20)) return;
     if (this.bursts.length >= MAX_BURSTS) this.bursts.shift();
-    this.bursts.push({ x, y, reach: Math.min(MAX_REACH, reach * S), tone, seed, age: 0 });
+    this.bursts.push({
+      x,
+      y,
+      reach: Math.min(MAX_REACH, reach * S),
+      tone,
+      seed,
+      heart: heart * S,
+      age: 0,
+    });
   }
 
   /** Takes back the bursts of an element that have just opened: its skill has a shape of its own. */

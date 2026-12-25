@@ -621,3 +621,51 @@ swing by about a third from run to run.
 - Still there, as before this change: 450 to 650 ms at 4x when a level loads, about 340 ms at the first
   touch, when the sound starts, and in some runs one idle task of 350 ms in the first second of play,
   whose cause was not traced.
+
+## Bar test 9 (2026-12-25), after round 22
+
+The same four scenes, references and wording as test 8, twelve fresh judges: ours 28.4, the
+references 37.3, and 0 of 12 votes for ours. Test 8 was 30.4 against 35.8 with 3 votes.
+
+| Pair       | Ours       | Reference  | Votes for ours |
+| ---------- | ---------- | ---------- | -------------- |
+| Day hit    | 27, 28, 28 | 38, 38, 35 | 0 of 3         |
+| Night hit  | 27, 31, 31 | 39, 37, 42 | 0 of 3         |
+| Blast      | 29, 29, 27 | 35, 32, 35 | 0 of 3         |
+| Boss fight | 28, 29, 27 | 40, 38, 39 | 0 of 3         |
+
+- Lower than test 8 in every pair, so rounds 21 and 22 did not close the distance, though each won
+  its vote against the build before it.
+- Some of the drop is the judges and not the game: the references moved as well (by 4 points up on
+  the blast), and the bands with the graphics terms, which are the same in both tests, were named by
+  6 of 12 after 2 of 12.
+- Boss: nobody named the bolt, ring and spikes on its body any more, but all three named what round 22
+  left, a small soft cloud pasted on its back with no point of contact.
+- Blast: the blast is the one of test 8. New in that picture is the swing: the blade is already low
+  and the fire hangs in the air without it.
+- Night: 2 of 3 say that the struck foe dissolves in the white of the burst.
+
+## Round 23 (2026-12-25): a struck foe that keeps its shape
+
+- Why: in bar test 9 the struck foe dissolved in the white of the burst, and the blast on a boss was a
+  small soft cloud on its back. The interface session's judges named the first one too.
+- Change, drawing only: the burst is white where the blow lands and orange behind the foe. A small foe
+  has an inked edge while it is struck; its edge was cream on cream before. Behind a foe the ball of
+  fire of Overloaded stays orange as well. On a boss it is a jagged burst of flame behind the
+  shoulders, the same flame as in every other heavy blow, and no cloud.
+- Votes (`boss-hit`, `night-hit`, `day-hit` and `overloaded`, desktop), new against old, three fresh
+  judges each:
+  - With a larger cloud behind the boss: 3 of 3, 34.0 against 32.7. Two of them called the cloud
+    pasted on.
+  - With the jagged flame there: 3 of 3, 34.7 against 33.0, and all three preferred the new picture
+    of the boss. This one stays.
+- Still named, by all three: in the explosion on a small foe the ball, the ring, the bolts and the
+  swing lie on top of each other, and the foe is a dark scrap in it. That is the next thing to thin
+  out.
+- Not tested again against the references: bar test 9 is from before this round.
+- Cost on a phone slowed four times with the skill pressed all the time, new against old side by side,
+  five pairs: 9.2 against 9.4, 8.7 against 8.6 and 9.9 against 9.5 ms a frame. In the other two the
+  computer was busy with something else (27.6 against 22.6 and 6.8 against 17.4). No late notes.
+  Desktop 1.5 ms.
+- Seen at 844 x 390 and 667 x 375. On the small one the number of a foe at the right edge still lies
+  under the skill buttons.
