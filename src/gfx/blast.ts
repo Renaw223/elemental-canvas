@@ -584,7 +584,8 @@ function overloaded(o: Uint32Array, h: number, b: Blast): void {
       }
     }
   }
-  lumps(o, h, b, t);
+  // On a boss the fire is a wheel of flame instead (see strike.ts), which effects.ts sets off.
+  if (!b.calm) lumps(o, h, b, t);
 }
 
 /** The burning lumps of an explosion, one dark edge around them all. */
@@ -647,7 +648,9 @@ function lumps(o: Uint32Array, h: number, b: Blast, t: number): void {
         const edge = 1 + n * RAGGED;
         if (d2 > edge * edge) continue;
         const facing = (dx * tox + dy * toy) / (off * r);
-        const heat = own + facing * 0.34 - d2 * 0.34 + n * 0.75;
+        // White on the side of the blow only: behind the foe it stays orange, so its shape is seen.
+        const behind = clamp01((x - h) / b.r + 0.62) * 0.42;
+        const heat = own + facing * 0.34 - d2 * 0.34 + n * 0.75 - behind;
         o[y * BUF + x] =
           heat > 0.8
             ? FIRE[0]!
