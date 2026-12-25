@@ -739,3 +739,46 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   11.0 against 11.3 and 12.3 against 12.1 ms a frame, no late notes. Desktop 1.7 ms.
 - Seen at 844 x 390 and 667 x 375. The ground strip and the framing did not move; the sky is deeper in
   every region.
+
+## Round 25: the slash as real fire, held back (2026-12-25)
+
+- Why: in round 24 all six judges of the sword scenes called the slash a smooth, flat crescent that
+  lies on the scene like a sticker, and the boss scene was the farthest from its reference.
+- Two versions were built and judged like round 24, with half of the judges seeing the pictures the
+  other way round. Neither came closer to the references, so **neither is in the game**. This entry
+  is all that remains of the round here.
+
+| Version                                    | Against round 24    | Against the references | Distance | Won     |
+| ------------------------------------------ | ------------------- | ---------------------- | -------- | ------- |
+| Round 24 (bar test 13)                     |                     | 32.9 against 36.8      | 3.9      | 3 of 12 |
+| 1. Torn fire, dithered glows (bar test 14) | 4 of 4, 33.3 v 31.0 | 31.5 against 36.7      | 5.2      | 4 of 12 |
+| 2. Hard tones, fine shots (bar test 15)    | 1 of 2, 32.5 v 33.0 | 31.6 against 38.2      | 6.6      | 1 of 12 |
+
+- Version 1: flames lick up from a thin white cut and strands hang under it; it leaves sparks in the
+  air and scorched ground; every glow falls off in hard steps with a dither; a struck boss rears up;
+  the big numbers wait five steps, so the blow is seen first.
+- Version 2, on top of it: no dither in the fire, a burning wake that joins the blade to it, light
+  that colors the stone instead of lying over it, enemy shots drawn at the sprites' pixel size with
+  tails of fire, and the explosion on a boss at the foot of the bolt.
+- Ours less the reference, scene by scene:
+
+| Scene     | Test 13 | Test 14 | Test 15 |
+| --------- | ------- | ------- | ------- |
+| Day hit   | -6.0    | -3.3    | -5.0    |
+| Night hit | -5.7    | -8.7    | -9.3    |
+| Explosion | +4.0    | +2.7    | -2.0    |
+| Boss      | -8.0    | -10.7   | -10.0   |
+
+- How far to trust it: the picture of the explosion hardly changed over the three tests, and it moved
+  by 6 points. Three judges for a scene cannot tell 3.9 from 5.2. So the tests do not show that
+  version 1 is worse; they show no sign that it is closer, and that was the bar.
+- What the judges named: version 1 is a "smooth gradient" (a dither of single canvas pixels melts
+  together when the picture is shown larger), and version 2 is "flat, hard vector shapes". In both
+  the fire is too large for the small, stiff fighters, does not seem to come from the sword, and lies
+  over the scene. In the boss scene they named mixed pixel sizes and glows in every test.
+- What that suggests: the surface of the fire is not the cause, since two opposite surfaces got the
+  same complaint. Next to try is its size and its source: a shorter slash, a larger movement of the
+  hero's whole body, and one pixel size for lightning, glows and shots.
+- Cost on a phone slowed four times, new against round 24 side by side: version 1 took 14.1 against
+  12.1, 12.5 against 12.3 and 12.0 against 12.1 ms a frame. Version 2 took 14.1 against 11.6, 15.1
+  against 12.3 and 15.1 against 12.4 ms, which alone would have held it back. No late notes in either.
