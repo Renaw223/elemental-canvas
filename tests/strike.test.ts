@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BURST, BURST_STEPS, RAMP, paintBurst, type Burst } from "../src/gfx/strike";
 import { handOf } from "../src/gfx/heroes";
 
-function paint(age: number, reach = 84): Uint32Array {
-  const b: Burst = { x: 0, y: 0, reach, tone: "pyro", seed: 77, age };
+function paint(age: number, reach = 84, heart = 0): Uint32Array {
+  const b: Burst = { x: 0, y: 0, reach, tone: "pyro", seed: 77, heart, age };
   const out = new Uint32Array(BURST * BURST);
   paintBurst(b, out);
   return out;
@@ -18,6 +18,13 @@ describe("The burst of a heavy blow", () => {
     const share = (k: number): number => px.filter((v) => v === RAMP.pyro[k]).length / count(px);
     expect(share(2) + share(3) + share(4)).toBeGreaterThan(0.5);
     for (let k = 0; k < 5; k++) expect(share(k)).toBeGreaterThan(0.04);
+  });
+
+  it("with its heart toward the hero, is white there and never behind the foe", () => {
+    const px = paint(3, 84, 34);
+    const row = (BURST / 2) * BURST + BURST / 2;
+    expect(px[row - 34]).toBe(RAMP.pyro[4]);
+    for (let dx = 12; dx < 60; dx++) expect(px[row + dx]).not.toBe(RAMP.pyro[4]);
   });
 
   it("opens fast, breaks up and is gone, and never leaves its picture", () => {

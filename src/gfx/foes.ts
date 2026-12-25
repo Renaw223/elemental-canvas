@@ -454,7 +454,7 @@ export function foeSprite(
     // snow. In shadow it is bright on the side of the blow and deep around the rest, so the light has
     // a direction and the shape still stands off the night.
     const rim = light === "plain" ? PLAIN : TONE_OF[light];
-    if (dark) outline(px, w, h, pack(rim.hi), pack(rim.deep));
+    if (dark && rank === "giant") outline(px, w, h, pack(rim.hi), pack(rim.deep));
     else outline(px, w, h, pack(INK));
   } else if (glow !== null) {
     const bgr = ((glow & 255) << 16) | (glow & 0xff00) | (glow >> 16);

@@ -705,19 +705,18 @@ export class Effects {
         const seed = this.rng.int(0x40000000);
         if (foe.boss) {
           // On a boss it goes off in the chest of the picture, and fills more of it. On a long one it
-          // opens over the back, so that its white heart is seen and the head stands clear of it.
+          // opens over the back, so that the head stands clear of it.
           const body = foeBody(foe);
           const w = Math.min(body.w, 46);
           const x = body.x + Math.max(w / 2, body.w * 0.37);
-          this.blasts.add(
-            e.name,
-            x,
-            body.y + body.h * (body.w > 52 ? 0.26 : 0.55),
-            w,
-            body.h,
-            seed,
-            true,
-          );
+          const y = body.y + body.h * (body.w > 52 ? 0.26 : 0.55);
+          this.blasts.add(e.name, x, y, w, body.h, seed, true);
+          // The fire of an explosion there is a wheel of flame behind the shoulders, white where the
+          // blow has struck.
+          if (e.name === "Overloaded") {
+            const [hx, hy] = landing(battle, x, y);
+            this.strikes.burst(hx + 9, hy + 5, 25, "pyro", seed % 100000, 8);
+          }
         } else this.blasts.add(e.name, e.x, e.y, e.w, e.h, seed);
         this.addShake(REACTION_SHAKE[e.name]);
         if (e.name === "Overloaded") {
@@ -1462,7 +1461,9 @@ export class Effects {
     const x = (body.w > 36 ? body.x + 16 : body.cx) + Math.min(3, enemy.knock * 0.35);
     const y = (body.cy + body.y + body.h / 2) / 2;
     const reach = Math.max(body.w, body.h) / 2 + 8;
-    this.strikes.burst(x, y, reach, tone, this.rng.int(100000));
+    // The white heart lies where the blow lands: on a small foe at its near side, never behind it.
+    const heart = enemy.boss ? 0 : body.w * 0.42;
+    this.strikes.burst(x, y, reach, tone, this.rng.int(100000), heart);
   }
 
   /** The signature picture of a skill: one technique per character. */

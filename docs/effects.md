@@ -168,12 +168,15 @@ the hit is (`src/game/battle/impact.ts`):
    on almost half of its body, inside a dark edge one pixel wide. Its own drawing stays readable in
    the light (`litTones` in `src/gfx/foes.ts`). A hard blow (a heavy or huge hit, or a skill's own hit)
    turns this around: a burst of flame in the same element opens behind the enemy
-   (`src/gfx/strike.ts`), white-hot in the middle, and the enemy stands dark in front of it
-   (`shadowed` in `src/gfx/foes.ts`): its own drawing in its own colors, sunk a little toward the ink,
-   with the light of the blow on its near side only and an edge that is bright toward the hero and deep
-   behind. On a boss the blow leads: the bolt strikes its head, and the blast of a reaction opens a
-   moment later behind its back, without the arcs and bolts that would cross the body (`calm` in
-   `src/gfx/blast.ts`). The shield blinks out for that moment. The burst turns, opens from the middle, breaks into flecks and is gone after 24 steps. The
+   (`src/gfx/strike.ts`), and the enemy stands dark in front of it (`shadowed` in
+   `src/gfx/foes.ts`): its own drawing in its own colors, sunk a little toward the ink, with the light
+   of the blow on its near side only. The burst is white where the blow lands, on the side of the
+   hero, and orange behind the enemy, and a small enemy has an inked edge, so its shape stays whole.
+   On a boss the edge is bright toward the hero and deep behind. There the blow leads: the bolt
+   strikes its head, and a reaction opens behind its back a moment later, without the arcs that would
+   cross the body (`calm` in `src/gfx/blast.ts`); the fire of Overloaded is a burst of flame behind
+   its shoulders. The shield blinks out for that moment. The burst turns, opens from the middle,
+   breaks into flecks and is gone after 24 steps. The
    burst, the slash and the damage number are placed by the enemy's picture (`foeBody` in
    `src/gfx/overlay.ts`), which is often larger than the box that hits land on.
 2. **Sound**: a sharp whack (a bright noise click over a quick knock); heavy hits add a low thump.
