@@ -2,9 +2,10 @@
 // they do in a frame beside them. Five portraits turn the pages.
 
 import { PARTY, type Character } from "../game/party/characters";
-import { drawPortrait, heroSprite } from "../gfx/heroes";
+import { drawPortrait } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
 import { el, spriteCopy } from "./dom";
+import { heroFigure } from "./herofigure";
 import { heroFrame } from "./heroframe";
 import { heroScene, pixelIcon, type IconName } from "./herostage";
 import { T } from "./strings";
@@ -33,8 +34,8 @@ function figure(c: Character): HTMLElement {
   box.append(
     spriteCopy(heroScene(c.id, c.tone), "hero-scene"),
     el("div", "hero-shadow"),
-    spriteCopy(heroSprite(c.id, true, 0), "hero-body"),
-    spriteCopy(heroSprite(c.id, true, 1), "hero-body breathe"),
+    spriteCopy(heroFigure(c.id, c.tone, 0), "hero-body"),
+    spriteCopy(heroFigure(c.id, c.tone, 1), "hero-body breathe"),
   );
   return box;
 }

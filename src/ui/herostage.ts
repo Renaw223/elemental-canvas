@@ -245,7 +245,9 @@ const SCENES: Record<CharacterId, (put: Put, s: Shades) => void> = {
 };
 
 /** How much of the dark lies over the whole scene. */
-const BEHIND = 0.26;
+const BEHIND = 0.42;
+/** The calm light around the hero: how far it reaches, and how far it swallows what stands in it. */
+const CALM = { from: 34, to: 92, share: 0.66 } as const;
 
 const kept = new Map<CharacterId, HTMLCanvasElement>();
 
@@ -281,13 +283,20 @@ export function heroScene(id: CharacterId, tone: Tone): HTMLCanvasElement {
       const earth = mix(s.low, s.ink, stepped(deep / 34, x, y, 5));
       put(x, y, edge ? s.main : stone && deep < 30 ? mix(earth, s.deep, 0.45) : earth);
     }
+  const glow = mix(s.deep, s.main, 0.3);
   const image = ctx.createImageData(w, h);
   for (let k = 0; k < pixels.length; k++) {
     // The scene stays a step behind the hero, who is the brightest thing in it, and sinks into the
     // dark away from them.
     const x = k % w;
     const away = Math.max(0, Math.abs(x - STAGE.x) - 96) / 230;
-    const color = mix(pixels[k]!, s.ink, Math.min(0.78, BEHIND + away));
+    const y = Math.floor(k / w);
+    let color = mix(pixels[k]!, s.ink, Math.min(0.78, BEHIND + away));
+    if (y < ground) {
+      const far = Math.hypot(x + 0.5 - STAGE.x, y + 0.5 - (ground - 50));
+      const near = 1 - (far - CALM.from) / (CALM.to - CALM.from);
+      color = mix(color, glow, CALM.share * stepped(near, x, y, 3));
+    }
     image.data[k * 4] = (color >> 16) & 255;
     image.data[k * 4 + 1] = (color >> 8) & 255;
     image.data[k * 4 + 2] = color & 255;
