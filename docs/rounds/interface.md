@@ -615,3 +615,19 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
   Herald come from different games; that is how the pictures were drawn. Both are for the close view, next.
 - Opening the scene, processor four times slower, both versions measured in turn, three times each: 1.23 to 1.35 s
   before, 1.25 to 1.33 s now. A change of speaker is as fast as in round 26. Not measured on a real phone.
+
+## Round 28 (2026-12-26): a close view of the speaker, lost twice and not kept
+
+Six judges for each try, half with the pictures swapped. The code of round 27 stays.
+
+| Try                                                                 | Against round 27     | Against Hades        | Gap  |
+| ------------------------------------------------------------------- | -------------------- | -------------------- | ---- |
+| 1: the speaker drawn 1.6 to 2 times larger, in front of the stone   | 1 of 3, 32.7 to 33.0 | 0 of 3, 30.7 to 42.7 | 12.0 |
+| 2: the speaker at the same size, at the front edge beside the stone | 0 of 3, 28.0 to 34.0 | 0 of 3, 30.3 to 43.0 | 12.7 |
+
+- Try 1 hit harder (impact 8, against 6 for round 27), but the judges saw a cut-out laid over the words, with
+  larger pixels than the hero and the shrine.
+- Try 2 kept the pixels and the stone whole. It pushed the speaker against the side of the screen, with a gap to
+  the hero: "the confrontation is lost".
+- What it teaches: the two people belong close together, on one ground and at one pixel size. The flaw that
+  stays in round 27 is the stone that hides their legs.
