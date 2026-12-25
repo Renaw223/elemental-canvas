@@ -363,6 +363,10 @@ function* paintLayers(
     arena ? 0.28 : 0.42,
   );
   yield;
+  const lamp = arena ? ECLIPSE : LAMPS[stage];
+  const disc = { x: lamp.x * k, y: lamp.y * k, r: lamp.r * k };
+  settle(p, ground, arena ? 0.12 : 0.14, arena ? CLEAR : AIR[stage], disc);
+  yield;
   hills(p, pal, k, groundY, light);
   yield;
   for (const [tx, th] of [
@@ -374,6 +378,10 @@ function* paintLayers(
     tree(p, tx * k, (groundY - 4) * k, th * k, pal, tx);
   }
   yield;
+  if (!arena) {
+    settle(p, ground, 0.06, DEEP, disc);
+    yield;
+  }
   canopy(p, k, pal, light, stage === "frost");
   yield;
   floor(p, pal, ground, stage, rng);
@@ -411,6 +419,70 @@ function lightOf(stage: Stage, arena: boolean): number {
 const painted = new Map<string, Scenery>();
 
 // Painting -----------------------------------------------------------------------------------------
+
+/** The sun or the moon of each region. */
+const LAMPS: Record<Stage, { x: number; y: number; r: number }> = {
+  day: { ...LIGHT, r: 11 },
+  dusk: { x: LIGHT.x, y: 46, r: 16 },
+  night: { ...LIGHT, r: 13 },
+  frost: { ...LIGHT, r: 11 },
+};
+
+/** What the air far away does to its colors, for red, green and blue. */
+type Tint = readonly [number, number, number];
+const CLEAR: Tint = [1, 1, 1];
+/** A little of the same over the hills and the trees, which stand nearer. */
+const DEEP: Tint = [0.92, 0.94, 0.95];
+const AIR: Record<Stage, Tint> = {
+  day: [0.62, 0.78, 0.9],
+  dusk: [0.82, 0.78, 0.9],
+  night: [0.9, 0.92, 1],
+  frost: [0.86, 0.92, 0.98],
+};
+
+/**
+ * Lays the air of the distance over everything painted so far: each row moves toward its own mean
+ * color, so sky, stone and clouds come closer together in tone. The fighters and their fire, which
+ * are drawn over the picture, then have the strongest contrast on the screen.
+ */
+function settle(
+  p: Pic,
+  bottom: number,
+  pull: number,
+  tint: Tint,
+  light: { x: number; y: number; r: number },
+): void {
+  const { px, w } = p;
+  for (let y = 0; y < bottom; y++) {
+    const from = y * w;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    for (let i = from; i < from + w; i++) {
+      const c = px[i]!;
+      r += c & 255;
+      g += (c >> 8) & 255;
+      b += (c >> 16) & 255;
+    }
+    r /= w;
+    g /= w;
+    b /= w;
+    for (let i = from; i < from + w; i++) {
+      const c = px[i]!;
+      const cr = c & 255;
+      const cg = (c >> 8) & 255;
+      const cb = (c >> 16) & 255;
+      // The sun or the moon keeps its own light, and its halo fades into the air.
+      const near = Math.hypot(i - from - light.x, y - light.y) / light.r;
+      const air = Math.min(1, Math.max(0, (near - 1) * 1.4));
+      const by = pull * air;
+      const nr = (cr + (r - cr) * by) * (1 + (tint[0] - 1) * air);
+      const ng = (cg + (g - cg) * by) * (1 + (tint[1] - 1) * air);
+      const nb = (cb + (b - cb) * by) * (1 + (tint[2] - 1) * air);
+      px[i] = ((c & 0xff000000) | (nb << 16) | (ng << 8) | nr) >>> 0;
+    }
+  }
+}
 
 /** Sky: hard bands of color, each dithering into the next over its last rows. */
 function sky(p: Pic, pal: Palette, bottom: number): void {

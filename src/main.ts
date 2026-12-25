@@ -119,6 +119,13 @@ function syncScenery(): void {
   // The eclipse comes with the boss and passes when it falls.
   const arena = battle.isBossWave && battle.phase === "fighting" && !!battle.level.boss;
   if (stage === scenery.stage && arena === scenery.arena) return;
+  // An arena that is not finished yet is painted on, a little in every frame, behind the dark of the
+  // boss's intro. Until then the sky stays as it was.
+  if (arena) {
+    const from = performance.now();
+    while (!paintArenaAhead(stage, width, height, battle.groundY))
+      if (performance.now() - from > 6) return;
+  }
   scenery = arena ? arenaOf(stage) : buildScenery(stage, width, height, battle.groundY);
   renderer.setScenery(scenery);
 }
@@ -212,33 +219,38 @@ function bossIntroView(): BossIntroView | null {
  * moment, so nothing heavy is left for the moment the boss appears.
  */
 let bossReadyFor = "";
-/** Runs `fn` in a free moment of the browser; `left()` tells how many milliseconds of it remain. */
+/**
+ * Runs `fn` in a free moment of the browser; `left()` tells how many milliseconds of it remain. A
+ * slow phone in a fight has no free moments, so after a short wait it runs anyway: one small piece
+ * between two frames, and everything is ready long before the boss comes.
+ */
 const whenIdle =
   typeof requestIdleCallback === "function"
     ? (fn: (left: () => number) => void): void =>
-        void requestIdleCallback((idle) => fn(() => idle.timeRemaining()), { timeout: 1500 })
-    : (fn: (left: () => number) => void): void => void window.setTimeout(() => fn(() => 0), 200);
+        void requestIdleCallback((idle) => fn(() => idle.timeRemaining()), { timeout: 50 })
+    : (fn: (left: () => number) => void): void => void window.setTimeout(() => fn(() => 0), 50);
 function prepareBoss(): void {
   const boss = battle.level.boss;
   const key = `${battle.level.id}:${scenery.stage}`;
   if (!boss || bossReadyFor === key || battle.isBossWave) return;
   bossReadyFor = key;
   let view: BossIntroView | null = null;
-  // One layer of the intro per step at least, more while the free moment lasts.
+  // The intro first, since it opens at once: one layer per step at least, more while the free moment
+  // lasts.
   const step = (left: () => number): void => {
     if (`${battle.level.id}:${scenery.stage}` !== key) return;
     view ??= bossIntroView();
     if (!view) return;
     do {
-      if (bossIntro.prepare(view)) return;
+      if (bossIntro.prepare(view)) return whenIdle(sprites);
     } while (left() > 8);
     whenIdle(step);
   };
-  // The arena first, one layer per free moment at least.
+  // The arena last: it may still be finished while the intro plays (see syncScenery).
   const paint = (left: () => number): void => {
     if (`${battle.level.id}:${scenery.stage}` !== key) return;
     do {
-      if (paintArenaAhead(scenery.stage, width, height, battle.groundY)) return whenIdle(sprites);
+      if (paintArenaAhead(scenery.stage, width, height, battle.groundY)) return;
     } while (left() > 8);
     whenIdle(paint);
   };
@@ -249,12 +261,12 @@ function prepareBoss(): void {
   const relight = (left: () => number): void => {
     do pictures.shift()?.();
     while (pictures.length > 0 && left() > 8);
-    whenIdle(pictures.length > 0 ? relight : step);
+    whenIdle(pictures.length > 0 ? relight : paint);
   };
   const sprites = (): void => {
     // Then one frame of the idle loop per free moment, then the boss as each element strikes it, lit
     // up and dark (a light and a heavy hit), then the shrine and the heroes in the light of the
-    // eclipse, then the layers of the intro.
+    // eclipse.
     const lights = ["fire", "water", "geo", "electro", "ice", "plain"] as const;
     const frames = FOE_FRAMES + lights.length * 2 - 1;
     let k = 0;
@@ -272,7 +284,7 @@ function prepareBoss(): void {
     };
     whenIdle(bake);
   };
-  whenIdle(paint);
+  whenIdle(step);
 }
 
 /** Plays the boss intro for the current level, then shows the boss banner. */
