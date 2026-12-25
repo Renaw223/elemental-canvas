@@ -190,12 +190,51 @@ export function underLight(clean: ImageData, color: number, side: number): Image
   return image;
 }
 
-/** The shrine the party keeps, with its lamps lit. */
-export function shrine(): HTMLCanvasElement {
+/** What is left of the light in the windows: warm, and less than the light behind the speaker. */
+const LAMP = [1, 0.82, 0.5] as const;
+
+/** The panes of a tower's windows (1): bright patches that turn to orange toward their edge. */
+export function panes(d: Uint8ClampedArray, w: number, h: number): Uint8Array {
+  const bright = (k: number): boolean => d[k * 4]! > 200 && d[k * 4 + 3]! > 127;
+  const seen = new Uint8Array(w * h);
+  const lit = new Uint8Array(w * h);
+  for (let start = 0; start < w * h; start++) {
+    if (seen[start] || !bright(start)) continue;
+    const patch = [start];
+    seen[start] = 1;
+    let orange = 0;
+    for (let n = 0; n < patch.length; n++) {
+      const k = patch[n]!;
+      if (d[k * 4]! - d[k * 4 + 2]! > 110) orange++;
+      const x = k % w;
+      for (const next of [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w])
+        if (next >= 0 && next < w * h && !seen[next] && bright(next)) {
+          seen[next] = 1;
+          patch.push(next);
+        }
+    }
+    if (orange > patch.length * 0.25) for (const k of patch) lit[k] = 1;
+  }
+  return lit;
+}
+
+/** The shrine the party keeps, dark in the dusk, with the lamps in its windows lit. */
+export function shrine(grim: boolean): HTMLCanvasElement {
   const canvas = el("canvas", "");
   canvas.width = SHRINE_W;
   canvas.height = SHRINE_H;
-  canvas.getContext("2d")?.drawImage(shrinePicture(0, false), -SHRINE_PAD, -SHRINE_PAD);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  ctx.drawImage(shrinePicture(0, false), -SHRINE_PAD, -SHRINE_PAD);
+  const image = ctx.getImageData(0, 0, SHRINE_W, SHRINE_H);
+  const d = image.data;
+  const dusk = grim ? [0.35, 0.24, 0.38] : [0.33, 0.37, 0.54];
+  const lit = panes(d, SHRINE_W, SHRINE_H);
+  for (let i = 0; i < d.length; i += 4) {
+    const tint = lit[i / 4] ? LAMP : dusk;
+    for (let k = 0; k < 3; k++) d[i + k] = d[i + k]! * tint[k]!;
+  }
+  ctx.putImageData(image, 0, 0);
   return canvas;
 }
 
@@ -203,14 +242,80 @@ export function shrine(): HTMLCanvasElement {
 export const lightHeight = (who: Speaker): number =>
   who === "herald" || who === "orin" ? 112 : who === "lumi" ? LUMI_RISE + LUMI / 2 : 78;
 
+/** How deep the low light reaches into a thing that stands before the sky, in pixels. */
+const DEEP = 9;
+
+/**
+ * How much light a pixel takes that stands `steps` pixels behind the open air on the side of the
+ * light: a bright edge, then a soft fall, so a flat shape gets a round body. 0 past DEEP.
+ */
+export function bodyLight(steps: number): number {
+  if (steps <= 1) return 1;
+  return steps > DEEP ? 0 : 0.5 * (1 - (steps - 1) / DEEP) ** 1.3;
+}
+
+/** How many pixels lie between a pixel and the open air on its way to the light; DEEP + 1 for more. */
+export function stepsToAir(
+  open: (x: number, y: number) => boolean,
+  x: number,
+  y: number,
+  lightX: number,
+  lightY: number,
+): number {
+  const far = Math.max(1, Math.sqrt((lightX - x) ** 2 + (lightY - y) ** 2));
+  const [dx, dy] = [(lightX - x) / far, (lightY - y) / far];
+  for (let s = 1; s <= DEEP; s++)
+    if (open(Math.round(x + dx * s), Math.round(y + dy * s))) return s;
+  return DEEP + 1;
+}
+
+/**
+ * The hills, trees and towers of a scene in the light behind the speaker. They stand against it, so
+ * they are dark, and the light goes around the side that is turned to it, less the further it is.
+ * `open` tells where there is air; `reach` is how far the light carries.
+ */
+export function backLight(
+  clean: ImageData,
+  rows: number,
+  open: (x: number, y: number) => boolean,
+  lightX: number,
+  lightY: number,
+  color: number,
+  shade: number,
+): ImageData {
+  const { width: w } = clean;
+  const image = new ImageData(new Uint8ClampedArray(clean.data), w, clean.height);
+  const d = image.data;
+  const lamp = [16, 8, 0].map((s) => (color >> s) & 255);
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (d[i + 3]! < 128 || open(x, y)) continue;
+      const far = Math.sqrt((x - lightX) ** 2 + (y - lightY) ** 2);
+      const carry = Math.max(0.16, 1 - far / 300);
+      const body = bodyLight(stepsToAir(open, x, y, lightX, lightY)) * carry;
+      const lit = body > 0 ? flatStep(body, x, y, 8, 0.7) : 0;
+      // The pattern of the thing itself stays in the light, so leaves and stones show.
+      const own = (d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11) / 255;
+      for (let k = 0; k < 3; k++) {
+        const dark = d[i + k]! * shade;
+        d[i + k] = Math.min(255, dark + lamp[k]! * lit * (0.42 + own * 0.9));
+      }
+    }
+  return image;
+}
+
+/** The dark of the evening around the light. */
+const NIGHT = [12, 8, 28] as const;
+
 /** How far the light behind the speaker reaches, in pixels, and the disc in its middle. */
 const REACH = 124;
 const DISC = 50;
 
 /** The light behind the speaker, 0 to 1, `far` pixels from its middle: a disc, then a soft fall. */
 export function speakerLight(far: number): number {
-  if (far <= DISC) return 0.72;
-  return far >= REACH ? 0 : 0.5 * (1 - (far - DISC) / (REACH - DISC)) ** 1.5;
+  if (far <= DISC) return 0.84;
+  return far >= REACH ? 0 : 0.56 * (1 - (far - DISC) / (REACH - DISC)) ** 1.5;
 }
 
 /** Whether the sky is open around a pixel: most of the 25 pixels about it are. Leaves no specks. */
@@ -226,9 +331,14 @@ export function openSky(sky: Uint8Array, w: number, x: number, y: number): boole
   return open > 14;
 }
 
+/** openSky() for every pixel of the sky at once. */
+export function openMap(sky: Uint8Array<ArrayBuffer>, w: number): Uint8Array<ArrayBuffer> {
+  return sky.map((_, k) => (openSky(sky, w, k % w, Math.floor(k / w)) ? 1 : 0));
+}
+
 /**
  * Paints the light behind the speaker on a layer over the scene, its middle at column `cx` and row
- * `cy`. What stands in front of the sky takes a quarter of it.
+ * `cy`; `sky` is an openMap(). What stands in front of the sky takes a quarter of it.
  */
 export function paintLight(
   canvas: HTMLCanvasElement,
@@ -236,46 +346,32 @@ export function paintLight(
   cx: number,
   cy: number,
   color: number,
-): void {
+): ImageData | null {
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return null;
   const { width: w, height: h } = canvas;
   ctx.clearRect(0, 0, w, h);
-  const reach = REACH;
-  const left = Math.max(0, Math.floor(cx - reach));
-  const top = Math.max(0, Math.floor(cy - reach));
-  const right = Math.min(w, Math.ceil(cx + reach));
-  const foot = Math.min(h, Math.floor(sky.length / w), Math.ceil(cy + reach));
-  if (right <= left || foot <= top) return;
-  const image = ctx.createImageData(right - left, foot - top);
-  for (let y = top; y < foot; y++)
-    for (let x = left; x < right; x++) {
-      const far = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+  const foot = Math.min(h, Math.floor(sky.length / w));
+  if (foot <= 0) return null;
+  const image = ctx.createImageData(w, foot);
+  for (let y = 0; y < foot; y++)
+    for (let x = 0; x < w; x++) {
+      const far = Math.sqrt((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2);
       // Outside the disc it falls in fine steps with a pattern in every seam, like the painted sky.
       const light = far <= DISC ? speakerLight(far) : flatStep(speakerLight(far), x, y, 14, 0.8);
-      if (light === 0) continue;
-      const i = ((y - top) * image.width + x - left) * 4;
+      const i = (y * w + x) * 4;
+      if (light === 0) {
+        // Away from the light the evening closes in, so the eye stays with the speaker.
+        const night = flatStep(Math.min(1, (far - REACH) / 190), x, y, 9, 0.8);
+        [image.data[i], image.data[i + 1], image.data[i + 2]] = NIGHT;
+        image.data[i + 3] = night * 170;
+        continue;
+      }
       image.data[i] = (color >> 16) & 255;
       image.data[i + 1] = (color >> 8) & 255;
       image.data[i + 2] = color & 255;
-      image.data[i + 3] = (openSky(sky, w, x, y) ? light : light / 4) * 255;
+      image.data[i + 3] = (sky[y * w + x] ? light : light / 4) * 255;
     }
-  ctx.putImageData(image, left, top);
-}
-
-/** The point of the box of words, 13 by 8 pixels, toward the one who speaks. */
-export function paintTail(canvas: HTMLCanvasElement, edge: string, fill: string): void {
-  canvas.width = 13;
-  canvas.height = 8;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  for (let y = 0; y < 8; y++) {
-    const half = 6 - Math.max(0, y - 1);
-    if (half < 0) continue;
-    ctx.fillStyle = edge;
-    ctx.fillRect(6 - half, y, half * 2 + 1, 1);
-    if (half < 1) continue;
-    ctx.fillStyle = fill;
-    ctx.fillRect(7 - half, y, half * 2 - 1, 1);
-  }
+  ctx.putImageData(image, 0, 0);
+  return image;
 }

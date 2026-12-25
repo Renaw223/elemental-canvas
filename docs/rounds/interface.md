@@ -507,3 +507,28 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
 - Since round 22 the page is longer than an upright phone, and the Main Menu button had gone below the fold.
   It now stays at the lower edge while the words scroll under it. No vote: this is a repair.
 - Looked at: Ember and Rime at 390x844; the button is in view on all five pages. Walk 18 of 18 upright.
+
+## Round 24 (2026-12-25): the story scene as one picture
+
+- Flaws from bar test 5: figures, scenery and text of different grain, and nobody casts a shadow.
+- One grain: with the Herald, the world, the people, the box and its letters share one pixel size, three
+  screen pixels at 1280x720 (`--px` and `--bit` in `src/style.css`). Between heroes the world is a step larger.
+  The letters grew from 32 to 48 pixels there, and from 16 to 32 on phones held on their side.
+- One light: it comes from behind the speaker, runs along hills, trees and the shrine, lies on the grass and
+  throws the shadows of people and shrine toward the viewer. Away from it the evening closes in.
+- The words stand on a stone in the grass in front of the people (`src/ui/storyground.ts`), with a small peak
+  under the speaker. "Tap to continue" is now an arrow in the same pixels; its words stay in the page.
+- The words of the story did not change. All 89 lines fit in all six sizes: two rows, four when upright.
+
+| Version                                   | Votes  | New against old | Ours against Hades | Gap  |
+| ----------------------------------------- | ------ | --------------- | ------------------ | ---- |
+| Before (bar test 5)                       |        |                 | 32.0 to 43.0       | 11.0 |
+| Stone, ground, shadows, one grain         | 2 of 3 | 33.3 to 31.3    | 33.3 to 42.7       | 9.3  |
+| The light also shapes hills, trees, tower | 3 of 3 | 34.0 to 29.7    | 33.3 to 43.0       | 9.7  |
+
+- Shipped is the second, with two repairs after its vote that no judge has seen: the two people moved to the
+  middle, since two judges named an empty right side, and the light behind the speaker is brighter.
+- Against Hades it is still 0 of 3, and a change of 1.3 points with three judges is small. All six judges
+  there named the same thing: the Herald is painted richly, the hero is simpler, and the tower, trees
+  and hills are plain. That is a matter of how the scenery is drawn, not of pixel size. It needs a richer backdrop.
+- On low screens the people stand behind the stone up to their shins, so that the horns stay in the picture.
