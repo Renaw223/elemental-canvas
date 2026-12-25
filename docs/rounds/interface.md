@@ -436,3 +436,17 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
   upright.
 - Named by all three against the reference: the outlined heroes, the soft scenery and the plain bar with
   its buttons look like three layers. The bar and its buttons are next.
+
+## Round 20 (2026-12-25): buttons of brass and stone
+
+- Flaw, named by all judges of the win screen: the bar under the party and its buttons look like a web
+  page laid over the game.
+- Change, in every menu: the buttons are slabs drawn on a grid of twelve pixels with a dark outline, cut
+  corners, two nails and a thick lower edge, brass for the way on and dark stone for the rest. They sink
+  when pressed. The numbers of a run stand on a sunken slab, each under a small picture
+  (`src/ui/staticons.ts`). Phones on their side keep the plain numbers, as there is no room.
+- Vote: 3 of 3 against round 19, 35.3 against 33.0 (one judge gave both 33 and still chose the new one).
+- Looked at: win in six sizes; loss, pause, options, tutorial, heroes and the title menu on desktop,
+  phone and upright. Every level's result fits without scrolling at 1060x640, 667x375 and upright.
+  Walk 18 of 18 on desktop, phone and upright.
+- Named by all three: the words, the numbers and the buttons are three blocks of different heights.

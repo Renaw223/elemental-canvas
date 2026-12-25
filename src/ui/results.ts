@@ -10,11 +10,13 @@ import { THEME, cssColor, type Tone } from "../gfx/palette";
 import { cheerSprite, type Raised, type Step } from "./cheer";
 import { el, spriteCopy } from "./dom";
 import { paintRain, paintStage, sunEdge, type StageView } from "./resultsstage";
+import { iconCanvas, type StatIcon } from "./staticons";
 import { T } from "./strings";
 
 export interface ResultStat {
   value: string;
   label: string;
+  icon: StatIcon;
 }
 
 export interface ResultsView {
@@ -43,10 +45,10 @@ export function resultStats(run: {
 }): ResultStat[] {
   const n = (value: number): string => Math.round(value).toLocaleString("en-US");
   return [
-    { value: run.clock, label: T.statTime },
-    { value: n(run.reactions), label: T.statReactions },
-    { value: n(run.bursts), label: T.statBursts },
-    { value: n(run.damage), label: T.statDamage },
+    { value: run.clock, label: T.statTime, icon: "time" },
+    { value: n(run.reactions), label: T.statReactions, icon: "reactions" },
+    { value: n(run.bursts), label: T.statBursts, icon: "bursts" },
+    { value: n(run.damage), label: T.statDamage, icon: "damage" },
   ];
 }
 
@@ -176,7 +178,11 @@ export function resultsContent(view: ResultsView): HTMLElement[] {
   const stats = el("dl", "results-stats");
   for (const s of view.stats) {
     const tile = el("div", "result-stat");
-    tile.append(el("dt", "result-label", s.label), el("dd", "result-value", s.value));
+    tile.append(
+      el("dt", "result-label", s.label),
+      el("dd", "result-value", s.value),
+      iconCanvas(s.icon),
+    );
     stats.append(tile);
   }
   return [cast, ground, say, stats];
