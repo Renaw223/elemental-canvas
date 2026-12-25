@@ -6,12 +6,18 @@
 
 import { skyMask } from "./resultsstage";
 
-/** The sun or the moon with its halo fits in this circle, as shares of the picture's width. */
-const HALO = { x: 108 / 192, y: 46 / 192, r: 31 / 192 } as const;
+/**
+ * The circles a sun or a moon with its halo fits in, as shares of the picture's width: high in the
+ * sky, or large and low at dusk.
+ */
+const HIGH = { x: 108 / 192, y: 36 / 192, r: 23.5 / 192 } as const;
+const LOW = { x: 108 / 192, y: 47 / 192, r: 31 / 192 } as const;
+/** Where only the low one shines, and how much brighter than the sky beside it that is. */
+const DUSK = { y: 57 / 192, over: 90 } as const;
 /** How far beside the halo the sky of a row is measured, as a share of the width. */
 const BESIDE = 9 / 192;
 /** A pixel this much darker than the sky (three colors summed) stands in front of it. */
-const FRONT = 12;
+const FRONT = 8;
 /** How fast the fill follows the sky from one row to the next. */
 const PACE = 0.12;
 
@@ -31,9 +37,14 @@ function skyBetween(d: Uint8ClampedArray, sky: Uint8Array, w: number, y: number,
 /** Takes the sun or the moon out of a picture (RGBA) whose ground starts at row `ground`. */
 export function putOutLight(d: Uint8ClampedArray, w: number, ground: number): void {
   const sky = skyMask(d, w, ground);
-  const cx = Math.round(HALO.x * w);
-  const cy = Math.round(HALO.y * w);
-  const r = Math.round(HALO.r * w);
+  const at = (x: number, y: number): number => {
+    const i = (Math.round(y * w) * w + Math.round(x * w)) * 4;
+    return d[i]! + d[i + 1]! + d[i + 2]!;
+  };
+  const halo = at(LOW.x, DUSK.y) - at(LOW.x + LOW.r, DUSK.y) > DUSK.over ? LOW : HIGH;
+  const cx = Math.round(halo.x * w);
+  const cy = Math.round(halo.y * w);
+  const r = Math.round(halo.r * w);
   let left = [0, 0, 0];
   let right = left;
   let known = false;

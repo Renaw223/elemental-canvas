@@ -141,7 +141,7 @@ export function skyMask(d: Uint8ClampedArray, w: number, rows: number): Uint8Arr
 /** Where in the picture over the ground a row is mostly sky, as a share of its height. */
 const SKY_ROW = 0.45;
 /** How far a pixel may be from the sky's color in its row, all three colors summed. */
-const NEAR_SKY = { day: 42, night: 22 } as const;
+const NEAR_SKY = { day: 42, night: 38 } as const;
 /** After so many rows in a line with little sky, the search is among the hills or the leaves. */
 const LEAN_ROWS = 32;
 /** A sky whose three colors sum to less than this is a night sky. */
