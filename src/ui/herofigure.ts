@@ -1,129 +1,289 @@
-// The hero of the Heroes screen: feet apart, one hand around the weapon, lit from behind by the
-// element. The arms are drawn like those of the cheering party (cheer.ts), the hand over the grip.
+// The hero of the Heroes screen: the same person as in the story scenes, at the same pixel size, with
+// the weapon in the hand that hangs at their side. The weapon is drawn on that pixel grid too: its
+// shapes are made larger and then filled, so no pixel is stretched. It lies behind the hero, so the
+// fingers close over the grip.
 
 import type { CharacterId } from "../game/party/characters";
-import { mix } from "../gfx/color";
-import { HERO_ART_HEIGHT, HERO_ART_WIDTH, OUTLINE, RIG, bakeGrid, type Grid } from "../gfx/heroes";
-import type { Tone } from "../gfx/palette";
-import { REACH, turnParts } from "../gfx/weaponfx";
-import { CHEER_ROOM, openGrid, raise, type Reach } from "./cheer";
+import type { Pixels } from "../gfx/enlarge";
+import { OUTLINE } from "../gfx/heroes";
+import { linePixels, polygonSpans, rotate2d, type Point } from "../gfx/shapes";
 import { ARMS } from "./heroarms";
+import { drawn, personOf, legsOf } from "./storystage";
 
-/** Empty pixels beside and above the hero, for the weapon. */
-export const FIGURE = {
-  side: 64,
-  top: 60,
-  w: HERO_ART_WIDTH + 128,
-  h: HERO_ART_HEIGHT + 60,
-} as const;
+/** The picture: the feet stand on its last row, around its middle column. */
+export const FIGURE = { w: 180, h: 178 } as const;
 
 interface Stance {
-  /** The arm that holds the weapon, and the angle of the weapon: 0 is ahead, less than 0 is up. */
-  hold: Reach;
+  /** The column between the feet, in the picture of the person. */
+  feet: number;
+  /** The arm that hangs is cut off at the elbow: its middle, and the columns at the row of the elbow
+   * and at the last row of the hand up to which its lower half goes. */
+  elbow: Point;
+  inner: readonly [from: number, to: number, last: number];
+  /** Hair that hangs before the arm stays: the columns it reaches to, from the elbow down. */
+  hair?: readonly [from: number, rows: number];
+  /** The fist with the weapon at the end of the arm that is lifted instead. */
+  fist: Point;
+  /** The angle of the weapon: 0 points right, less than 0 up. `turned` is upside down. */
   angle: number;
-  /** Where the hand closes around the weapon, along it and across it. */
-  grip: readonly [number, number];
-  /** The other arm, or nothing where it hangs at rest. */
-  free?: Reach;
+  turned?: true;
+  /** How much larger than in heroarms.ts the weapon is. */
+  size: number;
+  /** Where the fist closes around the weapon, along it, in the pixels of heroarms.ts. */
+  grip: number;
+  sleeve: Sleeve;
 }
 
-const ON_HIP: Reach = { elbow: [9, 8], hand: [2, 17] };
-const ON_POLE: Reach = { elbow: [8, 6], hand: [15, -6] };
-const UPRIGHT = -Math.PI / 2;
+/** The colors of a lower arm, from the picture of the hero. `wide` is the share of the cuff. */
+interface Sleeve {
+  main: string;
+  hi: string;
+  low: string;
+  cuff: string;
+  trim: string;
+  wide: number;
+  skin: readonly [hi: string, main: string, low: string];
+}
+
+const DEGREE = Math.PI / 180;
+const FAIR = ["#ffeedd", "#fbd3b4", "#d9967a"] as const;
 
 export const STANCE: Record<CharacterId, Stance> = {
   pyro: {
-    hold: { elbow: [9, 3], hand: [16, -10] },
-    angle: -1.1,
-    grip: [-3, 0],
-    free: ON_HIP,
+    feet: 41,
+    elbow: [24, 73],
+    inner: [27, 24, 90],
+    fist: [9, 61],
+    angle: -112 * DEGREE,
+    size: 1.5,
+    grip: -4,
+    sleeve: {
+      main: "#2a2a2b",
+      hi: "#4d464f",
+      low: "#171518",
+      cuff: "#201e22",
+      trim: "#dba34b",
+      wide: 0.36,
+      skin: FAIR,
+    },
   },
   hydro: {
-    hold: { elbow: [8, 7], hand: [15, -6] },
-    angle: -1.05,
-    grip: [-1, 5],
-    free: ON_HIP,
+    feet: 45,
+    elbow: [25, 79],
+    inner: [29, 23, 98],
+    fist: [9, 73],
+    angle: -152 * DEGREE,
+    turned: true,
+    size: 1.3,
+    grip: 0,
+    sleeve: {
+      main: "#1d3a7a",
+      hi: "#33539c",
+      low: "#12224f",
+      cuff: "#182f68",
+      trim: "#e8b468",
+      wide: 0.4,
+      skin: FAIR,
+    },
   },
-  // The head of the maul is wide, so it stands further away.
-  geo: { hold: { elbow: [9, 7], hand: [19, -4] }, angle: UPRIGHT, grip: [0, 0], free: ON_HIP },
-  electro: { hold: ON_POLE, angle: UPRIGHT, grip: [0, 0] },
-  cryo: { hold: ON_POLE, angle: UPRIGHT, grip: [0, 0] },
+  geo: {
+    feet: 27,
+    elbow: [10, 76],
+    inner: [15, 10, 95],
+    fist: [-5, 66],
+    angle: -96 * DEGREE,
+    size: 1.3,
+    grip: 5,
+    sleeve: {
+      main: "#f7ecd8",
+      hi: "#fffaf0",
+      low: "#dcbd94",
+      cuff: "#f3dcb4",
+      trim: "#e6a23e",
+      wide: 0.4,
+      skin: FAIR,
+    },
+  },
+  electro: {
+    feet: 24,
+    elbow: [6, 76],
+    inner: [10, 9, 100],
+    fist: [-8, 65],
+    angle: -95 * DEGREE,
+    size: 1.45,
+    grip: 3,
+    sleeve: {
+      main: "#23233a",
+      hi: "#4a4468",
+      low: "#141320",
+      cuff: "#1c1b2c",
+      trim: "#a58fc4",
+      wide: 0.16,
+      skin: ["#5a5674", "#36364c", "#1f1e2e"],
+    },
+  },
+  cryo: {
+    feet: 33,
+    elbow: [17, 83],
+    inner: [23, 15, 108],
+    hair: [11, 7],
+    fist: [0, 72],
+    angle: -95 * DEGREE,
+    size: 1.5,
+    grip: 15,
+    sleeve: {
+      main: "#a9d0f5",
+      hi: "#cbe8ff",
+      low: "#7aa6dc",
+      cuff: "#f4f7ff",
+      trim: "#d4dcf0",
+      wide: 0.42,
+      skin: FAIR,
+    },
+  },
 };
 
-/** Where the weapon's own origin lies, in pixels of the picture. */
-export function weaponAt(id: CharacterId, breath: 0 | 1): [number, number] {
-  const { hold, angle, grip } = STANCE[id];
-  const { right } = RIG[id];
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  // A pole stands on the ground, and the hand slides on it as the hero breathes.
-  const down = angle === UPRIGHT ? 0 : breath;
-  return [
-    Math.round(FIGURE.side + right.x + 2 + hold.hand[0] - (grip[0] * cos - grip[1] * sin)),
-    Math.round(FIGURE.top + right.y + 3 + hold.hand[1] + down - (grip[0] * sin + grip[1] * cos)),
-  ];
+/** The corner of the picture of the person in the picture with the weapon. */
+const cornerOf = (id: CharacterId): Point => [
+  FIGURE.w / 2 - STANCE[id].feet,
+  FIGURE.h - personOf(id).height,
+];
+
+/** A point of a weapon in the picture of the hero. */
+export function weaponPoint(id: CharacterId, [along, across]: Point): Point {
+  const { fist, angle, size, grip, turned } = STANCE[id];
+  const [left, top] = cornerOf(id);
+  const [x, y] = rotate2d([(along - grip) * size, across * size * (turned ? -1 : 1)], angle);
+  return [left + fist[0] + x, top + fist[1] + y];
 }
 
-/** Lays a weapon over a grid. Its outline is kept only on the body: the rest is outlined later. */
-function lay(out: Grid, from: HTMLCanvasElement, left: number, top: number): void {
-  const ctx = from.getContext("2d");
-  if (!ctx) return;
-  const { data } = ctx.getImageData(0, 0, from.width, from.height);
-  for (let y = 0; y < from.height; y++)
-    for (let x = 0; x < from.width; x++) {
-      const i = (y * from.width + x) * 4;
-      const row = out[top + y];
-      if (data[i + 3]! < 128 || !row || left + x < 0 || left + x >= row.length) continue;
-      const rgb = (data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!;
-      const color = `#${rgb.toString(16).padStart(6, "0")}`;
-      if (color !== OUTLINE || row[left + x]) row[left + x] = color;
+/** A color of a page in the order of the bytes of a picture. */
+function packed(css: string): number {
+  const rgb = parseInt(css.slice(1), 16);
+  return (0xff000000 | ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >> 16)) >>> 0;
+}
+
+/** The weapon of a hero in their picture, with a dark outline of one pixel. */
+export function weaponPixels(id: CharacterId): Uint32Array {
+  const { w, h } = FIGURE;
+  const px = new Uint32Array(w * h);
+  const put = (x: number, y: number, color: number): void => {
+    if (x >= 0 && y >= 0 && x < w && y < h) px[y * w + x] = color;
+  };
+  for (const [css, ...shape] of ARMS[id]) {
+    const color = packed(css);
+    const points = shape.map((p) => weaponPoint(id, p));
+    if (points.length === 2) {
+      const [a, b] = points as [Point, Point];
+      for (const [x, y] of linePixels(a[0], a[1], b[0], b[1])) put(x, y, color);
+    } else
+      for (const [y, x0, x1] of polygonSpans(points))
+        for (let x = x0; x <= x1; x++) put(x, y, color);
+  }
+  const ink = packed(OUTLINE);
+  const out = px.slice();
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x;
+      if (px[k]) continue;
+      if ((x > 0 && px[k - 1]) || (x < w - 1 && px[k + 1]) || px[k - w] || px[k + w]) out[k] = ink;
+    }
+  return out;
+}
+
+/** Whether a pixel of a person belongs to the lower half of the arm that hangs down. */
+function hangs({ elbow, inner, hair }: Stance, x: number, y: number): boolean {
+  const down = y - elbow[1];
+  const [from, to, last] = inner;
+  if (down < 0 || y > last) return false;
+  if (hair && down < hair[1] && x < hair[0] - down * 0.6) return false;
+  return x <= from + ((to - from) * down) / (last - elbow[1]);
+}
+
+/** The fingers around the grip: `o` is the outline, then light, plain and dark skin. */
+const FIST = [
+  ".ooooo.",
+  "ohhssdo",
+  "osssddo",
+  "ohhssdo",
+  "osssddo",
+  "ohhssdo",
+  "osssddo",
+  ".ooooo.",
+];
+
+/** Draws the lower arm from the elbow to the fist, with a cuff at its end. */
+function lowerArm(px: Uint32Array, id: CharacterId, down: number): void {
+  const { elbow, fist, sleeve } = STANCE[id];
+  const { w, h } = FIGURE;
+  const [left, top] = cornerOf(id);
+  const [ax, ay] = [left + elbow[0], top + elbow[1] + down];
+  const [dx, dy] = [fist[0] - elbow[0], fist[1] - elbow[1]];
+  const long = Math.hypot(dx, dy);
+  const [ux, uy] = [dx / long, dy / long];
+  const ink = packed(OUTLINE);
+  const color = Object.fromEntries(
+    (["main", "hi", "low", "cuff", "trim"] as const).map((k) => [k, packed(sleeve[k])]),
+  ) as Record<"main" | "hi" | "low" | "cuff" | "trim", number>;
+  const cuffAt = long * (1 - sleeve.wide) - 2;
+  for (let y = Math.floor(ay - 26); y < Math.min(h, ay + 10); y++)
+    for (let x = Math.floor(ax - 26); x < Math.min(w, ax + 10); x++) {
+      const [ox, oy] = [x - ax, y - ay];
+      const along = ox * ux + oy * uy;
+      // More than 0 is the lower side, away from the sky.
+      const across = ox * uy - oy * ux;
+      const cuff = along > cuffAt;
+      const half = cuff ? 6 : 5.4 - (along / long) * 0.9;
+      const off = along < 0 ? Math.hypot(along, across) : Math.abs(across);
+      if (along > long - 2 || off > half) continue;
+      const k = y * w + x;
+      const edge = off > half - 1 || along > long - 3 || (cuff && along < cuffAt + 1);
+      // The sleeve goes on into the upper arm without a line between them.
+      if (edge && along < 3 && across < half - 1 && px[k]) continue;
+      const seam = cuff && (along < cuffAt + 2.2 || along > long - 4.2);
+      const shade = across > half * 0.35 ? "low" : across < -half * 0.2 ? "hi" : "main";
+      px[k] = edge ? ink : seam ? color.trim : cuff && shade !== "low" ? color.cuff : color[shade];
     }
 }
 
-/** The edge toward the light behind the hero, a pixel wide, takes on its color. */
-function lightEdge(out: Grid, tone: Tone): void {
-  const open = (x: number, y: number): boolean => !out[y]?.[x];
-  const lit: [number, number][] = [];
-  out.forEach((row, y) =>
-    row.forEach((color, x) => {
-      if (color && color !== OUTLINE && (open(x - 1, y) || open(x, y - 1))) lit.push([x, y]);
+/** The hero with their weapon. In the second picture the body has sunk a pixel, for a breath. */
+export function heroFigure(id: CharacterId, breath: 0 | 1): HTMLCanvasElement {
+  const { w, h } = FIGURE;
+  const stance = STANCE[id];
+  const body: Pixels = personOf(id);
+  const weapon = weaponPixels(id);
+  const px = weapon.slice();
+  const [left, top] = cornerOf(id);
+  const legs = legsOf(body);
+  const ink = packed(OUTLINE);
+  const at = (x: number, y: number): number =>
+    x < 0 || y < 0 || x >= body.width || y >= body.height || hangs(stance, x, y)
+      ? 0
+      : body.px[y * body.width + x]!;
+  for (let y = 0; y < body.height; y++)
+    for (let x = 0; x < body.width; x++) {
+      const from = breath && y < legs ? y - 1 : y;
+      const color = at(x, from);
+      if (!color) continue;
+      // Where the arm was, the coat gets an outline of its own.
+      const bare = hangs(stance, x - 1, from) || hangs(stance, x, from - 1);
+      px[(top + y) * w + left + x] = bare ? ink : color;
+    }
+  lowerArm(px, id, breath);
+
+  // The weapon lies in the open hand, and the fingers close over it.
+  const [fx, fy] = [left + stance.fist[0], top + stance.fist[1]];
+  for (let y = fy - 9; y <= fy + 9; y++)
+    for (let x = fx - 9; x <= fx + 9; x++) {
+      const k = y * w + x;
+      if (weapon[k] && Math.hypot(x - fx, y - fy) < 9) px[k] = weapon[k]!;
+    }
+  const [hi, skin, low] = stance.sleeve.skin.map(packed);
+  const colors: Record<string, number> = { o: ink, h: hi!, s: skin!, d: low! };
+  FIST.forEach((row, y) =>
+    [...row].forEach((dot, x) => {
+      if (dot !== ".") px[(fy - 4 + y) * w + fx - 3 + x] = colors[dot]!;
     }),
   );
-  for (const [x, y] of lit) {
-    const color = mix(parseInt(out[y]![x]!.slice(1), 16), tone.hi, 0.6);
-    out[y]![x] = `#${color.toString(16).padStart(6, "0")}`;
-  }
-}
-
-const kept = new Map<string, HTMLCanvasElement>();
-
-/** The hero with their weapon. In the second picture the body has sunk a pixel, for a breath. */
-export function heroFigure(id: CharacterId, tone: Tone, breath: 0 | 1): HTMLCanvasElement {
-  const key = `${id}:${breath}`;
-  const had = kept.get(key);
-  if (had) return had;
-  const { hold, angle, free } = STANCE[id];
-  const { left, right, feet } = RIG[id];
-  const body = openGrid(id, free ? "both" : "right");
-  const out: Grid = Array.from({ length: FIGURE.h }, () =>
-    new Array<string | null>(FIGURE.w).fill(null),
-  );
-  const paste = (from: number, to: number, down: number): void => {
-    for (let y = from; y < to; y++)
-      body[y]!.forEach((color, x) => {
-        if (color) out[FIGURE.top + y + down]![FIGURE.side - CHEER_ROOM + x] = color;
-      });
-  };
-  // Feet first, so that the coat sinks over them.
-  paste(feet, body.length, 0);
-  paste(0, feet, breath);
-  const box = [FIGURE.side, FIGURE.top + breath] as const;
-  if (free) raise(out, id, left, -1, free, box);
-  lightEdge(out, tone);
-  const [x, y] = weaponAt(id, breath);
-  lay(out, turnParts(ARMS[id], angle), x - REACH - 1, y - REACH - 1);
-  raise(out, id, right, 1, hold, box);
-  const canvas = bakeGrid(out);
-  kept.set(key, canvas);
-  return canvas;
+  return drawn({ width: w, height: h, px }, 0, 0);
 }

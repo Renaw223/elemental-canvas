@@ -46,14 +46,15 @@ export function openingCast(lines: readonly StoryLine[]): Cast {
 /** Every person of these scenes is drawn on one pixel grid (storypixels.ts). */
 const art = new Map<string, Pixels>();
 
-function artOf(who: keyof typeof STORY_PIXELS): Pixels {
+/** The picture of a hero or the Herald. */
+export function personOf(who: keyof typeof STORY_PIXELS): Pixels {
   let pixels = art.get(who);
   if (!pixels) art.set(who, (pixels = decodePixels(STORY_PIXELS[who])));
   return pixels;
 }
 
 /** A picture on a canvas of its own. The rows above `legs` sink by `breath` pixels. */
-function drawn({ width, height, px }: Pixels, breath: 0 | 1, legs: number): HTMLCanvasElement {
+export function drawn({ width, height, px }: Pixels, breath: 0 | 1, legs: number): HTMLCanvasElement {
   const canvas = el("canvas", "");
   [canvas.width, canvas.height] = [width, height];
   const image = new ImageData(width, height);
@@ -72,7 +73,7 @@ const MASK = { x: 41, y: 47 } as const;
 
 /** The same man with the mask off: where the porcelain was, a tired face in the hood's shade. */
 function orin(): HTMLCanvasElement {
-  const canvas = drawn(artOf("herald"), 0, 0);
+  const canvas = drawn(personOf("herald"), 0, 0);
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
   const { width: w, height: h } = canvas;
@@ -129,14 +130,15 @@ function lumi(): HTMLCanvasElement {
 
 /** How much of a hero's height lies above the legs and sinks by a pixel with every breath. */
 const BREATH = 0.86;
+export const legsOf = ({ height }: Pixels): number => Math.round(height * BREATH);
 
 /** The picture of a person, whole, with their feet on its last row. A hero has two, for the breath. */
 export function figureOf(who: Speaker): HTMLCanvasElement[] {
   if (who === "lumi") return [lumi()];
-  if (who === "herald") return [drawn(artOf("herald"), 0, 0)];
+  if (who === "herald") return [drawn(personOf("herald"), 0, 0)];
   if (who === "orin") return [orin()];
-  const pixels = artOf(who);
-  const legs = Math.round(pixels.height * BREATH);
+  const pixels = personOf(who);
+  const legs = legsOf(pixels);
   return ([0, 1] as const).map((breath) => drawn(pixels, breath, legs));
 }
 
@@ -205,7 +207,7 @@ export const lightHeight = (who: Speaker): number =>
     ? 184
     : who === "lumi"
       ? LUMI_RISE + LUMI / 2
-      : Math.round(artOf(who).height * 0.76);
+      : Math.round(personOf(who).height * 0.76);
 
 /** How deep the low light reaches into a thing that stands before the sky, in pixels. */
 const DEEP = 9;
