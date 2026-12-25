@@ -2,7 +2,8 @@
  * The boss intro: one slow breath before a boss wave. The level's own backdrop goes dark and out of
  * focus, mist slides in, and two eyes open. An eclipse brightens behind them, so the boss first
  * shows as a black shape with light along its edge. Then the light reaches its face, the mist
- * parts, and its name and one line about who it used to be are written underneath. Nothing shakes
+ * parts. As its name is written, the camera stands close to its face (bosscloseup.ts), with the name
+ * and one line about who it used to be beside it. Nothing shakes
  * and nothing flashes: every move starts quickly and takes a long time to settle. A tap or a key
  * skips it.
  *
@@ -27,6 +28,7 @@ import {
 } from "../gfx/bossstage";
 import { css, mix } from "../gfx/color";
 import { BOSS_EYES, FOE_FRAMES, FOE_MARGIN, foeSprite } from "../gfx/foes";
+import { closeupReady, loadCloseup, nearBoss, nearSky } from "./bosscloseup";
 import { withoutLight } from "./onelight";
 import { footLight, ledge, pixelLight, waterLight } from "./pixelstage";
 import { T } from "./strings";
@@ -52,6 +54,9 @@ export const BOSS_INTRO = {
   /** After this long the cutscene covers the whole screen, so the field need not be drawn. */
   covered: 700,
 } as const;
+
+/** The camera moves close this long before the name is written, in milliseconds. */
+const NEAR_LEAD = 250;
 
 /** Milliseconds between two frames of the boss's idle motion. */
 const FRAME_MS = 110;
@@ -188,6 +193,7 @@ const LAYERS = {
   eyes: eyesOf,
   glare: (v: BossIntroView) => glowCanvas(eyesOf(v), BOSS_LIGHT[v.kind], GLOW_PAD),
   mirror: (v: BossIntroView) => reflectionCanvas(still(v).canvas, still(v).baseY),
+  nearSky: (v: BossIntroView) => nearSky(BOSS_LIGHT[v.kind], upright()),
 };
 type Layer = keyof typeof LAYERS;
 /** The baked canvases of one stage. */
@@ -233,6 +239,8 @@ export class BossIntro {
   private layers: Partial<Stage> = {};
   /** The black, edge-lit version of each idle frame. */
   private dark: HTMLCanvasElement[] = [];
+  /** The boss from close by, once its picture has loaded. */
+  private near: HTMLCanvasElement | null = null;
   private stageKey = "";
 
   constructor(
@@ -269,6 +277,7 @@ export class BossIntro {
     this.stageKey = key;
     this.layers = {};
     this.dark = [];
+    this.near = null;
   }
 
   /**
@@ -278,6 +287,11 @@ export class BossIntro {
    */
   prepare(view: BossIntroView): boolean {
     this.useStage(view.key);
+    // Without the picture (a slow network) the card stays with its first shot.
+    if (!this.near && closeupReady(view.kind)) {
+      this.near = nearBoss(view.kind, BOSS_LIGHT[view.kind], upright());
+      return this.isPrepared(view.key);
+    }
     const next = LAYER_NAMES.find((name) => !this.layers[name]);
     if (next) this.layers[next] = LAYERS[next](view);
     else if (this.dark.length < FOE_FRAMES) {
@@ -373,6 +387,15 @@ export class BossIntro {
     });
     this.parent.append(root);
     this.root = root;
+    if (this.near) this.addNear(root, card, stage, this.near);
+    else
+      // The picture may still arrive while the first shot runs.
+      void loadCloseup(view.kind).then(() => {
+        const late = performance.now() - this.startedAt > BOSS_INTRO.name - NEAR_LEAD;
+        if (this.root !== root || late || !closeupReady(view.kind)) return;
+        this.near = nearBoss(view.kind, BOSS_LIGHT[view.kind], upright());
+        this.addNear(root, card, stage, this.near);
+      });
     // Start the animations on the next frame, so every layer begins from its first keyframe.
     requestAnimationFrame(() => root.classList.add("play"));
     this.onBeat("start");
@@ -391,6 +414,17 @@ export class BossIntro {
       at(BOSS_INTRO[beat], () => this.onBeat(beat));
     at(BOSS_INTRO.out, () => root.classList.add("out"));
     at(BOSS_INTRO.end, () => this.finish(true));
+  }
+
+  /** Puts the second shot between the first one and the words. */
+  private addNear(root: HTMLElement, card: HTMLElement, stage: Stage, boss: HTMLCanvasElement) {
+    root.classList.add("close");
+    const near = el("div", "bi-near");
+    near.append(layer(stage.nearSky, "bi-near-sky"), layer(boss, "bi-near-boss"));
+    // Animations count from now, so a shot that comes in late waits for less.
+    const since = this.startedAt ? performance.now() - this.startedAt : 0;
+    near.style.setProperty("--cut", `${Math.max(0, BOSS_INTRO.name - NEAR_LEAD - since)}ms`);
+    root.insertBefore(near, card);
   }
 
   /** The boss itself: its reflection, the black shape, the lit sprite, and its eyes on top. */

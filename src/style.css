@@ -3126,6 +3126,98 @@ body {
   animation: bi-fade 1.2s ease calc(var(--name) + 1s) forwards;
 }
 
+/* The second shot: the boss from close by, in front of the eclipse (bosscloseup.ts). The pictures are
+   180 pixels high and fill the window; --at is where the face stands. */
+.bi-near {
+  --n: calc(100vh / 180);
+  --at: 64%;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #090710;
+  opacity: 0;
+}
+
+.play .bi-near {
+  animation: bi-fade 0.45s ease-out var(--cut) forwards;
+}
+
+.bi-near > canvas {
+  position: absolute;
+  left: var(--at);
+  image-rendering: pixelated;
+  will-change: transform;
+}
+
+.bi-near-sky {
+  top: 0;
+  width: calc(840 * var(--n));
+  height: calc(180 * var(--n));
+  margin-left: calc(-398 * var(--n));
+}
+
+.bi-near-boss {
+  top: 0;
+  width: calc(420 * var(--n));
+  height: calc(180 * var(--n));
+  margin-left: calc(-189 * var(--n));
+}
+
+/* The camera comes to rest: the boss moves more than the light behind it. */
+.play .bi-near-boss {
+  animation: bi-near-boss 3.2s var(--settle) var(--cut) backwards;
+}
+
+@keyframes bi-near-boss {
+  from {
+    transform: translateX(9%);
+  }
+}
+
+.boss-intro.close .bi-card {
+  left: max(5%, calc(var(--safe-left) + 20px));
+  justify-items: start;
+  text-align: left;
+}
+
+/* Horns and wings fill the right corner. */
+.boss-intro.close .bi-skip {
+  right: auto;
+  left: max(5%, calc(var(--safe-left) + 20px));
+}
+
+/* A pixel of the name is as large as two of the boss, and it takes the light of the eclipse. */
+.boss-intro.close .bi-name {
+  --bit: calc(100vh / 90);
+  display: grid;
+  justify-items: start;
+  margin: 0 0 var(--bit);
+  font-size: calc(16 * var(--bit));
+  line-height: 0.84;
+  letter-spacing: 0;
+  filter: drop-shadow(0 var(--bit) 0 #090710);
+}
+
+.boss-intro.close .bi-letter {
+  color: transparent;
+  background: linear-gradient(#fff6ea 62%, color-mix(in srgb, var(--accent) 62%, #fff6ea) 62%);
+  background-clip: text;
+}
+
+.boss-intro.close .bi-rule {
+  justify-self: start;
+  order: 1;
+  width: min(44vw, 520px);
+  height: 4px;
+  margin: 4px 0 8px;
+  background: var(--accent);
+  transform-origin: 0 50%;
+}
+
+.boss-intro.close :is(.bi-line, .bi-trait) {
+  order: 2;
+}
+
 .bi-skip {
   position: absolute;
   right: max(16px, calc(var(--safe-right) + 16px));
@@ -3148,7 +3240,7 @@ body {
 }
 
 .boss-intro.reduced
-  :is(.bi-sky, .bi-figure > .bi-lit, .bi-corona, .bi-letter, .bi-line, .bi-trait) {
+  :is(.bi-sky, .bi-figure > .bi-lit, .bi-corona, .bi-letter, .bi-line, .bi-trait, .bi-near) {
   opacity: 1;
 }
 
@@ -3169,6 +3261,32 @@ body {
 
   .bi-name {
     font-size: var(--huge);
+  }
+
+  .boss-intro.close .bi-rule {
+    height: 2px;
+    margin: 0 0 4px;
+  }
+}
+
+/* Held upright: the boss fills the upper part, the words stand under it. */
+@media (orientation: portrait) {
+  .bi-near {
+    --n: calc(69vh / 180);
+    --at: 46%;
+  }
+
+  .boss-intro.close .bi-card {
+    bottom: calc(8% + var(--safe-bottom));
+  }
+
+  .boss-intro.close .bi-skip {
+    top: auto;
+    bottom: max(3%, calc(var(--safe-bottom) + 12px));
+  }
+
+  .boss-intro.close .bi-name {
+    --bit: 4px;
   }
 }
 

@@ -534,3 +534,30 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
 - On low screens the people stand behind the stone up to their shins, so that the horns stay in the picture.
 - Not solved: a change of speaker takes about 100 ms of painting on the test computer, some of it new in this
   round. A picture that was painted before is reused (about 20 ms). Not measured on a real, slow phone.
+
+## Round 25 (2026-12-25): the boss card from close by
+
+- A fairer bar: the old reference for this card was a name card without a boss in view. The new one is a boss
+  card of Enter the Gungeon (Mine Flayer), pixel art like ours. The still is a screenshot of its picture in the
+  official wiki, kept outside the repository; our shot went through the same compression. The old card lost
+  0 of 3, 32.7 against 42.0. All three judges: a small boss, seen from the side, standing still.
+- Change: when the name is written, the camera now cuts to the face of the boss in front of the eclipse, with
+  the name large beside it (upright: below it). The eight close-ups are cut from our own pictures in
+  `art/enemies/` by `tools/boss-closeups.py`; sky, eclipse, sparks and the light on the edges are painted on the
+  same pixels in `src/ui/bosscloseup.ts`. The first shot, the timing and all words stayed as they were.
+
+| Version                                                | Against old  | Ours against Gungeon | Gap  |
+| ------------------------------------------------------ | ------------ | -------------------- | ---- |
+| Old card                                               |              | 32.7 to 42.0         | 9.3  |
+| 1: 180 rows, mixed tones, soft eclipse                 | 38.3 to 31.7 | 33.7 to 42.3         | 8.7  |
+| 2: 108 rows, few colors, everything on one coarse grid | 36.7 to 32.3 | 31.0 to 42.0         | 11.0 |
+| 3: 180 rows, few colors, clean outline, flat rings     | 34.7 to 32.7 | 34.7 to 41.0         | 6.3  |
+
+- Every version won 3 of 3 against the old card and lost 0 of 3 against the reference. Shipped is the third,
+  since it comes closest to the reference; the first had the higher score against the old card. After its vote
+  two sparks moved away from the words, and upright the dark begins lower; no judge has seen that.
+- Still named by all six judges of the third version: the boss looks like a painting made smaller, richer than the
+  flat sky behind it. That is the source picture; a portrait drawn as pixel art from the start would answer it.
+- Without the picture (a slow network) the card stays with its first shot. Painting the close shot takes 15 to
+  30 ms on the test computer in two pieces, each no heavier than the layers of the first shot, and is done
+  ahead of time during the fight. Not measured on a real phone.
