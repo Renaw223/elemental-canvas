@@ -85,7 +85,7 @@ export const RIG: Record<CharacterId, Rig> = {
 };
 
 /** The spark in a casting hand, in the hero's element. */
-export const SPARK: Record<CharacterId, { main: string; hi: string }> = {
+const SPARK: Record<CharacterId, { main: string; hi: string }> = {
   pyro: { main: css(THEME.pyro.main), hi: css(THEME.pyro.hi) },
   hydro: { main: css(THEME.hydro.main), hi: css(THEME.hydro.hi) },
   geo: { main: css(THEME.geo.main), hi: css(THEME.geo.hi) },

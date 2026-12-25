@@ -125,14 +125,8 @@ function starRow(stars: number): HTMLElement {
   return row;
 }
 
-/** How each hero stands after a win, in their own temper: both arms up, one arm up, or at ease. */
-const WON_POSES: Record<CharacterId, Raised> = {
-  pyro: "both",
-  hydro: "right",
-  geo: "both",
-  electro: "left",
-  cryo: "none",
-};
+/** Which arms are up at each place in the line, so that the five hold one chain of raised hands. */
+const WON_POSES: readonly Raised[] = ["right", "both", "both", "both", "left"];
 
 function partyRow(lead: CharacterId, won: boolean): HTMLElement {
   const row = el("div", won ? "results-party" : "results-party fallen");
@@ -140,7 +134,7 @@ function partyRow(lead: CharacterId, won: boolean): HTMLElement {
   lineUp(lead).forEach((id, i) => {
     const slot = el("div", id === lead ? "result-slot lead" : "result-slot");
     slot.style.setProperty("--i", String(i));
-    const figure = won ? cheerSprite(id, WON_POSES[id]) : heroSprite(id, false, 0, 0, "kneel");
+    const figure = won ? cheerSprite(id, WON_POSES[i]!) : heroSprite(id, false, 0, 0, "kneel");
     const hero = spriteCopy(figure, "result-hero");
     slot.append(onGrid(won ? sunEdge(hero, Math.sign(2 - i)) : hero));
     row.append(slot);

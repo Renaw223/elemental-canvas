@@ -824,7 +824,7 @@ body {
 
 /* The party stands in a shallow arrow, the hero who fought in front, each on a small flat shadow. */
 .result-slot + .result-slot {
-  margin-left: calc(-14 * var(--px));
+  margin-left: calc(-9 * var(--px));
 }
 
 .result-slot:nth-child(2),
@@ -869,12 +869,18 @@ body {
 
 .result-hero {
   position: relative;
-  animation: hero-cheer 0.9s steps(2, jump-none) calc(var(--i) * 0.13s) infinite alternate;
+  animation: hero-cheer 0.42s steps(5, jump-none) calc(var(--i) * 0.13s) infinite alternate;
 }
 
+/* The picture of a cheering hero has seven empty columns more on each side, for the hands. */
+.results-party:not(.fallen) .result-hero {
+  margin-inline: calc(-7 * var(--px));
+}
+
+/* They hop; the shadow stays on the ground. */
 @keyframes hero-cheer {
   to {
-    translate: 0 calc(-1 * var(--px));
+    translate: 0 calc(-4 * var(--px));
   }
 }
 
@@ -1104,7 +1110,7 @@ body {
 /* The smallest phones on their side: the party closes ranks, clear of the numbers beside it. */
 @media (max-height: 480px) and (max-width: 720px) and (orientation: landscape) {
   .result-slot + .result-slot {
-    margin-left: calc(-31 * var(--px));
+    margin-left: calc(-26 * var(--px));
   }
 }
 
