@@ -464,3 +464,19 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
 - Looked at: win in six sizes, loss at 1280x720 and 667x375 (Rime no longer reaches the numbers). Every
   level's result fits without scrolling at 1280x720 and 1060x640. Walk 18 of 18 on desktop, phone and
   upright.
+
+## Round 22 (2026-12-25): a frame of its own for every hero
+
+- Flaw, named by all judges of the Heroes screen: the words stand in a flat dark box with a thin line
+  around it, one stack of small text without an order.
+- Change: a frame painted dot by dot in the tones of the hero's element, with a cut stone on every corner
+  and a band of color behind the name (`src/ui/heroframe.ts`). Skill and burst lie on a slab each, charge
+  and drawing share the row under them. Phones on their side keep the plain rows inside the frame, and
+  the frame has more of the width there.
+- Vote: 3 of 3 against round 21, 34.3 against 28.3.
+- Against the Sea of Stars still: 0 of 3, 32.3 against 38.3. The gap was 8.0 in bar test 5. Impact is
+  ahead (6.3 against 5.0), craft and cohesion are behind (6.0 against 8.0 for both).
+- Looked at: all five heroes in six sizes. Every page fits without scrolling at 1280x720, 1060x640 and
+  844x390. At 667x375 only Rime's page scrolls, as it did before, and its frame reaches under the sound
+  button. Walk 18 of 18 on desktop, phone and upright.
+- Named by all six judges: the hero is small and stiff, and stands before flames as bright as she is.
