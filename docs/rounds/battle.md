@@ -669,3 +669,26 @@ references 37.3, and 0 of 12 votes for ours. Test 8 was 30.4 against 35.8 with 3
   Desktop 1.5 ms.
 - Seen at 844 x 390 and 667 x 375. On the small one the number of a foe at the right edge still lies
   under the skill buttons.
+
+## The boss's arrival when the story is skipped (2026-12-25)
+
+Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached about 8 seconds later
+(sooner than a real player gets there). Longest single task as the boss wave opens:
+
+| Processor | Before           | After       |
+| --------- | ---------------- | ----------- |
+| 4x slower | 1,269 / 1,376 ms | 170 / 86 ms |
+| 6x slower | 2,077 ms         | 224 ms      |
+
+- Worse before than the 550 ms noted earlier, because nothing had been made ahead at all: that work
+  ran only when the browser had a free moment, and a slow phone in a fight has none, so one piece ran
+  every 1.5 seconds. Now a piece runs after 50 ms at the latest, between two frames.
+- The boss's card is made first, then its pictures, and the arena last. An arena that is not finished
+  when the boss comes is painted on for about 6 ms in every frame while the card is on screen, and the
+  sky changes when it is done.
+- In the first wave this costs frames: at 4x no frame over 100 ms, at 6x none either, but about 30
+  frames over 50 ms.
+- The longest wait for one frame is still 300 to 550 ms at 4x and 917 ms at 6x, as the card itself
+  comes on screen. That is the browser drawing the card and not the game's own code.
+- Left as they were: 600 to 700 ms when a level loads (right after the button is pressed) and 330 to
+  490 ms at the first touch, when the sound starts.
