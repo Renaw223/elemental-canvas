@@ -5,9 +5,12 @@
 import type { Speaker, StoryLine } from "../game/campaign/script";
 import { PARTY } from "../game/party/characters";
 import { BOSS_EYES, FOE_MARGIN, foeSprite } from "../gfx/foes";
-import { heroSprite } from "../gfx/heroes";
+import { PIXEL_ALPHABET, type HeroPixels } from "../gfx/heropixels";
 import { SHRINE_H, SHRINE_PAD, SHRINE_W, shrinePicture } from "../gfx/shrine";
 import { el } from "./dom";
+import { flatStep } from "./pixelstage";
+import { litEdge } from "./resultsstage";
+import { STORY_PIXELS } from "./storypixels";
 
 export type Side = "left" | "right";
 
@@ -103,7 +106,8 @@ function lumi(): HTMLCanvasElement {
       const light = (ray * 120) / (d * d + 14) - 0.12 - d * 0.004;
       const level = Math.min(steps.length, light * 3.2) + bayer[(y & 3) * 4 + (x & 3)]! / 16 - 0.5;
       const i = Math.floor(level);
-      if (i < 0) continue;
+      // The two darkest tones would stand as a dirty ring before the light behind it.
+      if (i < 2) continue;
       ctx.fillStyle = steps[Math.min(steps.length - 1, i)]!;
       ctx.fillRect(x, y, 1, 1);
     }
@@ -117,14 +121,73 @@ export function figureOf(who: Speaker): HTMLCanvasElement[] {
   if (who === "herald") return [herald()];
   if (who === "orin") return [orin()];
   const hero = PARTY.find((c) => c.id === who)!;
-  return ([0, 1] as const).map((bob) => {
-    const from = heroSprite(hero.id, false, bob);
-    const canvas = el("canvas", "");
-    canvas.width = from.width;
-    canvas.height = from.height;
-    canvas.getContext("2d")?.drawImage(from, 0, 0);
-    return canvas;
-  });
+  return ([0, 1] as const).map((breath) => heroFigure(STORY_PIXELS[hero.id], breath));
+}
+
+/** The first row of the legs: what is above it sinks by a pixel with every breath. */
+const LEGS = 90;
+
+/** A hero for the story scenes, drawn finer than on the field (storypixels.ts). */
+function heroFigure({ palette, rows }: HeroPixels, breath: 0 | 1): HTMLCanvasElement {
+  const canvas = el("canvas", "");
+  canvas.width = rows[0]!.length;
+  canvas.height = rows.length;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  for (let y = breath; y < rows.length; y++) {
+    const row = rows[y < LEGS ? y - breath : y]!;
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === ".") continue;
+      ctx.fillStyle = palette[PIXEL_ALPHABET.indexOf(row[x]!)]!;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  return canvas;
+}
+
+/**
+ * How much of the light behind the speaker a pixel near the edge of a figure takes, 0 to 1: the one
+ * inside the dark outline, and faintly the next, so the outline stays sharp. `v` runs from 0 at the head to 1 at the feet, where
+ * the light is spent.
+ */
+export function edgeLight(depth: number, v: number): number {
+  return depth > 1 ? 0 : (depth === 0 ? 0.8 : 0.3) * (1 - 0.55 * v);
+}
+
+/**
+ * Puts the light behind the speaker on the edges of a figure, so both people stand in the same
+ * light. `side` is where it comes from: -1 the left, 1 the right, 0 from behind the figure itself.
+ * Toward the feet both sink into the same dusk.
+ */
+export function underLight(clean: ImageData, color: number, side: number): ImageData {
+  const { width: w, height: h } = clean;
+  // The one who listens is dimmed as a whole (style.css); the light on their edge stays bright.
+  const bright = side === 0 ? 1.12 : 1.3;
+  const share = side === 0 ? 0.75 : 1;
+  const image = new ImageData(new Uint8ClampedArray(clean.data), w, h);
+  const d = image.data;
+  const solid = Uint8Array.from({ length: w * h }, (_, k) => (d[k * 4 + 3]! > 127 ? 1 : 0));
+  const outline = litEdge(solid, w, h, 0);
+  const body = solid.map((on, k) => (on && !outline[k] ? 1 : 0));
+  const rim = litEdge(body, w, h, side);
+  const inner = litEdge(
+    body.map((on, k) => (on && !rim[k] ? 1 : 0)),
+    w,
+    h,
+    side,
+  );
+  for (let k = 0; k < w * h; k++) {
+    if (!solid[k]) continue;
+    const v = Math.floor(k / w) / h;
+    const light = rim[k] ? edgeLight(0, v) : inner[k] ? edgeLight(1, v) : 0;
+    const dusk = 1 - 0.34 * Math.max(0, v - 0.45);
+    for (let c = 0; c < 3; c++) {
+      const own = d[k * 4 + c]! * dusk;
+      const lamp = Math.min(255, ((color >> (16 - c * 8)) & 255) * bright);
+      d[k * 4 + c] = own + (Math.max(own, lamp) - own) * light * share;
+    }
+  }
+  return image;
 }
 
 /** The shrine the party keeps, with its lamps lit. */
@@ -138,19 +201,16 @@ export function shrine(): HTMLCanvasElement {
 
 /** How high over the ground the middle of the light behind a speaker is, in pixels. */
 export const lightHeight = (who: Speaker): number =>
-  who === "herald" || who === "orin" ? 112 : who === "lumi" ? LUMI_RISE + LUMI / 2 : 62;
+  who === "herald" || who === "orin" ? 112 : who === "lumi" ? LUMI_RISE + LUMI / 2 : 78;
 
-/** The rings of the light behind the speaker: reach in pixels, and how much color they hold. */
-const RINGS = [
-  [50, 0.72],
-  [66, 0.46],
-  [88, 0.27],
-  [116, 0.13],
-] as const;
+/** How far the light behind the speaker reaches, in pixels, and the disc in its middle. */
+const REACH = 124;
+const DISC = 50;
 
+/** The light behind the speaker, 0 to 1, `far` pixels from its middle: a disc, then a soft fall. */
 export function speakerLight(far: number): number {
-  for (const [reach, light] of RINGS) if (far <= reach) return light;
-  return 0;
+  if (far <= DISC) return 0.72;
+  return far >= REACH ? 0 : 0.5 * (1 - (far - DISC) / (REACH - DISC)) ** 1.5;
 }
 
 /** Whether the sky is open around a pixel: most of the 25 pixels about it are. Leaves no specks. */
@@ -181,7 +241,7 @@ export function paintLight(
   if (!ctx) return;
   const { width: w, height: h } = canvas;
   ctx.clearRect(0, 0, w, h);
-  const reach = RINGS[RINGS.length - 1]![0];
+  const reach = REACH;
   const left = Math.max(0, Math.floor(cx - reach));
   const top = Math.max(0, Math.floor(cy - reach));
   const right = Math.min(w, Math.ceil(cx + reach));
@@ -190,7 +250,9 @@ export function paintLight(
   const image = ctx.createImageData(right - left, foot - top);
   for (let y = top; y < foot; y++)
     for (let x = left; x < right; x++) {
-      const light = speakerLight(Math.hypot(x + 0.5 - cx, y + 0.5 - cy));
+      const far = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      // Outside the disc it falls in fine steps with a pattern in every seam, like the painted sky.
+      const light = far <= DISC ? speakerLight(far) : flatStep(speakerLight(far), x, y, 14, 0.8);
       if (light === 0) continue;
       const i = ((y - top) * image.width + x - left) * 4;
       image.data[i] = (color >> 16) & 255;

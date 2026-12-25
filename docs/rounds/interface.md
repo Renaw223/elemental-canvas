@@ -353,3 +353,25 @@ sets its feet off. In a tall window the eclipse is as wide as the window allows.
 - Still named: the ring is too smooth for the pixels around it, the ledge is thin, and the name and the two
   lines under it are a flat block of nearly equal rows.
 - The words did not change.
+
+## Round 16 (2026-12-25): the hero and the Herald drawn by one hand
+
+In a story scene the hero of the field, 88 pixels tall with a large head and a thick black outline, stood
+next to the Herald, 160 pixels tall and finely drawn. The heroes now have figures of their own for these
+scenes (`tools/story-heroes.py`, from the same pictures in `art/heroes/`): 106 pixels tall, a smaller
+head, an outline one pixel wide in a dark shade of the color beside it, and turned toward the other person.
+The light behind the speaker falls on the edges of both people, on the side it comes from.
+
+| Design                                               | Votes  | Mean, new against old | What the judges named                         |
+| ---------------------------------------------------- | ------ | --------------------- | --------------------------------------------- |
+| New figures, facing the viewer, light on the outline | 2 of 3 | 28.3 against 28.7     | soft edges, too dim, no reaction to the other |
+| Turned, light inside the outline, listener brighter  | 3 of 3 | 31.0 against 29.0     | no contact shadows, a flat backdrop           |
+
+- The first design won the vote but not the scores, so it was worked over before the push.
+- The level's own sun or moon is out while people speak (`src/ui/onelight.ts`), so the light behind the
+  speaker is the only one, and its ragged edge around the moon is gone. It falls off in fine steps with a
+  pattern in the seams in place of the hard rings. At night it also passes over the far bridge.
+- Looked at: five pairs of speakers over four skies on desktop and upright, the opening scene in all six
+  sizes.
+- Still named: the hero, the Herald and the backdrop differ in density, and nobody casts a shadow on the
+  ground.

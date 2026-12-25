@@ -51,8 +51,8 @@ describe("the world behind the results screen", () => {
       return skyMask(d, w, rows);
     };
     const dusk = paint([150, 90, 120], [160, 99, 112], [40, 70, 50]);
-    // At night a tower is only a little lighter than the sky.
-    const night = paint([20, 22, 70], [24, 26, 72], [30, 32, 80]);
+    // At night the hills are only a little darker than the sky.
+    const night = paint([39, 57, 114], [36, 54, 111], [21, 45, 54]);
     for (const sky of [dusk, night])
       for (let x = 0; x < w; x++) {
         expect(sky[x]).toBe(x > 3 ? 0 : 1);

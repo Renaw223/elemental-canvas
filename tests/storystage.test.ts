@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Speaker } from "../src/game/campaign/script";
-import { enter, openSky, openingCast, speakerLight, type Cast } from "../src/ui/storystage";
+import { PIXEL_ALPHABET } from "../src/gfx/heropixels";
+import { STORY_PIXELS } from "../src/ui/storypixels";
+import {
+  edgeLight,
+  enter,
+  openSky,
+  openingCast,
+  speakerLight,
+  type Cast,
+} from "../src/ui/storystage";
 
 const lines = (...who: Speaker[]) => who.map((w) => ({ who: w, text: "Words." }));
 
@@ -66,5 +75,25 @@ describe("story stage", () => {
     expect(speakerLight(500)).toBe(0);
     for (let far = 1; far < 200; far++)
       expect(speakerLight(far)).toBeLessThanOrEqual(speakerLight(far - 1));
+  });
+
+  it("has a whole picture of every hero, as wide and as tall as the others", () => {
+    for (const [id, { palette, rows }] of Object.entries(STORY_PIXELS)) {
+      expect(rows, id).toHaveLength(106);
+      for (const row of rows) {
+        expect(row, id).toHaveLength(72);
+        for (const ch of row)
+          if (ch !== ".") expect(palette[PIXEL_ALPHABET.indexOf(ch)], id).toMatch(/^#[0-9a-f]{6}$/);
+      }
+      // Head and feet reach the first and the last row, so everyone stands on the ground.
+      expect(rows[0], id).toMatch(/[a-zA-Z]/);
+      expect(rows[105], id).toMatch(/[a-zA-Z]/);
+    }
+  });
+
+  it("keeps the light on a figure at its edge, and spends it toward the feet", () => {
+    expect(edgeLight(0, 0)).toBeGreaterThan(edgeLight(1, 0));
+    expect(edgeLight(0, 1)).toBeLessThan(edgeLight(0, 0));
+    expect(edgeLight(2, 0)).toBe(0);
   });
 });
