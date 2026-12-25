@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HERO_PIXELS, PIXEL_ALPHABET } from "../src/gfx/heropixels";
 import { HERO_ART_HEIGHT, HERO_ART_WIDTH, RIG } from "../src/gfx/heroes";
 import type { CharacterId } from "../src/game/party/characters";
 import { CHEER_ROOM, cheerGrid } from "../src/ui/cheer";
@@ -47,6 +48,33 @@ describe("the cheering party", () => {
     for (const id of ["pyro", "hydro", "geo"] as const) {
       const { right, feet } = RIG[id];
       expect(straightSide(cheerGrid(id, "right"), right.y + 4, feet), id).toBeLessThan(18);
+    }
+  });
+
+  it("stands on at least one foot, and kicks the other up", () => {
+    const lowest = (grid: (string | null)[][], from: number, to: number): number =>
+      grid.map((row) => row.slice(from, to).some(Boolean)).lastIndexOf(true);
+    for (const id of IDS) {
+      const middle = CHEER_ROOM + RIG[id].mid;
+      const width = HERO_ART_WIDTH + 2 * CHEER_ROOM;
+      const grid = cheerGrid(id, "both", "right");
+      const standing = lowest(grid, 0, middle);
+      expect(standing, id).toBeGreaterThanOrEqual(HERO_ART_HEIGHT - 2);
+      expect(lowest(grid, middle + 3, width), id).toBeLessThan(standing);
+    }
+  });
+
+  it("laughs: the face changes, the rest of the head does not", () => {
+    for (const id of IDS) {
+      const { rows, palette } = HERO_PIXELS[id];
+      const grid = cheerGrid(id, "none");
+      for (let y = 0; y < 14; y++) {
+        const drawn = grid[y]!.slice(CHEER_ROOM, CHEER_ROOM + HERO_ART_WIDTH);
+        const own = [...rows[y]!].map((ch) =>
+          ch === "." ? null : palette[PIXEL_ALPHABET.indexOf(ch)],
+        );
+        expect(drawn, id).toEqual(own);
+      }
     }
   });
 });
