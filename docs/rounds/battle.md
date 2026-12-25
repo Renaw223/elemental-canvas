@@ -782,3 +782,36 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - Cost on a phone slowed four times, new against round 24 side by side: version 1 took 14.1 against
   12.1, 12.5 against 12.3 and 12.0 against 12.1 ms a frame. Version 2 took 14.1 against 11.6, 15.1
   against 12.3 and 15.1 against 12.4 ms, which alone would have held it back. No late notes in either.
+
+## Round 26 (2026-12-26): Ember leaps at the foe, four versions, none kept
+
+- Why: round 25 showed that the surface of the fire is not what makes it look like a sticker. This
+  round changed its size and its source: Ember leaps at the foe, cuts through it with her whole body
+  over a short slash of fire, holds the pose and springs back.
+- The rule, set before the votes: a version stays only if its distance to the references is smaller
+  than that of round 24. Six fresh judges for each scene, half of them with the pictures swapped.
+- Distance is the reference less ours, on the two sword scenes:
+
+| Version                                     | Vote against round 24 | Day | Night |
+| ------------------------------------------- | --------------------- | --- | ----- |
+| Round 24, in the game now                   |                       | 5.0 | 5.9   |
+| 1. Leap, dark shadows of her along the way  | 4 of 6, 31.5 v 30.3   | 7.5 | 11.2  |
+| 2. Leap, streaks of fire instead of shadows | 2 of 4, 32.3 v 32.0   | 5.8 | 8.2   |
+| 3. Leap, only dust, a fuller flame          | not taken             | 6.8 | 8.2   |
+| 4. Version 3, and the camera steps in       | not taken             | 7.2 | 8.2   |
+
+- Result: no version is closer, so none is in the game. Flame Arc looks as it did in round 24. The
+  references won every vote.
+- What got better, by the judges' own words: from version 3 on nobody calls the fire a sticker, and
+  they give our picture the same or a better score for readability than the reference (8 against 6 by
+  day).
+- What each version was blamed for: the shadows read as extra enemies (1); the streaks look like a
+  debug overlay (2); the fight is small and crammed into the bottom right corner under an empty sky
+  (3, all 12 judges); the backdrop is flat, pale and low in detail beside the figures, like a
+  placeholder from another game (4, all 12 judges).
+- What that suggests: the blow is no longer the weakest part of these scenes, the scenery behind it
+  is. A leap also takes the fight to the edge of the field, where the foe stands, which costs more
+  than the pose gains. The backdrop of day and night is worth a round of its own.
+- How far to trust it: half of the votes for round 24 are from the day before. Taken only from this
+  day it was 4.0 by day and 6.0 at night, with three judges each, which gives the same answer.
+- Kept from this round: the shot `ember-boss` (Ember's skill on the boss of level 2).
