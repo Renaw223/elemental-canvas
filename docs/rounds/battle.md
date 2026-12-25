@@ -883,3 +883,45 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   against 13.1, 13.6 against 13.6 and 13.9 against 14.5 ms a frame. Version 5 took 12.3 against 11.7,
   13.4 against 12.7 and 12.5 against 12.3 ms, but its slowest frame was 168 to 184 ms against 95 to
   110, so the first swing would have to be prepared ahead. No late notes in either.
+
+## Round 29 (2026-12-26): the new land, quiet behind the fighters
+
+- Change of the rule, made by the lead of the project on 2026-12-26, before any vote of this round:
+  readability is judged first, side by side with round 24, by six fresh judges with half of the pairs
+  swapped and day and night together. Only if readability is at least equal and the total is better
+  does the version go to the references. It stays if it is then no farther from them than round 24 in
+  both scenes (day 5.0, night 5.9) and clearly better side by side. A tie with the references and a
+  better picture counts as progress.
+- What changed against round 24: only the scenery. The slash and everything else are as they were, and
+  the boss arenas keep the old painting. The land has the shapes of round 28. Behind the fighters and
+  their shots it is now almost flat, in a few tones with no lit edges. The detail lies over their
+  heads, at the sides and close to the eye.
+- Side by side with round 24, six judges, half swapped, day and night together:
+
+| Build        | Votes  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ------------ | ------ | ----- | ----------- | ----- | ------ | -------- | ------ |
+| The new land | 6 of 6 | 33.8  | 6.8         | 6.8   | 6.7    | 6.7      | 6.8    |
+| Round 24     | 0 of 6 | 30.5  | 7.7         | 5.2   | 6.7    | 5.8      | 5.2    |
+
+- Result: not kept. All six prefer the new land by day, at night and overall, and it gains in craft,
+  cohesion and finish. But its readability is lower for five of six and equal for one, and the rule
+  asked for at least the same. So it was not taken to the references, and there is no distance to
+  report. The land is not in the game.
+- Quieting the band helped: in round 28 the gap in readability was 1.8 points, now it is 0.8. The two
+  numbers come from different judges, and version 5 of round 28 had another slash as well.
+- What all six still name: the scenery competes with the fighters. Three point at the large bright sun
+  or moon, two at the stone gate, and four at the haze. One finds the ruins at night all
+  of one value.
+- What they say of round 24, all six: flat hills and an empty sky that look like a placeholder.
+- Cost on a phone slowed four times, in a boss fight, new against round 24 side by side: 13.7 against
+  12.4 and 10.7 against 10.8 ms a frame. No late notes.
+
+### Also on this day: the burned cells behind Flame Arc
+
+- Flame Arc sets a band of cells alight, five rows high and as wide as the foe. On a boss in the air
+  nothing hid it, and it looked like a block of squares or like letters. This is the bug that round 27
+  found. The picture now lets the cells catch one after another, from the middle outward, within 22
+  steps (`src/gfx/kindle.ts`). The cells themselves, and with them the rules and the damage, are the
+  same.
+- A bug, so there was no vote. Films of the bosses of level 2 and of the ice dragon from before and
+  after show the block gone.
