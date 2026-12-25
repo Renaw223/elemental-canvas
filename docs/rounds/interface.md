@@ -532,3 +532,5 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
   there named the same thing: the Herald is painted richly, the hero is simpler, and the tower, trees
   and hills are plain. That is a matter of how the scenery is drawn, not of pixel size. It needs a richer backdrop.
 - On low screens the people stand behind the stone up to their shins, so that the horns stay in the picture.
+- Not solved: a change of speaker takes about 100 ms of painting on the test computer, some of it new in this
+  round. A picture that was painted before is reused (about 20 ms). Not measured on a real, slow phone.
