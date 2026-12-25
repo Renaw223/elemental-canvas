@@ -40,7 +40,7 @@ const LOOM: Record<BossKind, number> = {
   dragon: 1.5,
 };
 /** The light of the eclipse on the edges of a boss, by the sky it fights under. */
-const RIM: Record<BossKind, number> = {
+export const BOSS_RIM: Record<BossKind, number> = {
   herald: 0xffe9b0,
   wisp: 0xffe9b0,
   brute: 0xffa45c,
@@ -197,7 +197,7 @@ function still(kind: EnemyKind, rank: FoeRank): Still {
       const art = still(kind, "boss");
       const by = LOOM[kind as BossKind] ?? 1;
       const big = enlarge(art, by);
-      catchLight(big, RIM[kind as BossKind] ?? 0xffffff);
+      catchLight(big, BOSS_RIM[kind as BossKind] ?? 0xffffff);
       // Its front stays where it was, so the reach of its blows and of yours does not change: it
       // grows up and back.
       const front = frontOf(art);

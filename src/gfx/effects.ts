@@ -954,10 +954,11 @@ export class Effects {
         // The enemy's combo is done: it is open, so this is the time to strike back.
         this.ring(e.x, e.y + e.rect.h / 2, Math.max(e.rect.w, e.rect.h) / 2 + 4, COLOR.gold);
         // Beside the enemy, on the hero's side: above it are the element badge and attack names.
-        // A boss has its numbers there, so the word stands over its shoulder.
+        // A boss has its numbers there, so the word stands over its shoulder, and low enough that
+        // it does not rise into the lines under the boss's bar.
         const foe = nearestFoe(battle, e.rect);
         const [x, y] = foe.boss
-          ? [foeBody(foe).x + 12, Math.max(24, foeBody(foe).y + 3)]
+          ? [foeBody(foe).x + 12, Math.max(38, foeBody(foe).y + 3)]
           : [e.rect.x, e.y + e.rect.h / 2 - 3];
         this.addText("OPEN", x - textWidth("OPEN", LABEL) / 2 - 3, y, COLOR.gold, 60);
         break;

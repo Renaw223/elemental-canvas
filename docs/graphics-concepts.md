@@ -166,7 +166,12 @@ one copy a frame, like any backdrop. The techniques:
   becomes four, and a corner takes its neighbors' color where a slanted edge cuts it. The picture is
   doubled twice and sampled down to the size wanted, so a giant has as fine a grain as the heroes.
   It grows up and back: its front, and the box that hits land on, stay where they were.
-- **Rim light**: edges of the boss that face up and outward catch the color of the eclipse.
+- **Rim light**: edges of the boss that face up and outward catch the color of the eclipse. The
+  hero and the shrine stand on the other side of it, so their colors sink and the edges that face it
+  catch it too (`src/gfx/backlight.ts`), once for each picture.
+- **One light**: the arena grows darker with the distance from the eclipse, in seven even steps with
+  an ordered dither between them (`gloom`). The floor is paved with worn slabs, wider toward the
+  viewer, and the boss throws a deep shadow on it, an ellipse filled a row at a time.
 
 Before a boss wave a short cutscene plays (`src/ui/bossintro.ts`, layers in `src/gfx/bossstage.ts`). The
 level's own backdrop goes dark, mist slides in, and two eyes open. An eclipse comes up behind them,
