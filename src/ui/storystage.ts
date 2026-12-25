@@ -54,7 +54,11 @@ export function personOf(who: keyof typeof STORY_PIXELS): Pixels {
 }
 
 /** A picture on a canvas of its own. The rows above `legs` sink by `breath` pixels. */
-export function drawn({ width, height, px }: Pixels, breath: 0 | 1, legs: number): HTMLCanvasElement {
+export function drawn(
+  { width, height, px }: Pixels,
+  breath: 0 | 1,
+  legs: number,
+): HTMLCanvasElement {
   const canvas = el("canvas", "");
   [canvas.width, canvas.height] = [width, height];
   const image = new ImageData(width, height);
