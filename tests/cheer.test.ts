@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HERO_ART_HEIGHT, HERO_ART_WIDTH, RIG } from "../src/gfx/heroes";
 import type { CharacterId } from "../src/game/party/characters";
-import { cheerGrid } from "../src/ui/cheer";
+import { CHEER_ROOM, cheerGrid } from "../src/ui/cheer";
 
 const IDS = Object.keys(RIG) as CharacterId[];
 
@@ -25,7 +25,7 @@ describe("the cheering party", () => {
       for (const up of ["none", "left", "right", "both"] as const) {
         const grid = cheerGrid(id, up);
         expect(grid).toHaveLength(HERO_ART_HEIGHT);
-        for (const row of grid) expect(row).toHaveLength(HERO_ART_WIDTH);
+        for (const row of grid) expect(row).toHaveLength(HERO_ART_WIDTH + 2 * CHEER_ROOM);
       }
     }
   });
@@ -38,7 +38,7 @@ describe("the cheering party", () => {
       const above = (grid: (string | null)[][]): number =>
         grid
           .slice(left.y - 20, left.y - 8)
-          .reduce((n, row) => n + row.slice(0, left.x + 1).filter(Boolean).length, 0);
+          .reduce((n, row) => n + row.slice(0, CHEER_ROOM + left.x + 1).filter(Boolean).length, 0);
       expect(above(up), id).toBeGreaterThan(above(rest));
     }
   });

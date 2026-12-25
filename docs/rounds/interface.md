@@ -411,3 +411,14 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
   desktop, phone and upright.
 - Still named: the arms are thin and tangle with hair and neighbors, and Rime does not join in. The fight
   itself still uses the old raised arm (`heroSprite`).
+
+## Round 18 (2026-12-25): five raised hands in one chain
+
+- Flaw: the raised arms were the hanging arms turned over, thin and lost in the hair, and Rime stood by.
+- Change: a raised arm is drawn anew from shoulder over elbow to hand, with a sleeve in three shades, a
+  cuff and a hand in the hero's own colors. The three in the middle raise both arms and the two at the
+  ends the inner one, so the line holds hands whoever leads it. The party hops, the shadows stay down.
+- The sparks over the hands are gone: they fell on the faces of the neighbors on small screens.
+- Vote: 3 of 3 against round 17, 34.0 against 28.7.
+- Looked at: all six sizes. Walk 18 of 18 on desktop, phone and upright.
+- Still named by all three: the faces and the legs do not take part in the cheer.
