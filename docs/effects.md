@@ -32,11 +32,11 @@ shaded by their surroundings (bright edge facing the air, deeper edge facing dow
 
 ## Reactions
 
-| Reaction        | Trigger                         | Visual                                                        | Sound           | Feel                 |
-| --------------- | ------------------------------- | ------------------------------------------------------------- | --------------- | -------------------- |
-| Vaporize        | Pyro meets Hydro                | White-orange puff of rising vapor cells, expanding ring       | Vaporize        | Light shake          |
-| Electro-Charged | Electro touches connected Hydro | Violet arc running through the water body, cells flicker pale | Electro-Charged | Flash, tiny freeze   |
-| Overloaded      | Pyro meets Electro              | Explosion with rubble and bolts, cells cleared, white flash   | Overloaded      | Strong shake, freeze |
+| Reaction        | Trigger                         | Visual                                                             | Sound           | Feel                 |
+| --------------- | ------------------------------- | ------------------------------------------------------------------ | --------------- | -------------------- |
+| Vaporize        | Pyro meets Hydro                | White-orange puff of rising vapor cells, expanding ring            | Vaporize        | Light shake          |
+| Electro-Charged | Electro touches connected Hydro | Violet arc running through the water body, cells flicker pale      | Electro-Charged | Flash, tiny freeze   |
+| Overloaded      | Pyro meets Electro              | Explosion with rubble and a shock wave, cells cleared, white flash | Overloaded      | Strong shake, freeze |
 
 An enemy also carries an **aura** from the last element that touched it. Hitting it with a
 different element triggers a reaction bonus on top of the normal damage (see `docs` for the table
@@ -74,7 +74,7 @@ strokes two wide, in two tones, the lighter one on top.
   for the number that follows it.
 - Each reaction has a blast of its own, painted at the sprites' pixel size (`src/gfx/blast.ts`): an
   explosion of burning lumps inside one dark edge that swell, turn to smoke from the outside in and
-  shrink away, with a shock wave in thick arcs, fat bolts, and chips of rock with burning tails
+  shrink away, with a shock wave in arcs, and chips of rock with burning tails
   (Overloaded); puffs of steam boiling out of a hot core (Vaporize); a pink burst that cools into
   steam and spills molten drops (Melt); bolts crawling over the body and leaping off it
   (Electro-Charged); frost mist and ice spikes bursting out of the foe (Freeze); bright cracks, then
@@ -197,6 +197,20 @@ A reaction counts as at least heavy. Light hits are the repeated ticks (Electro-
 drops), so a stream of small damage never makes the screen stutter, and after a freeze the next one
 waits 12 steps unless the hit is huge. The killing blow freezes for 6 steps and the enemy bursts
 into square chunks that fall. The reduce motion setting turns off the shake and the freeze.
+
+**The order of a hit.** Each moment has one lead, so the eye is never asked to look at two things:
+
+1. The blow: the swing or the bolt, the burst where it lands, and the foe, which leans back away from
+   it. Behind a small foe the burst flies on the way the blow went. The sky and the ground nearby take
+   on a little of the element's color (`src/gfx/castlight.ts`).
+2. What it sets off: when a reaction goes off, the swing burns out early.
+3. The name: the band with the skill's name and its graphics technique comes up 16 steps after the
+   blow (`NAME_AFTER` in `src/gfx/effects.ts`) and stands as long as before. The name of an enemy's
+   attack steps back while a blow lands and then goes on, without losing any of its time.
+
+The backdrop makes room for this all the time: the air of the distance pulls sky, stone and clouds
+closer together and deeper in tone (`settle` in `src/gfx/scenery.ts`), and only the sun or the moon
+keeps its full light.
 
 ## Character burst cut-in
 

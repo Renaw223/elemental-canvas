@@ -134,6 +134,8 @@ export interface Blast {
    * figure a moment later, without the arcs, bolts and points that would cross the body.
    */
   readonly calm: boolean;
+  /** Its ball of fire is painted elsewhere (see strike.ts). */
+  readonly bare: boolean;
   /** Below zero it has not gone off yet. */
   age: number;
 }
@@ -394,7 +396,6 @@ const SOOT = bands([
   [0x38213a, 255],
 ]);
 const RUBBLE = { hi: pix(0xffd9a0), mid: pix(0xb06a4a), deep: pix(0x5a3040) };
-const VIOLET = { core: pix(0xffffff), glow: pix(0xc9a4ff), deep: pix(0x6a3fd0) };
 
 /** A disc of one color, clipped to the box, filled row by row. */
 function disc(o: Uint32Array, h: number, cx: number, cy: number, r: number, color: number): void {
@@ -449,46 +450,6 @@ function shock(o: Uint32Array, h: number, b: Blast, radius: number, width: numbe
   }
 }
 
-/** A jagged bolt with body: uneven runs between a few corners, tapering to its tip. */
-const TURNS = 7;
-const FX = new Float32Array(TURNS + 1);
-const FY = new Float32Array(TURNS + 1);
-function fatBolt(
-  o: Uint32Array,
-  h: number,
-  angle: number,
-  from: number,
-  to: number,
-  width: number,
-  seed: number,
-): void {
-  const ca = Math.cos(angle);
-  const sa = Math.sin(angle);
-  for (let i = 0; i <= TURNS; i++) {
-    const end = i === 0 || i === TURNS;
-    const d = from + ((to - from) * (i + (end ? 0 : 0.7 * (hash(seed, 20 + i) - 0.5)))) / TURNS;
-    const side = end ? 0 : (hash(seed, i) - 0.5) * (to - from) * 0.34;
-    FX[i] = ca * d - sa * side;
-    FY[i] = sa * d + ca * side;
-  }
-  for (let pass = 0; pass < 3; pass++) {
-    const color = pass === 0 ? VIOLET.deep : pass === 1 ? VIOLET.glow : VIOLET.core;
-    const more = pass === 0 ? 1.4 : pass === 1 ? 0 : -1;
-    for (let i = 0; i < TURNS; i++) {
-      const dx = FX[i + 1]! - FX[i]!;
-      const dy = FY[i + 1]! - FY[i]!;
-      const len = Math.hypot(dx, dy) || 1;
-      for (let k = 0; k <= len;) {
-        const f = k / len;
-        const r = (width / 2) * (1 - (0.85 * (i + f)) / TURNS) + more;
-        if (r < 0.5) break;
-        disc(o, h, FX[i]! + dx * f, FY[i]! + dy * f, r, color);
-        k += Math.max(1, r * 0.6);
-      }
-    }
-  }
-}
-
 /** A chip of rock: a turning triangle with a notch, dark at its edge and lit from the fire. */
 function chip(o: Uint32Array, h: number, x: number, y: number, r: number, turn: number): void {
   for (let pass = 0; pass < 3; pass++) {
@@ -504,7 +465,7 @@ function chip(o: Uint32Array, h: number, x: number, y: number, r: number, turn: 
 }
 
 /** How far the edge of a lump of fire licks in and out, as a part of its radius. */
-const RAGGED = 0.62;
+const RAGGED = 1.05;
 const PUFFS = 13;
 const PX = new Float32Array(PUFFS);
 const PY = new Float32Array(PUFFS);
@@ -519,21 +480,7 @@ function overloaded(o: Uint32Array, h: number, b: Blast): void {
   const t = b.age / b.life;
   if (!b.calm && t > 0.03 && t < 0.33) {
     const k = (t - 0.03) / 0.3;
-    shock(o, h, b, b.r * (1.05 + 0.62 * easeOut(k)), b.r * 0.17 * (1 - k * k) + 1.5);
-  }
-  if (!b.calm && t < 0.34) {
-    const out = easeOut(clamp01((t + 0.04) / 0.12));
-    const gone = clamp01((t - 0.12) / 0.22);
-    for (let i = 0; i < 4; i++) {
-      const a = ((i + 0.1 + 0.8 * hash(b.seed, 40 + i)) / 4) * Math.PI * 2;
-      const len = b.r * (1.5 + 0.35 * hash(b.seed, 50 + i));
-      const flick = b.seed + (b.age >> 2) * 13 + i * 5;
-      const start = b.r * (0.4 + 0.9 * gone);
-      if (start < len) {
-        const width = b.r * 0.15 * (1 - gone * 0.7) + 1.5;
-        fatBolt(o, h, a, start, start + (len - start) * out, width, flick);
-      }
-    }
+    shock(o, h, b, b.r * (1.05 + 0.62 * easeOut(k)), b.r * 0.13 * (1 - k * k) + 1.5);
   }
   // Rubble: thrown out hard, falling back, each piece with a tail of fire while it is hot.
   for (let i = 0; i < 10; i++) {
@@ -585,7 +532,7 @@ function overloaded(o: Uint32Array, h: number, b: Blast): void {
     }
   }
   // On a boss the fire is a wheel of flame instead (see strike.ts), which effects.ts sets off.
-  if (!b.calm) lumps(o, h, b, t);
+  if (!b.bare) lumps(o, h, b, t);
 }
 
 /** The burning lumps of an explosion, one dark edge around them all. */
@@ -599,11 +546,11 @@ function lumps(o: Uint32Array, h: number, b: Blast, t: number): void {
     const outer = i < 9;
     const count = outer ? 9 : 4;
     const a = ((i + 0.8 * hash(b.seed, 10 + i)) / count) * Math.PI * 2;
-    const far = outer ? 0.58 + 0.2 * hash(b.seed, 170 + i) : 0.3;
+    const far = outer ? 0.5 + 0.42 * hash(b.seed, 170 + i) : 0.3;
     const away = far * b.r * (0.45 + 0.55 * grow) * (1 + 0.3 * cool);
     PX[i] = Math.cos(a) * away * 1.08;
     PY[i] = Math.sin(a) * away * 0.9 - lift * (0.5 + hash(b.seed, 20 + i));
-    const size = outer ? 0.24 + 0.24 * hash(b.seed, 30 + i) : 0.42;
+    const size = outer ? 0.15 + 0.36 * hash(b.seed, 30 + i) ** 1.4 : 0.44;
     PR[i] = b.r * size * (0.4 + 0.6 * grow) * shrink;
   }
   const side = 2 * h;
@@ -622,7 +569,7 @@ function lumps(o: Uint32Array, h: number, b: Blast, t: number): void {
       for (let x = Math.max(0, Math.floor(h + PX[i]! - full)); x <= x1; x++) {
         const dx = x - h - PX[i]!;
         const edge = r * (1 + (rough[row + (x >> 1)]! - 0.5) * RAGGED) + 2;
-        if (dx * dx + dy * dy <= edge * edge) o[y * BUF + x] = INK;
+        if (dx * dx + dy * dy <= edge * edge) o[y * BUF + x] = SOOT[3]!;
       }
     }
   }
@@ -650,7 +597,7 @@ function lumps(o: Uint32Array, h: number, b: Blast, t: number): void {
         const facing = (dx * tox + dy * toy) / (off * r);
         // White on the side of the blow only: behind the foe it stays orange, so its shape is seen.
         const behind = clamp01((x - h) / b.r + 0.62) * 0.42;
-        const heat = own + facing * 0.34 - d2 * 0.34 + n * 0.75 - behind;
+        const heat = own + facing * 0.26 - d2 * 0.22 + n * 1.25 - behind;
         o[y * BUF + x] =
           heat > 0.8
             ? FIRE[0]!
@@ -1173,6 +1120,7 @@ export class Blasts {
     h: number,
     seed: number,
     calm = false,
+    bare = false,
   ): void {
     if (this.list.length >= MAX_BLASTS) this.list.shift();
     const rx = Math.max(6, (w * S) / 2);
@@ -1188,6 +1136,7 @@ export class Blasts {
       seed,
       life,
       calm,
+      bare,
       age: calm ? -AFTER_BLOW : 0,
     });
     let k = 0;

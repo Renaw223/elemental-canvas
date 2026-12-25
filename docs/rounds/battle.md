@@ -692,3 +692,50 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   comes on screen. That is the browser drawing the card and not the game's own code.
 - Left as they were: 600 to 700 ms when a level loads (right after the button is pressed) and 330 to
   490 ms at the first touch, when the sound starts.
+
+## Round 24: one lead for a hit (2026-12-25)
+
+- Why: rounds 21 to 23 won against the build before, yet the distance to the references grew. So this
+  round takes the moment of a hit as a whole, and is judged against the references too (the same four
+  scenes, three fresh judges for each).
+- Three ideas were built. The first two were dropped:
+
+| Version                                             | Against the build before | Against the references | Distance | Won     |
+| --------------------------------------------------- | ------------------------ | ---------------------- | -------- | ------- |
+| Before (bar test 9)                                 |                          | 28.4 against 37.3      | 8.9      | 0 of 12 |
+| 1. The world goes dark for a blow, names faded      | 0 of 3, 30.3 v 34.7      | 28.2 against 37.8      | 9.6      | 1 of 12 |
+| 2. Haze over the backdrop, names on small plates    | 0 of 3, 32.3 v 37.3      | 29.9 against 38.4      | 8.5      | 0 of 12 |
+| 3. Deeper backdrop, names after the blow            | 1 of 3, 32.3 v 33.0      | 32.1 against 37.9      | 5.8      | 3 of 12 |
+| 3b. The same with a stronger contact and less glare | 5 of 6, 34.7 v 32.5      | 32.9 against 36.8      | 3.9      | 3 of 12 |
+
+- 3b is what stays, on the strength of the distance to the references.
+- The order of the pictures matters. The first three judges of 3b all saw the new build as the second
+  picture (the coin fell that way) and gave 3 of 3, 36.0 against 32.3. Three more with the order
+  swapped gave 2 of 3, 33.3 against 32.7. So the win at home is real but small. Version 3 had the new
+  build first for all three judges, so its 1 of 3 is probably a little too low. From now on half of
+  the judges get the pictures the other way round.
+- What the ideas taught: darkness for a third of a second reads as murk, and faded letters read as a
+  fault. Haze makes the day look washed out. What helped most was the order in time: at the moment of
+  the blow no name is on screen. In bar test 9, 6 of 12 judges called the names debug labels; with the names
+  after the blow, none did.
+- All three wins are the explosion of Overloaded. It has its shock wave again (without it the judges
+  found it weak) but no bolts, and the swing goes out as it bursts.
+- Scene by scene, version 3b (bar test 13), and the distance in bar test 9:
+
+| Scene     | Ours | Reference | Distance | In test 9 |
+| --------- | ---- | --------- | -------- | --------- |
+| Day hit   | 32.0 | 38.0      | 6.0      | 9.3       |
+| Night hit | 33.0 | 38.7      | 5.7      | 9.7       |
+| Explosion | 34.0 | 30.0      | ours 4.0 | 5.7       |
+| Boss      | 32.7 | 40.7      | 8.0      | 11.0      |
+
+- How far to trust it: the distance shrank in all four scenes, but test 9 is from before round 23, so
+  a part of this belongs to that round. Judges also differ from test to test: tests 8 and 9 were 5.4
+  and 8.9 apart. In the sword and boss scenes the reference still won every vote.
+- Still named: the slash is a smooth, flat crescent that lies on the scene like a sticker (6 of 6 in
+  the sword scenes, in tests 12 and 13); glows are smooth where everything else is pixels; projectiles and big numbers
+  crowd the boss scene; the struck foe shows little reaction of its own.
+- Cost on a phone slowed four times with the skill pressed all the time, new against old side by side:
+  11.0 against 11.3 and 12.3 against 12.1 ms a frame, no late notes. Desktop 1.7 ms.
+- Seen at 844 x 390 and 667 x 375. The ground strip and the framing did not move; the sky is deeper in
+  every region.

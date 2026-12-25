@@ -50,6 +50,8 @@ export interface Burst {
   readonly seed: number;
   /** How far its white heart lies from the middle, toward the hero, in canvas pixels. */
   readonly heart: number;
+  /** True when it flies on the way of the blow, to the right, and not to all sides. */
+  readonly aimed: boolean;
   age: number;
 }
 
@@ -76,18 +78,24 @@ function tables(): [Uint16Array, Float32Array] {
 /** How far the flame reaches in each direction: a round body with tongues of uneven length. */
 const RIM = new Float32Array(TURN);
 function shapeRim(b: Burst, r: number, body: number): void {
-  RIM.fill(r * body);
+  for (let j = 0; j < TURN; j++) RIM[j] = r * body * lean(b, j);
   for (let i = 0; i < TONGUES; i++) {
-    const at = Math.round(((i + 0.6 * hash(b.seed, i)) / TONGUES) * TURN);
-    const long = (i % 2 === 0 ? 1 : 0.76) * (0.84 + 0.16 * hash(b.seed, 20 + i));
-    const half = Math.round((TURN / TONGUES) * (0.8 + 0.35 * hash(b.seed, 40 + i)));
+    const at = Math.round(((i + 0.9 * hash(b.seed, i)) / TONGUES) * TURN);
+    const long = (i % 2 === 0 ? 1 : 0.7) * (0.7 + 0.3 * hash(b.seed, 20 + i));
+    const half = Math.round((TURN / TONGUES) * (0.55 + 0.45 * hash(b.seed, 40 + i)));
+    const way = lean(b, at & (TURN - 1));
     for (let k = -half; k <= half; k++) {
       const p = 1 - Math.abs(k) / half;
-      const reach = r * (body + (long - body) * p * Math.sqrt(p));
+      const reach = r * (body + (long * way - body) * p * p);
       const j = (at + k + TURN) & (TURN - 1);
       if (reach > RIM[j]!) RIM[j] = reach;
     }
   }
+}
+
+/** How far fire gets in a direction: all of it the way the blow went, two thirds of it back. */
+function lean(b: Burst, j: number): number {
+  return b.aimed ? 0.9 + 0.45 * (0.5 + 0.5 * Math.cos((j / TURN) * Math.PI * 2)) : 1;
 }
 
 /** Paints a burst at its age into `out`, BURST pixels on a side. */
@@ -102,8 +110,8 @@ export function paintBurst(b: Burst, out: Uint32Array): void {
   shapeRim(b, r, 0.5 - 0.15 * cool);
   // Once it cools, a hole that grows from the middle.
   const hole = cool > 0 ? r * (0.12 + 0.74 * cool) : -r;
-  const spin = b.age * 7;
-  const curl = 170 / b.reach;
+  const spin = b.aimed ? 0 : b.age * 3;
+  const curl = (b.aimed ? 30 : 90) / b.reach;
   const ox = hash(b.seed, 60) * 64;
   const oy = hash(b.seed, 61) * 64;
   const ext = Math.min(HALF - 1, Math.ceil(r * 1.16));
@@ -164,6 +172,10 @@ export class Pane {
 }
 
 const MAX_BURSTS = 3;
+/** Canvas pixels to a pixel of the small picture that the glow of a swing comes from. */
+const SOFT = 8;
+/** Steps a swing still glows once something else has gone off. */
+const EMBERS = 13;
 const FIELD_W = CONFIG.grid.width * S;
 const FIELD_H = CONFIG.grid.height * S;
 
@@ -171,8 +183,12 @@ const FIELD_H = CONFIG.grid.height * S;
 export class Strikes {
   readonly bursts: Burst[] = [];
   swing: Swing | null = null;
+  /** Steps left in which a new swing is no more than its embers. */
+  private quench = 0;
   private readonly burstPanes: Pane[] = [];
   private swingPane: Pane | null = null;
+  private small: HTMLCanvasElement | null = null;
+  private haze: HTMLCanvasElement | null = null;
 
   constructor() {
     // Build the tables now, at load, so the first blow never waits.
@@ -183,10 +199,19 @@ export class Strikes {
   clear(): void {
     this.bursts.length = 0;
     this.swing = null;
+    this.quench = 0;
   }
 
   /** A burst behind an enemy. One that has just opened at the same place stands for both. */
-  burst(x: number, y: number, reach: number, tone: CharacterId, seed: number, heart = 0): void {
+  burst(
+    x: number,
+    y: number,
+    reach: number,
+    tone: CharacterId,
+    seed: number,
+    heart = 0,
+    aimed = false,
+  ): void {
     if (this.bursts.some((b) => b.age < 4 && Math.abs(b.x - x) < 20)) return;
     if (this.bursts.length >= MAX_BURSTS) this.bursts.shift();
     this.bursts.push({
@@ -196,6 +221,7 @@ export class Strikes {
       tone,
       seed,
       heart: heart * S,
+      aimed,
       age: 0,
     });
   }
@@ -210,13 +236,47 @@ export class Strikes {
 
   /** The fire of Ember's swing along its way, `width` canvas pixels deep. It takes the last one's place. */
   cut(path: Path, width: number, seed: number): void {
-    this.swing = { fire: layFire(path, width, seed, FIELD_W, FIELD_H), age: 0 };
+    this.swing = {
+      fire: layFire(path, width, seed, FIELD_W, FIELD_H),
+      age: this.quench > 0 ? SWING_STEPS - EMBERS : 0,
+    };
+  }
+
+  /**
+   * The swing burns out at once, also one that comes in this very moment: what it has set off takes
+   * the eye now.
+   */
+  douse(): void {
+    this.quench = 4;
+    if (this.swing) this.swing.age = Math.max(this.swing.age, SWING_STEPS - EMBERS);
   }
 
   step(): void {
+    if (this.quench > 0) this.quench--;
     for (const b of this.bursts) b.age++;
     if (this.swing && ++this.swing.age >= SWING_STEPS) this.swing = null;
     while (this.bursts.length > 0 && this.bursts[0]!.age >= BURST_STEPS) this.bursts.shift();
+  }
+
+  /** The same fire very small and blurred: drawn large again, it is the glow around the flames. */
+  private soften(fire: HTMLCanvasElement): void {
+    const w = FIELD_W / SOFT;
+    const h = FIELD_H / SOFT;
+    this.small ??= document.createElement("canvas");
+    this.haze ??= document.createElement("canvas");
+    // Setting the size also clears a canvas.
+    this.small.width = this.haze.width = w;
+    this.small.height = this.haze.height = h;
+    this.small.getContext("2d")?.drawImage(fire, 0, 0, w, h);
+    const ctx = this.haze.getContext("2d");
+    if (!ctx) return;
+    ctx.globalCompositeOperation = "lighter";
+    for (let y = -2; y <= 2; y++) {
+      for (let x = -2; x <= 2; x++) {
+        ctx.globalAlpha = ((3 - Math.abs(x)) * (3 - Math.abs(y))) / 81;
+        ctx.drawImage(this.small, x * 1.5, y * 1.5);
+      }
+    }
   }
 
   /** Under the fighters. */
@@ -250,7 +310,14 @@ export class Strikes {
       pane.show();
       pane.of = w;
       pane.age = age;
+      this.soften(pane.canvas);
     }
+    const crisp = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = 0.32;
+    if (this.haze) ctx.drawImage(this.haze, 0, 0, FIELD_W / S, FIELD_H / S);
+    ctx.globalAlpha = 1;
+    ctx.imageSmoothingEnabled = crisp;
     ctx.drawImage(pane.canvas, 0, 0, FIELD_W / S, FIELD_H / S);
   }
 }

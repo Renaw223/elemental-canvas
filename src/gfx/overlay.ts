@@ -99,14 +99,13 @@ export function eclipsePictures(boss: BossKind, heroes: readonly CharacterId[]):
   return work;
 }
 
-/** Draws the shrine, the enemy, and the shots on top of the grid. `tick` drives small idle motion. */
+/** Draws the enemy, the hero, and the shots on top of the grid. `tick` drives small idle motion. */
 export function drawBattle(
   ctx: CanvasRenderingContext2D,
   battle: Battle,
   tick: number,
   hero?: HeroView,
 ): void {
-  drawShrine(ctx, battle, tick);
   drawEnemy(ctx, battle, tick);
   drawWarning(ctx, battle, tick);
   drawSolids(ctx, battle, tick);
@@ -310,7 +309,7 @@ function drawWeight(
   ctx.globalAlpha = 1;
 }
 
-function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
+export function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
   const { x, y } = battle.shrine;
   const hp = battle.baseHp / CONFIG.base.hp;
   const damage = hp > 0.66 ? 0 : hp > 0.33 ? 1 : 2;
@@ -380,11 +379,15 @@ function drawFoeSprite(
   x: number,
   y: number,
   zoom: number,
+  lean = 0,
 ): void {
   const smooth = ctx.imageSmoothingEnabled;
   // Art drawn smaller than it is made gets smoothing, which keeps its thin lines whole.
   ctx.imageSmoothingEnabled = zoom < 1 / FOE_PX;
   const snap = (v: number): number => Math.round(v * FOE_PX) / FOE_PX;
+  // Leaning back: every row lies a little farther from the blow than the one under it.
+  const foot = snap(y);
+  if (lean) ctx.transform(1, 0, -lean, 1, lean * foot, 0);
   ctx.drawImage(
     sprite.canvas,
     snap(x - sprite.centerX * zoom),
@@ -392,6 +395,7 @@ function drawFoeSprite(
     sprite.canvas.width * zoom,
     sprite.canvas.height * zoom,
   );
+  if (lean) ctx.transform(1, 0, lean, 1, -lean * foot, 0);
   ctx.imageSmoothingEnabled = smooth;
 }
 
@@ -489,6 +493,10 @@ function drawFoe(
     enemy.rect.x + enemy.rect.w / 2 + move.dx + (arriving?.dx ?? 0),
     r.y + r.h + move.dy + (arriving?.dy ?? 0),
     zoom,
+    // A hard blow throws it back: it leans away and comes upright as it slides home.
+    enemy.struckHard && enemy.knock > 0
+      ? Math.min(0.32, enemy.knock * (enemy.boss ? 0.02 : 0.03))
+      : 0,
   );
   ctx.globalAlpha = 1;
   // Its shield, in the color of the element that cracks it.
@@ -497,7 +505,7 @@ function drawFoe(
   if (shield && !gone && !arriving && !dark) {
     drawShield(ctx, shield, { x: r.x + move.dx, y: r.y + move.dy, w: r.w, h: r.h }, tick);
   }
-  if (enemy.aura && !gone && !arriving) {
+  if (enemy.aura && !gone && !arriving && !dark) {
     drawAuraMark(
       ctx,
       enemy.aura,
