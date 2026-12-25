@@ -1,5 +1,5 @@
 // What a heavy blow looks like: a burst of the element thrown out from behind the enemy, and for
-// Ember's skill the arc of fire that brings it there (flamearc.ts). Both are painted pixel by pixel
+// Ember's skill the fire of her swing (flameswing.ts). Both are painted pixel by pixel
 // at the sprites' pixel size and redrawn only when they change, like the reaction blasts.
 //
 // The burst is a wheel of flame. For each direction the painter knows how far its tongues reach; a
@@ -12,7 +12,7 @@ import { CONFIG } from "../config";
 import type { CharacterId } from "../game/party/characters";
 import { BAYER, hash, noise, tile } from "./blast";
 import { mix, pack } from "./color";
-import { ARC_STEPS, layArc, paintArc, type FlameArc, type Sweep } from "./flamearc";
+import { SWING_STEPS, layFire, paintSwing, type Path, type Swing } from "./flameswing";
 import { THEME } from "./palette";
 
 /** Canvas pixels to a cell. */
@@ -162,12 +162,12 @@ const MAX_BURSTS = 3;
 const FIELD_W = CONFIG.grid.width * S;
 const FIELD_H = CONFIG.grid.height * S;
 
-/** The bursts and the arcs on screen. */
+/** The bursts and the swing on screen. */
 export class Strikes {
   readonly bursts: Burst[] = [];
-  readonly arcs: FlameArc[] = [];
+  swing: Swing | null = null;
   private readonly burstPanes: Pane[] = [];
-  private arcPane: Pane | null = null;
+  private swingPane: Pane | null = null;
 
   constructor() {
     // Build the tables now, at load, so the first blow never waits.
@@ -177,7 +177,7 @@ export class Strikes {
 
   clear(): void {
     this.bursts.length = 0;
-    this.arcs.length = 0;
+    this.swing = null;
   }
 
   /** A burst behind an enemy. One that has just opened at the same place stands for both. */
@@ -195,18 +195,15 @@ export class Strikes {
     }
   }
 
-  /** An arc of fire along a sweep, `width` at its thickest, in canvas pixels. */
-  arc(sweep: Sweep, width: number, seed: number): void {
-    const wide = Math.min(88, Math.max(48, width));
-    this.arcs.length = 0;
-    this.arcs.push(layArc(sweep, wide, seed % 64, FIELD_W, FIELD_H));
+  /** The fire of Ember's swing along its way, `width` canvas pixels deep. It takes the last one's place. */
+  cut(path: Path, width: number, seed: number): void {
+    this.swing = { fire: layFire(path, width, seed, FIELD_W, FIELD_H), age: 0 };
   }
 
   step(): void {
     for (const b of this.bursts) b.age++;
-    for (const a of this.arcs) a.age++;
+    if (this.swing && ++this.swing.age >= SWING_STEPS) this.swing = null;
     while (this.bursts.length > 0 && this.bursts[0]!.age >= BURST_STEPS) this.bursts.shift();
-    if (this.arcs.length > 0 && this.arcs[0]!.age >= ARC_STEPS) this.arcs.length = 0;
   }
 
   /** Under the fighters. */
@@ -230,17 +227,17 @@ export class Strikes {
       const top = Math.round(b.y * S - HALF) / S;
       ctx.drawImage(pane.canvas, left, top, BURST / S, BURST / S);
     }
-    for (const a of this.arcs) {
-      const pane = (this.arcPane ??= new Pane(FIELD_W, FIELD_H));
-      const age = a.age < 8 ? a.age : a.age & ~1;
-      if (pane.of !== a || pane.age !== age) {
-        pane.px.fill(0);
-        paintArc(a, RAMP.pyro, pane.px);
-        pane.show();
-        pane.of = a;
-        pane.age = age;
-      }
-      ctx.drawImage(pane.canvas, 0, 0, FIELD_W / S, FIELD_H / S);
+    const w = this.swing;
+    if (!w) return;
+    const pane = (this.swingPane ??= new Pane(FIELD_W, FIELD_H));
+    const age = w.age < 8 ? w.age : w.age & ~1;
+    if (pane.of !== w || pane.age !== age) {
+      pane.px.fill(0);
+      paintSwing(w, age, RAMP.pyro, pane.px, FIELD_W);
+      pane.show();
+      pane.of = w;
+      pane.age = age;
     }
+    ctx.drawImage(pane.canvas, 0, 0, FIELD_W / S, FIELD_H / S);
   }
 }

@@ -152,9 +152,12 @@ damage numbers stay still.
 - **The weapons** are polygons laid out along the x axis, turned around the hand, and only then filled,
   so their pixels stay whole and as fine as the hero's (`src/gfx/weaponfx.ts`). A swing leaves a
   crescent behind the blade, full at the blade and thin where the swing began.
-- **Flame Arc** leaves the tip of Ember's sword the way the blade points and comes down on the foe. A
-  foe close by gets a wide swing around her instead. The cut is white-hot and sharp; the flame trails
-  off inward in tongues that stream back toward the sword (`src/gfx/flamearc.ts`).
+- **Flame Arc** is one swing of the whole body. The arm and the blade turn around Ember's shoulder from
+  over her head to low in front, while she goes from upright to deep over her front foot
+  (`swingSprite` in `src/gfx/heroes.ts`). The fire starts at the tip of the blade and flies on along a
+  spiral around the same shoulder until it comes down on the foe. It is white where it cuts now; behind
+  that it thins and cools, and once the blade is down it burns away from her end
+  (`src/gfx/flameswing.ts`). The damage, its timing and its reach are the skill's, not the picture's.
 
 ## Hit impact
 

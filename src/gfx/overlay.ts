@@ -20,7 +20,7 @@ import {
 import type { CharacterId } from "../game/party/characters";
 import type { Projectile } from "../game/battle/types";
 import type { WeaponStyle } from "../game/battle/weapons";
-import { handOf, heroSprite, poseRoom, type HeroPose } from "./heroes";
+import { handOf, heroSprite, poseRoom, swingHand, swingSprite, type HeroPose } from "./heroes";
 import { cssColor, THEME } from "./palette";
 import {
   CUBE_EDGES,
@@ -169,6 +169,8 @@ export interface HeroView {
   casting: boolean;
   /** The angle of the weapon while a skill's blow is held, in radians: 0 points at the foe. */
   blow?: number | null;
+  /** The angle of the arm and the weapon in a swing that turns the whole body, or null. */
+  swing?: number | null;
 }
 
 function drawHero(
@@ -198,6 +200,8 @@ function drawHero(
   const casting = view.casting && pose !== "strike";
   const bob = (tick >> 5) & 1 ? 1 : 0;
   let sprite = heroSprite(view.id, casting, bob, pose === "idle" ? hero.walkFrame : 0, pose);
+  const swing = pose === "strike" ? (view.swing ?? null) : null;
+  if (swing !== null) sprite = swingSprite(view.id, swing);
   const eclipse = eclipseLight(battle);
   if (eclipse !== null) sprite = againstLight(sprite, eclipse, 1);
   // A soft shadow on the ground, shrinking as the hero jumps.
@@ -213,11 +217,15 @@ function drawHero(
     sprite.width / 4,
     sprite.height / 4,
   );
-  const [px, py] = handOf(view.id, pose, casting || pose === "parry", bob);
+  const [px, py] =
+    swing !== null
+      ? swingHand(view.id, swing)
+      : handOf(view.id, pose, casting || pose === "parry", bob);
   drawHeroWeapon(ctx, battle, tick, {
     x: Math.round(hero.x) + px / 4,
     y: battle.groundY - 22 - Math.round(hero.lift) + py / 4,
-    angle: pose === "parry" ? PARRY[battle.weapon.style] : pose === "strike" ? blow : null,
+    angle:
+      pose === "parry" ? PARRY[battle.weapon.style] : pose === "strike" ? (swing ?? blow) : null,
   });
   ctx.globalAlpha = 1;
   if (battle.blazing) {
