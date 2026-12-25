@@ -122,6 +122,18 @@ describe("Reaction blasts", () => {
     expect(blasts.sparkCount).toBe(0);
   });
 
+  it("on a boss waits for the blow, then burns without the arcs that would cross the body", () => {
+    const calm = new Blasts();
+    calm.add("Overloaded", 100, 60, 46, 40, 5, true);
+    expect(calm.all[0]!.age).toBeLessThan(0);
+    const plain = new Blasts();
+    plain.add("Overloaded", 100, 60, 46, 40, 5);
+    while (calm.all[0]!.age < 4) calm.step();
+    while (plain.all[0]!.age < 4) plain.step();
+    expect(painted(calm)).toBeGreaterThan(200);
+    expect(painted(calm)).toBeLessThan(painted(plain));
+  });
+
   it("looks the same for the same seed", () => {
     const shot = (seed: number): Uint32Array => {
       const blasts = new Blasts();

@@ -2,7 +2,7 @@ import { CONFIG } from "../config";
 import { Rng } from "../core/rng";
 import { bayer, hash, heap, put, tint, wave, type Pic } from "./brush";
 import { mix, pack } from "./color";
-import { canopy, gate, glow, viaduct } from "./landmarks";
+import { canopy, gate, glow, viaduct, REST } from "./landmarks";
 
 export type Stage = "day" | "dusk" | "night" | "frost";
 
@@ -253,6 +253,49 @@ export function buildScenery(
   const key = `${stage}${arena ? ":arena" : ""}:${width}x${height}:${groundY}:${scale}`;
   const kept = painted.get(key);
   if (kept) return kept;
+  // One that was begun ahead of time only has to be finished.
+  const layers = begun.get(key) ?? paintLayers(stage, width, height, groundY, scale, arena);
+  let layer = layers.next();
+  while (!layer.done) layer = layers.next();
+  begun.delete(key);
+  painted.set(key, layer.value);
+  return layer.value;
+}
+
+/** Pictures that are being painted ahead, one layer at a time. */
+const begun = new Map<string, Generator<void, Scenery>>();
+
+/**
+ * Paints one more layer of a boss arena that will be needed soon, and tells whether it is done. A
+ * slow phone takes half a second for the whole picture, which would stop the game if done at once.
+ */
+export function paintArenaAhead(
+  stage: Stage,
+  width: number,
+  height: number,
+  groundY: number,
+): boolean {
+  const scale = CONFIG.grid.renderScale;
+  const key = `${stage}:arena:${width}x${height}:${groundY}:${scale}`;
+  if (painted.has(key)) return true;
+  let layers = begun.get(key);
+  if (!layers) begun.set(key, (layers = paintLayers(stage, width, height, groundY, scale, true)));
+  const layer = layers.next();
+  if (!layer.done) return false;
+  begun.delete(key);
+  painted.set(key, layer.value);
+  return true;
+}
+
+/** Paints a backdrop from back to front, with a pause after every layer. */
+function* paintLayers(
+  stage: Stage,
+  width: number,
+  height: number,
+  groundY: number,
+  scale: number,
+  arena: boolean,
+): Generator<void, Scenery> {
   const pal = arena ? ARENAS[stage] : PALETTES[stage];
   const k = scale;
   const p: Pic = { px: new Uint32Array(width * k * height * k), w: width * k, h: height * k };
@@ -261,9 +304,11 @@ export function buildScenery(
   const horizon = (groundY - 8) * k;
 
   sky(p, pal, ground);
+  yield;
   if (arena) {
     if (stage === "night") stars(p, rng, horizon);
-    eclipse(p, ECLIPSE.x * k, ECLIPSE.y * k, ECLIPSE.r * k, ARENAS[stage]);
+    yield* eclipse(p, ECLIPSE.x * k, ECLIPSE.y * k, ECLIPSE.r * k, ARENAS[stage]);
+    yield;
     if (stage === "frost") snow(p, rng, horizon);
   } else if (stage === "night") {
     stars(p, rng, horizon);
@@ -289,20 +334,37 @@ export function buildScenery(
   if (arena) streaks(p, ARENAS[stage], horizon);
   else for (const [cx, cy, r] of clouds) cloud(p, cx * k, cy * k, r * k, pal, rng);
 
+  yield;
   range(p, pal, horizon, ground, stage);
+  yield;
   const light = lightOf(stage, arena);
   viaduct(p, k, pal, (groundY - 40) * k, horizon);
+  yield;
   const spires: [number, number, number][] = [
     [66, 24, 64],
     [44, 13, 38],
   ];
-  spires.forEach(([cx, w, h], i) => spire(p, cx * k, w * k, h * k, horizon, pal, 40 + i * 7));
+  for (const [i, [cx, w, h]] of spires.entries()) {
+    spire(p, cx * k, w * k, h * k, horizon, pal, 40 + i * 7);
+    yield;
+  }
   if (!arena && (stage === "day" || stage === "dusk")) {
     waterfall(p, 60 * k - 2, (groundY - 56) * k, horizon, stage === "day" ? 0xe9f7ff : 0xffe3c8);
   }
 
-  gate(p, GATE.x * k, GATE.y * k, GATE.r * k, pal, light, stage === "frost", arena ? 0.28 : 0.42);
+  yield* gate(
+    p,
+    GATE.x * k,
+    GATE.y * k,
+    GATE.r * k,
+    pal,
+    light,
+    stage === "frost",
+    arena ? 0.28 : 0.42,
+  );
+  yield;
   hills(p, pal, k, groundY, light);
+  yield;
   for (const [tx, th] of [
     [44, 16],
     [132, 13],
@@ -311,13 +373,19 @@ export function buildScenery(
   ] as const) {
     tree(p, tx * k, (groundY - 4) * k, th * k, pal, tx);
   }
+  yield;
   canopy(p, k, pal, light, stage === "frost");
+  yield;
   floor(p, pal, ground, stage, rng);
+  yield;
   if (arena) {
     paving(p, ground, pal, k);
+    yield;
     // Snow throws more of the light back.
     gloom(p, ECLIPSE.x * k, ECLIPSE.y * k, ground, k, stage === "frost" ? 0.68 : 0.88);
+    yield;
     cracks(p, ground, ARENAS[stage].corona, k);
+    yield;
   }
 
   const scenery: Scenery = {
@@ -330,7 +398,6 @@ export function buildScenery(
     moteColor: pal.moteColor,
     moodColor: pal.moodColor,
   };
-  painted.set(key, scenery);
   return scenery;
 }
 
@@ -451,13 +518,14 @@ function sun(
  * circle (noise over the angle), so it flares out in a few broad tongues. It stays dim, so the boss
  * in front of it is the brightest thing there. The corona is painted in blocks of two pixels.
  */
-function eclipse(p: Pic, cx: number, cy: number, r: number, pal: Arena): void {
+function* eclipse(p: Pic, cx: number, cy: number, r: number, pal: Arena): Generator<void, void> {
   const [hot, main, low] = pal.corona;
   const far = r * 2.6;
   const steps = [0.18, 0.34, 0.56].map((t) => mix(pal.skyTop, low, t * 1.5));
   const tones = [...steps, mix(low, main, 0.35), mix(main, hot, 0.35)];
   const disc = [mix(pal.skyTop, 0x000000, 0.45), mix(pal.skyTop, low, 0.22)].map(pack);
   for (let y = 0; y < Math.min(p.h, cy + far); y++) {
+    if (y % REST === REST - 1) yield;
     for (let x = Math.max(0, Math.floor(cx - far)); x < Math.min(p.w, cx + far); x++) {
       const at = y * p.w + x;
       const near = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
