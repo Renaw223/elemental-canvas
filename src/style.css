@@ -2626,6 +2626,29 @@ body {
   }
 }
 
+/* Upright the people come closer, into the empty sky. A dense screen can show painted pixels of a
+   size between two whole ones, still sharp: --px times its density stays a whole number. */
+@media (orientation: portrait) and (max-width: 699px) and (min-height: 800px) and (min-resolution: 1.9dppx) {
+  .story.tall {
+    --px: 2.5px;
+    --shrine: -58;
+  }
+
+  .story.tall .story-figure.left {
+    --x: -53;
+  }
+
+  .story.tall .story-figure.right {
+    --x: 45;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 699px) and (min-height: 800px) and (min-resolution: 2.9dppx) {
+  .story.tall {
+    --px: 2.33333px;
+  }
+}
+
 /* A tablet held upright has room for the larger pixels. */
 @media (orientation: portrait) and (min-width: 700px) {
   .story {
