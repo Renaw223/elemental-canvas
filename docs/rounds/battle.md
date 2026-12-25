@@ -621,3 +621,26 @@ swing by about a third from run to run.
 - Still there, as before this change: 450 to 650 ms at 4x when a level loads, about 340 ms at the first
   touch, when the sound starts, and in some runs one idle task of 350 ms in the first second of play,
   whose cause was not traced.
+
+## Bar test 9 (2026-12-25), after round 22
+
+The same four scenes, references and wording as test 8, twelve fresh judges: ours 28.4, the
+references 37.3, and 0 of 12 votes for ours. Test 8 was 30.4 against 35.8 with 3 votes.
+
+| Pair       | Ours       | Reference  | Votes for ours |
+| ---------- | ---------- | ---------- | -------------- |
+| Day hit    | 27, 28, 28 | 38, 38, 35 | 0 of 3         |
+| Night hit  | 27, 31, 31 | 39, 37, 42 | 0 of 3         |
+| Blast      | 29, 29, 27 | 35, 32, 35 | 0 of 3         |
+| Boss fight | 28, 29, 27 | 40, 38, 39 | 0 of 3         |
+
+- Lower than test 8 in every pair, so rounds 21 and 22 did not close the distance, though each won
+  its vote against the build before it.
+- Some of the drop is the judges and not the game: the references moved as well (by 4 points up on
+  the blast), and the bands with the graphics terms, which are the same in both tests, were named by
+  6 of 12 after 2 of 12.
+- Boss: nobody named the bolt, ring and spikes on its body any more, but all three named what round 22
+  left, a small soft cloud pasted on its back with no point of contact.
+- Blast: the blast is the one of test 8. New in that picture is the swing: the blade is already low
+  and the fire hangs in the air without it.
+- Night: 2 of 3 say that the struck foe dissolves in the white of the burst.
