@@ -585,7 +585,7 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
 
 | Four times slower                        | Before        | Now          |
 | ---------------------------------------- | ------------- | ------------ |
-| Change of speaker, 1.8 s after the line  | 400 to 530 ms | 15 to 45 ms  |
+| Change of speaker, 1.8 s after the line  | 400 to 530 ms | 15 to 70 ms  |
 | Change of speaker, tapped on after 0.5 s | 420 to 480 ms | 20 to 300 ms |
 | Opening of the scene                     | 0.95 s        | 1.25 s       |
 
