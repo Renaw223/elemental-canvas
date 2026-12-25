@@ -558,5 +558,6 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
   two sparks moved away from the words, and upright the dark begins lower; no judge has seen that.
 - Still named by all six judges of the third version: the boss looks like a painting made smaller, richer than the
   flat sky behind it. That is the source picture; a portrait drawn as pixel art from the start would answer it.
-- Without the picture (a slow network) the card stays with its first shot. Painting the close shot takes about 30
-  to 60 ms on the test computer, done ahead of time during the fight. Not measured on a real phone.
+- Without the picture (a slow network) the card stays with its first shot. Painting the close shot takes 15 to
+  30 ms on the test computer in two pieces, each no heavier than the layers of the first shot, and is done
+  ahead of time during the fight. Not measured on a real phone.

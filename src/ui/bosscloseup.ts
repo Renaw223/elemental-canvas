@@ -61,11 +61,13 @@ export async function loadCloseup(kind: BossKind): Promise<void> {
   }
 }
 
+/** Where the rings of light around the eclipse end, in pixels from its edge. */
+const RINGS = [5, 12, 21, 32, 45, 60, 77, 96, 118, 144, 174];
+
 /** The light around the eclipse in flat rings, 1 at its edge, 0 far away: `far` pixels from the edge. */
 export function nearAir(far: number): number {
-  const rings = [5, 12, 21, 32, 45, 60, 77, 96, 118, 144, 174];
-  const ring = rings.findIndex((r) => far < r);
-  return ring < 0 ? 0 : 1 - ring / rings.length;
+  const ring = RINGS.findIndex((r) => far < r);
+  return ring < 0 ? 0 : 1 - ring / RINGS.length;
 }
 
 /** How dark it is under the words, 0 to 1. `tall`: they stand below the picture, not beside it. */
@@ -91,32 +93,49 @@ export function nearSky(color: number, tall: boolean): HTMLCanvasElement {
   const lamp = channels(color);
   const night = [9, 7, 16];
   const cx = CLOSE.w;
-  for (let y = 0; y < canvas.height; y++)
-    for (let x = 0; x < canvas.width; x++) {
-      const far = Math.hypot(x + 0.5 - cx, y + 0.5 - NEAR_SUN.y) - NEAR_SUN.r;
-      let light: number;
-      let white = 0;
-      if (far < -1) light = 0;
-      else if (far < 1) {
-        light = 1;
-        white = 0.72;
-      } else if (far < 3) light = 1;
-      else {
+  // All tones are few and known ahead: the disc, its rim, and three for every ring of light (a cloud
+  // in the dark, the plain air, a cloud in the light). So a pixel only has to look its tone up.
+  const mixed = (light: number, white: number, base: number): number[] =>
+    night.map((n, k) => {
+      const lit = n * base + (lamp[k]! - n * base) * light;
+      return lit + (255 - lit) * white;
+    });
+  const disc = mixed(0, 0, 0.55);
+  const rim = mixed(1, 0.72, 1);
+  const glow = mixed(1, 0, 1);
+  const reach = RINGS[RINGS.length - 1]!;
+  const air: number[][][] = [];
+  for (let far = 0; far <= reach; far++)
+    air.push(
+      [-1, 0, 1].map((step) =>
+        mixed(
+          far < reach ? 0.6 * Math.max(0, nearAir(far) + step / RINGS.length) ** 1.35 : 0,
+          0,
+          1,
+        ),
+      ),
+    );
+  const sway = Array.from({ length: canvas.width }, (_, x) => Math.sin(x * 0.0144) * 1.9);
+  const d = image.data;
+  for (let y = 0, i = 0; y < canvas.height; y++) {
+    const dy = y + 0.5 - NEAR_SUN.y;
+    const keep = tall ? 1 - nearDusk(0, y, true) : 1;
+    for (let x = 0; x < canvas.width; x++, i += 4) {
+      const dx = x + 0.5 - cx;
+      const far = Math.sqrt(dx * dx + dy * dy) - NEAR_SUN.r;
+      let tone = disc;
+      if (far >= reach) tone = air[reach]![1]!;
+      else if (far >= 3) {
         // Long clouds cut through the rings: they stay a step darker or catch a step more.
-        const cloud =
-          Math.sin(y * 0.216 + Math.sin(x * 0.0144) * 1.9) + Math.sin(y * 0.09 + x * 0.01 + 1.7);
-        const step = cloud > 0.95 ? 1 / 11 : cloud < -1 ? -1 / 11 : 0;
-        light = 0.6 * Math.max(0, nearAir(far) + (nearAir(far) > 0 ? step : 0)) ** 1.35;
-      }
-      if (tall) light *= 1 - nearDusk(x, y, true);
-      const i = (y * canvas.width + x) * 4;
-      for (let k = 0; k < 3; k++) {
-        const tone = night[k]! * (far < -1 ? 0.55 : 1);
-        const lit = tone + (lamp[k]! - tone) * Math.min(1, light);
-        image.data[i + k] = lit + (255 - lit) * white * (tall ? 1 - nearDusk(x, y, true) : 1);
-      }
-      image.data[i + 3] = 255;
+        const ring = air[Math.floor(far)]!;
+        const cloud = Math.sin(y * 0.216 + sway[x]!) + Math.sin(y * 0.09 + x * 0.01 + 1.7);
+        tone = ring[cloud > 0.95 ? 2 : cloud < -1 ? 0 : 1]!;
+      } else if (far >= 1) tone = glow;
+      else if (far >= -1) tone = rim;
+      for (let k = 0; k < 3; k++) d[i + k] = night[k]! + (tone[k]! - night[k]!) * keep;
+      d[i + 3] = 255;
     }
+  }
   // Sparks that rise from below.
   const [r, g, b] = lamp.map((v) => v + (255 - v) * 0.35);
   for (let n = 0; n < 56; n++) {

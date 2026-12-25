@@ -2,7 +2,8 @@
  * The boss intro: one slow breath before a boss wave. The level's own backdrop goes dark and out of
  * focus, mist slides in, and two eyes open. An eclipse brightens behind them, so the boss first
  * shows as a black shape with light along its edge. Then the light reaches its face, the mist
- * parts, and its name and one line about who it used to be are written underneath. Nothing shakes
+ * parts. As its name is written, the camera stands close to its face (bosscloseup.ts), with the name
+ * and one line about who it used to be beside it. Nothing shakes
  * and nothing flashes: every move starts quickly and takes a long time to settle. A tap or a key
  * skips it.
  *
@@ -287,8 +288,10 @@ export class BossIntro {
   prepare(view: BossIntroView): boolean {
     this.useStage(view.key);
     // Without the picture (a slow network) the card stays with its first shot.
-    if (closeupReady(view.kind))
-      this.near ??= nearBoss(view.kind, BOSS_LIGHT[view.kind], upright());
+    if (!this.near && closeupReady(view.kind)) {
+      this.near = nearBoss(view.kind, BOSS_LIGHT[view.kind], upright());
+      return this.isPrepared(view.key);
+    }
     const next = LAYER_NAMES.find((name) => !this.layers[name]);
     if (next) this.layers[next] = LAYERS[next](view);
     else if (this.dark.length < FOE_FRAMES) {
