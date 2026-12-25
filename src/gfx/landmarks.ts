@@ -35,11 +35,15 @@ const GAPS: readonly (readonly [number, number])[] = [
   [-2.3, -2.25],
 ];
 
+/** Rows of a large part that are painted before it pauses, so a slow phone never waits long. */
+export const REST = 48;
+
 /**
- * A round gate of cut stone, as wide as the screen, that the whole fight stands in: two courses of blocks with a molding between them, an
- * inner face that catches the light behind it, moss where water stands, and a piece missing.
+ * A round gate of cut stone, as wide as the screen, that the whole fight stands in: two courses of
+ * blocks with a molding between them, an inner face that catches the light behind it, moss where
+ * water stands, and a piece missing. The largest part of the picture, so it pauses on the way.
  */
-export function gate(
+export function* gate(
   p: Pic,
   cx: number,
   cy: number,
@@ -48,7 +52,7 @@ export function gate(
   light: number,
   snowy: boolean,
   haze: number,
-): void {
+): Generator<void, void> {
   const thick = r * 0.15;
   const inner = r - thick;
   const deep = Math.round(r * 0.025);
@@ -85,11 +89,13 @@ export function gate(
   const wide = x1 - x0 + 1;
   const mask = new Float32Array(wide * (y1 + 1));
   for (let y = 0; y <= y1; y++) {
+    if (y % REST === REST - 1) yield;
     for (let x = x0; x <= x1; x++) mask[y * wide + x - x0] = inside(x, y);
   }
   const at = (x: number, y: number): number =>
     x < x0 || x > x1 || y < 0 || y > y1 ? 0 : mask[y * wide + x - x0]!;
   for (let y = 0; y <= y1; y++) {
+    if (y % REST === 0) yield;
     for (let x = x0; x <= x1; x++) {
       const d = at(x, y);
       if (!d) {
@@ -131,6 +137,7 @@ export function gate(
     }
   }
 
+  yield;
   // Moss, or snow, lies on every edge that looks up, and hangs from it.
   for (let x = x0; x <= x1; x++) {
     let was = false;

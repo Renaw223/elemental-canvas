@@ -344,7 +344,7 @@ export function shadowed(art: Pixels, light: FoeLight): Uint32Array {
   const { deep, main, hi }: Tone = light === "plain" ? PLAIN : TONE_OF[light];
   const { width: w, height: h, px } = art;
   const warm = [mix(deep, INK, 0.7), deep, main, main, hi];
-  const steps = [0.72, 0.62, 0.5, 0.36, 0.16];
+  const steps = [0.7, 0.55, 0.38, 0.2, 0];
   const sink = ranked(
     px,
     SHADE_SHARES,
@@ -368,8 +368,8 @@ export function shadowed(art: Pixels, light: FoeLight): Uint32Array {
         const own = ((p & 255) << 16) | (p & 0xff00) | ((p >> 16) & 255);
         const k = sink[brightness(p)]!;
         // In five steps, and gone past the middle of the body.
-        const wash = Math.max(0, Math.ceil((1 - x / (w * 0.6)) * 5)) / 5;
-        out[i] = pack(mix(mix(own, INK, steps[k]!), warm[k]!, wash * 0.85));
+        const wash = Math.max(0, Math.ceil((1 - x / (w * 0.5)) * 5)) / 5;
+        out[i] = pack(mix(mix(own, INK, steps[k]!), warm[k]!, wash * 0.55));
       }
     }
   }
@@ -381,14 +381,18 @@ function brightness(p: number): number {
   return Math.round((p & 255) * 0.299 + ((p >> 8) & 255) * 0.587 + ((p >> 16) & 255) * 0.114);
 }
 
-/** Every empty pixel next to the figure, as a one pixel ring in `color` (packed). */
-function outline(px: Uint32Array, w: number, h: number, color: number): void {
+/**
+ * Every empty pixel next to the figure, as a one pixel ring in `color` (packed). With `far`, only
+ * the side that faces the hero has that color, and the rest of the ring is `far`.
+ */
+function outline(px: Uint32Array, w: number, h: number, color: number, far = color): void {
   const src = px.slice();
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
       const i = y * w + x;
       if (src[i]) continue;
-      if (src[i - 1] || src[i + 1] || src[i - w] || src[i + w]) px[i] = color;
+      if (src[i + 1]) px[i] = color;
+      else if (src[i - 1] || src[i - w] || src[i + w]) px[i] = far;
     }
   }
 }
@@ -447,9 +451,11 @@ export function foeSprite(
   }
   if (light) {
     // An edge around it, so its shape still reads: dark around the light, against a bright sky or
-    // snow, and bright around the dark, against the night.
-    const rim = light === "plain" ? PLAIN.hi : TONE_OF[light].hi;
-    outline(px, w, h, pack(dark ? rim : INK));
+    // snow. In shadow it is bright on the side of the blow and deep around the rest, so the light has
+    // a direction and the shape still stands off the night.
+    const rim = light === "plain" ? PLAIN : TONE_OF[light];
+    if (dark) outline(px, w, h, pack(rim.hi), pack(rim.deep));
+    else outline(px, w, h, pack(INK));
   } else if (glow !== null) {
     const bgr = ((glow & 255) << 16) | (glow & 0xff00) | (glow >> 16);
     outline(px, w, h, (0xff000000 | bgr) >>> 0);

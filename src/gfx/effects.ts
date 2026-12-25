@@ -110,6 +110,14 @@ function frontOf(boss: Enemy): Rect {
   return { x: body.x, y: body.y + Math.min(body.h * 0.4, 20), w: 8, h: 8 };
 }
 
+/** Where a skill lands: the middle of a foe, or the head of a wide boss. */
+function landing(battle: Battle, x: number, y: number): [number, number] {
+  const foe = battle.enemy;
+  const body = foeBody(foe);
+  if (!foe.boss || body.w <= 36) return [x, y];
+  return [body.x + 17, body.y + body.h * 0.26];
+}
+
 /** Colors of each sigil kind: (main, highlight). */
 const SIGIL_TONES: Record<SigilKind, readonly [string, string]> = {
   ripples: TONE_COLORS.hydro,
@@ -560,7 +568,7 @@ export class Effects {
     switch (e.kind) {
       case "skill":
         this.castSteps = 24;
-        this.burst(e.x, e.y, 14, [main, hi, COLOR.white], 1.1, 28, 0);
+        this.burst(...landing(battle, e.x, e.y), 14, [main, hi, COLOR.white], 1.1, 28, 0);
         this.skillLook(e.character.id, e.x, e.y, battle);
         this.blowAngle = this.skillBlow(e.character.id, battle);
         this.skillSigils(e.character.id, e.x, e.y, battle);
@@ -708,6 +716,7 @@ export class Effects {
             w,
             body.h,
             seed,
+            true,
           );
         } else this.blasts.add(e.name, e.x, e.y, e.w, e.h, seed);
         this.addShake(REACTION_SHAKE[e.name]);
@@ -1298,7 +1307,14 @@ export class Effects {
         }
         break;
       case "electro": // the bolt itself is a sign (see sigils.ts): here, its sparks where it lands
-        this.burst(x, y, 12, [COLOR.electroHi, COLOR.white, COLOR.electro], 1.6, 18, 0.02);
+        this.burst(
+          ...landing(battle, x, y),
+          12,
+          [COLOR.electroHi, COLOR.white, COLOR.electro],
+          1.6,
+          18,
+          0.02,
+        );
         this.addColumn(x);
         this.addFlash(COLOR.electroHi, 0.18);
         break;
@@ -1476,7 +1492,7 @@ export class Effects {
         break;
       }
       case "electro":
-        this.addSigil("bolt", x, y, 16, 1, false);
+        this.addSigil("bolt", ...landing(battle, x, y), 16, 1, false);
         break;
       case "pyro":
         this.addBurst(battle.enemy, id);
