@@ -501,3 +501,9 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
   side the tall weapons reach past the upper edge. Fight and win look as before. Walk 18 of 18 on desktop,
   phone and upright.
 - Still named: the sword is smoother than the figure, and hero, scenery and small text differ in grain.
+
+## Fix after round 23 (2026-12-25): the way out of the Heroes screen, upright
+
+- Since round 22 the page is longer than an upright phone, and the Main Menu button had gone below the fold.
+  It now stays at the lower edge while the words scroll under it. No vote: this is a repair.
+- Looked at: Ember and Rime at 390x844; the button is in view on all five pages. Walk 18 of 18 upright.
