@@ -375,3 +375,39 @@ The light behind the speaker falls on the edges of both people, on the side it c
   sizes.
 - Still named: the hero, the Herald and the backdrop differ in density, and nobody casts a shadow on the
   ground.
+
+## Bar test 5 (2026-12-25): five screens against the references
+
+Three fresh judges per pair, scores out of 50, ours against the reference, all at 1280x720.
+
+| Screen     | Bar test 4   | Bar test 5   | Votes  |
+| ---------- | ------------ | ------------ | ------ |
+| Battle     | 20.3 to 39.7 | 25.7 to 39.3 | 0 of 3 |
+| Story      | 26.7 to 41.7 | 32.0 to 43.0 | 0 of 3 |
+| Title card | 30.3 to 39.3 | 37.3 to 36.7 | 3 of 3 |
+| Win        | 29.3 to 39.7 | 31.3 to 38.3 | 0 of 3 |
+| Heroes     | 33.0 to 38.0 | 32.0 to 40.0 | 0 of 3 |
+| Mean       | 27.9 to 39.7 | 31.7 to 39.5 |        |
+
+- The mean gap went from 11.7 to 7.8. Heroes was not worked on and scored about the same.
+- The title card is the first screen to win its votes, but the evidence is thin: the reference still shows
+  a talk in a shop with a name in the corner, not a card that presents a boss, and the judges said so. Its
+  craft is still rated higher than ours. A fairer still is needed before this counts as passed.
+- Named most: figures, scenery and small text in different pixel densities (all five screens); a fight in
+  which nothing hits anything; heroes in a stiff row on the win screen with thin black lines down their
+  sides; "40%" that reads as "40z".
+
+## Round 17 (2026-12-25): a party that cheers, and no lines through it
+
+- Flaw: the pose with raised arms cut the hanging arms out of the body in a straight line and outlined
+  the cut, so a black line ran down each cheering hero, and the raised arms lay flat against the hair.
+- Change (`src/ui/cheer.ts`, win screen only): the arms go up and out in a V, and the side of the coat
+  behind them is drawn in from shoulder to waist to hem. Each hero has a pose of their own.
+- The level's own sun is out on this screen too, so only the one behind the party shines. The stars hang
+  clear of the heads. At 667x375 the party closes ranks and no longer covers the numbers.
+- The percent sign has room for its two rings and reads as one.
+- Vote: 3 of 3 against the build before, 32.3 against 30.3.
+- Looked at: win in all six sizes, loss on desktop and upright. Keyboard and touch walk 18 of 18 on
+  desktop, phone and upright.
+- Still named: the arms are thin and tangle with hair and neighbors, and Rime does not join in. The fight
+  itself still uses the old raised arm (`heroSprite`).

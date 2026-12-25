@@ -7,6 +7,7 @@
 
 import type { Tone } from "../gfx/palette";
 import { el } from "./dom";
+import { withoutLight } from "./onelight";
 
 export interface StageView {
   /** The backdrop of the level at the sprites' pixel size. */
@@ -164,7 +165,10 @@ function cut(from: HTMLCanvasElement, y: number, rows: number, className: string
 export function paintStage(view: StageView, mood: Mood): Stage {
   const won = mood === "won";
   const story = mood === "story" || mood === "grim";
-  const { backdrop, ground } = view;
+  const { ground } = view;
+  // The light that rises behind the party is the only sun: the level's own is out. (A story scene
+  // comes with its light already out.)
+  const backdrop = story ? view.backdrop : withoutLight(view.backdrop, ground);
   const w = backdrop.width;
   const h = ground + GROUND_ROWS + EARTH_ROWS;
   const whole = el("canvas", "");
