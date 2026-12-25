@@ -7,7 +7,7 @@ import type { CharacterId } from "../game/party/characters";
 import { PARTY } from "../game/party/characters";
 import { heroSprite } from "../gfx/heroes";
 import { THEME, cssColor, type Tone } from "../gfx/palette";
-import { cheerSprite, type Raised } from "./cheer";
+import { cheerSprite, type Raised, type Step } from "./cheer";
 import { el, spriteCopy } from "./dom";
 import { paintRain, paintStage, sunEdge, type StageView } from "./resultsstage";
 import { T } from "./strings";
@@ -125,8 +125,14 @@ function starRow(stars: number): HTMLElement {
   return row;
 }
 
-/** Which arms are up at each place in the line, so that the five hold one chain of raised hands. */
-const WON_POSES: readonly Raised[] = ["right", "both", "both", "both", "left"];
+/** The arms and legs at each place in the line: the five hold one chain of raised hands and dance. */
+const WON_POSES: readonly (readonly [Raised, Step])[] = [
+  ["right", "left"],
+  ["both", "wide"],
+  ["both", "right"],
+  ["both", "wide"],
+  ["left", "right"],
+];
 
 function partyRow(lead: CharacterId, won: boolean): HTMLElement {
   const row = el("div", won ? "results-party" : "results-party fallen");
@@ -134,7 +140,7 @@ function partyRow(lead: CharacterId, won: boolean): HTMLElement {
   lineUp(lead).forEach((id, i) => {
     const slot = el("div", id === lead ? "result-slot lead" : "result-slot");
     slot.style.setProperty("--i", String(i));
-    const figure = won ? cheerSprite(id, WON_POSES[i]!) : heroSprite(id, false, 0, 0, "kneel");
+    const figure = won ? cheerSprite(id, ...WON_POSES[i]!) : heroSprite(id, false, 0, 0, "kneel");
     const hero = spriteCopy(figure, "result-hero");
     slot.append(onGrid(won ? sunEdge(hero, Math.sign(2 - i)) : hero));
     row.append(slot);

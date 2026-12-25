@@ -422,3 +422,17 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
 - Vote: 3 of 3 against round 17, 34.0 against 28.7.
 - Looked at: all six sizes. Walk 18 of 18 on desktop, phone and upright.
 - Still named by all three: the faces and the legs do not take part in the cheer.
+
+## Round 19 (2026-12-25): the whole party laughs and dances
+
+- Flaw, named by all three judges of round 18: hands up, but calm faces and stiff legs.
+- Change: closed eyes, an open mouth and a blush for each hero, drawn over the calm face of the same
+  picture. The feet stand apart, and three of the five kick one up to the side.
+- Vote: 3 of 3 against round 18, 34.3 against 31.3.
+- Against the reference (Sea of Stars, a level gained): 0 of 3, 34.0 against 41.0. In bar test 5 it was
+  31.3 against 38.3, so our score rose and the gap did not close: these judges rated both higher. Impact
+  is now ahead, 7.7 against 6.3. Craft (6.0 against 8.0) and cohesion (6.0 against 9.0) are behind.
+- Looked at: all six sizes, and each of the five heroes leading. Walk 18 of 18 on desktop, phone and
+  upright.
+- Named by all three against the reference: the outlined heroes, the soft scenery and the plain bar with
+  its buttons look like three layers. The bar and its buttons are next.

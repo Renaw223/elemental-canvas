@@ -179,12 +179,133 @@ function raise(out: Grid, id: CharacterId, box: Box, side: -1 | 1): void {
   }
 }
 
+/** A box of pixels: x, y, width, height. */
+type Patch = readonly [number, number, number, number];
+
+/** A face that laughs: the skin over the calm eyes, two closed eyes like small roofs, a mouth. */
+interface Joy {
+  skin: string;
+  line: string;
+  blush: string;
+  calm: readonly Patch[];
+  /** Left end of each eye, and the row of its top. */
+  eyes: readonly [number, number, number];
+  /** Left end and top row of the mouth. */
+  mouth: readonly [number, number];
+}
+
+const JOY: Record<CharacterId, Joy> = {
+  pyro: {
+    skin: "#fddcbd",
+    line: "#3a1216",
+    blush: "#f0a48c",
+    calm: [
+      [21, 21, 3, 1],
+      [31, 21, 4, 1],
+      [31, 22, 2, 3],
+    ],
+    eyes: [22, 30, 21],
+    mouth: [26, 24],
+  },
+  hydro: {
+    skin: "#fce3cc",
+    line: "#101a44",
+    blush: "#f2b09a",
+    calm: [
+      [22, 20, 3, 4],
+      [31, 20, 4, 4],
+    ],
+    eyes: [22, 30, 21],
+    mouth: [26, 24],
+  },
+  geo: {
+    skin: "#fcdcba",
+    line: "#4a2614",
+    blush: "#f2ab86",
+    calm: [
+      [21, 18, 5, 5],
+      [31, 18, 4, 5],
+    ],
+    eyes: [21, 31, 20],
+    mouth: [26, 23],
+  },
+  electro: {
+    skin: "#c18c74",
+    line: "#1d1026",
+    blush: "#ad6a62",
+    calm: [
+      [22, 19, 3, 3],
+      [30, 19, 3, 3],
+    ],
+    eyes: [22, 30, 20],
+    mouth: [26, 23],
+  },
+  cryo: {
+    skin: "#f6eff3",
+    line: "#28406f",
+    blush: "#eebfd0",
+    calm: [
+      [22, 16, 3, 4],
+      [30, 16, 4, 4],
+    ],
+    eyes: [22, 30, 18],
+    mouth: [26, 21],
+  },
+};
+
+const MOUTH = { in: "#8c2436", tongue: "#e27b82" };
+
+/** Closes the eyes in a laugh and opens the mouth. */
+function laugh(out: Grid, id: CharacterId): void {
+  const joy = JOY[id];
+  const put = (color: string, x: number, y: number, w = 1, h = 1): void => {
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) out[y + r]![CHEER_ROOM + x + c] = color;
+  };
+  for (const [x, y, w, h] of joy.calm) put(joy.skin, x, y, w, h);
+  const [left, right, top] = joy.eyes;
+  for (const x of [left, right]) {
+    put(joy.line, x + 1, top, 2);
+    put(joy.line, x, top + 1);
+    put(joy.line, x + 3, top + 1);
+  }
+  put(joy.blush, left, top + 3, 2);
+  put(joy.blush, right + 2, top + 3, 2);
+  const [x, y] = joy.mouth;
+  put(MOUTH.in, x, y, 4);
+  put(MOUTH.tongue, x + 1, y + 1, 2);
+}
+
+/** How the legs take part: both feet apart, or one foot kicked up to its side. */
+export type Step = "wide" | "left" | "right";
+
+/** Draws the legs again under the coat: each slants out from the hem, a kicked one comes up too. */
+function dance(out: Grid, art: Grid, rig: Rig, step: Step): void {
+  const legs = art.length - rig.feet;
+  for (let y = rig.feet; y < art.length; y++) out[y]!.fill(null);
+  for (const side of [-1, 1] as const) {
+    const kicked = step === (side < 0 ? "left" : "right");
+    const from = side < 0 ? 0 : rig.mid;
+    const to = side < 0 ? rig.mid : art[0]!.length;
+    for (let r = 0; r < legs; r++) {
+      const shift = side * Math.round(((r + 1) / legs) * (kicked ? 6 : 3));
+      const y = rig.feet + r - (kicked ? 4 : 0);
+      for (let x = from; x < to; x++) {
+        const color = art[rig.feet + r]![x];
+        const at = CHEER_ROOM + x + shift;
+        if (color && !out[y]![at]) out[y]![at] = color;
+      }
+    }
+  }
+}
+
 /** The pixels of a cheering hero. */
-export function cheerGrid(id: CharacterId, up: Raised): Grid {
+export function cheerGrid(id: CharacterId, up: Raised, step: Step = "wide"): Grid {
   const rig: Rig = RIG[id];
   const art = picture(id);
   const room = new Array<null>(CHEER_ROOM).fill(null);
   const out: Grid = art.map((row) => [...room, ...row, ...room]);
+  laugh(out, id);
+  dance(out, art, rig, step);
   const drape = DRAPE[id] ?? 0;
   const left = up === "left" || up === "both";
   const right = up === "right" || up === "both";
@@ -198,11 +319,11 @@ export function cheerGrid(id: CharacterId, up: Raised): Grid {
 const cache = new Map<string, HTMLCanvasElement>();
 
 /** A hero after a win, with the arms that are up. */
-export function cheerSprite(id: CharacterId, up: Raised): HTMLCanvasElement {
-  const key = `${id}:${up}`;
+export function cheerSprite(id: CharacterId, up: Raised, step: Step): HTMLCanvasElement {
+  const key = `${id}:${up}:${step}`;
   let sprite = cache.get(key);
   if (!sprite) {
-    sprite = bakeGrid(cheerGrid(id, up));
+    sprite = bakeGrid(cheerGrid(id, up, step));
     cache.set(key, sprite);
   }
   return sprite;
