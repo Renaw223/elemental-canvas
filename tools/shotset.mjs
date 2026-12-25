@@ -407,6 +407,20 @@ const SHOTS = {
       await reaction("defeat", null, "fire", t, 60, 3);
     },
   },
+  swing: {
+    about: "motion: Ember's skill from the step before it, level 1 (use --frames 9)",
+    async run({ fresh, level, ev, still }) {
+      await fresh();
+      await level(1);
+      await ev(`window.requestAnimationFrame = () => 0; ec.advance(240);
+        for (let k = 0; k < 600 && !ec.abilities.skillReady; k++) ec.advance(1);
+        $freeze(); return 1;`); // only the steps asked for
+      await still(
+        "swing",
+        "if (window.$swung) ec.advance(2); else { window.$swung = true; ec.abilities.useSkill(); ec.advance(1); }",
+      );
+    },
+  },
 };
 
 /** Opens the title menu and the screen at line `index` of it. */
