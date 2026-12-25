@@ -317,6 +317,10 @@ export class Renderer {
             pixels[i] = (x + y + this.frame) & 2 ? c.chargedHi : c.charged;
             break;
           case Element.Fire: {
+            if (painted && effects?.kindle.hides(x, y)) {
+              pixels[i] = 0;
+              break;
+            }
             // Young flames are bright, old ones cool down to a deep ember.
             const age = life[i]! / fireLife;
             pixels[i] = age > 0.66 ? c.pyroHi : age > 0.33 ? c.pyro : c.pyroDeep;

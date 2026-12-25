@@ -39,6 +39,7 @@ import { SIGIL_OF, drawSigil, type Sigil, type SigilKind } from "./sigils";
 import { REACTION_COLOR, THEME, cssColor } from "./palette";
 import { DamageNumbers } from "./numbers";
 import { Blasts } from "./blast";
+import { Kindle } from "./kindle";
 import { bladeAt, pathTo } from "./flameswing";
 import { ARM, handOf, shoulderOf } from "./heroes";
 import { foeBody } from "./overlay";
@@ -518,6 +519,7 @@ export class Effects {
     this.banner = null;
     this.sigils = [];
     this.strikes.clear();
+    this.kindle.clear();
     this.light.clear();
     this.shapes.clear();
     this.fusions = [];
@@ -1231,6 +1233,7 @@ export class Effects {
     switch (id) {
       case "pyro":
         this.flameSwing(battle);
+        this.kindle.light(battle.enemy.rect);
         return 0.35;
       case "geo":
         return 0.45;
@@ -1570,6 +1573,9 @@ export class Effects {
     this.columns.push({ x: Math.round(x), left: COLUMN_STEPS });
   }
 
+  /** How the flames of Flame Arc catch on a foe. */
+  readonly kindle = new Kindle();
+
   /** Whether an Electro cell in this column belongs to a bolt that is already painted. */
   isBoltColumn(x: number): boolean {
     for (const c of this.columns) if (Math.abs(x - c.x) <= 6) return true;
@@ -1822,6 +1828,7 @@ export class Effects {
     for (const s of this.sigils) s.age++;
     this.sigils = this.sigils.filter((s) => s.age < s.life);
     this.strikes.step();
+    this.kindle.step();
     this.light.step();
     this.shapes.step();
     for (const f of this.fusions) f.age++;
