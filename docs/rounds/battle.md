@@ -493,3 +493,20 @@ The blast came closest so far. The boss pair fell from 28.7 in bar test 6 to 25.
   voted on.
 - Cost: nothing more per frame, the picture is painted once per stage. Painting it takes about twice
   as long as before (0.05 to 0.1 seconds on desktop), while the level loads or before a boss comes.
+
+## Round 19 (2026-12-25): a shield is made of its element
+
+- Why: judges kept naming "enemies in dashed circles". Those were the shields: a thin ring of plates
+  in the color of the element that cracks it.
+- Change, drawing only: the shield is now a ward in front of the foe, made of that element: flames, a
+  running wave, cut stone, two crossing bolts or shards of ice. It is thick where it faces the hero
+  and breaks away from its ends as it wears down. The bar, the element's badge and all rules stay.
+- Vote (`marin-hit` above `frost-hit`, desktop): 3 of 3 for the new shields, 28.0 against 24.7. All
+  three called the old ones hitboxes. In this pair a file name covered the top left corner of both
+  pictures, so the judges' words on that corner do not count.
+- Still named on the stronger picture: water and ice drawn through the wave's title at the top.
+- Cost on a phone slowed four times, level 3 with two shields in play, new against old in pairs run
+  side by side: 6.9 against 6.3 ms a frame over the last five pairs, 7.6 against 7.5 ms with the
+  first boss, no late notes. The first three pairs were 12.7, 5.3 and 4.3 against 5.1, 5.2 and 3.8:
+  the 12.7 did not come back. Each picture of a shield is painted once and kept (1 to 2 ms on
+  desktop).

@@ -5,6 +5,7 @@
 
 import { CONFIG } from "../config";
 import type { WeaponElement } from "../game/battle/weapons";
+import { hash } from "./brush";
 import { TONE_OF, THEME, cssColor } from "./palette";
 import { fillPolygon, plotLine, regularPolygon } from "./shapes";
 
@@ -186,89 +187,184 @@ function paintMark(element: WeaponElement, s: number, spin: number): HTMLCanvasE
   return ctx.canvas;
 }
 
-/** Plates around a shield; each goes out as the shield wears down. */
-export const PLATES = 14;
+/** Pieces of the shell in front of a shielded body; they break away from its ends as it wears down. */
+export const PIECES = 12;
+/** Pieces that would go all the way round, and so the size of one. */
+const AROUND = 18;
+/** Pictures of a shell that moves: flames lick, water runs, lightning jumps. */
+const SHELL_FRAMES = 4;
+/** Steps one of them stays. */
+const SHELL_STEPS = 7;
+/** Room around the ring for what stands out from it, in pixels. */
+const SHELL_PAD = 24;
 
-/** What each pixel of a shield's ring shows. */
-export const RING = { none: 0, ink: 1, main: 2, hi: 3, faint: 4 } as const;
+/** What each pixel of a shell shows. */
+export const SHELL = { none: 0, ink: 1, deep: 2, main: 3, hi: 4, white: 5 } as const;
 
 /**
- * The ring of plates around a shielded body, `lit` of them still standing, counted clockwise from
- * the top: each plate is a short arc a few pixels thick, its outer edge lit and both sides inked; a
- * fallen plate leaves a faint line. rx and ry are the ring's radii in cells; the result is a tone
- * for each pixel of a w by h box with the ring centered in it.
+ * One pixel of the shell: `d` pixels outward from its curve, `t` pieces along it, where it is `size`
+ * thick: 1 in front of the body, less toward the ends.
  */
-export function ringTones(
+type Piece = (d: number, t: number, size: number, frame: number) => number;
+
+/** A peak from 0 at both ends of a stretch to 1 at `at`. */
+const peak = (u: number, at: number): number => (u < at ? u / at : (1 - u) / (1 - at));
+
+const PIECE: Record<WeaponElement, Piece> = {
+  // Tongues of fire that lean upward, each with a hot heart.
+  fire(d, t, size, frame) {
+    const v = t * 1.2 + Math.max(0, d) * 0.035;
+    const n = Math.floor(v);
+    const u = v - n;
+    const tall = (9 + 13 * hash(n, frame, 71)) * size;
+    const tongue = peak(u, 0.35 + 0.3 * hash(n, frame, 72)) ** 1.3 * tall;
+    const back = -7 * size * (0.7 + 0.3 * Math.sin(t * 5 + frame * 1.6));
+    if (d < back || d > 2 + tongue) return SHELL.none;
+    if (d > 0.6 + tongue) return SHELL.ink;
+    const heat = (d - back) / (tongue - back);
+    return heat < 0.2
+      ? SHELL.main
+      : heat < 0.44
+        ? SHELL.white
+        : heat < 0.62
+          ? SHELL.hi
+          : heat < 0.86
+            ? SHELL.main
+            : SHELL.deep;
+  },
+  // A standing wave of water: foam on its crest, streaks running through it, drops flying off.
+  water(d, t, size, frame) {
+    const turn = (t * 0.62 + frame / SHELL_FRAMES) * Math.PI * 2;
+    const top = (5 + 4 * Math.sin(turn) + 1.6 * Math.sin(turn * 2 + 1)) * size;
+    const back = (-7 + 2 * Math.sin(turn * 0.5 + 2)) * size;
+    const n = Math.floor(t * 3);
+    const off = d - top - 3 - 5 * hash(n, frame, 77) * size;
+    if (d > top && Math.abs(off) < 1.2 && hash(n, 5 + frame, 77) < 0.4) return SHELL.hi;
+    if (d < back || d > top) return SHELL.none;
+    if (d > top - 2 * size - 0.4) return SHELL.white;
+    if (d < back + 1.3) return SHELL.deep;
+    const run = Math.sin(d * 0.9 + Math.sin(turn) * 1.6 + t * 1.1);
+    return run > 0.6 ? SHELL.hi : run < -0.62 ? SHELL.deep : SHELL.main;
+  },
+  // Thick plates of cut stone, no two alike, with a lit upper edge.
+  geo(d, t, size) {
+    const v = t * 0.8;
+    const n = Math.floor(v);
+    const u = v - n;
+    const chip = Math.min(u, 1 - u);
+    const top = (7 + 7 * hash(n, 1, 73)) * size - (chip < 0.2 ? (0.2 - chip) * 26 * size : 0);
+    const back = -7 * size;
+    if (chip < 0.02 || d < back || d > top) return SHELL.none;
+    if (chip < 0.06 || d < back + 1.3 || d > top - 1.3) return SHELL.ink;
+    if (d > top - 3) return SHELL.white;
+    const facet = u + (d / 22) * (hash(n, 2, 73) - 0.5);
+    return facet < 0.4 ? SHELL.hi : facet < 0.72 ? SHELL.main : SHELL.deep;
+  },
+  // Shards of ice, long and short, split into a lit and a dark face.
+  ice(d, t, size) {
+    const v = t * 1.5;
+    const n = Math.floor(v);
+    const u = v - n;
+    const long = (7 + 17 * hash(n, 1, 74)) * size;
+    const back = -6 * size * (0.6 + 0.4 * hash(n, 3, 74));
+    const at = 0.35 + 0.3 * hash(n, 2, 74);
+    const top = peak(u, at) * long;
+    if (d < back || d > 1.5 + top) return SHELL.none;
+    if (d > 0.2 + top) return SHELL.ink;
+    if (Math.abs(u - at) < 0.05) return SHELL.white;
+    return u < at ? SHELL.hi : d < back * 0.5 ? SHELL.deep : SHELL.main;
+  },
+  // Two strands of lightning that cross.
+  electro(d, t, size, frame) {
+    const strand = (seed: number, wide: number): number => {
+      const v = t * 1.7;
+      const n = Math.floor(v);
+      const a = (hash(n, frame, seed) - 0.45) * wide * size;
+      const b = (hash(n + 1, frame, seed) - 0.45) * wide * size;
+      return Math.abs(d - (a + (b - a) * (v - n)));
+    };
+    const main = strand(75, 20);
+    if (main < 0.6 + 0.9 * size) return SHELL.white;
+    if (main < 1.4 + 1.6 * size) return SHELL.hi;
+    const side = strand(76, 32);
+    if (side < 0.9) return SHELL.main;
+    return main < 2.4 + 2 * size ? SHELL.deep : SHELL.none;
+  },
+};
+
+/**
+ * The shell in front of a shielded body, made of the element that cracks it: a curve that faces the
+ * hero, thick in the middle. `left` of its pieces still stand; the ends break first. rx and ry are its radii in cells; the result is a tone for
+ * each pixel of a w by h box with the shell centered in it.
+ */
+export function shellTones(
+  element: WeaponElement,
   rx: number,
   ry: number,
-  lit: number,
+  left: number,
+  frame = 0,
 ): { w: number; h: number; tones: Uint8Array } {
   const RX = rx * S;
   const RY = ry * S;
-  const pad = 3;
-  const w = Math.ceil(RX * 2) + pad * 2;
-  const h = Math.ceil(RY * 2) + pad * 2;
+  const w = Math.ceil(RX + SHELL_PAD) * 2;
+  const h = Math.ceil(RY + SHELL_PAD) * 2;
   const tones = new Uint8Array(w * h);
+  const piece = PIECE[element];
+  const reach = (left / AROUND) * Math.PI;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const nx = (x + 0.5 - w / 2) / RX;
       const ny = (y + 0.5 - h / 2) / RY;
       const e = Math.sqrt(nx * nx + ny * ny);
-      if (e < 0.5) continue;
-      // How far the pixel lies from the ellipse, in pixels, outward positive.
-      const g = Math.sqrt((nx / RX) ** 2 + (ny / RY) ** 2) / e;
-      const d = (e - 1) / g;
-      if (Math.abs(d) > 2.2) continue;
-      // Where it lies around the ring, from 0 at the top, clockwise.
-      const t = ((Math.atan2(ny, nx) + Math.PI / 2) / (Math.PI * 2) + 1) % 1;
-      const plate = Math.floor(t * PLATES);
-      const along = t * PLATES - plate;
-      if (along < 0.08 || along > 0.92) continue;
-      let tone: number = RING.none;
-      if (plate < lit) {
-        const end = along < 0.13 || along > 0.87;
-        if (Math.abs(d) <= 1 && !end) tone = d > 0.2 ? RING.hi : RING.main;
-        else tone = RING.ink;
-      } else if (Math.abs(d) <= 0.6) {
-        tone = RING.faint;
-      }
-      tones[y * w + x] = tone;
+      if (e < 0.4) continue;
+      // How far the pixel lies from the curve, in pixels, outward positive.
+      const d = (e - 1) / (Math.sqrt((nx / RX) ** 2 + (ny / RY) ** 2) / e);
+      if (d < -9 || d > SHELL_PAD) continue;
+      // Where it lies along the curve, from the point that faces the hero.
+      const turn = Math.atan2(ny, -nx);
+      const end = Math.abs(turn) / reach;
+      if (end >= 1) continue;
+      const t = (turn / (Math.PI * 2) + 1) * AROUND;
+      tones[y * w + x] = piece(d, t, 0.25 + 0.75 * Math.cos((end * Math.PI) / 2), frame);
     }
   }
   return { w, h, tones };
 }
 
-const ringCache = new Map<string, HTMLCanvasElement | null>();
+const shellCache = new Map<string, HTMLCanvasElement | null>();
 
-/** The ring of ringTones in the colors of an element, painted once and kept. */
-function ringOf(
+/** The shell of shellTones in the colors of its element, painted once and kept. */
+function shellOf(
   rx: number,
   ry: number,
   element: WeaponElement,
-  lit: number,
+  left: number,
+  frame: number,
 ): HTMLCanvasElement | null {
-  const key = `${rx}:${ry}:${element}:${lit}`;
-  const kept = ringCache.get(key);
+  const key = `${rx}:${ry}:${element}:${left}:${frame}`;
+  const kept = shellCache.get(key);
   if (kept !== undefined) return kept;
-  const { w, h, tones } = ringTones(rx, ry, lit);
+  const { w, h, tones } = shellTones(element, rx, ry, left, frame);
   const ctx = sheet(w, h);
-  ringCache.set(key, ctx ? ctx.canvas : null);
+  shellCache.set(key, ctx ? ctx.canvas : null);
   if (!ctx) return null;
   const tone = TONE_OF[element];
-  const colors = ["", INK, cssColor(tone.main), cssColor(tone.hi), rgba(tone.main, 0.3)];
-  for (let i = 0; i < tones.length; i++) {
-    if (tones[i] === RING.none) continue;
-    ctx.fillStyle = colors[tones[i]!]!;
-    ctx.fillRect(i % w, Math.floor(i / w), 1, 1);
-  }
+  const colors = [0, 0x0b0f1a, tone.deep, tone.main, tone.hi, 0xffffff];
+  const image = ctx.createImageData(w, h);
+  tones.forEach((t, i) => {
+    if (t === SHELL.none) return;
+    const rgb = colors[t]!;
+    image.data.set([rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255], i * 4);
+  });
+  ctx.putImageData(image, 0, 0);
   return ctx.canvas;
 }
 
 const filmCache = new Map<string, HTMLCanvasElement | null>();
 
 /**
- * The shield itself, a bubble over the whole body in the element's color: clear in the middle and
- * thicker toward the rim, as a bubble looks seen edge on, with a crescent of light at the upper left.
+ * The light of a shield on the air around the body, in the color of its element: clear in the middle
+ * and thicker toward the shell.
  */
 function filmOf(rx: number, ry: number, element: WeaponElement): HTMLCanvasElement | null {
   const key = `${rx}:${ry}:${element}`;
@@ -290,14 +386,8 @@ function filmOf(rx: number, ry: number, element: WeaponElement): HTMLCanvasEleme
       const ny = (y + 0.5 - h / 2) / RY;
       const e = Math.sqrt(nx * nx + ny * ny);
       if (e > 1) continue;
-      let rgb = tone.main;
-      let alpha = 0.05 + 0.42 * e ** 4;
-      // How far round from the upper left, in radians.
-      const off = Math.abs(Math.atan2(ny, nx) + 2.3);
-      if (e > 0.64 && e < 0.8 && off < 0.5) {
-        rgb = tone.hi;
-        alpha = 0.55 - off * 0.5;
-      }
+      const rgb = tone.main;
+      const alpha = 0.04 + 0.34 * e ** 5;
       const i = (y * w + x) * 4;
       data[i] = (rgb >> 16) & 255;
       data[i + 1] = (rgb >> 8) & 255;
@@ -351,8 +441,8 @@ export function drawGlow(
 }
 
 /**
- * An enemy's shield, in the color of the element that cracks it: a ring of plates around the body
- * that go out one by one as it wears down, a bar of what is left, and the mark of that element.
+ * An enemy's shield, made of the element that cracks it: flames, water, stone, lightning or ice
+ * in front of the body, which breaks away piece by piece as it wears down, a bar of what is left, and the mark of that element.
  */
 export function drawShield(
   ctx: CanvasRenderingContext2D,
@@ -371,23 +461,11 @@ export function drawShield(
     stamp(ctx, film, cx, cy);
     ctx.globalAlpha = 1;
   }
-  const lit = Math.ceil(PLATES * shield.left);
-  const ring = ringOf(rx, ry, shield.element, lit);
-  if (ring) stamp(ctx, ring, cx, cy);
-  // A glint runs round the standing plates.
-  const glint = (tick >> 3) % PLATES;
-  if (glint < lit) {
-    ctx.fillStyle = "#ffffff";
-    const RX = rx * S;
-    const RY = ry * S;
-    const ox = Math.round(cx * S);
-    const oy = Math.round(cy * S);
-    const n = Math.max(4, Math.round(((RX + RY) * Math.PI) / PLATES / 2));
-    for (let i = 0; i <= n; i++) {
-      const a = -Math.PI / 2 + ((glint + 0.3 + (0.4 * i) / n) / PLATES) * Math.PI * 2;
-      dot(ctx, Math.round(ox + Math.cos(a) * RX - 0.5), Math.round(oy + Math.sin(a) * RY - 0.5));
-    }
-  }
+  const left = Math.ceil(PIECES * shield.left);
+  const still = shield.element === "geo" || shield.element === "ice";
+  const frame = still ? 0 : Math.floor(tick / SHELL_STEPS) % SHELL_FRAMES;
+  const shell = shellOf(rx, ry, shield.element, left, frame);
+  if (shell) stamp(ctx, shell, cx, cy);
   // The bar over it, three pixels thick in a frame of ink, with the element's mark in front.
   const bw = Math.max(14, Math.round(body.w)) * S;
   const bx = Math.round(cx * S - bw / 2);
