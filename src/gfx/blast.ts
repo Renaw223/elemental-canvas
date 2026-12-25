@@ -129,8 +129,17 @@ export interface Blast {
   readonly r: number;
   readonly seed: number;
   readonly life: number;
+  /**
+   * On a boss, a blow comes first and the blast follows it: a ball of fire that opens behind the
+   * figure a moment later, without the arcs, bolts and points that would cross the body.
+   */
+  readonly calm: boolean;
+  /** Below zero it has not gone off yet. */
   age: number;
 }
+
+/** Steps between the blow on a boss and its blast. */
+const AFTER_BLOW = 1;
 
 /** The main radius of a reaction on a foe of this half size (canvas pixels). */
 function radiusOf(name: ReactionName, rx: number, ry: number): number {
@@ -508,11 +517,11 @@ const PR = new Float32Array(PUFFS);
  */
 function overloaded(o: Uint32Array, h: number, b: Blast): void {
   const t = b.age / b.life;
-  if (t > 0.03 && t < 0.33) {
+  if (!b.calm && t > 0.03 && t < 0.33) {
     const k = (t - 0.03) / 0.3;
     shock(o, h, b, b.r * (1.05 + 0.62 * easeOut(k)), b.r * 0.17 * (1 - k * k) + 1.5);
   }
-  if (t < 0.34) {
+  if (!b.calm && t < 0.34) {
     const out = easeOut(clamp01((t + 0.04) / 0.12));
     const gone = clamp01((t - 0.12) / 0.22);
     for (let i = 0; i < 4; i++) {
@@ -550,7 +559,7 @@ function overloaded(o: Uint32Array, h: number, b: Blast): void {
     chip(o, h, spot(b.age, false), spot(b.age, true), left, turn);
   }
   // The points of the first moment: tongues of white fire in an orange rim, no two alike.
-  if (t < 0.08) {
+  if (!b.calm && t < 0.08) {
     const n = 11;
     const reach = b.r * (1.1 + 0.28 * easeOut(clamp01(t / 0.07)));
     for (let pass = 0; pass < 2; pass++) {
@@ -1153,12 +1162,31 @@ export class Blasts {
   }
 
   /** A reaction on a foe whose box is centered at (x, y) and w by h cells. */
-  add(name: ReactionName, x: number, y: number, w: number, h: number, seed: number): void {
+  add(
+    name: ReactionName,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    seed: number,
+    calm = false,
+  ): void {
     if (this.list.length >= MAX_BLASTS) this.list.shift();
     const rx = Math.max(6, (w * S) / 2);
     const ry = Math.max(6, (h * S) / 2);
     const life = RECIPES[name].life;
-    this.list.push({ name, x, y, rx, ry, r: radiusOf(name, rx, ry), seed, life, age: 0 });
+    this.list.push({
+      name,
+      x,
+      y,
+      rx,
+      ry,
+      r: radiusOf(name, rx, ry),
+      seed,
+      life,
+      calm,
+      age: calm ? -AFTER_BLOW : 0,
+    });
     let k = 0;
     for (const plan of SPARKS[name]) {
       for (let i = 0; i < plan.count; i++, k++) {
@@ -1245,13 +1273,14 @@ export class Blasts {
   drawBehind(ctx: CanvasRenderingContext2D): void {
     if (this.list.length === 0) return;
     this.drawLights(ctx);
-    for (const b of this.list) if (BEHIND.has(b.name)) this.drawBody(ctx, b);
+    for (const b of this.list)
+      if (b.age >= 0 && (b.calm || BEHIND.has(b.name))) this.drawBody(ctx, b);
   }
 
   /** Over the fighters: the other blasts, and all the sparks. */
   draw(ctx: CanvasRenderingContext2D): void {
     if (this.list.length === 0 && this.sparks === 0) return;
-    for (const b of this.list) if (!BEHIND.has(b.name)) this.drawBody(ctx, b);
+    for (const b of this.list) if (!b.calm && !BEHIND.has(b.name)) this.drawBody(ctx, b);
     this.drawSparks(ctx);
   }
 
@@ -1318,6 +1347,7 @@ export class Blasts {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     for (const b of this.list) {
+      if (b.age < 0) continue;
       const recipe = RECIPES[b.name];
       const t = b.age / b.life;
       let glow =

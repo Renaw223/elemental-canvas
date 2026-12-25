@@ -573,3 +573,25 @@ Four pairs with the same references as before, three judges each: ours 30.4, the
   than in earlier rounds, so only the difference counts. Desktop 1.9 ms.
 - Seen at 844 x 390 and 667 x 375. On the small one Ember stands behind the stick and a number at the
   right edge lies under the skill buttons, both as before.
+
+## Round 22 (2026-12-25): one blow at a time on a boss
+
+- Why: 5 of 12 judges in bar test 8, all three of the boss pair among them, said that too much piles
+  up on the struck foe: bolt, cloud, ring, spikes and outline.
+- Change, drawing only: the bolt strikes a wide boss on its head instead of the middle of its body.
+  The blast of a reaction opens a moment later behind its back, as a ball of fire without the ring,
+  the arcs and the spikes. The struck foe keeps its own colors, with the light of the blow on its near
+  side only. Its edge is bright toward the hero and deep behind, where it was white all around.
+- Votes (`boss-hit`, `dragon-hit` and `night-hit`, desktop), new against old, three fresh judges each:
+  - The foe as one dark, smoothed shape: 0 of 3, 25.0 against 30.7. It looked blurred and switched off.
+  - Its own crisp drawing, the bolt on the head and the fire behind: 2 of 3, 32.7 against 31.7. This
+    one stays.
+  - The same with a hard white star where the bolt lands: 2 of 3, 31.3 against 31.0. All three called
+    the star a sticker.
+  - The same with a violet burst behind the head: 1 of 3, 30.0 against 29.3. It hid the head.
+- The gain is small, and the third and fourth versions scored no better. Still named on the stronger
+  picture: the bolt has no clear point of contact, the foe hardly reacts, and the small foe of the
+  night fight is lost in its burst.
+- Cost on a phone slowed four times with the skill pressed all the time, new against old side by side:
+  8.5 against 8.6 and 9.8 against 9.5 ms a frame, no late notes. Desktop 1.7 ms.
+- Seen at 844 x 390 and 667 x 375: the number and the name of the reaction stay clear of the boss.
