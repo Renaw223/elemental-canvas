@@ -787,7 +787,8 @@ body {
 .results-stars {
   display: flex;
   align-items: flex-end;
-  gap: calc(5 * var(--px));
+  gap: calc(6 * var(--px));
+  translate: 0 calc(-3 * var(--px));
 }
 
 .result-star {
@@ -823,7 +824,7 @@ body {
 
 /* The party stands in a shallow arrow, the hero who fought in front, each on a small flat shadow. */
 .result-slot + .result-slot {
-  margin-left: calc(-14 * var(--px));
+  margin-left: calc(-9 * var(--px));
 }
 
 .result-slot:nth-child(2),
@@ -868,12 +869,18 @@ body {
 
 .result-hero {
   position: relative;
-  animation: hero-cheer 0.9s steps(2, jump-none) calc(var(--i) * 0.13s) infinite alternate;
+  animation: hero-cheer 0.42s steps(5, jump-none) calc(var(--i) * 0.13s) infinite alternate;
 }
 
+/* The picture of a cheering hero has seven empty columns more on each side, for the hands. */
+.results-party:not(.fallen) .result-hero {
+  margin-inline: calc(-7 * var(--px));
+}
+
+/* They hop; the shadow stays on the ground. */
 @keyframes hero-cheer {
   to {
-    translate: 0 calc(-1 * var(--px));
+    translate: 0 calc(-4 * var(--px));
   }
 }
 
@@ -1097,6 +1104,13 @@ body {
 
   .result-slot + .result-slot {
     margin-left: calc(-23 * var(--px));
+  }
+}
+
+/* The smallest phones on their side: the party closes ranks, clear of the numbers beside it. */
+@media (max-height: 480px) and (max-width: 720px) and (orientation: landscape) {
+  .result-slot + .result-slot {
+    margin-left: calc(-26 * var(--px));
   }
 }
 
@@ -2221,7 +2235,7 @@ body {
 .story-layer.shrine {
   left: calc(50% + var(--shrine, -140) * var(--px));
   bottom: calc(var(--floor) - 2 * var(--px));
-  filter: brightness(0.46) saturate(0.95);
+  filter: brightness(0.36) saturate(0.8);
 }
 
 .story-layer.grass {
@@ -2233,7 +2247,7 @@ body {
   position: absolute;
   left: calc(50% + var(--x) * var(--px));
   bottom: calc(var(--floor) - 4 * var(--px));
-  filter: brightness(0.6) saturate(0.85);
+  filter: brightness(0.76) saturate(0.9);
   transition: filter 0.35s steps(4);
 }
 
@@ -2579,8 +2593,8 @@ body {
 .boss-intro {
   --settle: cubic-bezier(0.16, 1, 0.3, 1);
   /* The line the boss stands on, from the bottom of the window. */
-  --ground: 31%;
-  --height: calc(min(60vh, 84vw / var(--ratio)) * var(--tall));
+  --ground: 32%;
+  --height: calc(min(66vh * var(--tall), 45vw / var(--side) / var(--ratio)));
   /* One pixel of the boss's sprite on the screen; every layer is painted in pixels of this size. */
   --px: calc(var(--height) / var(--rows));
   position: absolute;
@@ -2696,6 +2710,28 @@ body {
   margin-left: calc(var(--light-w) * var(--px) / -2);
   image-rendering: pixelated;
   opacity: 0;
+}
+
+/* Light low over the water, behind the feet. */
+.bi-pool {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--ground) - 2 * var(--px));
+  width: calc(var(--pool-w) * var(--px));
+  height: calc(var(--pool-h) * var(--px));
+  margin-left: calc(var(--pool-w) * var(--px) / -2);
+  image-rendering: pixelated;
+  opacity: 0;
+}
+
+.play .bi-pool {
+  animation: bi-pool-in 2.6s ease var(--rise) forwards;
+}
+
+@keyframes bi-pool-in {
+  to {
+    opacity: 0.75;
+  }
 }
 
 /* The rock the boss stands on: its feet rest a little below the lit edge. */
@@ -2866,7 +2902,7 @@ body {
 
 .play .bi-mist.feet {
   animation: bi-mist-in 2.6s ease 0.6s forwards;
-  --to: 0.3;
+  --to: 0.16;
 }
 
 /* The veil in front of the boss thins out as the light arrives. */
@@ -2922,7 +2958,7 @@ body {
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(0deg, rgba(3, 4, 9, 0.92) 8%, transparent 34%),
+    linear-gradient(0deg, rgba(3, 4, 9, 0.92) 8%, transparent 29%),
     radial-gradient(ellipse at 50% 45%, transparent 42%, rgba(3, 4, 9, 0.8) 100%);
 }
 
@@ -3042,7 +3078,7 @@ body {
 @media (max-height: 470px) {
   .boss-intro {
     --ground: 43%;
-    --height: calc(min(52vh, 84vw / var(--ratio)) * var(--tall));
+    --height: calc(min(58vh * var(--tall), 45vw / var(--side) / var(--ratio)));
   }
 
   .bi-card {
@@ -3494,8 +3530,6 @@ body {
 }
 
 /* Four shadows of two pixels leave the corners open: a frame drawn on the grid. */
-.panel-button,
-.panel-secondary,
 .story-skip,
 .swatch-name,
 #rotate-hint {
@@ -3508,13 +3542,148 @@ body {
     2px 0 var(--edge);
 }
 
+/* Buttons are slabs of brass and of dark stone, drawn on a grid of twelve pixels: a dark outline
+   with cut corners, light on the upper edge, two nails, and a thick lower edge. The middle of the
+   picture stretches, the corners stay (nine slices). --dot is the size of one drawn pixel. */
+:root {
+  --slab-brass: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%231d0f26' d='M2 0h8v1h-8z'/%3E%3Cpath fill='%231d0f26' d='M1 1h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M2 1h8v1h-8z'/%3E%3Cpath fill='%231d0f26' d='M10 1h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 2h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M1 2h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M2 2h8v1h-8z'/%3E%3Cpath fill='%23d2a04f' d='M10 2h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M11 2h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 3h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M1 3h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M2 3h1v1h-1z'/%3E%3Cpath fill='%23c08f45' d='M3 3h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M4 3h4v1h-4z'/%3E%3Cpath fill='%23c08f45' d='M8 3h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M9 3h1v1h-1z'/%3E%3Cpath fill='%23d2a04f' d='M10 3h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M11 3h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 4h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M1 4h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M2 4h8v1h-8z'/%3E%3Cpath fill='%23d2a04f' d='M10 4h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M11 4h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 5h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M1 5h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M2 5h8v1h-8z'/%3E%3Cpath fill='%23d2a04f' d='M10 5h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M11 5h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 6h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M1 6h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M2 6h8v1h-8z'/%3E%3Cpath fill='%23d2a04f' d='M10 6h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M11 6h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 7h1v1h-1z'/%3E%3Cpath fill='%23fff3c6' d='M1 7h1v1h-1z'/%3E%3Cpath fill='%23efcd82' d='M2 7h8v1h-8z'/%3E%3Cpath fill='%23d2a04f' d='M10 7h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M11 7h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 8h1v1h-1z'/%3E%3Cpath fill='%23d2a04f' d='M1 8h10v1h-10z'/%3E%3Cpath fill='%231d0f26' d='M11 8h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M0 9h1v1h-1z'/%3E%3Cpath fill='%23a06a30' d='M1 9h10v1h-10z'/%3E%3Cpath fill='%231d0f26' d='M11 9h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M1 10h1v1h-1z'/%3E%3Cpath fill='%23a06a30' d='M2 10h8v1h-8z'/%3E%3Cpath fill='%231d0f26' d='M10 10h1v1h-1z'/%3E%3Cpath fill='%231d0f26' d='M2 11h8v1h-8z'/%3E%3C/svg%3E");
+  --slab-stone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%23120a1e' d='M2 0h8v1h-8z'/%3E%3Cpath fill='%23120a1e' d='M1 1h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M2 1h8v1h-8z'/%3E%3Cpath fill='%23120a1e' d='M10 1h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 2h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M1 2h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M2 2h8v1h-8z'/%3E%3Cpath fill='%23352a52' d='M10 2h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M11 2h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 3h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M1 3h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M2 3h1v1h-1z'/%3E%3Cpath fill='%232c2347' d='M3 3h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M4 3h4v1h-4z'/%3E%3Cpath fill='%232c2347' d='M8 3h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M9 3h1v1h-1z'/%3E%3Cpath fill='%23352a52' d='M10 3h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M11 3h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 4h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M1 4h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M2 4h8v1h-8z'/%3E%3Cpath fill='%23352a52' d='M10 4h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M11 4h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 5h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M1 5h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M2 5h8v1h-8z'/%3E%3Cpath fill='%23352a52' d='M10 5h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M11 5h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 6h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M1 6h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M2 6h8v1h-8z'/%3E%3Cpath fill='%23352a52' d='M10 6h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M11 6h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 7h1v1h-1z'/%3E%3Cpath fill='%237d6aa6' d='M1 7h1v1h-1z'/%3E%3Cpath fill='%23453765' d='M2 7h8v1h-8z'/%3E%3Cpath fill='%23352a52' d='M10 7h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M11 7h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 8h1v1h-1z'/%3E%3Cpath fill='%23352a52' d='M1 8h10v1h-10z'/%3E%3Cpath fill='%23120a1e' d='M11 8h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M0 9h1v1h-1z'/%3E%3Cpath fill='%23241c3c' d='M1 9h10v1h-10z'/%3E%3Cpath fill='%23120a1e' d='M11 9h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M1 10h1v1h-1z'/%3E%3Cpath fill='%23241c3c' d='M2 10h8v1h-8z'/%3E%3Cpath fill='%23120a1e' d='M10 10h1v1h-1z'/%3E%3Cpath fill='%23120a1e' d='M2 11h8v1h-8z'/%3E%3C/svg%3E");
+  --slab-sunk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%230c0716' d='M2 0h8v1h-8z'/%3E%3Cpath fill='%230c0716' d='M1 1h10v1h-10z'/%3E%3Cpath fill='%230c0716' d='M0 2h2v1h-2z'/%3E%3Cpath fill='%231d1530' d='M2 2h9v1h-9z'/%3E%3Cpath fill='%230c0716' d='M11 2h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 3h2v1h-2z'/%3E%3Cpath fill='%231d1530' d='M2 3h1v1h-1z'/%3E%3Cpath fill='%2333284f' d='M3 3h1v1h-1z'/%3E%3Cpath fill='%231d1530' d='M4 3h4v1h-4z'/%3E%3Cpath fill='%2333284f' d='M8 3h1v1h-1z'/%3E%3Cpath fill='%231d1530' d='M9 3h2v1h-2z'/%3E%3Cpath fill='%230c0716' d='M11 3h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 4h2v1h-2z'/%3E%3Cpath fill='%231d1530' d='M2 4h9v1h-9z'/%3E%3Cpath fill='%230c0716' d='M11 4h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 5h2v1h-2z'/%3E%3Cpath fill='%231d1530' d='M2 5h9v1h-9z'/%3E%3Cpath fill='%230c0716' d='M11 5h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 6h2v1h-2z'/%3E%3Cpath fill='%231d1530' d='M2 6h9v1h-9z'/%3E%3Cpath fill='%230c0716' d='M11 6h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 7h2v1h-2z'/%3E%3Cpath fill='%231d1530' d='M2 7h9v1h-9z'/%3E%3Cpath fill='%230c0716' d='M11 7h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 8h1v1h-1z'/%3E%3Cpath fill='%231d1530' d='M1 8h10v1h-10z'/%3E%3Cpath fill='%230c0716' d='M11 8h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M0 9h1v1h-1z'/%3E%3Cpath fill='%2333284f' d='M1 9h10v1h-10z'/%3E%3Cpath fill='%230c0716' d='M11 9h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M1 10h1v1h-1z'/%3E%3Cpath fill='%2333284f' d='M2 10h8v1h-8z'/%3E%3Cpath fill='%230c0716' d='M10 10h1v1h-1z'/%3E%3Cpath fill='%230c0716' d='M2 11h8v1h-8z'/%3E%3C/svg%3E");
+}
+
+.panel-button,
+.panel-secondary,
+.results-stats {
+  --dot: 3px;
+  border: 1px solid transparent;
+  border-image: var(--slab-brass) 5 fill / calc(5 * var(--dot)) stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.panel-secondary {
+  border-image-source: var(--slab-stone);
+}
+
+.results-stats {
+  border-image-source: var(--slab-sunk);
+}
+
+.panel-button,
+.panel-secondary {
+  padding-bottom: calc(2 * var(--dot));
+}
+
 .panel-button {
-  --edge: #d9b266;
-  background: linear-gradient(
-    #fff1c4 0 2px,
-    #ecd08a 2px calc(100% - 4px),
-    #b98f45 calc(100% - 4px)
-  );
+  letter-spacing: 1px;
+  text-shadow: 0 2px 0 rgba(255, 243, 198, 0.75);
+}
+
+.panel-secondary {
+  text-shadow: 0 2px 0 #1a1230;
+}
+
+.panel-button:active,
+.panel-secondary:active {
+  translate: 0 var(--dot);
+}
+
+@media (max-height: 690px), (max-width: 900px) {
+  .panel-button,
+  .panel-secondary,
+  .results-stats {
+    --dot: 2px;
+  }
+}
+
+/* The way on, on the results screen, is the loudest thing after the title. */
+@media (min-width: 901px) and (min-height: 481px) {
+  .panel.results .panel-button {
+    font-size: 32px;
+  }
+}
+
+.panel.results .results-stats {
+  margin-right: 24px;
+  padding: 12px 18px 15px;
+}
+
+@media (max-width: 900px) and (min-height: 481px) {
+  .panel.results .results-stats {
+    margin-inline: 12px;
+    padding-inline: 10px;
+  }
+}
+
+/* A phone on its side has no room for the pictures or the slab. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .panel.results .results-stats {
+    margin-right: 0;
+    padding: 0 var(--side) 14px;
+    border-image: none;
+  }
+
+  .result-icon {
+    display: none;
+  }
+}
+
+/* On a wide screen the words, the numbers and the buttons are one row of slabs of one height. */
+@media (min-width: 901px) and (min-height: 481px) {
+  .panel.results {
+    grid-template-columns:
+      calc(var(--side) + clamp(290px, 27vw, 350px)) minmax(0, 1fr)
+      calc(var(--side) + clamp(250px, 23vw, 300px));
+    column-gap: 14px;
+    padding-top: 14px;
+  }
+
+  .panel.results .results-say,
+  .panel.results .results-stats,
+  .panel.results .panel-buttons {
+    align-self: stretch;
+    margin: 8px 0 14px;
+  }
+
+  .panel.results .results-say {
+    --dot: 3px;
+    align-content: center;
+    margin-left: var(--side);
+    padding: 12px 18px 15px;
+    border: 1px solid transparent;
+    border-image: var(--slab-sunk) 5 fill / calc(5 * var(--dot)) stretch;
+  }
+
+  .panel.results .results-stats {
+    align-content: center;
+  }
+
+  .panel.results .panel-buttons {
+    grid-template-rows: minmax(0, 6fr) minmax(0, 5fr);
+    gap: 8px;
+    margin-right: var(--side);
+    padding: 0;
+  }
+
+  .panel.results .panel-button,
+  .panel.results .panel-secondary {
+    height: auto;
+    margin: 0;
+  }
+}
+
+@media (min-width: 901px) and (min-height: 481px) and (max-height: 690px) {
+  .panel.results .results-say {
+    --dot: 2px;
+  }
+}
+
+.result-icon {
+  align-self: center;
+  width: calc(11 * var(--dot));
+  height: calc(11 * var(--dot));
+  image-rendering: pixelated;
 }
 
 /* Portraits in the guides are square tiles in the same open frame. */

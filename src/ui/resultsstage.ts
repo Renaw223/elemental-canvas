@@ -7,6 +7,7 @@
 
 import type { Tone } from "../gfx/palette";
 import { el } from "./dom";
+import { withoutLight } from "./onelight";
 
 export interface StageView {
   /** The backdrop of the level at the sprites' pixel size. */
@@ -141,7 +142,7 @@ export function skyMask(d: Uint8ClampedArray, w: number, rows: number): Uint8Arr
 /** Where in the picture over the ground a row is mostly sky, as a share of its height. */
 const SKY_ROW = 0.45;
 /** How far a pixel may be from the sky's color in its row, all three colors summed. */
-const NEAR_SKY = { day: 42, night: 22 } as const;
+const NEAR_SKY = { day: 42, night: 38 } as const;
 /** After so many rows in a line with little sky, the search is among the hills or the leaves. */
 const LEAN_ROWS = 32;
 /** A sky whose three colors sum to less than this is a night sky. */
@@ -164,7 +165,10 @@ function cut(from: HTMLCanvasElement, y: number, rows: number, className: string
 export function paintStage(view: StageView, mood: Mood): Stage {
   const won = mood === "won";
   const story = mood === "story" || mood === "grim";
-  const { backdrop, ground } = view;
+  const { ground } = view;
+  // The light that rises behind the party is the only sun: the level's own is out. (A story scene
+  // comes with its light already out.)
+  const backdrop = story ? view.backdrop : withoutLight(view.backdrop, ground);
   const w = backdrop.width;
   const h = ground + GROUND_ROWS + EARTH_ROWS;
   const whole = el("canvas", "");

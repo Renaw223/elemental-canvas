@@ -16,6 +16,7 @@
 
 import type { BossKind } from "../game/battle/enemies";
 import {
+  CORONA_RADIUS,
   coronaCanvas,
   eyesCanvas,
   glowCanvas,
@@ -26,7 +27,8 @@ import {
 } from "../gfx/bossstage";
 import { css, mix } from "../gfx/color";
 import { BOSS_EYES, FOE_FRAMES, FOE_MARGIN, foeSprite } from "../gfx/foes";
-import { ledge, pixelLight, waterLight } from "./pixelstage";
+import { withoutLight } from "./onelight";
+import { footLight, ledge, pixelLight, waterLight } from "./pixelstage";
 import { T } from "./strings";
 
 /** When each beat of the cutscene happens, in milliseconds from the start. */
@@ -90,6 +92,8 @@ export interface BossIntroView {
   trait: { name: string; omen: string };
   /** The level's backdrop, drawn far behind. */
   backdrop: HTMLCanvasElement;
+  /** The row of the backdrop its ground starts at. */
+  ground: number;
   reduced: boolean;
 }
 
@@ -120,7 +124,12 @@ const eyesOf = (v: BossIntroView): HTMLCanvasElement => {
 };
 
 /** Small creatures stay smaller than tall ones, but never too small for the stage. */
-const tallness = (h: number): number => Math.min(1, Math.max(0.66, h / 176));
+const tallness = (h: number): number => Math.min(1, Math.max(0.8, h / 176));
+
+/** The height of the tallest boss, as a share of the window's (--height in style.css). */
+const TALLEST = 0.66;
+/** How far a boss reaches from the middle to its longer side at most, as a share of the window's width. */
+const WIDEST = 0.45;
 
 /**
  * Pixels of the boss's sprite to the height of the window. Every layer is painted on this grid,
@@ -128,14 +137,41 @@ const tallness = (h: number): number => Math.min(1, Math.max(0.66, h / 176));
  */
 const rowsOf = (v: BossIntroView): number => {
   const h = still(v).canvas.height;
-  return h / (0.6 * tallness(h));
+  return h / (TALLEST * tallness(h));
+};
+
+/**
+ * The column of the picture that stands in the middle of the window, as a share of its width:
+ * halfway between the middle of the body and the middle of the picture, so a long train or a wing
+ * does not push the face off center.
+ */
+const centerOf = (v: BossIntroView): number => (still(v).centerX / still(v).canvas.width + 0.5) / 2;
+/** The longer side of the picture from there. */
+const sideOf = (center: number): number => Math.max(center, 1 - center);
+
+/** On a window taller than wide the boss is as wide as the window allows. */
+const upright = (): boolean => window.innerHeight > window.innerWidth;
+
+/**
+ * The size of the eclipse with its light, in sprite pixels: about as high as the window. In a tall
+ * window it is a little larger than the boss, and its disc stays inside the window.
+ */
+const coronaOf = (v: BossIntroView): number => {
+  if (!upright()) return rowsOf(v) * 1.04;
+  const { width: w, height: h } = still(v).canvas;
+  const side = sideOf(centerOf(v));
+  const pixel = Math.min(
+    (TALLEST * tallness(h) * innerHeight) / h,
+    (WIDEST * innerWidth) / side / w,
+  );
+  return Math.min(Math.max(w, h) * 1.7, (innerWidth * 0.86) / (pixel * CORONA_RADIUS));
 };
 
 /** How each layer of the stage is baked. Each one is a small piece of work of its own. */
 const LAYERS = {
-  sky: (v: BossIntroView) => gradedSky(v.backdrop),
+  sky: (v: BossIntroView) => gradedSky(withoutLight(v.backdrop, v.ground)),
   corona: (v: BossIntroView) => {
-    const size = Math.round(rowsOf(v) * 0.96);
+    const size = Math.round(coronaOf(v));
     return pixelLight(coronaCanvas(BOSS_LIGHT[v.kind], size), size, size, 9, 0.6);
   },
   mist: (v: BossIntroView) => {
@@ -147,6 +183,8 @@ const LAYERS = {
     waterLight(BOSS_LIGHT[v.kind], Math.round(rowsOf(v) * 0.8), Math.round(rowsOf(v) * 0.31)),
   rock: (v: BossIntroView) =>
     ledge(BOSS_LIGHT[v.kind], Math.round(still(v).canvas.width * 0.9 + 40), 15),
+  pool: (v: BossIntroView) =>
+    footLight(BOSS_LIGHT[v.kind], Math.round(rowsOf(v) * 1.1), Math.round(rowsOf(v) * 0.3)),
   eyes: eyesOf,
   glare: (v: BossIntroView) => glowCanvas(eyesOf(v), BOSS_LIGHT[v.kind], GLOW_PAD),
   mirror: (v: BossIntroView) => reflectionCanvas(still(v).canvas, still(v).baseY),
@@ -155,6 +193,9 @@ type Layer = keyof typeof LAYERS;
 /** The baked canvases of one stage. */
 type Stage = Record<Layer, HTMLCanvasElement>;
 const LAYER_NAMES = Object.keys(LAYERS) as Layer[];
+
+/** The layers belong to a level and to the way the window is held. */
+const stageName = (key: string): string => `${key}:${upright() ? "tall" : "wide"}`;
 
 /** Gives a baked canvas its class (one cutscene is on the page at a time, so it can move there). */
 function layer(canvas: HTMLCanvasElement, className: string): HTMLCanvasElement {
@@ -215,14 +256,15 @@ export class BossIntro {
   /** True when every layer of this stage is already baked. */
   isPrepared(key: string): boolean {
     return (
-      this.stageKey === key &&
+      this.stageKey === stageName(key) &&
       this.dark.length >= FOE_FRAMES &&
       LAYER_NAMES.every((name) => this.layers[name])
     );
   }
 
   /** Starts over when the layers on hand belong to another stage. */
-  private useStage(key: string): void {
+  private useStage(view: string): void {
+    const key = stageName(view);
     if (this.stageKey === key) return;
     this.stageKey = key;
     this.layers = {};
@@ -259,7 +301,7 @@ export class BossIntro {
     root.setAttribute("aria-label", `${T.bossTag}: ${view.title}`);
     if (view.reduced) root.classList.add("reduced");
 
-    const { figure, draw, w, h, centerX, baseY } = this.buildFigure(view, stage);
+    const { figure, draw, w, h, baseY } = this.buildFigure(view, stage);
     const vars: Record<string, string> = {
       "--accent": css(BOSS_LIGHT[view.kind]),
       "--ratio": String(w / h),
@@ -270,11 +312,12 @@ export class BossIntro {
       "--light-w": String(stage.water.width),
       "--light-h": String(stage.water.height),
       "--corona": String(stage.corona.width),
+      "--pool-w": String(stage.pool.width),
+      "--pool-h": String(stage.pool.height),
       "--rock-w": String(stage.rock.width),
       "--rock-h": String(stage.rock.height),
-      // Halfway between the middle of the body and the middle of the picture: a long train or a
-      // wing does not push the face off center.
-      "--center": String((centerX / w + 0.5) / 2),
+      "--center": String(centerOf(view)),
+      "--side": String(sideOf(centerOf(view))),
       "--base": String(1 - baseY / h),
       "--from-x": `${ENTRANCE[view.kind].x}%`,
       "--from-y": `${ENTRANCE[view.kind].y}%`,
@@ -308,6 +351,7 @@ export class BossIntro {
       el("div", "bi-water"),
       layer(stage.water, "bi-shine"),
       mist("back"),
+      layer(stage.pool, "bi-pool"),
       layer(stage.rock, "bi-rock"),
       figure,
       mist("feet"),
@@ -351,7 +395,7 @@ export class BossIntro {
 
   /** The boss itself: its reflection, the black shape, the lit sprite, and its eyes on top. */
   private buildFigure(view: BossIntroView, stage: Stage) {
-    const { canvas, centerX, baseY } = still(view);
+    const { canvas, baseY } = still(view);
     const { width: w, height: h } = canvas;
     const figure = el("div", "bi-figure");
     const lit = el("canvas", "bi-lit");
@@ -375,7 +419,7 @@ export class BossIntro {
       darkCtx?.drawImage(this.dark[frame % FOE_FRAMES]!, 0, 0);
     };
     draw(0);
-    return { figure, draw, w, h, centerX, baseY };
+    return { figure, draw, w, h, baseY };
   }
 
   /** A tap or a key: jump to the end (after a short guard, so a stray tap does not skip it). */

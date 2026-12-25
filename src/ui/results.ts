@@ -5,15 +5,18 @@
 
 import type { CharacterId } from "../game/party/characters";
 import { PARTY } from "../game/party/characters";
-import { heroSprite, type HeroPose } from "../gfx/heroes";
+import { heroSprite } from "../gfx/heroes";
 import { THEME, cssColor, type Tone } from "../gfx/palette";
+import { cheerSprite, type Raised, type Step } from "./cheer";
 import { el, spriteCopy } from "./dom";
 import { paintRain, paintStage, sunEdge, type StageView } from "./resultsstage";
+import { iconCanvas, type StatIcon } from "./staticons";
 import { T } from "./strings";
 
 export interface ResultStat {
   value: string;
   label: string;
+  icon: StatIcon;
 }
 
 export interface ResultsView {
@@ -42,10 +45,10 @@ export function resultStats(run: {
 }): ResultStat[] {
   const n = (value: number): string => Math.round(value).toLocaleString("en-US");
   return [
-    { value: run.clock, label: T.statTime },
-    { value: n(run.reactions), label: T.statReactions },
-    { value: n(run.bursts), label: T.statBursts },
-    { value: n(run.damage), label: T.statDamage },
+    { value: run.clock, label: T.statTime, icon: "time" },
+    { value: n(run.reactions), label: T.statReactions, icon: "reactions" },
+    { value: n(run.bursts), label: T.statBursts, icon: "bursts" },
+    { value: n(run.damage), label: T.statDamage, icon: "damage" },
   ];
 }
 
@@ -124,13 +127,13 @@ function starRow(stars: number): HTMLElement {
   return row;
 }
 
-/** How each place in the line stands after a win: arms up, a weapon raised, or at ease. */
-const WON_POSES: readonly { cast: boolean; pose: HeroPose }[] = [
-  { cast: true, pose: "idle" },
-  { cast: false, pose: "cheer" },
-  { cast: true, pose: "idle" },
-  { cast: false, pose: "idle" },
-  { cast: false, pose: "cheer" },
+/** The arms and legs at each place in the line: the five hold one chain of raised hands and dance. */
+const WON_POSES: readonly (readonly [Raised, Step])[] = [
+  ["right", "left"],
+  ["both", "wide"],
+  ["both", "right"],
+  ["both", "wide"],
+  ["left", "right"],
 ];
 
 function partyRow(lead: CharacterId, won: boolean): HTMLElement {
@@ -139,8 +142,8 @@ function partyRow(lead: CharacterId, won: boolean): HTMLElement {
   lineUp(lead).forEach((id, i) => {
     const slot = el("div", id === lead ? "result-slot lead" : "result-slot");
     slot.style.setProperty("--i", String(i));
-    const { cast, pose } = won ? WON_POSES[i]! : { cast: false, pose: "kneel" as const };
-    const hero = spriteCopy(heroSprite(id, cast, 0, 0, pose), "result-hero");
+    const figure = won ? cheerSprite(id, ...WON_POSES[i]!) : heroSprite(id, false, 0, 0, "kneel");
+    const hero = spriteCopy(figure, "result-hero");
     slot.append(onGrid(won ? sunEdge(hero, Math.sign(2 - i)) : hero));
     row.append(slot);
   });
@@ -175,7 +178,11 @@ export function resultsContent(view: ResultsView): HTMLElement[] {
   const stats = el("dl", "results-stats");
   for (const s of view.stats) {
     const tile = el("div", "result-stat");
-    tile.append(el("dt", "result-label", s.label), el("dd", "result-value", s.value));
+    tile.append(
+      el("dt", "result-label", s.label),
+      el("dd", "result-value", s.value),
+      iconCanvas(s.icon),
+    );
     stats.append(tile);
   }
   return [cast, ground, say, stats];

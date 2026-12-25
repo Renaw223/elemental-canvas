@@ -181,6 +181,11 @@ by letter. The techniques:
 
 - **Eclipse**: exponential falloff from the rim of a disc. The reach of the light is a sum of three
   sines around the circle, so the streamers are soft and uneven.
+- **One light**: the level's sun or moon is taken out of the card's copy of the backdrop
+  (`src/ui/onelight.ts`). Every pixel of the disc and its halo gets the sky color of its row, blended
+  between the sky on its left and its right; pixels darker than that sky stand in front and stay.
+- **Light at the feet**: a low pool of the boss's color over the water, cut into seven flat steps, so
+  dark legs and hems stand out against it.
 - **Mist**: four octaves of value noise that repeats across, on three strips that slide at different
   speeds (parallax).
 - **Reflection**: the sprite mirrored, flattened, and faded with depth.

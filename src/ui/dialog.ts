@@ -1,6 +1,7 @@
 import { PARTY } from "../game/party/characters";
 import type { Speaker, StoryLine } from "../game/campaign/script";
 import { THEME, cssColor } from "../gfx/palette";
+import { withoutLight } from "./onelight";
 import { onGrid } from "./results";
 import { GROUND_ROWS, paintStage, type StageView } from "./resultsstage";
 import {
@@ -11,6 +12,7 @@ import {
   paintLight,
   paintTail,
   shrine,
+  underLight,
   type Cast,
   type Side,
 } from "./storystage";
@@ -63,6 +65,11 @@ export class StoryDialog {
   private onDone: () => void = () => {};
   private cast: Cast = { left: null, right: null };
   private readonly figures: Record<Side, HTMLElement>;
+  /** The pictures of the people before any light falls on them. */
+  private clean: Record<Side, (readonly [HTMLCanvasElement, ImageData])[]> = {
+    left: [],
+    right: [],
+  };
   /** The layer with the light behind the speaker, and where the sky is open for it. */
   private light: HTMLCanvasElement | null = null;
   private sky = new Uint8Array(0);
@@ -207,7 +214,10 @@ export class StoryDialog {
 
   /** Paints the world of the scene. The ground is where the figures stand. */
   private setStage(grim: boolean): void {
-    const { scene, earth, grass, sky } = paintStage(this.place(), grim ? "grim" : "story");
+    const { backdrop, ground } = this.place();
+    // The light behind the speaker is the only one: the level's own sun or moon is out.
+    const view = { backdrop: withoutLight(backdrop, ground), ground };
+    const { scene, earth, grass, sky } = paintStage(view, grim ? "grim" : "story");
     const light = document.createElement("canvas");
     light.width = scene.width;
     light.height = scene.height;
@@ -234,22 +244,39 @@ export class StoryDialog {
     for (const side of ["left", "right"] as const) {
       const who = cast[side];
       if (who === this.cast[side]) continue;
-      this.figures[side].replaceChildren(...(who ? figureOf(who).map((c) => onGrid(c)) : []));
+      const pictures = who ? figureOf(who).map((c) => onGrid(c)) : [];
+      this.figures[side].replaceChildren(...pictures);
+      this.clean[side] = pictures.flatMap((c) => {
+        const image = c.getContext("2d")?.getImageData(0, 0, c.width, c.height);
+        return image ? [[c, image] as const] : [];
+      });
       this.figures[side].dataset.who = who ?? "";
     }
     this.cast = cast;
   }
 
-  /** Puts the light behind the one who speaks. */
+  /** Puts the light behind the one who speaks, and its shine on the edges of both people. */
   private shine(): void {
     if (!this.light || !this.speaker) return;
+    const color = lookOf(this.speaker).color;
+    for (const side of ["left", "right"] as const) {
+      const who = this.cast[side];
+      if (!who || who === "lumi") continue;
+      const toward = who === this.speaker ? 0 : side === "left" ? 1 : -1;
+      // A hero on the right is drawn mirrored (style.css), and so is the light on them.
+      const mirrored = side === "right" && !isTall(who);
+      for (const [canvas, clean] of this.clean[side])
+        canvas
+          .getContext("2d")
+          ?.putImageData(underLight(clean, color, mirrored ? -toward : toward), 0, 0);
+    }
     const style = getComputedStyle(
       this.figures[this.cast.left === this.speaker ? "left" : "right"],
     );
     const x = this.light.width / 2 + Number(style.getPropertyValue("--x"));
     const ground = this.light.height - GROUND_ROWS;
     const y = ground - lightHeight(this.speaker);
-    paintLight(this.light, this.sky, x, y, lookOf(this.speaker).color);
+    paintLight(this.light, this.sky, x, y, color);
   }
 
   private stopTyping(): void {
