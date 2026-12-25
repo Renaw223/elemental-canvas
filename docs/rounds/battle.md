@@ -692,3 +692,36 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   comes on screen. That is the browser drawing the card and not the game's own code.
 - Left as they were: 600 to 700 ms when a level loads (right after the button is pressed) and 330 to
   490 ms at the first touch, when the sound starts.
+
+## Round 24: one lead for a hit (2026-12-25)
+
+- Why: rounds 21 to 23 won against the build before, yet the distance to the references grew. So this
+  round takes the moment of a hit as a whole, and is judged against the references too (the same four
+  scenes, three fresh judges for each).
+- Three ideas were built. The first two were dropped:
+
+| Version                                             | Against the build before | Against the references | Distance | Won     |
+| --------------------------------------------------- | ------------------------ | ---------------------- | -------- | ------- |
+| Before (bar test 9)                                 |                          | 28.4 against 37.3      | 8.9      | 0 of 12 |
+| 1. The world goes dark for a blow, names faded      | 0 of 3, 30.3 v 34.7      | 28.2 against 37.8      | 9.6      | 1 of 12 |
+| 2. Haze over the backdrop, names on small plates    | 0 of 3, 32.3 v 37.3      | 29.9 against 38.4      | 8.5      | 0 of 12 |
+| 3. Deeper backdrop, names after the blow            | 1 of 3, 32.3 v 33.0      | 32.1 against 37.9      | 5.8      | 3 of 12 |
+| 3b. The same with a stronger contact and less glare | 3 of 3, 36.0 v 32.3      | not tested             |          |         |
+
+- 3b is what stays. Its distance to the references was not measured again: it differs from 3 only in
+  the size of the burst, a thicker tail of the swing, and weaker light and haze.
+- What the ideas taught: darkness for a third of a second reads as murk, and faded letters read as a
+  fault. Haze makes the day look washed out. What helped most was the order in time: at the moment of
+  the blow no name is on screen. In bar test 9, 6 of 12 judges called the names debug labels; with the names
+  after the blow, none did.
+- All three wins are the explosion of Overloaded. It has its shock wave again (without it the judges
+  found it weak) but no bolts, and the swing goes out as it bursts.
+- Scenes, ours against the reference, version 3: day 32.0 v 38.0, night 31.3 v 41.0, explosion 34.3 v
+  31.7, boss 30.7 v 41.0.
+- Still named: the slash is a smooth, flat crescent that lies on the scene like a sticker (6 of 6 in
+  the sword scenes); glows are smooth where everything else is pixels; projectiles and big numbers
+  crowd the boss scene; the struck foe shows little reaction of its own.
+- Cost on a phone slowed four times with the skill pressed all the time, new against old side by side:
+  11.0 against 11.3 and 12.3 against 12.1 ms a frame, no late notes. Desktop 1.7 ms.
+- Seen at 844 x 390 and 667 x 375. The ground strip and the framing did not move; the sky is deeper in
+  every region.

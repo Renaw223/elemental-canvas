@@ -93,9 +93,9 @@ function shapeRim(b: Burst, r: number, body: number): void {
   }
 }
 
-/** How far fire gets in a direction: all of it the way the blow went, little more than half of it back. */
+/** How far fire gets in a direction: all of it the way the blow went, two thirds of it back. */
 function lean(b: Burst, j: number): number {
-  return b.aimed ? 0.72 + 0.6 * (0.5 + 0.5 * Math.cos((j / TURN) * Math.PI * 2)) : 1;
+  return b.aimed ? 0.9 + 0.45 * (0.5 + 0.5 * Math.cos((j / TURN) * Math.PI * 2)) : 1;
 }
 
 /** Paints a burst at its age into `out`, BURST pixels on a side. */
@@ -175,7 +175,7 @@ const MAX_BURSTS = 3;
 /** Canvas pixels to a pixel of the small picture that the glow of a swing comes from. */
 const SOFT = 8;
 /** Steps a swing still glows once something else has gone off. */
-const EMBERS = 6;
+const EMBERS = 13;
 const FIELD_W = CONFIG.grid.width * S;
 const FIELD_H = CONFIG.grid.height * S;
 
@@ -314,7 +314,7 @@ export class Strikes {
     }
     const crisp = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 0.32;
     if (this.haze) ctx.drawImage(this.haze, 0, 0, FIELD_W / S, FIELD_H / S);
     ctx.globalAlpha = 1;
     ctx.imageSmoothingEnabled = crisp;

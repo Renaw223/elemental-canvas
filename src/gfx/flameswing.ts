@@ -153,7 +153,7 @@ export function spanAt(age: number): [tail: number, head: number] {
 /** How thick fire is, `s` behind the cut (0 at the cut, 1 at its end): full soon, then thinner. */
 export function thickAt(s: number): number {
   if (s < 0 || s > 1) return 0;
-  return Math.sqrt(Math.min(1, s * 8 + 0.08)) * (1 - s) ** 0.8;
+  return Math.sqrt(Math.min(1, s * 8 + 0.08)) * (1 - s) ** 0.55;
 }
 
 /** How deep the fire is at every pixel along its way. */

@@ -9,11 +9,11 @@ import type { CharacterId } from "../game/party/characters";
 import { BAYER } from "./blast";
 import { THEME } from "./palette";
 
-/** Pixels of the two pictures to a cell: half as fine as the sprites, which keeps them small. */
+/** Pixels of the picture to a cell: half as fine as the sprites, which keeps it small. */
 const FINE = 2;
 /** How strong the light is, and how many cells it reaches. */
-const LIGHT = 0.5;
-const REACH = 52;
+const LIGHT = 0.34;
+const REACH = 46;
 const STEPS = 12;
 /** Steps the light holds, and steps until it is gone. */
 const HOLD = 5;

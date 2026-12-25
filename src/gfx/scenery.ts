@@ -365,7 +365,7 @@ function* paintLayers(
   yield;
   const lamp = arena ? ECLIPSE : LAMPS[stage];
   const disc = { x: lamp.x * k, y: lamp.y * k, r: lamp.r * k };
-  settle(p, ground, arena ? 0.12 : 0.22, arena ? CLEAR : AIR[stage], disc);
+  settle(p, ground, arena ? 0.12 : 0.14, arena ? CLEAR : AIR[stage], disc);
   yield;
   hills(p, pal, k, groundY, light);
   yield;
