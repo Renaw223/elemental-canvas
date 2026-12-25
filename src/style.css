@@ -2579,8 +2579,8 @@ body {
 .boss-intro {
   --settle: cubic-bezier(0.16, 1, 0.3, 1);
   /* The line the boss stands on, from the bottom of the window. */
-  --ground: 31%;
-  --height: calc(min(60vh, 84vw / var(--ratio)) * var(--tall));
+  --ground: 32%;
+  --height: calc(min(66vh * var(--tall), 45vw / var(--side) / var(--ratio)));
   /* One pixel of the boss's sprite on the screen; every layer is painted in pixels of this size. */
   --px: calc(var(--height) / var(--rows));
   position: absolute;
@@ -2696,6 +2696,28 @@ body {
   margin-left: calc(var(--light-w) * var(--px) / -2);
   image-rendering: pixelated;
   opacity: 0;
+}
+
+/* Light low over the water, behind the feet. */
+.bi-pool {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--ground) - 2 * var(--px));
+  width: calc(var(--pool-w) * var(--px));
+  height: calc(var(--pool-h) * var(--px));
+  margin-left: calc(var(--pool-w) * var(--px) / -2);
+  image-rendering: pixelated;
+  opacity: 0;
+}
+
+.play .bi-pool {
+  animation: bi-pool-in 2.6s ease var(--rise) forwards;
+}
+
+@keyframes bi-pool-in {
+  to {
+    opacity: 0.75;
+  }
 }
 
 /* The rock the boss stands on: its feet rest a little below the lit edge. */
@@ -2866,7 +2888,7 @@ body {
 
 .play .bi-mist.feet {
   animation: bi-mist-in 2.6s ease 0.6s forwards;
-  --to: 0.3;
+  --to: 0.16;
 }
 
 /* The veil in front of the boss thins out as the light arrives. */
@@ -2922,7 +2944,7 @@ body {
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(0deg, rgba(3, 4, 9, 0.92) 8%, transparent 34%),
+    linear-gradient(0deg, rgba(3, 4, 9, 0.92) 8%, transparent 29%),
     radial-gradient(ellipse at 50% 45%, transparent 42%, rgba(3, 4, 9, 0.8) 100%);
 }
 
@@ -3042,7 +3064,7 @@ body {
 @media (max-height: 470px) {
   .boss-intro {
     --ground: 43%;
-    --height: calc(min(52vh, 84vw / var(--ratio)) * var(--tall));
+    --height: calc(min(58vh * var(--tall), 45vw / var(--side) / var(--ratio)));
   }
 
   .bi-card {

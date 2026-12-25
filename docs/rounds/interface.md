@@ -332,3 +332,24 @@ speaks shrank to a pink sliver at the top of the picture.
 - Still named: the hero is small and round where the Herald is tall and finely drawn, so the two look
   drawn for different games (two of three), and the hard rings of the light (one of three).
 - Around the moon the search still leaves a dark patch, so a speaker's light there has a ragged edge.
+
+## Round 15 (2026-12-25): one light on the boss card, and a boss that owns it
+
+The new backdrops brought a sun or a moon of their own, so the card showed two discs. The card's copy of
+the backdrop now loses that one: the disc and its halo are filled with the sky of their row
+(`src/ui/onelight.ts`). In the same card the boss is larger (66 instead of 60 percent of the window's
+height, small ones up to a third more), stands a little higher, and a low pool of light over the water
+sets its feet off. In a tall window the eclipse is as wide as the window allows.
+
+| Pair at 1280 by 720 | New | Old | The old card's worst flaw, as named               |
+| ------------------- | --- | --- | ------------------------------------------------- |
+| Ember Drake         | 35  | 28  | the boss is a prop, a second disc over the first  |
+| Dark Herald         | 34  | 32  | a small, distant figure whose robes sink in black |
+| Pale Phantom        | 37  | 33  | a stray crescent that collides with the halo      |
+
+- 3 of 3, 35.3 against 31.0 on average.
+- Looked at: all eight bosses on desktop, five of them upright, one on each of the other sizes.
+- After the vote only the limit for wide bosses in a tall window changed, so no tail is cut off there.
+- Still named: the ring is too smooth for the pixels around it, the ledge is thin, and the name and the two
+  lines under it are a flat block of nearly equal rows.
+- The words did not change.
