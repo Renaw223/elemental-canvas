@@ -40,7 +40,10 @@ How to build it with a 192x108 grid:
    static background images behind the simulation, with no per-frame cost.
 2. **Sky**: vertical gradient with chunky 2 to 3 pixel clouds (lighter top edge, bluish bottom).
 3. **Ground**: the battlefield floor is stone-colored with a grass strip and a few flowers.
-4. **Frame the view**: a dark tree or rock on one edge to add depth.
+4. **Frame the view**: a round gate of cut stone stands around the whole fight, dark leaves hang into
+   both upper corners, and a pale bridge fills the distance (`src/gfx/landmarks.ts`). The large shapes
+   keep to the edges and the haze: behind the foes the air stays calm, so nothing competes with a hit.
+   The sun, the moon or the eclipse stands inside the gate.
 5. **Lights**: warm orange points (lanterns, fireflies) as 1 to 2 pixel sprites that drift slowly,
    used mostly for the night stage.
 6. **Per-level stages**: day, dusk, night, and frost, by swapping the gradient and the background

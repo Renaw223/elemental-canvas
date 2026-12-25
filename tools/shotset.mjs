@@ -3,12 +3,13 @@
 // with the build before it, and judged blind (see docs/judging.md).
 //
 //   node tools/shotset.mjs --list
-//   node tools/shotset.mjs [--out shots] [--url http://localhost:5173] [--view desktop|phone|portrait]
+//   node tools/shotset.mjs [--out shots] [--url http://localhost:5173] [--view desktop|phone|small|portrait]
 //                          [--only menu,battle] [--frames 6] [--every 150]
 //   node tools/shotset.mjs --page <url> [--at 12,40] [--wait 6000] [--name sea] [--out refs]
 //
 // --url     a running copy of the game: `npm run dev` (vite prints the port) or `npx vite preview`.
-// --view    desktop 1280x720, phone 844x390 (landscape, touch) or portrait 390x844 (touch).
+// --view    desktop 1280x720, phone 844x390 and small 667x375 (landscape, touch) or
+//           portrait 390x844 (touch).
 // --frames  instead of one still, take N frames (`--every` ms apart, or a few simulation steps
 //           apart for stepped shots) and save them as one contact sheet `<shot>-strip.png`.
 // --page    stills of any web page. For a YouTube link each `--at` second opens the embedded
@@ -33,6 +34,7 @@ const has = (name) => args.includes(`--${name}`);
 const VIEWS = {
   desktop: { width: 1280, height: 720, mobile: false },
   phone: { width: 844, height: 390, mobile: true },
+  small: { width: 667, height: 375, mobile: true },
   portrait: { width: 390, height: 844, mobile: true },
 };
 const VIEW = VIEWS[opt("view", "desktop")];

@@ -1,6 +1,8 @@
 import { CONFIG } from "../config";
 import { Rng } from "../core/rng";
+import { bayer, hash, heap, put, tint, wave, type Pic } from "./brush";
 import { mix, pack } from "./color";
+import { canopy, gate, glow, viaduct } from "./landmarks";
 
 export type Stage = "day" | "dusk" | "night" | "frost";
 
@@ -33,7 +35,7 @@ export interface Scenery {
   moodColor: string;
 }
 
-interface Palette {
+export interface Palette {
   skyTop: number;
   skyBottom: number;
   cloud: number;
@@ -57,16 +59,16 @@ interface Palette {
 // Colors follow docs/art-direction.md: bright painterly day, warm golden hour, navy and teal night.
 const PALETTES: Record<Stage, Palette> = {
   day: {
-    skyTop: 0x6aa6e2,
-    skyBottom: 0xf7f2e6,
+    skyTop: 0x3f7cc4,
+    skyBottom: 0xb4d6e0,
     cloud: 0xffffff,
     cloudShade: 0xdbe3f0,
     rock: 0x8c9db6,
     rockLit: 0xbccbde,
-    hillFar: 0x93c38a,
-    hillNear: 0x6ca872,
-    treeDark: 0x3d7a62,
-    treeLight: 0x6fae7c,
+    hillFar: 0x74ad80,
+    hillNear: 0x4a8a62,
+    treeDark: 0x2a5e52,
+    treeLight: 0x5a9c6c,
     grass: 0x8bc470,
     grassDark: 0x6faa62,
     dirt: 0xa08060,
@@ -226,7 +228,12 @@ const ARENAS: Record<Stage, Arena> = {
 };
 
 /** Where the eclipse stands and how large its disc is, in cells. */
-const ECLIPSE = { x: 137, y: 40, r: 19 } as const;
+const ECLIPSE = { x: 134, y: 42, r: 19 } as const;
+
+/** The round gate of stone that the fight stands in, in cells. */
+const GATE = { x: 97, y: 92, r: 91 } as const;
+/** Where the sun or the moon stands in it: between the hero and the foes, above most attacks. */
+const LIGHT = { x: 108, y: 36 } as const;
 
 /**
  * Builds the painted backdrop and the floor once per stage, at the sprites' pixel size: the sky in
@@ -260,36 +267,42 @@ export function buildScenery(
     if (stage === "frost") snow(p, rng, horizon);
   } else if (stage === "night") {
     stars(p, rng, horizon);
-    moon(p, 78 * k, 20 * k, 7 * k);
+    glow(p, LIGHT.x * k, LIGHT.y * k, 74 * k, 0x4a62b0, 0.45);
+    moon(p, LIGHT.x * k, LIGHT.y * k, 13 * k);
   } else if (stage === "dusk") {
-    sun(p, 112 * k, (groundY - 18) * k, 9 * k, 0xfff1c9, 0xffd98f, 0xffc07a);
+    glow(p, LIGHT.x * k, 52 * k, 84 * k, 0xffa860, 0.6);
+    sun(p, LIGHT.x * k, 46 * k, 16 * k, 0xffd996, 0xffc070, 0xffb06a);
   } else if (stage === "frost") {
-    sun(p, 140 * k, 22 * k, 8 * k, 0xfbfdff, 0xe3eefb, 0xffffff);
+    glow(p, LIGHT.x * k, LIGHT.y * k, 78 * k, 0xe6f0fb, 0.4);
+    sun(p, LIGHT.x * k, LIGHT.y * k, 11 * k, 0xf2f8ff, 0xdce9f6, 0xe6f0fb);
     snow(p, rng, horizon);
+  } else {
+    glow(p, LIGHT.x * k, LIGHT.y * k, 84 * k, 0xdcecdc, 0.45);
+    sun(p, LIGHT.x * k, LIGHT.y * k, 11 * k, 0xfff3cc, 0xf7e6b4, 0xeaf0d6);
   }
 
   const clouds: [number, number, number][] = [
-    [30, 22, 10],
-    [96, 14, 12],
-    [150, 26, 9],
-    [186, 12, 7],
+    [26, 31, 9],
+    [146, 33, 6],
   ];
   // Under the eclipse the clouds are drawn out into thin streaks.
   if (arena) streaks(p, ARENAS[stage], horizon);
   else for (const [cx, cy, r] of clouds) cloud(p, cx * k, cy * k, r * k, pal, rng);
 
   range(p, pal, horizon, ground, stage);
+  const light = lightOf(stage, arena);
+  viaduct(p, k, pal, (groundY - 40) * k, horizon);
   const spires: [number, number, number][] = [
-    [88, 22, 54],
-    [118, 14, 36],
-    [58, 12, 30],
+    [66, 24, 64],
+    [44, 13, 38],
   ];
   spires.forEach(([cx, w, h], i) => spire(p, cx * k, w * k, h * k, horizon, pal, 40 + i * 7));
   if (!arena && (stage === "day" || stage === "dusk")) {
-    waterfall(p, 83 * k - 2, (groundY - 52) * k, horizon, stage === "day" ? 0xe9f7ff : 0xffe3c8);
+    waterfall(p, 60 * k - 2, (groundY - 56) * k, horizon, stage === "day" ? 0xe9f7ff : 0xffe3c8);
   }
 
-  hills(p, pal, k, groundY);
+  gate(p, GATE.x * k, GATE.y * k, GATE.r * k, pal, light, stage === "frost", arena ? 0.28 : 0.42);
+  hills(p, pal, k, groundY, light);
   for (const [tx, th] of [
     [44, 16],
     [132, 13],
@@ -298,6 +311,7 @@ export function buildScenery(
   ] as const) {
     tree(p, tx * k, (groundY - 4) * k, th * k, pal, tx);
   }
+  canopy(p, k, pal, light, stage === "frost");
   floor(p, pal, ground, stage, rng);
   if (arena) cracks(p, ground, ARENAS[stage].corona, k);
 
@@ -315,93 +329,16 @@ export function buildScenery(
   return scenery;
 }
 
+/** The color of the light that falls through the gate. */
+function lightOf(stage: Stage, arena: boolean): number {
+  if (arena) return ARENAS[stage].corona[1];
+  return { day: 0xfff3cf, dusk: 0xffd08a, night: 0xa9bcf4, frost: 0xffffff }[stage];
+}
+
 /** Stages already painted, by stage and size. */
 const painted = new Map<string, Scenery>();
 
 // Painting -----------------------------------------------------------------------------------------
-
-interface Pic {
-  px: Uint32Array;
-  w: number;
-  h: number;
-}
-
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-/** The ordered-dither threshold of a pixel, from 0 to 1. */
-const bayer = (x: number, y: number): number => (BAYER[(y & 3) * 4 + (x & 3)]! + 0.5) / 16;
-
-/** A stable random number from 0 to 1 for two whole numbers and a seed. */
-function hash(x: number, y: number, seed: number): number {
-  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(seed, 0x9e3779b9);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-/** Smooth noise along one line, from 0 to 1, changing about once per unit. */
-function wave(x: number, seed: number): number {
-  const i = Math.floor(x);
-  const f = x - i;
-  const s = f * f * (3 - 2 * f);
-  return hash(i, 0, seed) * (1 - s) + hash(i + 1, 0, seed) * s;
-}
-
-function put(p: Pic, x: number, y: number, rgb: number): void {
-  if (x >= 0 && y >= 0 && x < p.w && y < p.h) p.px[y * p.w + x] = pack(rgb);
-}
-
-/** Moves a pixel toward a color by t (0 to 1). */
-function tint(p: Pic, x: number, y: number, rgb: number, t: number): void {
-  if (x < 0 || y < 0 || x >= p.w || y >= p.h) return;
-  const v = p.px[y * p.w + x]!;
-  put(p, x, y, mix(((v & 255) << 16) | (v & 0xff00) | ((v >>> 16) & 255), rgb, t));
-}
-
-/** A heap of round blobs: for each pixel of its box, how deep it lies in the deepest blob over it
- * (0 outside, 1 at a center) and which way that blob's surface faces there. */
-interface Heap {
-  x0: number;
-  y0: number;
-  w: number;
-  h: number;
-  depth: Float32Array;
-  nx: Float32Array;
-  ny: Float32Array;
-}
-
-function heap(blobs: readonly (readonly [number, number, number])[], squash = 1): Heap {
-  let x0 = Infinity;
-  let y0 = Infinity;
-  let x1 = -Infinity;
-  let y1 = -Infinity;
-  for (const [bx, by, br] of blobs) {
-    x0 = Math.min(x0, Math.floor(bx - br));
-    x1 = Math.max(x1, Math.ceil(bx + br));
-    y0 = Math.min(y0, Math.floor(by - br / squash));
-    y1 = Math.max(y1, Math.ceil(by + br / squash));
-  }
-  const w = x1 - x0 + 1;
-  const h = y1 - y0 + 1;
-  const depth = new Float32Array(w * h);
-  const nx = new Float32Array(w * h);
-  const ny = new Float32Array(w * h);
-  for (const [bx, by, br] of blobs) {
-    for (let y = Math.ceil(by - br / squash); y <= by + br / squash; y++) {
-      for (let x = Math.ceil(bx - br); x <= bx + br; x++) {
-        const dx = x - bx;
-        const dy = (y - by) * squash;
-        const d = 1 - Math.sqrt(dx * dx + dy * dy) / br;
-        const i = (y - y0) * w + (x - x0);
-        if (d > depth[i]!) {
-          depth[i] = d;
-          nx[i] = dx / br;
-          ny[i] = dy / br;
-        }
-      }
-    }
-  }
-  return { x0, y0, w, h, depth, nx, ny };
-}
 
 /** Sky: hard bands of color, each dithering into the next over its last rows. */
 function sky(p: Pic, pal: Palette, bottom: number): void {
@@ -771,9 +708,13 @@ function waterfall(p: Pic, x: number, top: number, bottom: number, color: number
 }
 
 /** Two rows of hills: far ones with small trees on the ridge, near ones with grass strokes. */
-function hills(p: Pic, pal: Palette, k: number, groundY: number): void {
+function hills(p: Pic, pal: Palette, k: number, groundY: number, light: number): void {
   const ground = groundY * k;
   const farTop: number[] = [];
+  /** How much of the light in the gate falls on a ridge at this column, from 0 to 1. */
+  const sunlit = (x: number): number => Math.max(0, 1 - Math.abs(x / k - LIGHT.x) / 90);
+  const farShade = mix(pal.hillFar, pal.hillNear, 0.55);
+  const nearShade = mix(mix(pal.hillNear, pal.treeDark, 0.5), 0x000000, 0.08);
   for (let x = 0; x < p.w; x++) {
     const xc = x / k;
     const far = Math.round(
@@ -788,7 +729,10 @@ function hills(p: Pic, pal: Palette, k: number, groundY: number): void {
           ? mix(pal.hillFar, 0xffffff, 0.22)
           : d < 3
             ? mix(pal.hillFar, 0xffffff, 0.1)
-            : pal.hillFar;
+            : (d - 14) / 60 > bayer(x, y)
+              ? farShade
+              : pal.hillFar;
+      if (d < 3) c = mix(c, light, sunlit(x) * (d < 1 ? 0.7 : 0.35));
       if (d > 3 && hash(x, y, 22) < 0.03 + d * 0.002) c = mix(pal.hillFar, 0x000000, 0.1);
       put(p, x, y, c);
     }
@@ -814,10 +758,15 @@ function hills(p: Pic, pal: Palette, k: number, groundY: number): void {
     );
     for (let y = near; y < ground; y++) {
       const d = y - near;
-      let c = d < 1 ? mix(pal.hillNear, 0xffffff, 0.16) : pal.hillNear;
+      let c =
+        d < 2
+          ? mix(mix(pal.hillNear, 0xffffff, 0.16), light, sunlit(x) * (d < 1 ? 0.5 : 0.2))
+          : (d - 4) / 26 > bayer(x, y)
+            ? nearShade
+            : pal.hillNear;
       const s = hash(x, y >> 1, 25);
-      if (d > 1 && s < 0.08) c = mix(pal.hillNear, 0xffffff, 0.08);
-      else if (d > 1 && s > 0.9) c = mix(pal.hillNear, 0x000000, 0.1);
+      if (d > 1 && s < 0.08) c = mix(c, 0xffffff, 0.08);
+      else if (d > 1 && s > 0.9) c = mix(c, 0x000000, 0.1);
       put(p, x, y, c);
     }
   }

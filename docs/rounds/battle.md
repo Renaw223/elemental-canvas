@@ -474,3 +474,22 @@ The blast came closest so far. The boss pair fell from 28.7 in bar test 6 to 25.
   read like a tech demo. The panel is not the cause: the terms in the middle of a fight are. They stay
   because they show the concepts behind each skill, so the next step is a choice of another place for
   them, such as beside the hero's name or in the pause menu.
+
+## Round 18 (2026-12-25): the fight stands in a gate
+
+- Why: judges kept naming small fighters under a wide empty sky. In the references the fighters are
+  small too, but buildings, dark shapes and one large light carry the upper half of the picture.
+- Change, drawing only: a round gate of broken stone stands around the whole fight, with the sun, the
+  moon or the eclipse inside it, a pale bridge on high arches in the distance, and dark leaves in both
+  upper corners. The day is deeper in color, so fire and light stand out. Hills have shade and catch
+  the light. Two clouds instead of four. The view of the field, the ground strip and all rules are as
+  before.
+- First vote (`day-hit`, `night-hit`, `overloaded` and `boss-hit` in one grid, desktop): a smaller ring
+  stood right behind the foes. 2 of 3, but level scores (29.3 each).
+- Second vote, the same ring paler and its light smaller: 2 of 3, 29.0 against 29.3. All six judges
+  said the ring competes with the hit, so its place was wrong, not its drawing.
+- Third vote, the ring as a gate around the fight: 3 of 3, 28.7 against 28.3. All three still find its
+  stones too detailed. After the vote they were made larger and paler; that was looked at but not
+  voted on.
+- Cost: nothing more per frame, the picture is painted once per stage. Painting it takes about twice
+  as long as before (0.05 to 0.1 seconds on desktop), while the level loads or before a boss comes.
