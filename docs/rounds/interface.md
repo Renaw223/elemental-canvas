@@ -615,3 +615,51 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
   Herald come from different games; that is how the pictures were drawn. Both are for the close view, next.
 - Opening the scene, processor four times slower, both versions measured in turn, three times each: 1.23 to 1.35 s
   before, 1.25 to 1.33 s now. A change of speaker is as fast as in round 26. Not measured on a real phone.
+
+## Round 28 (2026-12-26): a close view of the speaker, lost twice and not kept
+
+Six judges for each try, half with the pictures swapped. The code of round 27 stays.
+
+| Try                                                                 | Against round 27     | Against Hades        | Gap  |
+| ------------------------------------------------------------------- | -------------------- | -------------------- | ---- |
+| 1: the speaker drawn 1.6 to 2 times larger, in front of the stone   | 1 of 3, 32.7 to 33.0 | 0 of 3, 30.7 to 42.7 | 12.0 |
+| 2: the speaker at the same size, at the front edge beside the stone | 0 of 3, 28.0 to 34.0 | 0 of 3, 30.3 to 43.0 | 12.7 |
+
+- Try 1 hit harder (impact 8, against 6 for round 27), but the judges saw a cut-out laid over the words, with
+  larger pixels than the hero and the shrine.
+- Try 2 kept the pixels and the stone whole. It pushed the speaker against the side of the screen, with a gap to
+  the hero: "the confrontation is lost".
+- What it teaches: the two people belong close together, on one ground and at one pixel size. The flaw that
+  stays in round 27 is the stone that hides their legs.
+
+## Round 29 (2026-12-26): the heroes of the Heroes screen in a land of their own
+
+- The judges called the old backdrop "placeholder wallpaper": repeated spikes, as bright and as warm as the hero.
+- The screen now shows the hero of the story scenes, at one pixel size, in the land of those scenes: hills,
+  trees and ruins under a sky in the tones of the element, one round light behind the head, a shadow in the grass.
+- Each hero lifts the weapon in a fist with a bent arm. Three stand a staff, a maul or a lance on the ground.
+- The five old scenes are gone from `src/ui/herostage.ts`, which keeps only the small pictures.
+
+| Try                               | Against the version before | Against Sea of Stars, party menu | Gap |
+| --------------------------------- | -------------------------- | -------------------------------- | --- |
+| Before this round                 |                            | 32.0 to 39.0                     | 7.0 |
+| 1: weapon in the lowered hand     | 1 of 3, 31.7 to 32.7       | 0 of 3, 33.0 to 38.3             | 5.3 |
+| 2: bent arm, weapon lifted        | 3 of 3, 33.7 to 29.7       | 0 of 3, 32.7 to 39.3             | 6.7 |
+| 2 as it ships, after small repair | 1 of 1, 32.0 to 27.0       | 0 of 3, 33.7 to 38.3             | 4.7 |
+
+- The small repair: the hint moved from the top edge to a place under the frame, and the soles got a dark shadow.
+  Half of the judges had the pictures swapped. The gap moves by a point or two from one set of judges to the next.
+- What they still name: the panel is heavy with small text and competes with the hero, and one judge finds
+  the stance stiff and the hand small for the sword. The reference is the calmer menu but shows a small portrait.
+- The land is painted in steps after the hero is there, and the other heroes while the page is read. Processor four
+  times slower, both versions measured in turn, one or two runs each:
+
+| Time                        | Before         | Now            |
+| --------------------------- | -------------- | -------------- |
+| Opening the screen          | 0.59 to 0.70 s | 0.70 to 0.80 s |
+| Until the land is there too |                | 0.2 to 0.26 s  |
+| The page of the next hero   | 0.30 to 0.53 s | 0.09 to 0.15 s |
+
+- Turning pages faster than about one in half a second can still meet a hero whose land is not painted yet; it
+  fades in. On a phone held sideways at 667 by 375 the frame of Rime runs past the lower edge, as it did
+  before; the button stays in view. Not measured on a real phone.

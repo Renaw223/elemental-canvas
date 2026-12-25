@@ -4,10 +4,11 @@
 import { PARTY, type Character } from "../game/party/characters";
 import { drawPortrait } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
-import { el, spriteCopy } from "./dom";
-import { heroFigure } from "./herofigure";
+import { el } from "./dom";
 import { heroFrame } from "./heroframe";
-import { heroScene, pixelIcon, type IconName } from "./herostage";
+import { heroView, paintAll } from "./heroland";
+import { pixelIcon, type IconName } from "./herostage";
+import { personOf } from "./storystage";
 import { T } from "./strings";
 
 /** The head and shoulders of a hero on their element's color. */
@@ -31,12 +32,8 @@ export function portraitCanvas(c: Character, className: string): HTMLCanvasEleme
 function figure(c: Character): HTMLElement {
   const box = el("div", "hero-stage");
   box.setAttribute("aria-hidden", "true");
-  box.append(
-    spriteCopy(heroScene(c.id, c.tone), "hero-scene"),
-    el("div", "hero-shadow"),
-    spriteCopy(heroFigure(c.id, c.tone, 0), "hero-body"),
-    spriteCopy(heroFigure(c.id, c.tone, 1), "hero-body breathe"),
-  );
+  const { land, body } = heroView(c.id, c.tone);
+  box.append(land, ...body);
   return box;
 }
 
@@ -120,7 +117,10 @@ export function heroPages(): HTMLElement[] {
     page.setAttribute("aria-label", c.name);
     page.style.setProperty("--tone", cssColor(c.tone.main));
     page.style.setProperty("--tone-hi", cssColor(c.tone.hi));
+    page.style.setProperty("--rows", String(personOf(c.id).height));
     page.replaceChildren(...heroPage(c));
+    // Then the land behind the hero, and while the page is read the other heroes.
+    paintAll([c, ...PARTY.filter((other) => other !== c)], () => page.isConnected);
   };
   tabs.append(...buttons);
   turnTo(0);
