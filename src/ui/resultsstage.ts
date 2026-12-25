@@ -97,48 +97,53 @@ export interface Stage {
   sky: Uint8Array<ArrayBuffer>;
 }
 
+/** The middle of the colors of a row, each of the three by itself. */
+function middleOfRow(d: Uint8ClampedArray, w: number, y: number): [number, number, number] {
+  const middle = (part: number): number =>
+    Uint8Array.from({ length: w }, (_, x) => d[(y * w + x) * 4 + part]!).sort()[w >> 1]!;
+  return [middle(0), middle(1), middle(2)];
+}
+
 /**
- * Which pixels of the backdrop are open sky (1), found by spreading down from the top row: the sky
- * changes a little from pixel to pixel, and hills, trees and towers start with a jump. `d` is RGBA.
+ * Which pixels of the backdrop are open sky (1). `d` is RGBA.
+ * The top of a picture may be leaves and its foot is hills, so the search starts in between, on a row
+ * that is mostly sky. From there it follows the sky's color row by row, up and down, since that color
+ * changes only a little from one row to the next. Arches, towers and clouds stand out from it.
  */
 export function skyMask(d: Uint8ClampedArray, w: number, rows: number): Uint8Array<ArrayBuffer> {
-  const { jump: most, reach } = d[0]! + d[1]! + d[2]! < NIGHT ? NIGHT_SKY : DAY_SKY;
   const sky = new Uint8Array(w * rows);
-  const open = new Int32Array(w * rows);
-  let count = 0;
-  const take = (to: number): void => {
-    sky[to] = 1;
-    open[count++] = to;
-  };
-  const visit = (from: number, to: number): void => {
-    if (sky[to]) return;
-    const a = from * 4;
-    const b = to * 4;
-    const jump =
-      Math.abs(d[a]! - d[b]!) + Math.abs(d[a + 1]! - d[b + 1]!) + Math.abs(d[a + 2]! - d[b + 2]!);
-    if (jump <= most) take(to);
-  };
-  for (let x = 0; x < w; x++) take(x);
-  while (count > 0) {
-    const k = open[--count]!;
-    const x = k % w;
-    for (let far = 1; far <= reach; far *= 2) {
-      if (x >= far) visit(k, k - far);
-      if (x < w - far) visit(k, k + far);
-      if (k >= w * far) visit(k, k - w * far);
-      if (k + w * far < sky.length) visit(k, k + w * far);
+  const start = Math.floor(rows * SKY_ROW);
+  const first = middleOfRow(d, w, start);
+  const near = first[0] + first[1] + first[2] < NIGHT ? NEAR_SKY.night : NEAR_SKY.day;
+  for (const step of [-1, 1]) {
+    let [r, g, b] = first;
+    let lean = 0;
+    for (let y = start; y >= 0 && y < rows && lean < LEAN_ROWS; y += step) {
+      const sum = [0, 0, 0];
+      let found = 0;
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (Math.abs(d[i]! - r) + Math.abs(d[i + 1]! - g) + Math.abs(d[i + 2]! - b) > near)
+          continue;
+        sky[y * w + x] = 1;
+        found++;
+        for (let k = 0; k < 3; k++) sum[k]! += d[i + k]!;
+      }
+      // A row with little sky, like the rail of a bridge, keeps the color of the row before it.
+      const little = found < w * 0.15;
+      lean = little ? lean + 1 : 0;
+      if (!little) [r, g, b] = [sum[0]! / found, sum[1]! / found, sum[2]! / found];
     }
   }
   return sky;
 }
 
-/**
- * How far two neighbors in the sky may differ, all three colors summed, and how many pixels apart
- * neighbors may be. At night the towers are almost as dark as the sky, so the limit is low there, and
- * steps of two and four pixels cross the dot pattern in which two tones of the sky meet.
- */
-const DAY_SKY = { jump: 30, reach: 1 } as const;
-const NIGHT_SKY = { jump: 12, reach: 4 } as const;
+/** Where in the picture over the ground a row is mostly sky, as a share of its height. */
+const SKY_ROW = 0.45;
+/** How far a pixel may be from the sky's color in its row, all three colors summed. */
+const NEAR_SKY = { day: 42, night: 22 } as const;
+/** After so many rows in a line with little sky, the search is among the hills or the leaves. */
+const LEAN_ROWS = 32;
 /** A sky whose three colors sum to less than this is a night sky. */
 const NIGHT = 180;
 /** Whatever is brighter than this in the sky (clouds, stars, the moon) stands behind the sun. */
