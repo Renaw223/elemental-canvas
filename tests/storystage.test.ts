@@ -3,11 +3,13 @@ import type { Speaker } from "../src/game/campaign/script";
 import { PIXEL_ALPHABET } from "../src/gfx/heropixels";
 import { STORY_PIXELS } from "../src/ui/storypixels";
 import {
+  bodyLight,
   edgeLight,
   enter,
   openSky,
   openingCast,
   speakerLight,
+  stepsToAir,
   type Cast,
 } from "../src/ui/storystage";
 
@@ -70,11 +72,24 @@ describe("story stage", () => {
     expect(openSky(sky, 10, 0, 0)).toBe(true);
   });
 
-  it("dims the light behind the speaker in steps", () => {
-    expect(speakerLight(0)).toBe(0.72);
-    expect(speakerLight(500)).toBe(0);
-    for (let far = 1; far < 200; far++)
-      expect(speakerLight(far)).toBeLessThanOrEqual(speakerLight(far - 1));
+  it("keeps one brightness in the disc behind the speaker and falls to nothing around it", () => {
+    expect(speakerLight(0)).toBeGreaterThan(0.5);
+    expect(speakerLight(49)).toBe(speakerLight(0));
+    const around = [51, 70, 90, 110, 123].map(speakerLight);
+    expect(around[0]).toBeLessThan(speakerLight(0));
+    for (let k = 1; k < around.length; k++) expect(around[k]).toBeLessThan(around[k - 1]!);
+    expect(speakerLight(124)).toBe(0);
+  });
+
+  it("lets the light go around the edge of things and not through them", () => {
+    expect(bodyLight(1)).toBe(1);
+    expect(bodyLight(2)).toBeGreaterThan(bodyLight(5));
+    expect(bodyLight(10)).toBe(0);
+    // Air to the right of column 5, and the light far on the right.
+    const open = (x: number): boolean => x > 5;
+    expect(stepsToAir(open, 5, 0, 100, 0)).toBe(1);
+    expect(stepsToAir(open, 2, 0, 100, 0)).toBe(4);
+    expect(stepsToAir(open, 5, 0, -100, 0)).toBe(10);
   });
 
   it("has a whole picture of every hero, as wide and as tall as the others", () => {

@@ -2294,13 +2294,28 @@ body {
   }
 }
 
-/* The scene: --px is the size of one painted pixel, for the world and the people alike. --floor is
-   how far the ground lies above the lower edge. Each figure stands --x painted pixels from the middle. */
+/* The scene: --px is the size of one painted pixel of the world and its people, --bit that of the
+   stone and of the letters, sixteen to a line. With the Herald both are the same. --floor is how far
+   the horizon of the ground lies above the lower edge. Each figure stands --x painted pixels from
+   the middle, the shrine --shrine. */
 .story {
   --px: 4px;
-  --floor: calc(15 * var(--px));
-  --words: 152px;
+  --bit: 3px;
+  --slab: calc(62 * var(--bit));
+  --under: calc(4 * var(--bit) + var(--safe-bottom));
+  --floor: calc(var(--slab) + var(--under) + 24 * var(--px) - 7 * var(--bit));
+  --shrine: -118;
   background: #0b0a1c;
+}
+
+/* On a low screen the Herald stands further down behind the stone, so his horns stay in sight. */
+.story.tall {
+  --px: 3px;
+  --shrine: -134;
+  --floor: min(
+    var(--slab) + var(--under) + 24 * var(--px) - 7 * var(--bit),
+    100dvh - 150 * var(--px)
+  );
 }
 
 .story-world {
@@ -2319,40 +2334,46 @@ body {
   bottom: calc(var(--floor) - 15 * var(--px));
 }
 
-.story-layer.earth {
-  bottom: calc(var(--floor) - 15 * var(--px) - var(--h) * var(--px));
+.story-layer.floor {
+  bottom: calc(var(--floor) - var(--h) * var(--px));
+}
+
+.story-layer.sparks {
+  bottom: calc(var(--floor) - var(--h) / 2 * var(--px));
+  animation: story-sparks 60s steps(240) infinite;
+}
+
+@keyframes story-sparks {
+  to {
+    transform: translateY(-50%);
+  }
 }
 
 /* The shrine stands behind the one on the left, a step back in the dusk. */
 .story-layer.shrine {
-  left: calc(50% + var(--shrine, -140) * var(--px));
-  bottom: calc(var(--floor) - 2 * var(--px));
-  filter: brightness(0.36) saturate(0.8);
-}
-
-.story-layer.grass {
-  bottom: calc(var(--floor) - 8 * var(--px));
+  left: calc(50% + var(--shrine) * var(--px));
+  bottom: calc(var(--floor) - 6 * var(--px));
 }
 
 .story-figure {
-  --x: -86;
+  --x: -52;
   position: absolute;
   left: calc(50% + var(--x) * var(--px));
-  bottom: calc(var(--floor) - 4 * var(--px));
+  bottom: calc(var(--floor) - 14 * var(--px));
   filter: brightness(0.76) saturate(0.9);
   transition: filter 0.35s steps(4);
 }
 
 .story-figure.right {
-  --x: 86;
+  --x: 56;
 }
 
 .story.tall .story-figure.left {
-  --x: -80;
+  --x: -50;
 }
 
 .story.tall .story-figure.right {
-  --x: 78;
+  --x: 66;
 }
 
 .story-figure.speaks {
@@ -2398,86 +2419,51 @@ body {
   }
 }
 
+/* A stone in the grass before their feet, painted by storyground.ts; the words are cut into it. */
 .story-box {
-  --edge: color-mix(in srgb, var(--speaker) 78%, #1a1424);
   position: absolute;
   left: 50%;
-  top: calc(64px + var(--safe-top));
-  width: min(100% - 96px, 1000px);
-  height: var(--words);
-  padding: 34px 30px 20px;
+  bottom: var(--under);
+  width: calc(round(down, min(100%, 1720px), var(--bit)) - 16 * var(--bit));
+  height: var(--slab);
+  padding: calc(17 * var(--bit)) calc(14 * var(--bit)) 0;
   transform: translateX(-50%);
   color: var(--cream);
-  background: #10122a;
-  box-shadow:
-    0 -4px var(--edge),
-    0 4px var(--edge),
-    -4px 0 var(--edge),
-    4px 0 var(--edge),
-    0 0 0 8px rgba(6, 7, 16, 0.92);
 }
 
-/* The Herald takes the right side to himself, up to the horns; the words stand beside him. */
-.story.tall {
-  --words: 160px;
-}
-
-.story.tall .story-box {
-  left: 48px;
-  width: calc(50% + 14 * var(--px) - 48px);
-  transform: none;
-}
-
-/* The point of the box, toward the one who speaks. */
-.story-tail {
+.story-slab {
   position: absolute;
-  top: calc(64px + var(--safe-top) + var(--words));
-  left: calc(50% + var(--tail, -86) * var(--px) - 26px);
-  width: 52px;
-  height: 32px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
 }
 
-.story[data-side="right"] .story-tail {
-  --tail: 86;
-}
-
-.story.tall .story-tail {
-  --tail: -80;
-}
-
-.story.tall[data-side="right"] .story-tail {
-  top: calc(64px + var(--safe-top) + 58px);
-  left: calc(50% + 14 * var(--px) - 10px);
-  transform: rotate(-90deg);
-}
-
-/* The name on a plate in the speaker's color, set into the top edge. */
+/* The name on a plate in the speaker's color, set into the upper edge of the stone. */
 .story-name {
   position: absolute;
-  top: -18px;
-  left: 26px;
-  padding: 8px 14px;
-  font: 600 16px / 1 var(--serif);
-  letter-spacing: 2px;
-  text-transform: uppercase;
+  top: calc(-3 * var(--bit));
+  left: calc(12 * var(--bit));
+  padding: 0 calc(6 * var(--bit));
+  font: 600 calc(16 * var(--bit)) / 1 var(--serif);
   color: #140f1c;
   background: color-mix(in srgb, var(--speaker) 82%, #fff);
   box-shadow:
-    0 -2px #0a0b18,
-    0 2px #0a0b18,
-    -2px 0 #0a0b18,
-    2px 0 #0a0b18;
+    0 calc(-1 * var(--bit)) #090814,
+    0 var(--bit) #090814,
+    calc(-1 * var(--bit)) 0 #090814,
+    var(--bit) 0 #090814;
 }
 
 .story[data-side="right"] .story-name {
   left: auto;
-  right: 26px;
+  right: calc(12 * var(--bit));
 }
 
 .story-text {
+  position: relative;
   margin: 0;
-  font: 400 var(--read) / 1.3 var(--serif);
+  font: 400 calc(16 * var(--bit)) / calc(18 * var(--bit)) var(--serif);
   text-wrap: pretty;
 }
 
@@ -2488,17 +2474,48 @@ body {
 
 .story-next {
   position: absolute;
-  right: 22px;
-  bottom: 14px;
-  font: 600 16px / 1 var(--serif);
-  letter-spacing: 1px;
-  color: rgba(246, 240, 226, 0.8);
-  transition: opacity 0.4s ease 0.2s;
+  right: calc(12 * var(--bit));
+  bottom: calc(11 * var(--bit));
+  width: calc(9 * var(--bit));
+  height: calc(5 * var(--bit));
+  overflow: hidden;
+  text-indent: 100px;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--speaker) 82%, #fff);
+  /* Five steps down to a point: an arrow on the grid of the stone. */
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 20%,
+    88.9% 20%,
+    88.9% 40%,
+    77.8% 40%,
+    77.8% 60%,
+    66.7% 60%,
+    66.7% 80%,
+    55.6% 80%,
+    55.6% 100%,
+    44.4% 100%,
+    44.4% 80%,
+    33.3% 80%,
+    33.3% 60%,
+    22.2% 60%,
+    22.2% 40%,
+    11.1% 40%,
+    11.1% 20%,
+    0 20%
+  );
+  animation: story-next 1s steps(1) infinite;
+}
+
+@keyframes story-next {
+  50% {
+    transform: translateY(var(--bit));
+  }
 }
 
 .story.typing .story-next {
   opacity: 0;
-  transition: none;
 }
 
 .story-skip {
@@ -2507,10 +2524,9 @@ body {
   right: calc(12px + var(--safe-right));
   min-width: 64px;
   min-height: 40px;
-  padding: 6px 14px;
+  padding: 2px 14px 6px;
   border: 0;
-  font: 600 16px / 1 var(--serif);
-  letter-spacing: 1px;
+  font: 400 32px / 1 var(--serif);
   color: rgba(246, 240, 226, 0.9);
   background: rgba(5, 7, 15, 0.7);
   cursor: pointer;
@@ -2525,12 +2541,11 @@ body {
 @media (min-width: 1500px) and (min-height: 860px) {
   .story {
     --px: 5px;
+    --bit: 4px;
   }
-}
 
-@media (min-width: 1800px) and (min-height: 1000px) {
-  .story {
-    --px: 6px;
+  .story.tall {
+    --px: 4px;
   }
 }
 
@@ -2542,59 +2557,42 @@ body {
 
 /* A phone on its side. */
 @media (max-height: 480px) {
-  .story {
-    --px: 2px;
-    --floor: calc(12 * var(--px) + var(--safe-bottom));
-    --words: 96px;
-  }
-
+  .story,
   .story.tall {
-    --words: 98px;
+    --px: 2px;
+    --bit: 2px;
   }
 
-  .story-box,
-  .story.tall .story-box {
-    top: calc(30px + var(--safe-top));
-    padding: 22px 18px 12px;
+  .story {
+    --slab: calc(60 * var(--bit));
+    --under: calc(var(--bit) + var(--safe-bottom));
   }
 
   .story-box {
-    width: min(100% - 200px, 560px);
-  }
-
-  .story.tall .story-box {
-    left: calc(24px + var(--safe-left));
-    width: calc(50% + 14 * var(--px) - 24px - var(--safe-left));
-  }
-
-  .story-tail {
-    top: calc(30px + var(--safe-top) + var(--words));
-  }
-
-  .story.tall[data-side="right"] .story-tail {
-    top: calc(30px + var(--safe-top) + 32px);
+    padding: calc(14 * var(--bit)) calc(10 * var(--bit)) 0;
+    width: calc(
+      round(down, 100% - var(--safe-left) - var(--safe-right), var(--bit)) - 8 * var(--bit)
+    );
   }
 }
 
-/* A phone held upright: the words stand on the earth under the people's feet. */
+/* A phone held upright: a higher stone, and the people closer together. */
 @media (orientation: portrait) {
-  .story,
-  .story.tall {
-    --px: 3px;
-    --words: 136px;
-    --floor: calc(var(--words) + 84px + var(--safe-bottom));
-  }
-
-  .story.tall {
-    --px: 2px;
-  }
-
   .story {
+    --px: 3px;
+    --bit: 2px;
+    --slab: calc(106 * var(--bit));
+    --under: calc(8 * var(--bit) + var(--safe-bottom));
     --shrine: -40;
   }
 
   .story.tall {
+    --px: 2px;
     --shrine: -70;
+  }
+
+  .story-box {
+    width: calc(round(down, 100%, var(--bit)) - 12 * var(--bit));
   }
 
   .story-figure {
@@ -2606,34 +2604,24 @@ body {
   }
 
   .story.tall .story-figure.left {
-    --x: -64;
+    --x: -60;
   }
 
   .story.tall .story-figure.right {
-    --x: 38;
-  }
-
-  .story-box,
-  .story.tall .story-box {
-    top: auto;
-    bottom: calc(22px + var(--safe-bottom));
-    left: 50%;
-    width: calc(100% - 36px);
-    padding: 30px 18px 18px;
-    transform: translateX(-50%);
-  }
-
-  /* The plate with the name stands right under the speaker's feet and needs no point. */
-  .story-tail {
-    display: none;
+    --x: 34;
   }
 }
 
 /* A tablet held upright has room for the larger pixels. */
 @media (orientation: portrait) and (min-width: 700px) {
-  .story,
-  .story.tall {
+  .story {
     --px: 4px;
+    --bit: 3px;
+    --slab: calc(80 * var(--bit));
+  }
+
+  .story.tall {
+    --px: 3px;
   }
 }
 
@@ -2655,6 +2643,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .story,
+  .story-layer.sparks,
+  .story-next,
   .story-figure .on-grid,
   .story-figure.speaks .on-grid + .on-grid,
   .reward-gem,
