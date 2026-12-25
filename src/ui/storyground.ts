@@ -3,10 +3,10 @@
 // grass in front of them with its upper edge in the same light.
 
 import { flatStep } from "./pixelstage";
+import { grain } from "./storyshrine";
 
-/** Rows of ground in sight below the horizon line, and the row the people stand on. */
+/** Rows of ground in sight below the horizon line. */
 export const FLOOR_ROWS = 96;
-export const FEET_ROW = 13;
 
 /** Someone or something that stands on the ground, `cx` its middle column and `feet` its row. */
 export interface Standing {
@@ -78,13 +78,14 @@ export function paintFloor(
       const pool = Math.max(0, 1 - u * u) * Math.max(0, 1 - y / 82);
       let lit = flatStep(pool, x, y, 6, 0.6);
       let own = 0.8 - Math.min(0.5, y * 0.009);
-      // Short strokes of grass, longer and further apart toward the viewer.
-      const band = Math.floor(y / (2 + y * 0.05));
-      const long = 3 + Math.floor(y / 9);
-      const stroke = chance(Math.floor((x + band * 7) / long), band);
-      if (stroke > 0.86) own *= 1.3;
-      else if (stroke < 0.16) own *= 0.74;
-      if (stroke > 0.9) lit *= 1.25;
+      // Blades of grass, one pixel wide and longer toward the viewer, in patches of light and dark.
+      const tall = 2 + Math.floor(y / 14);
+      const slip = Math.floor(grain(x, 31) * tall);
+      const blade = grain(x, Math.floor((y + slip) / tall));
+      const patch = Math.sin(x * 0.09 + y * 0.5) + Math.sin(x * 0.037 - y * 0.21 + 2);
+      if (blade > 0.8 - patch * 0.08) own *= (y + slip) % tall === 0 ? 1.5 : 1.22;
+      else if (blade < 0.2 - patch * 0.05) own *= 0.7;
+      if (blade > 0.88) lit *= 1.3;
       let dark = 0;
       for (const one of people) dark = Math.max(dark, shaded(one, lightX, x, y));
       if (y === 0) lit = Math.min(1, lit * 1.5);

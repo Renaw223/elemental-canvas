@@ -3,10 +3,8 @@
 // sky behind them; the other listens in the half dark.
 
 import type { Speaker, StoryLine } from "../game/campaign/script";
-import { PARTY } from "../game/party/characters";
-import { BOSS_EYES, FOE_MARGIN, foeSprite } from "../gfx/foes";
-import { PIXEL_ALPHABET, type HeroPixels } from "../gfx/heropixels";
-import { SHRINE_H, SHRINE_PAD, SHRINE_W, shrinePicture } from "../gfx/shrine";
+import type { Pixels } from "../gfx/enlarge";
+import { decodePixels } from "../gfx/foes";
 import { el } from "./dom";
 import { flatStep } from "./pixelstage";
 import { litEdge } from "./resultsstage";
@@ -45,31 +43,45 @@ export function openingCast(lines: readonly StoryLine[]): Cast {
   return answer ? enter(cast, answer, first) : cast;
 }
 
-/** The Herald's art without the margin around it. */
-const HERALD = { w: 104, h: 160 } as const;
+/** Every person of these scenes is drawn on one pixel grid (storypixels.ts). */
+const art = new Map<string, Pixels>();
 
-function herald(): HTMLCanvasElement {
+function artOf(who: keyof typeof STORY_PIXELS): Pixels {
+  let pixels = art.get(who);
+  if (!pixels) art.set(who, (pixels = decodePixels(STORY_PIXELS[who])));
+  return pixels;
+}
+
+/** A picture on a canvas of its own. The rows above `legs` sink by `breath` pixels. */
+function drawn({ width, height, px }: Pixels, breath: 0 | 1, legs: number): HTMLCanvasElement {
   const canvas = el("canvas", "");
-  canvas.width = HERALD.w;
-  canvas.height = HERALD.h;
-  canvas
-    .getContext("2d")
-    ?.drawImage(foeSprite("herald", "boss", 0).canvas, -FOE_MARGIN, -FOE_MARGIN);
+  [canvas.width, canvas.height] = [width, height];
+  const image = new ImageData(width, height);
+  const out = new Uint32Array(image.data.buffer);
+  out.set(px);
+  if (breath) {
+    out.fill(0, 0, width);
+    out.set(px.subarray(0, (legs - 1) * width), width);
+  }
+  canvas.getContext("2d")?.putImageData(image, 0, 0);
   return canvas;
 }
 
+/** The middle of the Herald's mask in his picture. */
+const MASK = { x: 41, y: 47 } as const;
+
 /** The same man with the mask off: where the porcelain was, a tired face in the hood's shade. */
 function orin(): HTMLCanvasElement {
-  const canvas = herald();
+  const canvas = drawn(artOf("herald"), 0, 0);
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
-  const eyes = { x: BOSS_EYES.herald.x * HERALD.w, y: BOSS_EYES.herald.y * HERALD.h };
-  const image = ctx.getImageData(0, 0, HERALD.w, HERALD.h);
+  const { width: w, height: h } = canvas;
+  const image = ctx.getImageData(0, 0, w, h);
   const d = image.data;
-  for (let y = 0; y < HERALD.h; y++) {
-    for (let x = 0; x < HERALD.w; x++) {
-      const i = (y * HERALD.w + x) * 4;
-      if (!d[i + 3] || Math.hypot((x - eyes.x) * 1.3, y - eyes.y) > 14) continue;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (!d[i + 3] || Math.hypot((x - MASK.x) * 1.3, y - MASK.y) > 21) continue;
       const [r, g, b] = [d[i]!, d[i + 1]!, d[i + 2]!];
       const light = (r + g + b) / 765;
       if (r > 130 && g < 110) [d[i], d[i + 1], d[i + 2]] = [52, 34, 40];
@@ -83,7 +95,7 @@ function orin(): HTMLCanvasElement {
 
 const LUMI = 56;
 /** How high over the ground Lumi floats, in pixels. */
-const LUMI_RISE = 38;
+const LUMI_RISE = 84;
 
 /**
  * Lumi has no body: a point of light with a glow that falls off with the square of the distance,
@@ -115,34 +127,17 @@ function lumi(): HTMLCanvasElement {
   return canvas;
 }
 
+/** How much of a hero's height lies above the legs and sinks by a pixel with every breath. */
+const BREATH = 0.86;
+
 /** The picture of a person, whole, with their feet on its last row. A hero has two, for the breath. */
 export function figureOf(who: Speaker): HTMLCanvasElement[] {
   if (who === "lumi") return [lumi()];
-  if (who === "herald") return [herald()];
+  if (who === "herald") return [drawn(artOf("herald"), 0, 0)];
   if (who === "orin") return [orin()];
-  const hero = PARTY.find((c) => c.id === who)!;
-  return ([0, 1] as const).map((breath) => heroFigure(STORY_PIXELS[hero.id], breath));
-}
-
-/** The first row of the legs: what is above it sinks by a pixel with every breath. */
-const LEGS = 90;
-
-/** A hero for the story scenes, drawn finer than on the field (storypixels.ts). */
-function heroFigure({ palette, rows }: HeroPixels, breath: 0 | 1): HTMLCanvasElement {
-  const canvas = el("canvas", "");
-  canvas.width = rows[0]!.length;
-  canvas.height = rows.length;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
-  for (let y = breath; y < rows.length; y++) {
-    const row = rows[y < LEGS ? y - breath : y]!;
-    for (let x = 0; x < row.length; x++) {
-      if (row[x] === ".") continue;
-      ctx.fillStyle = palette[PIXEL_ALPHABET.indexOf(row[x]!)]!;
-      ctx.fillRect(x, y, 1, 1);
-    }
-  }
-  return canvas;
+  const pixels = artOf(who);
+  const legs = Math.round(pixels.height * BREATH);
+  return ([0, 1] as const).map((breath) => drawn(pixels, breath, legs));
 }
 
 /**
@@ -201,117 +196,16 @@ export function underLight(clean: ImageData, color: number, side: number): Image
   return image;
 }
 
-/** What is left of the light in the windows: warm, and less than the light behind the speaker. */
-const LAMP = [1, 0.86, 0.58] as const;
+/** How far the head of a speaker is from the middle of their feet, in pixels: the light is there. */
+export const headAt = (who: Speaker): number => (who === "herald" || who === "orin" ? -32 : 0);
 
-/** The colors a lit window is painted with (gfx/shrine.ts). */
-const PANE = [0xffffff, 0xffe9a8, 0xffbe5c, 0xc9772e] as const;
-
-/** The panes of the window in the tower's lantern room (1), the only one a lamp still burns in. */
-export function panes(d: Uint8ClampedArray, w: number, rows: number): Uint8Array {
-  return Uint8Array.from({ length: d.length / 4 }, (_, k) => {
-    const color = (d[k * 4]! << 16) | (d[k * 4 + 1]! << 8) | d[k * 4 + 2]!;
-    return k < w * rows && d[k * 4 + 3]! > 127 && PANE.some((c) => c === color) ? 1 : 0;
-  });
-}
-
-/** The rows of the tower down to the floor of its lantern room. */
-const LANTERN = 55;
-
-/** How far the light of a lamp reaches around its window, in pixels. */
-const GLOW = 6;
-
-/** Ivy on the shrine: where a strand begins, and how far it hangs, in pixels of the tower. */
-const IVY = [
-  [9, 76, 30],
-  [13, 76, 19],
-  [17, 75, 9],
-  [62, 76, 24],
-  [58, 76, 12],
-  [21, 32, 16],
-  [50, 32, 9],
-] as const;
-
-/** Tiles that slid off the roofs: x, y, and how wide the gap is. */
-const GAPS = [
-  [47, 64, 5],
-  [15, 66, 4],
-  [43, 20, 4],
-] as const;
-
-/** A thousand years on the walls of the shrine: ivy, moss on the steps, tiles that are gone. */
-function weather(d: Uint8ClampedArray, w: number, h: number, dusk: readonly number[]): void {
-  const noise = (x: number, y: number): number => {
-    const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-    return v - Math.floor(v);
-  };
-  const put = (x: number, y: number, tone: readonly number[]): void => {
-    const i = (y * w + x) * 4;
-    if (x < 0 || y < 0 || x >= w || y >= h || d[i + 3]! < 128) return;
-    for (let k = 0; k < 3; k++) d[i + k] = tone[k]! * dusk[k]! * 1.5;
-  };
-  const LEAF = [
-    [30, 52, 44],
-    [52, 86, 62],
-    [84, 124, 78],
-  ] as const;
-  for (const [gx, gy, wide] of GAPS)
-    for (let y = 0; y < 4; y++)
-      for (let x = 0; x < wide; x++)
-        if (y < 3 || x % 2) put(gx + x, gy + y, y === 0 ? [20, 16, 24] : [38, 30, 36]);
-  for (const [x, y, long] of IVY)
-    for (let n = 0; n < long; n++) {
-      const sway = Math.round(Math.sin(n * 0.55 + x) * 1.3);
-      const wide = n < long * 0.65 ? 2 : 1;
-      for (let dx = -wide; dx <= wide; dx++) {
-        const v = noise(x + dx, y + n);
-        if (v > 0.26) put(x + sway + dx, y + n, LEAF[v > 0.82 ? 2 : v > 0.5 ? 1 : 0]);
-      }
-    }
-  for (let x = 0; x < w; x++)
-    for (const step of [124, 129, 134]) {
-      const bed = noise(x >> 2, step);
-      if (bed > 0.7) for (let n = 0; n < 1 + bed * 2; n++) put(x, step + n, LEAF[n === 0 ? 1 : 0]);
-    }
-}
-
-/** The shrine the party keeps, old and dark in the dusk, with the lamp in its upper window lit. */
-export function shrine(grim: boolean): HTMLCanvasElement {
-  const canvas = el("canvas", "");
-  canvas.width = SHRINE_W;
-  canvas.height = SHRINE_H;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
-  ctx.drawImage(shrinePicture(0, false), -SHRINE_PAD, -SHRINE_PAD);
-  const image = ctx.getImageData(0, 0, SHRINE_W, SHRINE_H);
-  const d = image.data;
-  const dusk = grim ? [0.35, 0.24, 0.38] : [0.33, 0.37, 0.54];
-  const lit = panes(d, SHRINE_W, LANTERN);
-  for (let i = 0; i < d.length; i += 4) {
-    const tint = lit[i / 4] ? LAMP : dusk;
-    for (let k = 0; k < 3; k++) d[i + k] = d[i + k]! * tint[k]!;
-  }
-  weather(d, SHRINE_W, SHRINE_H, dusk);
-  // The lamps warm the stone around their windows.
-  for (let y = GLOW; y < LANTERN + GLOW; y++)
-    for (let x = 0; x < SHRINE_W; x++) {
-      const at = y * SHRINE_W + x;
-      if (lit[at] || d[at * 4 + 3]! < 128) continue;
-      let near = GLOW + 1;
-      for (let dy = -GLOW; dy <= GLOW; dy++)
-        for (let dx = -GLOW; dx <= GLOW; dx++)
-          if (lit[at + dy * SHRINE_W + dx] && x + dx >= 0 && x + dx < SHRINE_W)
-            near = Math.min(near, Math.sqrt(dx * dx + dy * dy));
-      const warm = near > GLOW ? 0 : flatStep(1 - near / (GLOW + 1), x, y, 4, 0.8) * 0.75;
-      for (let k = 0; k < 3; k++) d[at * 4 + k] = d[at * 4 + k]! * (1 + warm * [1.9, 1, 0.2][k]!);
-    }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
-}
-
-/** How high over the ground the middle of the light behind a speaker is, in pixels. */
+/** How high over the feet the middle of the light behind a speaker is, in pixels: at the head. */
 export const lightHeight = (who: Speaker): number =>
-  who === "herald" || who === "orin" ? 112 : who === "lumi" ? LUMI_RISE + LUMI / 2 : 78;
+  who === "herald" || who === "orin"
+    ? 184
+    : who === "lumi"
+      ? LUMI_RISE + LUMI / 2
+      : Math.round(artOf(who).height * 0.76);
 
 /** How deep the low light reaches into a thing that stands before the sky, in pixels. */
 const DEEP = 9;

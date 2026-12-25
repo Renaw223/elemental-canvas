@@ -4,23 +4,17 @@ import { THEME, cssColor } from "../gfx/palette";
 import { withoutLight } from "./onelight";
 import { onGrid } from "./results";
 import { GROUND_ROWS, paintStage, type StageView } from "./resultsstage";
+import { shrine } from "./storyshrine";
 import { airOf, lightLand, paintLand, type Land } from "./storyland";
-import {
-  FEET_ROW,
-  FLOOR_ROWS,
-  paintFloor,
-  paintSlab,
-  paintSparks,
-  type Standing,
-} from "./storyground";
+import { FLOOR_ROWS, paintFloor, paintSlab, paintSparks, type Standing } from "./storyground";
 import {
   backLight,
   enter,
   figureOf,
+  headAt,
   lightHeight,
   openingCast,
   paintLight,
-  shrine,
   underLight,
   type Cast,
   type Side,
@@ -376,12 +370,19 @@ export class StoryDialog {
 
   /** The column of the scene the light stands in when `who` speaks. */
   private lightX(who: Speaker, cast: Cast): number {
-    return this.column(this.figures[cast.left === who ? "left" : "right"], "--x");
+    return this.column(this.figures[cast.left === who ? "left" : "right"], "--x") + headAt(who);
   }
 
   /** The column of the scene a thing stands in, `name` pixels from the middle. */
   private column(el: HTMLElement, name: string): number {
     return (this.scene?.width ?? 0) / 2 + Number(getComputedStyle(el).getPropertyValue(name));
+  }
+
+  /** How many painted pixels below the horizon of the ground a person stands. */
+  private feetRow(side: Side): number {
+    const px = parseFloat(getComputedStyle(this.root).getPropertyValue("--px"));
+    const horizon = this.floor?.getBoundingClientRect().top ?? 0;
+    return Math.round((this.figures[side].getBoundingClientRect().bottom - horizon) / px);
   }
 
   /** Everything the light of a speaker falls on, each with the way to paint it. */
@@ -390,7 +391,8 @@ export class StoryDialog {
     if (!scene || !land || !light || !floor || !tower || !towerArt) return [];
     const { color } = lookOf(speaker);
     const x = this.lightX(speaker, cast);
-    const y = scene.height - GROUND_ROWS - lightHeight(speaker);
+    const feet = this.feetRow(cast.left === speaker ? "left" : "right");
+    const y = scene.height - GROUND_ROWS + feet - lightHeight(speaker);
     const shrineX = this.column(this.root, "--shrine");
     const pieces: Piece[] = [];
     // Where the light stands and what color it has decides about all of them.
@@ -423,7 +425,7 @@ export class StoryDialog {
       );
       const picture = this.person(who)[0]?.[1];
       const cx = this.column(this.figures[side], "--x");
-      if (picture) people.push({ picture, cx, feet: FEET_ROW, mirrored });
+      if (picture) people.push({ picture, cx, feet: this.feetRow(side), mirrored });
     }
 
     // The hills, the trees and the ruins; the shrine; the sky; the ground with the shadows.

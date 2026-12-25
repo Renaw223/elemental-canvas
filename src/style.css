@@ -2297,7 +2297,8 @@ body {
 /* The scene: --px is the size of one painted pixel of the world and its people, --bit that of the
    stone and of the letters, sixteen to a line. With the Herald both are the same. --floor is how far
    the horizon of the ground lies above the lower edge. Each figure stands --x painted pixels from
-   the middle, the shrine --shrine. */
+   the middle, the shrine --shrine. The camera is close: the feet are --sink below the horizon, far
+   enough that the --tallest of them fits under the upper edge, and the stone hides their legs. */
 .story {
   --px: 4px;
   --bit: 3px;
@@ -2305,17 +2306,18 @@ body {
   --under: calc(4 * var(--bit) + var(--safe-bottom));
   --floor: calc(var(--slab) + var(--under) + 24 * var(--px) - 7 * var(--bit));
   --shrine: -118;
+  --tallest: 180;
+  --sink: max(
+    14 * var(--px),
+    round(up, var(--floor) - 100dvh + var(--tallest) * var(--px), var(--px))
+  );
   background: #0b0a1c;
 }
 
-/* On a low screen the Herald stands further down behind the stone, so his horns stay in sight. */
 .story.tall {
   --px: 3px;
   --shrine: -134;
-  --floor: min(
-    var(--slab) + var(--under) + 24 * var(--px) - 7 * var(--bit),
-    100dvh - 150 * var(--px)
-  );
+  --tallest: 245;
 }
 
 .story-world {
@@ -2357,9 +2359,10 @@ body {
 
 .story-figure {
   --x: -52;
+  --feet: var(--sink);
   position: absolute;
   left: calc(50% + var(--x) * var(--px));
-  bottom: calc(var(--floor) - 14 * var(--px));
+  bottom: calc(var(--floor) - var(--feet));
   filter: brightness(0.76) saturate(0.9);
   transition: filter 0.35s steps(4);
 }
@@ -2368,12 +2371,14 @@ body {
   --x: 56;
 }
 
+/* A hero is smaller than the Herald: they stand a step further back, high enough over the stone. */
 .story.tall .story-figure.left {
-  --x: -50;
+  --x: -48;
+  --feet: max(14 * var(--px), min(var(--sink) - 26 * var(--px), 76 * var(--px)));
 }
 
 .story.tall .story-figure.right {
-  --x: 66;
+  --x: 88;
 }
 
 .story-figure.speaks {
@@ -2392,6 +2397,8 @@ body {
   margin-left: calc(var(--w) * var(--px) / -2);
   animation: story-in 0.5s steps(8);
   --from: -40px;
+  /* Nothing of them shows below the stone. */
+  clip-path: inset(0 0 max(0px, var(--under) + var(--slab) / 2 - var(--floor) + var(--feet)) 0);
 }
 
 .story-figure.right .on-grid {
@@ -2410,6 +2417,19 @@ body {
 
 .story-figure.speaks .on-grid + .on-grid {
   animation: hero-breathe 1.4s step-end infinite;
+}
+
+/* The first steps aside meanwhile, or its outline would show over the second. */
+.story-figure.speaks .on-grid:has(+ .on-grid) {
+  animation:
+    story-in 0.5s steps(8),
+    story-breathe 1.4s step-end infinite;
+}
+
+@keyframes story-breathe {
+  50% {
+    opacity: 0;
+  }
 }
 
 @keyframes story-in {
@@ -2647,6 +2667,7 @@ body {
   .story-next,
   .story-figure .on-grid,
   .story-figure.speaks .on-grid + .on-grid,
+  .story-figure.speaks .on-grid:has(+ .on-grid),
   .reward-gem,
   .result-star.won,
   .result-hero,

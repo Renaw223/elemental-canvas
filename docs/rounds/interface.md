@@ -591,3 +591,27 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
 
 - The opening got slower by about 0.3 s there (about 0.1 s on the test computer), the price of the land.
   Not measured on a real phone.
+
+## Round 27 (2026-12-26): everyone in the story drawn on one grid
+
+- All six judges of round 26 named the same thing: the Herald, the hero and the tower had different amounts of
+  detail. The cause: the pictures in `art/` are pixel art with a grid of their own, and both had been made smaller,
+  the hero by a quarter and the Herald by a third, each at its own rate. Small ornament broke into noise.
+- `tools/story-heroes.py` now finds the grid of each picture and reads one color for each cell. Nothing is
+  scaled. A hero is 138 to 175 pixels tall, the Herald 242, all with an outline of one pixel and about 52
+  colors. The plain cloth of the heroes also gets folds and a band of ornament along its trim.
+- The shrine of these scenes is painted anew (`src/ui/storyshrine.ts`): laid stones, scaled tiles, a carved band,
+  a lattice before the lamp, bells on the eaves. The tower on the field is unchanged. The grass has blades.
+- At the old pixel size the people are larger now, so the camera is closer: the stone with the words hides their
+  legs, except upright, where they stand in full view. The light stands behind the head of the speaker.
+
+| Compared with              | Votes  | Ours against it | Gap                 |
+| -------------------------- | ------ | --------------- | ------------------- |
+| Round 26                   | 3 of 3 | 32.7 to 29.7    |                     |
+| Hades, the still of before | 0 of 3 | 34.7 to 42.3    | 7.7 (round 26: 9.3) |
+
+- Three of the six judges had the pictures swapped. All of them now name one flaw: the stone cuts the
+  people off at the legs, as if they stood behind the interface. Two also say that a hero with a large head and the
+  Herald come from different games; that is how the pictures were drawn. Both are for the close view, next.
+- Opening the scene, processor four times slower, both versions measured in turn, three times each: 1.23 to 1.35 s
+  before, 1.25 to 1.33 s now. A change of speaker is as fast as in round 26. Not measured on a real phone.

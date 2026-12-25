@@ -81,18 +81,33 @@ describe("story stage", () => {
     expect(stepsToAir(open, 5, 0, -100, 0)).toBe(10);
   });
 
-  it("has a whole picture of every hero, as wide and as tall as the others", () => {
-    for (const [id, { palette, rows }] of Object.entries(STORY_PIXELS)) {
-      expect(rows, id).toHaveLength(106);
+  it("draws everyone whole on one grid, the Herald taller than any hero", () => {
+    const tall: Record<string, number> = {};
+    for (const [id, art] of Object.entries(STORY_PIXELS)) {
+      const rows = art.rows.split("/");
       for (const row of rows) {
-        expect(row, id).toHaveLength(72);
-        for (const ch of row)
-          if (ch !== ".") expect(palette[PIXEL_ALPHABET.indexOf(ch)], id).toMatch(/^#[0-9a-f]{6}$/);
+        const runs = [...row.matchAll(/(\d*)([a-zA-Z.])/g)];
+        const wide = runs.reduce((sum, [, count]) => sum + (count ? Number(count) : 1), 0);
+        expect(wide, id).toBe(art.width);
+        for (const [, , ch] of runs)
+          if (ch !== ".")
+            expect(PIXEL_ALPHABET.indexOf(ch!), id).toBeLessThan(art.palette.length / 6);
       }
       // Head and feet reach the first and the last row, so everyone stands on the ground.
       expect(rows[0], id).toMatch(/[a-zA-Z]/);
-      expect(rows[105], id).toMatch(/[a-zA-Z]/);
+      expect(rows.at(-1), id).toMatch(/[a-zA-Z]/);
+      // About as many colors for each, so nobody looks plainer than the others.
+      expect(art.palette.length / 6, id).toBeGreaterThan(40);
+      tall[id] = rows.length;
     }
+    const { herald, ...heroes } = tall;
+    for (const [id, rows] of Object.entries(heroes)) {
+      expect(rows, id).toBeGreaterThan(130);
+      // The stage has room for this many rows (style.css, --tallest).
+      expect(rows, id).toBeLessThanOrEqual(180);
+      expect(rows, id).toBeLessThan(herald!);
+    }
+    expect(herald).toBeLessThanOrEqual(245);
   });
 
   it("keeps the light on a figure at its edge, and spends it toward the feet", () => {
