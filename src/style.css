@@ -788,7 +788,7 @@ body {
   display: flex;
   align-items: flex-end;
   gap: calc(6 * var(--px));
-  translate: 0 calc(-4 * var(--px));
+  translate: 0 calc(-3 * var(--px));
 }
 
 .result-star {
@@ -3598,14 +3598,9 @@ body {
 }
 
 /* The way on, on the results screen, is the loudest thing after the title. */
-@media (min-width: 901px) and (min-height: 691px) {
+@media (min-width: 901px) and (min-height: 481px) {
   .panel.results .panel-button {
-    height: 63px;
     font-size: 32px;
-  }
-
-  .panel.results .panel-secondary {
-    height: 51px;
   }
 }
 
@@ -3631,6 +3626,56 @@ body {
 
   .result-icon {
     display: none;
+  }
+}
+
+/* On a wide screen the words, the numbers and the buttons are one row of slabs of one height. */
+@media (min-width: 901px) and (min-height: 481px) {
+  .panel.results {
+    grid-template-columns:
+      calc(var(--side) + clamp(290px, 27vw, 350px)) minmax(0, 1fr)
+      calc(var(--side) + clamp(250px, 23vw, 300px));
+    column-gap: 14px;
+    padding-top: 14px;
+  }
+
+  .panel.results .results-say,
+  .panel.results .results-stats,
+  .panel.results .panel-buttons {
+    align-self: stretch;
+    margin: 8px 0 14px;
+  }
+
+  .panel.results .results-say {
+    --dot: 3px;
+    align-content: center;
+    margin-left: var(--side);
+    padding: 12px 18px 15px;
+    border: 1px solid transparent;
+    border-image: var(--slab-sunk) 5 fill / calc(5 * var(--dot)) stretch;
+  }
+
+  .panel.results .results-stats {
+    align-content: center;
+  }
+
+  .panel.results .panel-buttons {
+    grid-template-rows: minmax(0, 6fr) minmax(0, 5fr);
+    gap: 8px;
+    margin-right: var(--side);
+    padding: 0;
+  }
+
+  .panel.results .panel-button,
+  .panel.results .panel-secondary {
+    height: auto;
+    margin: 0;
+  }
+}
+
+@media (min-width: 901px) and (min-height: 481px) and (max-height: 690px) {
+  .panel.results .results-say {
+    --dot: 2px;
   }
 }
 

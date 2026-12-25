@@ -450,3 +450,17 @@ Three fresh judges per pair, scores out of 50, ours against the reference, all a
   phone and upright. Every level's result fits without scrolling at 1060x640, 667x375 and upright.
   Walk 18 of 18 on desktop, phone and upright.
 - Named by all three: the words, the numbers and the buttons are three blocks of different heights.
+
+## Round 21 (2026-12-25): one row of slabs under the party
+
+- Flaw, named by all judges of round 20: the words, the numbers and the buttons under the party are three
+  blocks of different heights, and the words have no frame.
+- Change, on wide screens: the three are slabs of one height with one gap between them, the main button
+  has its large words at every wide size, and the middle star keeps clear of the title.
+- Vote: 3 of 3 against round 20, 36.0 against 33.7.
+- Against the Sea of Stars still: 0 of 3, 33.7 against 40.0. The gap was 7.0 after round 19. Impact is
+  ahead (7.3 against 6.0), cohesion is far behind (5.3 against 8.3): all three call the slabs heavy, flat
+  and web-like, and the story words too small.
+- Looked at: win in six sizes, loss at 1280x720 and 667x375 (Rime no longer reaches the numbers). Every
+  level's result fits without scrolling at 1280x720 and 1060x640. Walk 18 of 18 on desktop, phone and
+  upright.
