@@ -925,3 +925,54 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   same.
 - A bug, so there was no vote. Films of the bosses of level 2 and of the ice dragon from before and
   after show the block gone.
+
+## Round 30 (2026-12-26): the new land with dimmer lights and a value of its own behind the fight
+
+- The rule, written down before the votes: first six fresh judges side by side with round 24, half of
+  the pairs swapped, day and night together. Readability must be at least equal and the total better.
+  Then six judges against the references, three for each scene, half swapped. The lead of the project
+  set on 2026-12-26 that the land stays if it is no farther from the references than round 24 (day
+  5.0, night 5.9) within about a point, the noise that round 28 showed, in both scenes.
+- What changed against round 29: the sun and the moon are about a third smaller and dimmer, with less
+  glow around them; the far haze by day is darker; the stone gate is fainter; at night the ruins
+  differ more in value. The slash is the one of the live build.
+- Checked by numbers before any vote: how far the value of the figures lies from the value of the band
+  behind them, as a mean over their pixels, on a scale of 0 to 255.
+
+| Scene and figure | Round 24 | New land |
+| ---------------- | -------- | -------- |
+| Day, hero        | 85.6     | 91.0     |
+| Day, foe         | 98.2     | 106.4    |
+| Night, hero      | 53.8     | 55.8     |
+| Night, foe       | 96.3     | 105.0    |
+
+- A darker haze right behind the fighters by day made this worse, since the figures are dark by day
+  themselves (80.7 against 83.5 for the hero in the first try). So the band is a little lighter by day
+  and much darker at night. Its own detail, the mean step from one pixel to the next, went from 10.6
+  to 3.9 by day and from 6.9 to 3.1 at night.
+- Side by side with round 24, six judges, half swapped, day and night together:
+
+| Build        | Votes  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ------------ | ------ | ----- | ----------- | ----- | ------ | -------- | ------ |
+| The new land | 6 of 6 | 34.2  | 6.7         | 7.0   | 6.7    | 6.8      | 7.0    |
+| Round 24     | 0 of 6 | 30.0  | 7.7         | 5.2   | 6.7    | 5.5      | 5.0    |
+
+- Result: not kept. All six prefer the new land by day, at night and overall, by 4.2 points (3.3 in
+  round 29). But each of the six gives it exactly one point less for readability, so the rule stops
+  it. It was not taken to the references.
+- The numbers and the judges do not agree. By value the fighters stand out more than in round 24 in
+  all four cases, and the band behind them has less than half of the detail. The judges still name a
+  busy background, most often at night. So what they see is likely the whole picture and not the band:
+  above the fight the new land has far more in it than the old one. That is a guess, not a test.
+- One number goes the other way: at night only 26 percent of the pixels of the hero lie more than 40
+  steps from the band, against 30 in round 24. Her dark coat sinks into the darker land, and four
+  judges name the dark figures at night.
+- Frame time in normal waves on a phone slowed four times, against round 24 at the same moment, two
+  runs each: level 1 by day 5.8 and 5.8 against 5.7 and 5.3 ms, level 6 at night 6.5 and 6.1 against
+  6.0 and 5.9 ms. No late notes. The frame rate was lower, 67 to 75 against 80 to 90 a second. The
+  lands of the other levels are painted in idle moments in these seconds, which may be the reason; it
+  was not looked into.
+- Time from the start of a level to its first picture, slowed four times: level 1 0.84 against 0.63
+  seconds, level 6 1.42 against 1.02 seconds.
+- Looked at by day, at dusk, at night and in frost on 844x390, 667x375 and upright: nothing is cut off
+  and the fighters read well. In frost the pale bird lies on a pale sky.
