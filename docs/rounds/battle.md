@@ -1233,3 +1233,23 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   painted at load; the picture is the same but for the grain of that ring.
 - Left over, named by the judges: the shards are too alike and lie in an even ring, the ice is smoother
   than the pixel art around it, and the foe inside is dark.
+
+## Round 39 (2026-12-27): the other round 35 judged again, numbers and glows at one pixel size
+
+- Why: the branch `claude/cloud-battle` kept its own round 35 (digits cut on the sprites' pixels, hard steps in
+  the light of a blast, no haze around Ember's swing) with 7 of 8, but its judges had been told to look closely
+  at the effects and the lettering. Here its `src` was built on top of main and judged without a hint.
+- Rule, set before: six fresh judges, one moment each, the same step and the same chance in both builds, half
+  swapped: readability at least equal and a better total. Then the boss still, six judges for each build in one
+  batch: not lower than live.
+- Side by side: 3 of 6. It passes by a hair, far inside the noise; two judges call the pictures practically or all
+  but identical, a third nearly identical.
+
+| Version        | Total | Readability | Craft | Impact | Cohesion | Finish |
+| -------------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| The live build | 32.8  | 7.2         | 6.7   | 6.3    | 6.4      | 6.2    |
+| The branch     | 32.9  | 7.2         | 6.6   | 6.7    | 6.3      | 6.2    |
+
+- Against the still: the live build 30.5 (the still 39.3), the branch 29.3 (the still 40.0). Lower, so the rule
+  fails.
+- Result: not kept. Without a hint nobody named the lettering as what decided it. Frame time was not measured.
