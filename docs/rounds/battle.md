@@ -1206,3 +1206,30 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - A note on the judges: in rounds 35 to 37 the second picture won 18 of 24 votes. Each round had as many
   pairs one way as the other, so the results hold, but a group that is not balanced would not.
 - Code: local branch battle-r37.
+
+## Round 38 (2026-12-27): ice that holds a fighter and breaks
+
+- Why: of twelve moments of a fight Freeze and Shatter were the weakest. Shatter does 100 damage, one of
+  the largest numbers, and showed a few faint green chips. A frozen foe was a white outline that got lost
+  in the pale mist.
+- Tried: a frozen foe, boss or hero stands in a cluster of clear crystals that shoots up, cracks, trembles
+  and breaks into shards that turn, fall and hop once. Shatter throws the same shards. For Freeze, thick
+  crystals burst out behind the foe. New shot `icebound`: a boss held in ice.
+- Rule, set before: six fresh judges side by side with the live build, three on Freeze and three on
+  Shatter, half swapped: at least 5 of 6, readability not lower, the total at least 1 point better. Then
+  frame time with these reactions going off all the time. No batch against the still, which shows a boss
+  fight, since nothing changes there.
+
+| Version        | Total | Readability | Craft | Impact | Cohesion | Finish |
+| -------------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| The live build | 25.5  | 5.8         | 4.8   | 4.1    | 6.1      | 4.8    |
+| New            | 32.6  | 7.6         | 6.1   | 6.7    | 6.2      | 6.1    |
+
+- Result: kept. 6 of 6 for the new version, the largest lead so far.
+- Frame time, four runs of each build in turn: at first over live (medians 2.09 against 1.74 ms, and
+  11.93 against 8.30 slowed four times), with one frame of 54 ms at the first break. Made lighter it holds:
+  2.06 against 2.12 ms, slowed 10.01 against 10.69, the longest frame 18 ms, no late notes.
+- After the votes the ring of frost of a Shatter was made cheaper and shorter, and the sheet of shards is
+  painted at load; the picture is the same but for the grain of that ring.
+- Left over, named by the judges: the shards are too alike and lie in an even ring, the ice is smoother
+  than the pixel art around it, and the foe inside is dark.
