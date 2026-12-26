@@ -20,9 +20,9 @@ export function glow(
   const steps = 7;
   for (let y = Math.max(0, Math.floor(cy - far)); y < Math.min(p.h, cy + far); y++) {
     for (let x = Math.max(0, Math.floor(cx - far)); x < Math.min(p.w, cx + far); x++) {
-      const d = Math.hypot(x - cx, y - cy) / far;
-      if (d >= 1) continue;
-      const level = (1 - d) ** 1.5 * steps;
+      const near = 1 - Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / far;
+      if (near <= 0) continue;
+      const level = near * Math.sqrt(near) * steps;
       const step = Math.floor(level + bayer(x, y) * 0.9);
       if (step > 0) tint(p, x, y, rgb, (step / steps) * strength);
     }

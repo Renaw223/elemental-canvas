@@ -1056,3 +1056,66 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   not looked into. Version 2 was measured while other work ran on the machine, so its numbers say
   nothing certain.
 - Not looked at: the phone views of these versions.
+
+## Round 33 (2026-12-26): every canvas pixel equally wide
+
+- Why: round 32 found that at 1280x720 the canvas of 768x432 is shown 1.67 times as large, so some of
+  its pixels are two screen pixels wide and some are one. The guess was that the judges mean this when
+  they name mixed pixel sizes. This round tests that guess and changes nothing else in the picture.
+- The rule, set before the votes: twelve fresh judges, half of the pairs swapped, six on 1280x720 and
+  six on a phone picture, the same frame in both builds. More votes than the live build over all twelve
+  and not fewer than half on either size; readability at least equal; frame time within the spread of
+  the live build; at most 16 MB more memory on a phone; a press lands in the same cell.
+- What was built: the field is enlarged by the next whole number with hard edges onto a second canvas,
+  and the browser brings that down smoothly, so only the edges between pixels are blended. At 1280x720
+  no column repeats any more, against 35 to 40 percent before. The brightness is the same, presses land
+  in the same cells at three pixel densities, and the second canvas takes about 12 MB on a phone.
+- A first batch of twelve votes does not count. The two pictures of a pair were not the same moment:
+  the pale part of the health bars went on moving between them, and judges named it. The tool that
+  takes the pairs now stops all motion and checks that nothing moved.
+- The second batch, with clean pairs:
+
+| Size            | Votes for even pixels | Votes for the live build |
+| --------------- | --------------------- | ------------------------ |
+| 1280x720        | 0 of 6                | 6 of 6                   |
+| Phone, 1334x750 | 1 of 6                | 5 of 6                   |
+
+- Every judge gives both builds the same marks, readability included. Seven see no difference at all
+  and pick because they must. The five who name one all say the edges of the live build are a touch
+  crisper.
+- Result: not kept. The guess of round 32 is wrong: uneven pixels are not what the judges mean by mixed
+  pixel sizes. More likely it is the painting itself, where numbers, shots and glows have a coarser or
+  a smoother grain than the sprites. That was not tested here.
+- The first version also missed the limit for frame time in four of six settings. A cheaper one, which
+  paints off the page, was not measured to the end, since the votes had already settled it.
+
+## The new land goes in (2026-12-26): an exception to the rule
+
+- The land of rounds 28 to 31 missed the rule each time on one point: the judges read the fight a
+  little worse on it, by one point of ten in round 31. All six preferred the picture as a whole, by 5.0
+  points. The rule stopped it, and the choice was put to the owner of the game.
+- The owner chose the new land, knowing that it reads about one point worse, on the condition that it
+  gets lighter on phones first. This is an exception to the rule for this land, not a change of the
+  rule: later rounds still need a readability at least equal to the live build.
+- Nothing in the picture has changed since round 31, so there were no new votes.
+- What made the edges and pools slow: the pictures with lit edges lay in the memory of the processor and
+  had to be sent to the graphics card for every frame, and the pixels of the foes were read back from
+  the card more than once. Now the edges are lit from the pixels at hand, once for each picture, and the
+  result stays on the card. A test over random pictures gave the same pixels as before in every case.
+- Frame time in normal waves on a phone with three screen pixels to a CSS pixel, live and new in turn,
+  four runs each, as medians in ms:
+
+| Setting                    | Live, median and range | New land, median and range |
+| -------------------------- | ---------------------- | -------------------------- |
+| Level 1, normal speed      | 1.05 (1.03 to 1.10)    | 1.08 (1.06 to 1.11)        |
+| Level 6, normal speed      | 1.25 (1.20 to 1.74)    | 1.28 (1.27 to 1.51)        |
+| Level 1, slowed four times | 5.04 (4.81 to 7.76)    | 5.11 (4.95 to 8.06)        |
+| Level 6, slowed four times | 6.48 (5.85 to 14.05)   | 7.57 (6.89 to 12.39)       |
+
+- So every median lies within the range of the live build, and there were no late notes. In the last
+  row that rests on one slow run of the live build. In the measurement before it, with the edges a
+  little slower still, the same row was 7.31 live and 6.92 new, so which of the two is ahead there
+  changes from one measurement to the next.
+- Looked at by day, at dusk, at night, in frost and in a boss fight, on 1280x720, 844x390, 667x375 and
+  upright: nothing is cut off, and the names of the skills with their graphics terms stand on their own
+  dark band and read well on every land.
