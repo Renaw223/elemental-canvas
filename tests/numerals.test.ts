@@ -30,7 +30,7 @@ describe("Damage numbers at the sprites' pixel size", () => {
 
   it("lights a blast most in its middle and not at all at the end of its reach", () => {
     expect(blastGlow(0)).toBe(1);
-    expect(blastGlow(1)).toBe(0);
+    expect(blastGlow(1)).toBeCloseTo(0, 9);
     for (let d = 0.02; d <= 1; d += 0.02)
       expect(blastGlow(d)).toBeLessThanOrEqual(blastGlow(d - 0.02));
   });

@@ -49,7 +49,10 @@ side, so no sprite, skill banner, flash, or letterbox covers one. While a hero's
 screen they wait behind it and go on afterwards.
 
 The digits are a heavy cut made for them (`NUMERAL_ROWS` in `src/gfx/font.ts`): 6 by 8 font pixels with
-strokes two wide, in two tones, the lighter one on top.
+strokes two wide. They are not drawn as blocks: `src/gfx/numerals.ts` cuts their corners at the sprites'
+pixel size and shades them, with a lit edge on top, two tones that meet in a dither, a deep foot and a
+dark rim. The ten digits of one color and size are painted once and kept, and so are the names of the
+reactions and `WEAK`.
 
 - **Small hits** (weapon swings, painted cells) add up into one small number in the element's color.
 - **Skills, bursts, and drawn shapes** get their own number, larger (three canvas pixels to a font
@@ -128,7 +131,7 @@ kept, so they sit in the scene at the scale of the foes they mark.
 - A frozen enemy turns into a statue of ice (`litTones` in the tones of ice) with crystals at its
   feet, and flickers back to life just before the ice breaks.
 - The glows around an enemy (a boss breathing, a burst winding up, an opening after a combo) are
-  soft round glows that fade toward their edge.
+  round glows that fade toward their edge in hard steps with a dither.
 
 ## Camera and timing
 
@@ -208,7 +211,9 @@ into square chunks that fall. The reduce motion setting turns off the shake and 
    blow (`NAME_AFTER` in `src/gfx/effects.ts`) and stands as long as before. The name of an enemy's
    attack steps back while a blow lands and then goes on, without losing any of its time.
 
-**One pixel size.** Shots, their tails, the glow around a boss and the lightning have the grain of the
+**One pixel size.** Round lights (a blast, a skill on the land, a boss, a lamp) have hard steps with a
+dither of one pixel, never a smooth gradient. Each is painted once for its color and size and kept
+(`src/gfx/roundlight.ts`). Shots, their tails, the glow around a boss and the lightning have the grain of the
 sprites, four pixels to a cell each way. A shot is drawn by the same primitives as before on a finer
 grid (`fine` in `src/gfx/overlay.ts`), with an ink rim and a side in shadow. Its tail
 (`src/gfx/comet.ts`) is a noise field cut into three hard tones, hot at the body and torn at the end.

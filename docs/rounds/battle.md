@@ -1178,3 +1178,34 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   chance. The new build stays if it has at least five of the eight votes, a better mean total, and a mean
   readability at least equal.
 - The pairs are taken with chance and the clock under control, so both pictures show the same moment.
+- Frame time in boss fights with skills used all the time, phone view with three screen pixels to a CSS pixel,
+  slowed four times, live and new in turn, three runs each. It is the work of the main thread for a frame, in ms,
+  in a browser without a graphics card, so the numbers do not compare with those of older rounds:
+
+| Setting | Live, median and range | New, median and range  |
+| ------- | ---------------------- | ---------------------- |
+| Level 4 | 22.95 (17.71 to 23.71) | 21.64 (19.41 to 22.29) |
+| Level 8 | 25.26 (22.33 to 28.31) | 25.24 (23.54 to 28.82) |
+
+- Both medians lie within the range of the live build. One run in level 8 was 0.5 ms above its slowest run. The
+  longest frame there was 186 to 196 ms, against 162 to 178 live, so a small extra cost on first use is possible.
+  Late notes were not counted.
+- Side by side with the live build:
+
+| Build | Votes  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ----- | ------ | ----- | ----------- | ----- | ------ | -------- | ------ |
+| New   | 7 of 8 | 34.6  | 7.00        | 7.12  | 6.62   | 7.12     | 6.75   |
+| Live  | 1 of 8 | 33.3  | 6.75        | 6.88  | 6.62   | 7.00     | 6.00   |
+
+- Result: kept. It holds all three parts of the rule. All seven who chose it name the blocky digits as the flaw of
+  the live build: "a placeholder font". Most of the lead is in finish; impact did not move.
+- The judges were told that the two pictures may look much alike, and to look closely, also at the effects and the
+  lettering. They were not told which one was new or what had changed, but this points at the place of the change,
+  so the lead may be larger than a player would see. One judge for each moment is also little for a single moment.
+- The one vote for the live build was the skill at night (37 to 34): the fire lights the world around it too
+  little in the new one. The blurred haze that is gone gave some of that light.
+- What they still name in the new build: the hero stands idle or upright while the blow lands (3 of 7), the slash
+  or the burst lies on the scene like a sticker (2 of 7), and smooth glows on the ground and around the eclipse (1).
+- Looked at on 1280x720 in all eight moments, and on 844x390, 667x375 and upright in three. At 667x375 the buttons
+  at the right cover a number that stands beside a foe at the edge. The places are the same as in the live build.
+- Still open: the comparison with the reference still, which is not in the repository, and a real phone.
