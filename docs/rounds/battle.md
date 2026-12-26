@@ -976,3 +976,42 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   seconds, level 6 1.42 against 1.02 seconds.
 - Looked at by day, at dusk, at night and in frost on 844x390, 667x375 and upright: nothing is cut off
   and the fighters read well. In frost the pale bird lies on a pale sky.
+
+## Round 31 (2026-12-26): figures that stand off the new land
+
+- The rule stayed as set before round 30: six fresh judges, half of the pairs swapped, day and night
+  together. Readability at least equal to the live build and the total better.
+- The land is the one of round 30. New are the figures' edges and the ground right behind them. The
+  side that faces the sun or the moon has a bright edge, the other side a deep one. Small foes, which
+  had no outline while they stood, have a dark one, and a double one in front of the burst of a blow.
+  Behind every fighter lies a pool on the land, always the opposite of the figure: pale mist behind a
+  dark one, shade behind a pale one. The turf is brighter at night. So Ember's dark coat has a light
+  behind it, and the pale bird of the frost has a dark one.
+- Side by side with the live build, six judges, half swapped, day and night together:
+
+| Build          | Votes  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| -------------- | ------ | ----- | ----------- | ----- | ------ | -------- | ------ |
+| The new land   | 6 of 6 | 34.7  | 6.8         | 7.0   | 6.7    | 7.2      | 7.0    |
+| The live build | 0 of 6 | 29.7  | 7.8         | 5.0   | 6.7    | 5.2      | 5.0    |
+
+- Result: not kept. All six prefer the new land by day, at night and overall, by 5.0 points, the
+  largest lead so far. Each of the six again gives it exactly one point less for readability. All six
+  name the detail or the close values of the land behind the fight. One of them also names glow around
+  the enemy and the ground line by day, which may be the new pools.
+- In rounds 29, 30 and 31 the gap in readability was 0.8, 1.0 and 1.0, although the band behind the
+  fight and the figures changed a good deal. It seems to follow how much there is in the whole
+  picture. That is still a guess: no round changed the upper half of the picture alone.
+- Why the first seconds of a level ran slower: the lands of the other levels were painted in idle
+  moments while the fight ran. A probe that adds up the time of idle work for every second showed 180
+  to 260 ms a second from second 6 on, where the live build had none. They are now painted only on the
+  title and results screens, after the boss of the level is ready, and the mountains and the glow of
+  the sky take less time with the same picture, pixel for pixel. After 12 seconds on the title at a
+  quarter of the speed neither build has idle work left in level 1, and the frame rates of the two
+  overlap.
+- Why level 6 came up later: its land was painted at the moment the level started. After 12 seconds on
+  the title it is there already in most runs: 1.23, 1.44 and 1.87 seconds against 1.67, 1.84 and 2.08
+  in the live build. After only 3 seconds on the title it is still painted at the start: 1.72 to 2.00
+  against 1.51 to 1.70.
+- The edges and pools have a price. Frame time in normal waves on a phone slowed four times, live and
+  new in turn, three runs each: level 1 6.0 to 6.3 ms live and 6.8 to 6.9 new; level 6 8.3 to 8.6 live
+  and 9.0 to 11.3 new. No late notes. This is not solved.
