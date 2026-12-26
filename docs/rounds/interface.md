@@ -756,3 +756,16 @@ Six judges for each try, half with the pictures swapped. The code of round 27 st
 - The land is painted ahead, one step at a time, like the other layers of the card. At four times slower the longest
   step is as long as before (0.17 to 0.18 s); all steps together take about 0.1 s more.
 - On upright phones the picture now ends in the dark of the page without an edge.
+
+## Round 33 (2026-12-26): the bosses rear up on their title cards
+
+- Why: in round 32 the judges named the boss as a still bust, cut by the edge of the screen and drawn finer than
+  the land behind it.
+- What changed: the same pictures of the bosses are cut again (`tools/boss-closeups.py`), from further away and
+  turned, so that the figure rears up or leans toward the player. They have 26 colors in place of 44, and away
+  from the face patches in place of single pixels. The boss comes at the player as the name is written. After that
+  the face breathes, and wings, cloth and flames swing after it, in whole pixels. The words are the same.
+- The rule, set before any vote: eight fresh judges, one for each boss, each with one pair of stills at 1280x720,
+  the new card and the card of release 40 at the same moment. Four pairs are swapped, chosen by chance. The new
+  card stays if it has at least five of the eight votes, a better mean total, and a mean readability at least equal.
+  Stills do not show the motion, so no vote speaks about it.
