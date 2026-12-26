@@ -42,6 +42,8 @@ import { drawCharge, drawElementMark, drawGlow, drawShield } from "./marks";
 import { drawSolids } from "./solidfx";
 import { SHRINE_H, SHRINE_PAD, shrinePicture } from "./shrine";
 import { againstLight } from "./backlight";
+import type { Stage } from "./scenery";
+import { drawPool, isPale, standingOut } from "./standout";
 import {
   BOSS_RIM,
   FOE_PX,
@@ -99,19 +101,47 @@ export function eclipsePictures(boss: BossKind, heroes: readonly CharacterId[]):
   return work;
 }
 
-/** Draws the enemy, the hero, and the shots on top of the grid. `tick` drives small idle motion. */
+/** Which heroes and which small foes are pale as a whole. */
+const palePeople: Partial<Record<CharacterId | EnemyKind, boolean>> = {};
+
+/** The pools of mist or shade on the land behind the hero and every small foe (see standout.ts). */
+export function drawPools(
+  ctx: CanvasRenderingContext2D,
+  battle: Battle,
+  stage: Stage,
+  hero?: HeroView,
+): void {
+  if (battle.phase === "ready") return;
+  if (hero) {
+    const { x, lift } = battle.hero;
+    const pale = (palePeople[hero.id] ??= isPale(heroSprite(hero.id, false, 0)));
+    drawPool(ctx, stage, pale, x + 7, battle.groundY - 11 - lift, battle.groundY);
+  }
+  for (const e of battle.foes) {
+    if (e.dead || e.boss || e.enter > 0 || e.vanish > 0) continue;
+    const { cx, cy } = foeBody(e);
+    const pale = (palePeople[e.kind] ??= isPale(foeSprite(e.kind, foeZoom(e).rank, 0).canvas));
+    drawPool(ctx, stage, pale, cx, cy, battle.groundY);
+  }
+}
+
+/**
+ * Draws the enemy, the hero, and the shots on top of the grid. `tick` drives small idle motion;
+ * `stage` is the land whose light lies on their edges, or null under the eclipse of a boss.
+ */
 export function drawBattle(
   ctx: CanvasRenderingContext2D,
   battle: Battle,
   tick: number,
   hero?: HeroView,
+  stage: Stage | null = null,
 ): void {
-  drawEnemy(ctx, battle, tick);
+  drawEnemy(ctx, battle, tick, stage);
   drawWarning(ctx, battle, tick);
   drawSolids(ctx, battle, tick);
   drawHazards(ctx, battle, tick, "behind");
   if (hero) {
-    drawHero(ctx, battle, tick, hero);
+    drawHero(ctx, battle, tick, hero, stage);
     drawComboPips(ctx, battle);
   }
   drawHeroShots(ctx, battle, tick);
@@ -200,6 +230,7 @@ function drawHero(
   battle: Battle,
   tick: number,
   view: HeroView,
+  stage: Stage | null,
 ): void {
   const hero = battle.hero;
   // A stunned hero blinks, but never quite out of sight.
@@ -226,6 +257,7 @@ function drawHero(
   if (swing !== null) sprite = swingSprite(view.id, swing);
   const eclipse = eclipseLight(battle);
   if (eclipse !== null) sprite = againstLight(sprite, eclipse, 1);
+  else if (stage) sprite = standingOut(sprite, stage, 1, false);
   // A soft shadow on the ground, shrinking as the hero jumps.
   ctx.fillStyle = "rgba(8, 12, 24, 0.35)";
   const shrink = Math.min(4, Math.round(hero.lift / 2));
@@ -331,7 +363,12 @@ export function drawShrine(ctx: CanvasRenderingContext2D, battle: Battle, tick: 
   ctx.drawImage(tower, left, top, tower.width / S, tower.height / S);
 }
 
-function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
+function drawEnemy(
+  ctx: CanvasRenderingContext2D,
+  battle: Battle,
+  tick: number,
+  stage: Stage | null,
+): void {
   // The one at the back first, so the front one stands over it.
   const order = [...battle.foes].sort((a, b) => b.slot - a.slot);
   for (const e of order) {
@@ -339,7 +376,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, battle: Battle, tick: number):
     if (e.dead) {
       if (e.fallen < FALL_STEPS) drawFallingEnemy(ctx, battle, e, frame);
     } else {
-      drawFoe(ctx, battle, e, tick, frame);
+      drawFoe(ctx, battle, e, tick, frame, stage);
     }
   }
 }
@@ -408,6 +445,7 @@ function drawFoe(
   enemy: Enemy,
   tick: number,
   frame: number,
+  stage: Stage | null,
 ): void {
   const glow = enemy.aura ? auraColor(enemy.aura) : null;
   const def = ENEMIES[enemy.kind];
@@ -487,9 +525,13 @@ function drawFoe(
   }
   ctx.globalAlpha = gone ? 0.12 : (arriving?.alpha ?? 1);
   const { rank, zoom } = foeZoom(enemy);
+  const sprite = foeSprite(enemy.kind, rank, frame, glow, light, dark);
+  // The light of the sky on a small foe, and a heavier line around it in front of a burst.
+  if (stage && !enemy.boss && (!light || dark))
+    sprite.canvas = standingOut(sprite.canvas, dark ? null : stage, -1, dark || glow === null);
   drawFoeSprite(
     ctx,
-    foeSprite(enemy.kind, rank, frame, glow, light, dark),
+    sprite,
     enemy.rect.x + enemy.rect.w / 2 + move.dx + (arriving?.dx ?? 0),
     r.y + r.h + move.dy + (arriving?.dy ?? 0),
     zoom,

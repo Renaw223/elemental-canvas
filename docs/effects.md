@@ -208,9 +208,25 @@ into square chunks that fall. The reduce motion setting turns off the shake and 
    blow (`NAME_AFTER` in `src/gfx/effects.ts`) and stands as long as before. The name of an enemy's
    attack steps back while a blow lands and then goes on, without losing any of its time.
 
-The backdrop makes room for this all the time: the air of the distance pulls sky, stone and clouds
-closer together and deeper in tone (`settle` in `src/gfx/scenery.ts`), and only the sun or the moon
-keeps its full light.
+The land behind the fight makes room for this all the time (`src/gfx/land.ts`). Every layer is painted
+in its own full colors: mountains, a far bridge, woods, a meadow, a round gate, ruined sister towers of
+the shrine, old trees and what is left of a wall. Every pixel remembers how far away its layer is, and
+one pass at the end (`airAndLight`) does the rest:
+
+- **Air**: the farther a layer, the more it takes the color of the distance, in dithered steps.
+- **Light**: where the way from a pixel to the sun or the moon leads over something farther away, that
+  pixel is an edge in the light and shines.
+- **Quiet**: in the band behind the fighters (`quiet`) the land keeps only a sixth of its own drawing
+  and is flat in tone, so the light, the dark and the detail there belong to the fight.
+
+A land is painted once and is one copy a frame. The lands of the other levels are painted ahead in the
+idle moments of the title and results screens, never in a fight (`prepareLands` in `src/main.ts`).
+
+The figures are lifted off the land in turn (`src/gfx/standout.ts`). The side that faces the sky has a
+bright edge, the other side a deep one, and small foes have a dark line around them. Behind every
+fighter lies a pool on the land, always the opposite of the figure: pale mist behind a dark one, shade
+behind a pale one. Both are painted once for each picture and kept. In a boss fight the eclipse does
+this instead.
 
 ## Character burst cut-in
 

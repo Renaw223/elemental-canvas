@@ -2,6 +2,24 @@ import { CONFIG } from "../config";
 import { Rng } from "../core/rng";
 import { bayer, hash, heap, put, tint, wave, type Pic } from "./brush";
 import { mix, pack } from "./color";
+import {
+  airAndLight,
+  aqueduct,
+  bushes,
+  cloudbank,
+  Depths,
+  FAR,
+  meadowAt,
+  oldTree,
+  oldWall,
+  peaks,
+  pines,
+  road,
+  sisters,
+  slope,
+  slopeAt,
+  TONES,
+} from "./land";
 import { canopy, gate, glow, viaduct, REST } from "./landmarks";
 
 export type Stage = "day" | "dusk" | "night" | "frost";
@@ -237,10 +255,9 @@ const LIGHT = { x: 108, y: 36 } as const;
 
 /**
  * Builds the painted backdrop and the floor once per stage, at the sprites' pixel size: the sky in
- * hard bands with dithered seams, lumpy clouds lit from the upper left, a far range in the haze,
- * rock spires with strata, moss and a waterfall, two rows of hills, trees in leafy clumps, and a
- * floor of turf over layered dirt. Everything keeps the old layout, so nothing in the field moves.
- * Each stage is painted once and kept. `arena` paints it as a boss fights in it.
+ * hard bands with dithered seams, the land in layers of distance (see land.ts), and a floor of turf
+ * over layered dirt. Each stage is painted once and kept. `arena` paints it as a boss fights in it:
+ * a quieter, older painting of the same place, dark under an eclipse.
  */
 export function buildScenery(
   stage: Stage,
@@ -266,20 +283,22 @@ export function buildScenery(
 const begun = new Map<string, Generator<void, Scenery>>();
 
 /**
- * Paints one more layer of a boss arena that will be needed soon, and tells whether it is done. A
- * slow phone takes half a second for the whole picture, which would stop the game if done at once.
+ * Paints one more layer of a picture that will be needed soon, a boss arena if not told otherwise,
+ * and tells whether it is done. A slow phone takes a second for the whole picture, which would stop
+ * the game if done at once.
  */
-export function paintArenaAhead(
+export function paintAhead(
   stage: Stage,
   width: number,
   height: number,
   groundY: number,
+  arena = true,
 ): boolean {
   const scale = CONFIG.grid.renderScale;
-  const key = `${stage}:arena:${width}x${height}:${groundY}:${scale}`;
+  const key = `${stage}${arena ? ":arena" : ""}:${width}x${height}:${groundY}:${scale}`;
   if (painted.has(key)) return true;
   let layers = begun.get(key);
-  if (!layers) begun.set(key, (layers = paintLayers(stage, width, height, groundY, scale, true)));
+  if (!layers) begun.set(key, (layers = paintLayers(stage, width, height, groundY, scale, arena)));
   const layer = layers.next();
   if (!layer.done) return false;
   begun.delete(key);
@@ -301,90 +320,11 @@ function* paintLayers(
   const p: Pic = { px: new Uint32Array(width * k * height * k), w: width * k, h: height * k };
   const rng = new Rng(9001);
   const ground = groundY * k;
-  const horizon = (groundY - 8) * k;
 
-  sky(p, pal, ground);
-  yield;
-  if (arena) {
-    if (stage === "night") stars(p, rng, horizon);
-    yield* eclipse(p, ECLIPSE.x * k, ECLIPSE.y * k, ECLIPSE.r * k, ARENAS[stage]);
-    yield;
-    if (stage === "frost") snow(p, rng, horizon);
-  } else if (stage === "night") {
-    stars(p, rng, horizon);
-    glow(p, LIGHT.x * k, LIGHT.y * k, 74 * k, 0x4a62b0, 0.45);
-    moon(p, LIGHT.x * k, LIGHT.y * k, 13 * k);
-  } else if (stage === "dusk") {
-    glow(p, LIGHT.x * k, 52 * k, 84 * k, 0xffa860, 0.6);
-    sun(p, LIGHT.x * k, 46 * k, 16 * k, 0xffd996, 0xffc070, 0xffb06a);
-  } else if (stage === "frost") {
-    glow(p, LIGHT.x * k, LIGHT.y * k, 78 * k, 0xe6f0fb, 0.4);
-    sun(p, LIGHT.x * k, LIGHT.y * k, 11 * k, 0xf2f8ff, 0xdce9f6, 0xe6f0fb);
-    snow(p, rng, horizon);
-  } else {
-    glow(p, LIGHT.x * k, LIGHT.y * k, 84 * k, 0xdcecdc, 0.45);
-    sun(p, LIGHT.x * k, LIGHT.y * k, 11 * k, 0xfff3cc, 0xf7e6b4, 0xeaf0d6);
-  }
-
-  const clouds: [number, number, number][] = [
-    [26, 31, 9],
-    [146, 33, 6],
-  ];
-  // Under the eclipse the clouds are drawn out into thin streaks.
-  if (arena) streaks(p, ARENAS[stage], horizon);
-  else for (const [cx, cy, r] of clouds) cloud(p, cx * k, cy * k, r * k, pal, rng);
-
-  yield;
-  range(p, pal, horizon, ground, stage);
-  yield;
-  const light = lightOf(stage, arena);
-  viaduct(p, k, pal, (groundY - 40) * k, horizon);
-  yield;
-  const spires: [number, number, number][] = [
-    [66, 24, 64],
-    [44, 13, 38],
-  ];
-  for (const [i, [cx, w, h]] of spires.entries()) {
-    spire(p, cx * k, w * k, h * k, horizon, pal, 40 + i * 7);
-    yield;
-  }
-  if (!arena && (stage === "day" || stage === "dusk")) {
-    waterfall(p, 60 * k - 2, (groundY - 56) * k, horizon, stage === "day" ? 0xe9f7ff : 0xffe3c8);
-  }
-
-  yield* gate(
-    p,
-    GATE.x * k,
-    GATE.y * k,
-    GATE.r * k,
-    pal,
-    light,
-    stage === "frost",
-    arena ? 0.28 : 0.42,
-  );
-  yield;
-  const lamp = arena ? ECLIPSE : LAMPS[stage];
-  const disc = { x: lamp.x * k, y: lamp.y * k, r: lamp.r * k };
-  settle(p, ground, arena ? 0.12 : 0.14, arena ? CLEAR : AIR[stage], disc);
-  yield;
-  hills(p, pal, k, groundY, light);
-  yield;
-  for (const [tx, th] of [
-    [44, 16],
-    [132, 13],
-    [186, 18],
-    [6, 20],
-  ] as const) {
-    tree(p, tx * k, (groundY - 4) * k, th * k, pal, tx);
-  }
-  yield;
-  if (!arena) {
-    settle(p, ground, 0.06, DEEP, disc);
-    yield;
-  }
-  canopy(p, k, pal, light, stage === "frost");
-  yield;
-  floor(p, pal, ground, stage, rng);
+  if (arena) yield* bossLand(p, stage, pal, k, groundY, rng);
+  else yield* openLand(p, stage, pal, k, groundY, rng);
+  floor(p, arena ? pal : turfOf(pal, stage), ground, stage, rng);
+  if (!arena) sunlight(p, ground, LAMPS[stage].x * k, k);
   yield;
   if (arena) {
     paving(p, ground, pal, k);
@@ -409,10 +349,196 @@ function* paintLayers(
   return scenery;
 }
 
-/** The color of the light that falls through the gate. */
-function lightOf(stage: Stage, arena: boolean): number {
-  if (arena) return ARENAS[stage].corona[1];
-  return { day: 0xfff3cf, dusk: 0xffd08a, night: 0xa9bcf4, frost: 0xffffff }[stage];
+/** The floor in the colors of the land behind it. */
+function turfOf(pal: Palette, stage: Stage): Palette {
+  const { leaf, earth } = TONES[stage];
+  // At night the turf takes the light of the moon, so the line the fight stands on is easy to see.
+  const lit = stage === "night" ? 1 : 0;
+  const [top, under] =
+    stage === "frost" ? [earth[4], earth[3]] : [leaf[(3 + lit) as 3 | 4], leaf[(2 + lit) as 2 | 3]];
+  return { ...pal, grass: top, grassDark: under, dirt: earth[2], dirtDark: earth[1] };
+}
+
+/** The floor is brightest where the light of the sky falls on it, and darker to both sides. */
+function sunlight(p: Pic, ground: number, cx: number, k: number): void {
+  const STEPS = 8;
+  for (let y = ground; y < p.h; y++) {
+    for (let x = 0; x < p.w; x++) {
+      const v = 1.14 - Math.abs(x - cx) / (190 * k) - (y - ground) / (p.h * 0.32);
+      const t = Math.floor(v * STEPS + bayer(x, y)) / STEPS;
+      const i = y * p.w + x;
+      const c = p.px[i]!;
+      const r = Math.min(255, (c & 255) * t);
+      const g = Math.min(255, ((c >> 8) & 255) * t);
+      const b = Math.min(255, ((c >> 16) & 255) * (0.12 + 0.88 * t));
+      p.px[i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+    }
+  }
+}
+
+/** The land of a stage as its waves are fought in it: see land.ts. */
+function* openLand(
+  p: Pic,
+  stage: Stage,
+  pal: Palette,
+  k: number,
+  groundY: number,
+  rng: Rng,
+): Generator<void, void> {
+  const t = TONES[stage];
+  const ground = groundY * k;
+  const horizon = (groundY - 8) * k;
+  const at = LAMPS[stage];
+  const lamp = { x: at.x * k, y: at.y * k, r: at.r * k };
+  sky(p, { ...pal, skyTop: t.skyTop, skyBottom: t.skyBottom }, ground);
+  yield;
+  if (stage === "night") stars(p, rng, horizon);
+  cloudbank(p, k, t, lamp);
+  yield;
+  // Pale air first, then the light itself, so blue and gold never mix to gray.
+  if (stage === "day") {
+    glow(p, lamp.x, lamp.y, 96 * k, 0xaedfe6, 0.55);
+    yield;
+  }
+  glow(p, lamp.x, lamp.y, (stage === "day" ? 52 : 74) * k, t.lamp, stage === "night" ? 0.32 : 0.44);
+  yield;
+  if (stage === "night") moon(p, lamp.x, lamp.y, lamp.r);
+  else if (stage === "dusk") sun(p, lamp.x, lamp.y, lamp.r, 0xffd08a, 0xf8b468, 0xf6a464);
+  else if (stage === "frost") sun(p, lamp.x, lamp.y, lamp.r, 0xe8f0fa, 0xd0dff0, 0xd8e4f2);
+  else sun(p, lamp.x, lamp.y, lamp.r, 0xfaeec4, 0xf2dca4, 0xf2e4b8);
+  if (stage === "frost") snow(p, rng, horizon);
+  const depths = new Depths(p);
+  yield;
+  const wood = (groundY - 17) * k;
+  yield* peaks(p, k, t, lamp, ground, wood, PEAKS_FAR, 11, 9);
+  depths.mark(FAR.peaks);
+  yield;
+  yield* peaks(p, k, t, lamp, ground, wood, PEAKS_NEAR, 31, 0);
+  depths.mark(FAR.range);
+  yield;
+  aqueduct(p, k, t, lamp, (groundY - 46) * k, ground);
+  depths.mark(FAR.bridge);
+  yield;
+  pines(p, k, t, lamp, (xc) => groundY - 21 - 3 * Math.sin(xc / 21), 11, 41);
+  depths.mark(FAR.pines + 0.4);
+  yield;
+  pines(p, k, t, lamp, (xc) => groundY - 15 - 3 * Math.sin(xc / 16 + 2), 13, 42);
+  depths.mark(FAR.pines);
+  yield;
+  const rock = {
+    ...pal,
+    rock: t.stone[1],
+    rockLit: t.stone[3],
+    grass: t.leaf[3],
+    grassDark: t.leaf[2],
+  };
+  spire(p, 60 * k, 22 * k, 66 * k, horizon, rock, 40);
+  yield;
+  spire(p, 40 * k, 13 * k, 42 * k, horizon, rock, 47);
+  if (stage === "day" || stage === "dusk") {
+    waterfall(p, 55 * k - 2, (groundY - 58) * k, horizon, stage === "day" ? 0xe9f7ff : 0xffe3c8);
+  }
+  depths.mark(FAR.rocks);
+  yield;
+  sisters(p, k, t, groundY, lamp);
+  depths.mark(FAR.meadow + 0.3);
+  yield;
+  const turf = stage === "frost" ? t.earth : t.leaf;
+  slope(p, k, turf, groundY, lamp, meadowAt, 9, 51);
+  road(p, k, t, groundY);
+  depths.mark(FAR.meadow);
+  yield;
+  const stone = { ...rock, rock: t.stone[1], rockLit: t.stone[2], skyBottom: t.air };
+  yield* gate(p, GATE.x * k, GATE.y * k, GATE.r * k, stone, t.lamp, stage === "frost", 0.42);
+  depths.mark(FAR.gate);
+  yield;
+  slope(p, k, turf, groundY, lamp, slopeAt, 12, 61);
+  depths.mark(FAR.slope);
+  yield;
+  oldTree(p, k, t, lamp, 7, groundY - 2, 46, 17, 5);
+  yield;
+  oldTree(p, k, t, lamp, 187, groundY - 2, 54, 19, 8);
+  depths.mark(FAR.trees);
+  yield;
+  oldWall(p, k, t, lamp, groundY);
+  depths.mark(FAR.wall);
+  bushes(p, k, t, lamp, groundY);
+  depths.mark(FAR.wall - 0.4);
+  yield;
+  canopy(p, k, { ...pal, treeDark: t.leaf[0], treeLight: t.leaf[2] }, t.lamp, stage === "frost");
+  depths.mark(FAR.leaves);
+  yield;
+  yield* airAndLight(p, depths, t, lamp, ground, k);
+  yield;
+}
+
+/** The mountains of the land: where each stands and how high it is, in cells, and how steep. */
+const PEAKS_FAR = [
+  [16, 60, 1],
+  [58, 54, 0.9],
+  [146, 57, 0.95],
+  [184, 66, 1.1],
+  [100, 44, 0.75],
+] as const;
+const PEAKS_NEAR = [
+  [-4, 44, 0.8],
+  [36, 38, 0.7],
+  [76, 33, 0.62],
+  [122, 35, 0.66],
+  [166, 43, 0.8],
+  [200, 40, 0.8],
+] as const;
+
+/** The land under the eclipse of a boss: quiet and dark, so the boss carries the picture. */
+function* bossLand(
+  p: Pic,
+  stage: Stage,
+  pal: Palette,
+  k: number,
+  groundY: number,
+  rng: Rng,
+): Generator<void, void> {
+  const ground = groundY * k;
+  const horizon = (groundY - 8) * k;
+  sky(p, pal, ground);
+  yield;
+  if (stage === "night") stars(p, rng, horizon);
+  yield* eclipse(p, ECLIPSE.x * k, ECLIPSE.y * k, ECLIPSE.r * k, ARENAS[stage]);
+  yield;
+  if (stage === "frost") snow(p, rng, horizon);
+  // Under the eclipse the clouds are drawn out into thin streaks.
+  streaks(p, ARENAS[stage], horizon);
+  yield;
+  range(p, pal, horizon, ground, stage);
+  yield;
+  const light = ARENAS[stage].corona[1];
+  viaduct(p, k, pal, (groundY - 40) * k, horizon);
+  yield;
+  const spires: [number, number, number][] = [
+    [66, 24, 64],
+    [44, 13, 38],
+  ];
+  for (const [i, [cx, w, h]] of spires.entries()) {
+    spire(p, cx * k, w * k, h * k, horizon, pal, 40 + i * 7);
+    yield;
+  }
+  yield* gate(p, GATE.x * k, GATE.y * k, GATE.r * k, pal, light, stage === "frost", 0.28);
+  yield;
+  settle(p, ground, 0.12, { x: ECLIPSE.x * k, y: ECLIPSE.y * k, r: ECLIPSE.r * k });
+  yield;
+  hills(p, pal, k, groundY, light);
+  yield;
+  for (const [tx, th] of [
+    [44, 16],
+    [132, 13],
+    [186, 18],
+    [6, 20],
+  ] as const) {
+    tree(p, tx * k, (groundY - 4) * k, th * k, pal, tx);
+  }
+  yield;
+  canopy(p, k, pal, light, stage === "frost");
+  yield;
 }
 
 /** Stages already painted, by stage and size. */
@@ -422,22 +548,10 @@ const painted = new Map<string, Scenery>();
 
 /** The sun or the moon of each region. */
 const LAMPS: Record<Stage, { x: number; y: number; r: number }> = {
-  day: { ...LIGHT, r: 11 },
-  dusk: { x: LIGHT.x, y: 46, r: 16 },
-  night: { ...LIGHT, r: 13 },
-  frost: { ...LIGHT, r: 11 },
-};
-
-/** What the air far away does to its colors, for red, green and blue. */
-type Tint = readonly [number, number, number];
-const CLEAR: Tint = [1, 1, 1];
-/** A little of the same over the hills and the trees, which stand nearer. */
-const DEEP: Tint = [0.92, 0.94, 0.95];
-const AIR: Record<Stage, Tint> = {
-  day: [0.62, 0.78, 0.9],
-  dusk: [0.82, 0.78, 0.9],
-  night: [0.9, 0.92, 1],
-  frost: [0.86, 0.92, 0.98],
+  day: { ...LIGHT, r: 7.5 },
+  dusk: { x: LIGHT.x, y: 44, r: 10.5 },
+  night: { ...LIGHT, r: 9 },
+  frost: { ...LIGHT, r: 7.5 },
 };
 
 /**
@@ -449,7 +563,6 @@ function settle(
   p: Pic,
   bottom: number,
   pull: number,
-  tint: Tint,
   light: { x: number; y: number; r: number },
 ): void {
   const { px, w } = p;
@@ -476,9 +589,9 @@ function settle(
       const near = Math.hypot(i - from - light.x, y - light.y) / light.r;
       const air = Math.min(1, Math.max(0, (near - 1) * 1.4));
       const by = pull * air;
-      const nr = (cr + (r - cr) * by) * (1 + (tint[0] - 1) * air);
-      const ng = (cg + (g - cg) * by) * (1 + (tint[1] - 1) * air);
-      const nb = (cb + (b - cb) * by) * (1 + (tint[2] - 1) * air);
+      const nr = cr + (r - cr) * by;
+      const ng = cg + (g - cg) * by;
+      const nb = cb + (b - cb) * by;
       px[i] = ((c & 0xff000000) | (nb << 16) | (ng << 8) | nr) >>> 0;
     }
   }
@@ -549,10 +662,10 @@ function moon(p: Pic, cx: number, cy: number, r: number): void {
         tint(p, x, y, 0x3a4c8a, 0.45);
         continue;
       }
-      let c = d > r - 1.5 ? 0xfffbe6 : 0xf3efd0;
-      if (Math.hypot(x - cutX, y - cutY) < cut + 2.5) c = 0xd9d2ae;
+      let c = d > r - 1.5 ? 0xe6e5d6 : 0xd5d5c8;
+      if (Math.hypot(x - cutX, y - cutY) < cut + 2.5) c = 0xb9b7ac;
       for (const [ox, oy, or] of craters) {
-        if (Math.hypot(x - (cx + ox * r), y - (cy + oy * r)) < or * r) c = 0xd6cea6;
+        if (Math.hypot(x - (cx + ox * r), y - (cy + oy * r)) < or * r) c = 0xb4b2a6;
       }
       put(p, x, y, c);
     }
@@ -681,49 +794,6 @@ function snow(p: Pic, rng: Rng, bottom: number): void {
       tint(p, x, y + 1, 0xffffff, 0.5);
     } else {
       tint(p, x, y, 0xffffff, 0.75);
-    }
-  }
-}
-
-/**
- * A cumulus cloud: a heap of round puffs, each with its own lit cap, over a flat underside that
- * sinks into shade.
- */
-function cloud(p: Pic, cx: number, cy: number, r: number, pal: Palette, rng: Rng): void {
-  const puffs: [number, number, number][] = [
-    [0, 0, r],
-    [-0.95 * r, 0.22 * r, 0.68 * r],
-    [0.95 * r, 0.26 * r, 0.62 * r],
-    [0.28 * r, -0.42 * r, 0.66 * r],
-    [-0.42 * r, -0.28 * r, 0.56 * r],
-  ];
-  for (let i = 0; i < 6; i++) {
-    const t = rng.next() * 2 - 1;
-    puffs.push([t * 1.25 * r, -0.12 * r - rng.next() * 0.42 * r, (0.24 + rng.next() * 0.2) * r]);
-  }
-  const tones = [
-    mix(pal.cloud, 0xffffff, 0.5),
-    pal.cloud,
-    mix(pal.cloud, pal.cloudShade, 0.5),
-    pal.cloudShade,
-    mix(pal.cloudShade, pal.skyTop, 0.35),
-  ].map(pack);
-  const base = Math.floor(cy + 0.4 * r);
-  const hp = heap(
-    puffs.map(([px, py, pr]) => [cx + px, cy + py, pr] as const),
-    1.15,
-  );
-  for (let j = 0; j < hp.h; j++) {
-    const y = hp.y0 + j;
-    if (y > base || y < 0 || y >= p.h) continue;
-    for (let i = 0; i < hp.w; i++) {
-      const x = hp.x0 + i;
-      const at = j * hp.w + i;
-      if (hp.depth[at]! <= 0 || x < 0 || x >= p.w) continue;
-      let light = -0.5 * hp.nx[at]! - 0.85 * hp.ny[at]!;
-      light -= Math.max(0, (y - (base - 0.3 * r)) / (0.3 * r)) * 0.9;
-      const v = light + (bayer(x, y) - 0.5) * 0.25;
-      p.px[y * p.w + x] = tones[v > 0.6 ? 0 : v > 0.15 ? 1 : v > -0.3 ? 2 : v > -0.7 ? 3 : 4]!;
     }
   }
 }

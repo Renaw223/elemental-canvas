@@ -4,7 +4,7 @@ import type { Grid } from "../core/grid";
 import type { Battle } from "../game/battle/battle";
 import { mix, pack } from "./color";
 import type { Effects } from "./effects";
-import { drawBattle, drawShrine, type HeroView } from "./overlay";
+import { drawBattle, drawPools, drawShrine, type HeroView } from "./overlay";
 import { THEME } from "./palette";
 import type { Scenery } from "./scenery";
 import { plotPolyline } from "./shapes";
@@ -368,10 +368,13 @@ export class Renderer {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.drawImage(this.cellCtx.canvas, 0, 0);
     this.drawMood();
+    // The eclipse of a boss lights the fighters in its own way.
+    const stage = this.scenery && !this.scenery.arena ? this.scenery.stage : null;
+    if (battle && stage) drawPools(this.ctx, battle, stage, hero);
     if (battle) drawShrine(this.ctx, battle, this.frame);
     effects?.light.draw(this.ctx, this.groundY);
     effects?.drawBehind(this.ctx);
-    if (battle) drawBattle(this.ctx, battle, this.frame, hero);
+    if (battle) drawBattle(this.ctx, battle, this.frame, hero, stage);
     effects?.draw(this.ctx);
     this.drawShake();
     this.drawFocus();

@@ -1,3 +1,4 @@
+import { rememberPixels } from "./standout";
 import type { BossKind, EnemyKind } from "../game/battle/enemies";
 import type { WeaponElement } from "../game/battle/weapons";
 import { mix, pack } from "./color";
@@ -461,6 +462,8 @@ export function foeSprite(
     outline(px, w, h, (0xff000000 | bgr) >>> 0);
   }
   ctx.putImageData(image, 0, 0);
+  // Only a small foe gets the light of the sky on its edges.
+  if (rank === "lesser") rememberPixels(canvas, image);
   cache.set(key, canvas);
   return { canvas, ...at };
 }

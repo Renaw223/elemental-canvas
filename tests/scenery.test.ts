@@ -26,7 +26,7 @@ describe("Scenery picture", () => {
     for (const stage of STAGES) {
       const whole = atOnce(stage, width, height, groundY, k, true);
       let pieces = 1;
-      while (!ahead.paintArenaAhead(stage, width, height, groundY)) pieces++;
+      while (!ahead.paintAhead(stage, width, height, groundY)) pieces++;
       expect(pieces, stage).toBeGreaterThan(20);
       const joined = ahead.buildScenery(stage, width, height, groundY, k, true);
       expect(
@@ -39,13 +39,13 @@ describe("Scenery picture", () => {
   it("finishes an arena that was only begun when the boss is already there", async () => {
     vi.resetModules();
     const ahead = await import("../src/gfx/scenery");
-    for (let i = 0; i < 9; i++) ahead.paintArenaAhead("dusk", width, height, groundY);
+    for (let i = 0; i < 9; i++) ahead.paintAhead("dusk", width, height, groundY);
     const late = ahead.buildScenery("dusk", width, height, groundY, k, true);
     const whole = buildScenery("dusk", width, height, groundY, k, true);
     expect(
       Buffer.compare(Buffer.from(late.picture.buffer), Buffer.from(whole.picture.buffer)),
     ).toBe(0);
-    expect(ahead.paintArenaAhead("dusk", width, height, groundY)).toBe(true);
+    expect(ahead.paintAhead("dusk", width, height, groundY)).toBe(true);
   });
 
   it("has detail inside a cell, not one flat color per cell", () => {

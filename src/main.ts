@@ -48,7 +48,7 @@ import { Effects } from "./gfx/effects";
 import { eclipsePictures } from "./gfx/overlay";
 import { THEME, cssColor } from "./gfx/palette";
 import { Renderer } from "./gfx/renderer";
-import { buildScenery, paintArenaAhead, type Scenery, type Stage } from "./gfx/scenery";
+import { buildScenery, paintAhead, type Scenery, type Stage } from "./gfx/scenery";
 import { attachStrokeInput } from "./input/pointer";
 import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "./ui/fullscreen";
 import { Hud, starText } from "./ui/hud";
@@ -123,7 +123,7 @@ function syncScenery(): void {
   // boss's intro. Until then the sky stays as it was.
   if (arena) {
     const from = performance.now();
-    while (!paintArenaAhead(stage, width, height, battle.groundY))
+    while (!paintAhead(stage, width, height, battle.groundY))
       if (performance.now() - from > 6) return;
   }
   scenery = arena ? arenaOf(stage) : buildScenery(stage, width, height, battle.groundY);
@@ -229,11 +229,34 @@ const whenIdle =
     ? (fn: (left: () => number) => void): void =>
         void requestIdleCallback((idle) => fn(() => idle.timeRemaining()), { timeout: 50 })
     : (fn: (left: () => number) => void): void => void window.setTimeout(() => fn(() => 0), 50);
+/** The boss of the level is ready, so the lands of the other levels may have the free moments. */
+let bossReady = false;
+let landsRunning = false;
+let landsDone = false;
+const inMenus = (): boolean => battle.phase !== "fighting" && battle.phase !== "intermission";
+/**
+ * Paints the lands of the levels ahead of time on the title and results screens, the next level's
+ * first, so a level shows at once. Never in a fight: there it would take frames from the player.
+ */
+function prepareLands(): void {
+  if (landsDone || landsRunning || !inMenus() || (battle.phase === "ready" && !bossReady)) return;
+  landsRunning = true;
+  const next = LEVELS.find((l) => l.id === battle.level.id + 1)?.stage ?? "day";
+  const order = forcedStage ? [forcedStage] : [next, ...STAGES];
+  whenIdle(function step(left) {
+    do {
+      landsDone = order.every((s) => paintAhead(s, width, height, battle.groundY, false));
+      landsRunning = !landsDone && inMenus();
+    } while (landsRunning && left() > 8);
+    if (landsRunning) whenIdle(step);
+  });
+}
 function prepareBoss(): void {
   const boss = battle.level.boss;
   const key = `${battle.level.id}:${scenery.stage}`;
   if (!boss || bossReadyFor === key || battle.isBossWave) return;
   bossReadyFor = key;
+  bossReady = false;
   let view: BossIntroView | null = null;
   // The intro first, since it opens at once: one layer per step at least, more while the free moment
   // lasts.
@@ -250,7 +273,10 @@ function prepareBoss(): void {
   const paint = (left: () => number): void => {
     if (`${battle.level.id}:${scenery.stage}` !== key) return;
     do {
-      if (paintArenaAhead(scenery.stage, width, height, battle.groundY)) return;
+      if (paintAhead(scenery.stage, width, height, battle.groundY)) {
+        bossReady = true;
+        return;
+      }
     } while (left() > 8);
     whenIdle(paint);
   };
@@ -1193,6 +1219,7 @@ function tick(now: number): void {
   syncScenery();
   syncPhase();
   if (battle.phase === "ready" || battle.phase === "fighting") prepareBoss();
+  prepareLands();
   if (paused && !canPause()) setPaused(false);
   hud.setPauseAvailable(canPause());
 

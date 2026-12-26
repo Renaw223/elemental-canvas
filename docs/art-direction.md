@@ -40,14 +40,14 @@ How to build it with a 192x108 grid:
    static background images behind the simulation, with no per-frame cost.
 2. **Sky**: vertical gradient with chunky 2 to 3 pixel clouds (lighter top edge, bluish bottom).
 3. **Ground**: the battlefield floor is stone-colored with a grass strip and a few flowers.
-4. **Frame the view**: a round gate of cut stone stands around the whole fight, dark leaves hang into
-   both upper corners, and a pale bridge fills the distance (`src/gfx/landmarks.ts`). The large shapes
-   keep to the edges and the haze: behind the foes the air stays calm, so nothing competes with a hit.
-   The sun, the moon or the eclipse stands inside the gate.
+4. **Frame the view**: a round gate of cut stone stands around the fight, old trees and leaves hang into
+   the upper corners, and mountains, a far bridge and ruined towers fill the distance
+   (`src/gfx/land.ts`). The rich drawing keeps to the upper half and the sides: behind the fighters
+   the land is all but flat, so nothing competes with a hit.
 5. **Lights**: warm orange points (lanterns, fireflies) as 1 to 2 pixel sprites that drift slowly,
    used mostly for the night stage.
 6. **Per-level stages**: day, dusk, night, and frost, by swapping the gradient and the background
-   layers (`src/gfx/scenery.ts`).
+   layers (`TONES` in `src/gfx/land.ts`, `ARENAS` in `src/gfx/scenery.ts` for the boss fights).
 7. **One pixel scale**: the backdrop, the shrine and the marks over the enemies (badges, shields, bars, the
    glow of a shot about to fire) are painted at the sprites' pixel size, four pixels to a cell each
    way, not one pixel per cell, so the fighters and the world read as one picture. Only the
