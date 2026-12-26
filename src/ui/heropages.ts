@@ -1,11 +1,13 @@
 // The Heroes screen: one hero at a time, drawn large on a canvas painted in their element, with what
 // they do in a frame beside them. Five portraits turn the pages.
 
-import { PARTY, type Character } from "../game/party/characters";
+import { PARTY, type Character, type CharacterId } from "../game/party/characters";
 import { drawPortrait } from "../gfx/heroes";
 import { THEME, cssColor } from "../gfx/palette";
 import { el } from "./dom";
+import { ARMS } from "./heroarms";
 import { heroFrame } from "./heroframe";
+import { FIGURE, weaponPoint } from "./herofigure";
 import { heroView, paintAll } from "./heroland";
 import { pixelIcon, type IconName } from "./herostage";
 import { personOf } from "./storystage";
@@ -90,6 +92,12 @@ function heroPage(c: Character): HTMLElement[] {
   return [figure(c), words];
 }
 
+/** The rows a hero fills, up to the tip of the weapon if that is higher than the head. */
+export function rowsOf(id: CharacterId): number {
+  const tips = ARMS[id].flatMap(([, ...shape]) => shape.map((p) => weaponPoint(id, p)[1]));
+  return Math.max(personOf(id).height, Math.ceil(FIGURE.h - Math.min(...tips)));
+}
+
 /** The tabs and the page under them. Moving the focus along the tabs turns the pages too. */
 export function heroPages(): HTMLElement[] {
   const tabs = el("div", "hero-tabs");
@@ -117,7 +125,7 @@ export function heroPages(): HTMLElement[] {
     page.setAttribute("aria-label", c.name);
     page.style.setProperty("--tone", cssColor(c.tone.main));
     page.style.setProperty("--tone-hi", cssColor(c.tone.hi));
-    page.style.setProperty("--rows", String(personOf(c.id).height));
+    page.style.setProperty("--rows", String(rowsOf(c.id)));
     page.replaceChildren(...heroPage(c));
     // Then the land behind the hero, and while the page is read the other heroes.
     paintAll([c, ...PARTY.filter((other) => other !== c)], () => page.isConnected);

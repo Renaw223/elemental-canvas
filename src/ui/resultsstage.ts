@@ -1,8 +1,8 @@
 // The world behind the results screen. The camera is close to the party: the level's own backdrop at
 // the sprites' pixel size, with the light of the moment laid over it. A boss brings an eclipse, so a
 // win brings the sun back: it comes up behind the party in flat rings and rays, lights the edges of
-// the heroes, and drops of paint fall. After a loss the world is nearly dark. Under the feet the
-// picture goes on as earth, and the words and buttons stand on that.
+// the heroes, and drops of paint fall. Under the feet the picture goes on as earth, and the words and
+// buttons stand on that. The story scenes take their world from here too.
 // Everything is painted once, when the screen opens; the page only moves the finished pictures.
 
 import type { Tone } from "../gfx/palette";
@@ -22,9 +22,8 @@ export const GROUND_ROWS = 15;
 const EARTH_ROWS = 170;
 
 type Rgb = readonly [number, number, number];
-/** The color the shade has, and the light that comes up behind a party that won. */
-const WON_SHADE: Rgb = [26, 14, 58];
-const LOST_SHADE: Rgb = [22, 8, 22];
+/** The color the shade has, and the light that comes up behind the party. */
+const SHADE: Rgb = [26, 14, 58];
 /** The light of a story scene, as parts of red, green and blue: late blue, or red with the Herald. */
 const STORY_LIGHT: Rgb = [0.8, 0.84, 1.16];
 const GRIM_LIGHT: Rgb = [1.12, 0.6, 0.86];
@@ -69,9 +68,9 @@ export function sunLight(dx: number, dy: number): number {
  * How much shade lies on a point of the scene, 0 to 1: `u` from -1 to 1 across the picture, `v` the
  * height over the ground (1 at the top of the picture).
  */
-export function sceneShade(u: number, v: number, won: boolean): number {
+export function sceneShade(u: number, v: number): number {
   const far = Math.sqrt((u * 1.25) ** 2 + (v * 1.1) ** 2);
-  return won ? Math.min(0.78, 0.2 + far * 0.72) : Math.min(0.95, 0.66 + far * 0.4);
+  return Math.min(0.78, 0.2 + far * 0.72);
 }
 
 /** How bright a story scene is: light low over the ground, dark toward the top. */
@@ -84,8 +83,8 @@ export function earthShade(depth: number, won: boolean): number {
   return Math.min(0.93, (won ? 0.1 : 0.5) + depth * 0.034);
 }
 
-/** What the scene is painted for: a win, a loss, a talk, or a talk with the Herald. */
-export type Mood = "won" | "lost" | "story" | "grim";
+/** What the scene is painted for: a win, a talk, or a talk with the Herald. */
+export type Mood = "won" | "story" | "grim";
 
 export interface Stage {
   /** Everything over the earth: its last row is GROUND_ROWS under the ground line. */
@@ -94,7 +93,7 @@ export interface Stage {
   earth: HTMLCanvasElement;
   /** Blades of grass that stand in front of the party's feet. */
   grass: HTMLCanvasElement;
-  /** A one for each pixel over the ground that is open sky; empty after a loss. */
+  /** A one for each pixel over the ground that is open sky. */
   sky: Uint8Array<ArrayBuffer>;
 }
 
@@ -164,11 +163,10 @@ function cut(from: HTMLCanvasElement, y: number, rows: number, className: string
 /** Paints the world with the light of the moment on it. */
 export function paintStage(view: StageView, mood: Mood): Stage {
   const won = mood === "won";
-  const story = mood === "story" || mood === "grim";
   const { ground } = view;
   // The light that rises behind the party is the only sun: the level's own is out. (A story scene
   // comes with its light already out.)
-  const backdrop = story ? view.backdrop : withoutLight(view.backdrop, ground);
+  const backdrop = won ? withoutLight(view.backdrop, ground) : view.backdrop;
   const w = backdrop.width;
   const h = ground + GROUND_ROWS + EARTH_ROWS;
   const whole = el("canvas", "");
@@ -187,16 +185,15 @@ export function paintStage(view: StageView, mood: Mood): Stage {
   }
   const image = ctx.getImageData(0, 0, w, h);
   const d = image.data;
-  const dark = won ? WON_SHADE : LOST_SHADE;
   const [hr, hg, hb] = mood === "grim" ? GRIM_LIGHT : STORY_LIGHT;
-  // After a loss the colors go out as well, and where the Herald speaks they fade.
-  const grey = mood === "lost" ? 0.7 : mood === "grim" ? 0.25 : 0;
+  // Where the Herald speaks the colors fade.
+  const grey = mood === "grim" ? 0.25 : 0;
   const sunY = ground - SUN_RISE;
-  const sky = mood === "lost" ? new Uint8Array(0) : skyMask(d, w, ground);
+  const sky = skyMask(d, w, ground);
   for (let y = 0; y < h; y++) {
     const v = (ground - y) / ground;
     const under = y - ground;
-    const [tr, tg, tb] = under < 0 ? dark : EARTH_SHADE;
+    const [tr, tg, tb] = under < 0 ? SHADE : EARTH_SHADE;
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       let r = d[i]!;
@@ -214,7 +211,7 @@ export function paintStage(view: StageView, mood: Mood): Stage {
         g += (luma - g) * grey;
         b += (luma - b) * grey;
       }
-      if (story && under < 0) {
+      if (!won && under < 0) {
         // The colors keep their depth: each is dimmed, none is washed over.
         const lit = storyLight(v);
         d[i] = r * hr * lit;
@@ -222,7 +219,7 @@ export function paintStage(view: StageView, mood: Mood): Stage {
         d[i + 2] = b * hb * lit;
         continue;
       }
-      const shade = under < 0 ? sceneShade((x / w) * 2 - 1, v, won) : earthShade(under, won);
+      const shade = under < 0 ? sceneShade((x / w) * 2 - 1, v) : earthShade(under, won);
       const [lr, lg, lb] = sun >= DISC_LIGHT ? SUN : GLOW;
       d[i] = toward(toward(r, tr, shade), lr, sun);
       d[i + 1] = toward(toward(g, tg, shade), lg, sun);
@@ -326,7 +323,7 @@ export function sunEdge(sprite: HTMLCanvasElement, side: number): HTMLCanvasElem
       const k = y * w + x;
       const t = lit[k] ? 0.62 - (y / h) * 0.3 : 0;
       for (let c = 0; c < 3; c++) {
-        const own = toward(d[k * 4 + c]!, WON_SHADE[c]!, deep);
+        const own = toward(d[k * 4 + c]!, SHADE[c]!, deep);
         d[k * 4 + c] = toward(own, SUN[c]!, t);
       }
     }

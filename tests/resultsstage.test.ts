@@ -25,10 +25,10 @@ describe("the world behind the results screen", () => {
     expect(sunLight(400, 0)).toBe(0);
   });
 
-  it("leaves a lost world darker than a won one everywhere, and the earth dark under the words", () => {
+  it("keeps the middle of the world the brightest, and the earth dark under the words", () => {
     for (let u = -1; u <= 1; u += 0.25)
       for (let v = 0; v <= 1; v += 0.25)
-        expect(sceneShade(u, v, false)).toBeGreaterThan(sceneShade(u, v, true));
+        expect(sceneShade(u, v)).toBeGreaterThanOrEqual(sceneShade(0, 0));
     for (const won of [true, false])
       for (let depth = 22; depth < 180; depth++)
         expect(earthShade(depth, won)).toBeGreaterThanOrEqual(0.8);

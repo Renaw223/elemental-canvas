@@ -27,6 +27,7 @@ import {
   type Layout,
 } from "./fightbar";
 import { heroPages } from "./heropages";
+import { fallenContent } from "./fallen";
 import { resultsContent, type ResultsView } from "./results";
 import { T } from "./strings";
 
@@ -744,7 +745,7 @@ export class Hud {
     }
     this.panelExtra.replaceChildren();
     this.title.hide();
-    this.panel.classList.remove("wide", "guide", "menu", "results", "lost", "heroes");
+    this.panel.classList.remove("wide", "guide", "menu", "results", "fallen", "heroes");
     this.panel.hidden = false;
     // Over a fight the panel takes the stage: the field dims and the fight's controls step away.
     this.root.classList.add("panel-open");
@@ -769,12 +770,12 @@ export class Hud {
     this.panelExtra.append(grid);
   }
 
-  /** The end of a fight: no box, just the title, the stars and the party over the dark field. */
+  /** The end of a fight: no box, just the title and the party in their land, or the hero who fell. */
   showResults(view: ResultsView, main: PanelAction, quiet: [PanelAction, PanelAction]): void {
     this.showPanel(view.title, "", main.label, main.onClick, quiet);
-    this.panel.classList.add("results");
-    this.panel.classList.toggle("lost", view.stars === null);
-    this.panelExtra.append(...resultsContent(view));
+    const { stars } = view;
+    this.panel.classList.add(stars === null ? "fallen" : "results");
+    this.panelExtra.append(...(stars === null ? fallenContent(view) : resultsContent(view, stars)));
     this.panel.scrollTop = 0;
   }
 

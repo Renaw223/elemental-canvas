@@ -1,5 +1,6 @@
 // The hero of the Heroes screen: the same person as in the story scenes, at the same pixel size, with
-// the weapon in the hand that hangs at their side. The weapon is drawn on that pixel grid too: its
+// the weapon in the hand that hangs at their side. After a lost fight they bow their head and the
+// weapon drags on the ground. The weapon is drawn on that pixel grid too: its
 // shapes are made larger and then filled, so no pixel is stretched. It lies behind the hero, so the
 // fingers close over the grip.
 
@@ -12,6 +13,8 @@ import { drawn, personOf, legsOf } from "./storystage";
 
 /** The picture: the feet stand on its last row, around its middle column. */
 export const FIGURE = { w: 180, h: 178 } as const;
+/** The same after a loss, with room for the weapon beside the feet. */
+export const FALLEN = { w: 236, h: 178 } as const;
 
 interface Stance {
   /** The column between the feet, in the picture of the person. */
@@ -143,16 +146,37 @@ export const STANCE: Record<CharacterId, Stance> = {
   },
 };
 
+/** How a hero stands after a loss: the weapon hangs from the hand. */
+interface Fall {
+  hand: Point;
+  angle: number;
+  /** The first column of each eye and its row, and how wide it is. */
+  eyes: readonly [left: number, right: number, top: number, wide: number];
+  /** A point of the face, for the color of the lids. */
+  skin: Point;
+  /** The row the head ends at: it sinks a little. */
+  neck: number;
+}
+
+const FALL: Record<CharacterId, Fall> = {
+  pyro: { hand: [22, 86], angle: 133 * DEGREE, eyes: [31, 46, 33, 7], skin: [42, 37], neck: 45 },
+  hydro: { hand: [23, 94], angle: 104 * DEGREE, eyes: [34, 49, 34, 7], skin: [45, 41], neck: 49 },
+  geo: { hand: [9, 91], angle: 116 * DEGREE, eyes: [15, 32, 30, 8], skin: [27, 37], neck: 45 },
+  electro: { hand: [5, 96], angle: 140 * DEGREE, eyes: [15, 28, 31, 6], skin: [24, 37], neck: 45 },
+  cryo: { hand: [11, 104], angle: 148 * DEGREE, eyes: [23, 38, 31, 7], skin: [34, 38], neck: 49 },
+};
+
 /** The corner of the picture of the person in the picture with the weapon. */
-const cornerOf = (id: CharacterId): Point => [
-  FIGURE.w / 2 - STANCE[id].feet,
-  FIGURE.h - personOf(id).height,
+const cornerOf = (id: CharacterId, { w, h }: typeof FIGURE | typeof FALLEN = FIGURE): Point => [
+  w / 2 - STANCE[id].feet,
+  h - personOf(id).height,
 ];
 
 /** A point of a weapon in the picture of the hero. */
-export function weaponPoint(id: CharacterId, [along, across]: Point): Point {
-  const { fist, angle, size, grip, turned } = STANCE[id];
-  const [left, top] = cornerOf(id);
+export function weaponPoint(id: CharacterId, [along, across]: Point, fallen = false): Point {
+  const { size, grip, turned } = STANCE[id];
+  const { fist, angle } = fallen ? { ...FALL[id], fist: FALL[id].hand } : STANCE[id];
+  const [left, top] = cornerOf(id, fallen ? FALLEN : FIGURE);
   const [x, y] = rotate2d([(along - grip) * size, across * size * (turned ? -1 : 1)], angle);
   return [left + fist[0] + x, top + fist[1] + y];
 }
@@ -164,15 +188,15 @@ function packed(css: string): number {
 }
 
 /** The weapon of a hero in their picture, with a dark outline of one pixel. */
-export function weaponPixels(id: CharacterId): Uint32Array {
-  const { w, h } = FIGURE;
+export function weaponPixels(id: CharacterId, fallen = false): Uint32Array {
+  const { w, h } = fallen ? FALLEN : FIGURE;
   const px = new Uint32Array(w * h);
   const put = (x: number, y: number, color: number): void => {
     if (x >= 0 && y >= 0 && x < w && y < h) px[y * w + x] = color;
   };
   for (const [css, ...shape] of ARMS[id]) {
     const color = packed(css);
-    const points = shape.map((p) => weaponPoint(id, p));
+    const points = shape.map((p) => weaponPoint(id, p, fallen));
     if (points.length === 2) {
       const [a, b] = points as [Point, Point];
       for (const [x, y] of linePixels(a[0], a[1], b[0], b[1])) put(x, y, color);
@@ -285,5 +309,37 @@ export function heroFigure(id: CharacterId, breath: 0 | 1): HTMLCanvasElement {
       if (dot !== ".") px[(fy - 4 + y) * w + fx - 3 + x] = colors[dot]!;
     }),
   );
+  return drawn({ width: w, height: h, px }, 0, 0);
+}
+
+/** The hero after a loss: the head bowed, the eyes shut, the weapon hanging from the hand. */
+export function fallenFigure(id: CharacterId, breath: 0 | 1): HTMLCanvasElement {
+  const { w, h } = FALLEN;
+  const { eyes, skin, neck } = FALL[id];
+  const [left, top] = cornerOf(id, FALLEN);
+  const body: Pixels = personOf(id);
+  const px = weaponPixels(id, true);
+  const legs = legsOf(body);
+  const bow = 2;
+  for (let y = 0; y < body.height; y++) {
+    const from = y - (breath && y < legs ? 1 : 0) - (y < neck + bow ? bow : 0);
+    if (from < 0) continue;
+    for (let x = 0; x < body.width; x++) {
+      const color = body.px[from * body.width + x];
+      if (color) px[(top + y) * w + left + x] = color;
+    }
+  }
+  // Skin over the eyes, and a line of lashes that hangs down.
+  const lid = body.px[skin[1] * body.width + skin[0]]!;
+  const lash = packed("#3a1f26");
+  const [first, second, brow, wide] = eyes;
+  for (const eye of [first, second])
+    for (let x = 0; x < wide; x++) {
+      const side = x === 0 || x === wide - 1;
+      const at = (row: number): number => (top + brow + bow + breath + row) * w + left + eye + x;
+      for (let row = 0; row < 8; row++) px[at(row)] = lid;
+      px[at(side ? 3 : 4)] = lash;
+      if (!side) px[at(5)] = lash;
+    }
   return drawn({ width: w, height: h, px }, 0, 0);
 }

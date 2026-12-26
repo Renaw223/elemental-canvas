@@ -6,7 +6,14 @@ import { onGrid } from "./results";
 import { GROUND_ROWS, paintStage, type StageView } from "./resultsstage";
 import { shrine } from "./storyshrine";
 import { airOf, lightLand, paintLand, type Land } from "./storyland";
-import { FLOOR_ROWS, paintFloor, paintSlab, paintSparks, type Standing } from "./storyground";
+import {
+  FLOOR_ROWS,
+  grassTone,
+  paintFloor,
+  paintSlab,
+  paintSparks,
+  type Standing,
+} from "./storyground";
 import {
   backLight,
   enter,
@@ -53,16 +60,6 @@ const AHEAD = 40;
 
 /** The row of ground the shrine stands on, a little behind the people. */
 const SHRINE_ROW = 5;
-
-/** The color of the level's grass in the dusk of a story scene. */
-function grassTone(backdrop: HTMLCanvasElement, ground: number, grim: boolean): number[] {
-  const d = backdrop.getContext("2d")?.getImageData(0, ground + 1, backdrop.width, 2).data;
-  if (!d) return [40, 50, 50];
-  const sum = [0, 0, 0];
-  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k]! += d[i + k]!;
-  const dusk = grim ? [0.52, 0.42, 0.56] : [0.52, 0.56, 0.72];
-  return sum.map((v, k) => (v / (d.length / 4)) * dusk[k]!);
-}
 
 /** How fast the words appear, in milliseconds: a letter, and the breath after a comma or a stop. */
 const PACE = { letter: 22, comma: 130, stop: 260 } as const;
