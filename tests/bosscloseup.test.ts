@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BOSS_INTRO, BOSS_LIGHT } from "../src/ui/bossintro";
-import { CLOSE, NEAR_SUN, nearAir, nearDusk } from "../src/ui/bosscloseup";
+import { CLOSE, NEAR_SUN, nearAir, nearDusk, swayAt } from "../src/ui/bosscloseup";
 
 const pngSize = (path: string): [number, number] => {
   const bytes = readFileSync(path);
@@ -36,5 +36,19 @@ describe("close shot of the boss card", () => {
 
   it("leaves time to read the words after the camera has moved", () => {
     expect(BOSS_INTRO.out - BOSS_INTRO.name).toBeGreaterThanOrEqual(2400);
+  });
+
+  it("keeps the face calm while wings and cloth swing", () => {
+    const reach = (x: number): number => {
+      const all = Array.from({ length: 80 }, (_, i) => swayAt(x, i * 0.11));
+      return Math.max(...all) - Math.min(...all);
+    };
+    for (let x = CLOSE.face - 24; x <= CLOSE.face + 24; x += 8)
+      expect(reach(x)).toBeLessThanOrEqual(2);
+    expect(reach(CLOSE.face + 110)).toBeGreaterThanOrEqual(5);
+    // No tears: columns that touch never stand more than a pixel apart.
+    for (let t = 0; t < 6; t += 0.11)
+      for (let x = 1; x < CLOSE.w; x++)
+        expect(Math.abs(swayAt(x, t) - swayAt(x - 1, t))).toBeLessThanOrEqual(1);
   });
 });

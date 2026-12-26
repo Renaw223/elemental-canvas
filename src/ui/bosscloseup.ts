@@ -26,7 +26,7 @@ const URLS: Record<BossKind, string> = {
 };
 
 /**
- * The size of the pictures, and the column every face stands in (tools/boss-closeups.py). The sky, the
+ * The size of the pictures, and the column the faces stand in or near (tools/boss-closeups.py). The sky, the
  * eclipse and the dark are painted on the same pixels.
  */
 export const CLOSE = { w: 420, h: 180, face: 189 } as const;
@@ -105,10 +105,39 @@ export function nearBoss(kind: BossKind, color: number, tall: boolean): HTMLCanv
       // The dark line around the figure glows where the light behind it comes past.
       const edge = open(x - 1, y) || open(x + 1, y) || open(x, y - 1) || open(x, y + 1);
       const far = Math.hypot(x - sun, y - NEAR_SUN.y) - NEAR_SUN.r;
-      const rim = edge ? (far > -4 ? 0.9 * nearAir(Math.max(0, far - 10)) : 0.42) : 0;
+      // Behind it a band of two pixels on the side of the light catches some of it too.
+      const [sx, sy] = [Math.sign(Math.round((sun - x) / 40)), y > NEAR_SUN.y + 40 ? -1 : 0];
+      const band = !edge && (open(x + sx * 2, y + sy * 2) || open(x + sx * 3, y + sy * 3));
+      const lit = far > -4 ? 0.9 * nearAir(Math.max(0, far - 10)) : 0.42;
+      const rim = edge ? lit : band ? lit * 0.5 : 0;
       const dusk = 1 - 0.86 * nearDusk(x, y, tall);
       for (let k = 0; k < 3; k++) d[i + k] = (d[i + k]! + (lamp[k]! - d[i + k]!) * rim) * dusk;
     }
   ctx.putImageData(image, 0, 0);
   return canvas;
+}
+
+/** How far the column `x` of the boss is moved at the time `t` (seconds), in whole pixels: down is positive. */
+export function swayAt(x: number, t: number): number {
+  // The face only breathes. What is far from it, wings, cloth and flames, swings after it.
+  const far = Math.min(1, Math.max(0, Math.abs(x - CLOSE.face) - 26) / 90);
+  return Math.round(
+    0.8 * Math.sin(t * 2.6) + 2.6 * far * Math.sin(t * 3.4 - Math.abs(x - CLOSE.face) * 0.045),
+  );
+}
+
+/** Draws the boss as it stands at the time `t`, out of its still picture. */
+export function drawSway(to: CanvasRenderingContext2D, still: HTMLCanvasElement, t: number): void {
+  const { w, h } = CLOSE;
+  to.clearRect(0, 0, w, h);
+  for (let x = 0; x < w;) {
+    const dy = swayAt(x, t);
+    let end = x + 1;
+    while (end < w && swayAt(end, t) === dy) end++;
+    to.drawImage(still, x, 0, end - x, h, x, dy, end - x, h);
+    // Where the strip has left the edge of the picture, its last rows stand in.
+    if (dy < 0) to.drawImage(still, x, h + dy, end - x, -dy, x, h + dy, end - x, -dy);
+    if (dy > 0) to.drawImage(still, x, 0, end - x, dy, x, 0, end - x, dy);
+    x = end;
+  }
 }

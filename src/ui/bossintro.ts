@@ -28,7 +28,7 @@ import {
 } from "../gfx/bossstage";
 import { css, mix } from "../gfx/color";
 import { BOSS_EYES, FOE_FRAMES, FOE_MARGIN, foeSprite } from "../gfx/foes";
-import { closeupReady, loadCloseup, nearBoss } from "./bosscloseup";
+import { closeupReady, drawSway, loadCloseup, nearBoss } from "./bosscloseup";
 import { bossLand, bossSparks } from "./bossland";
 import { withoutLight } from "./onelight";
 import { footLight, ledge, pixelLight, waterLight } from "./pixelstage";
@@ -242,6 +242,8 @@ export class BossIntro {
   private dark: HTMLCanvasElement[] = [];
   /** The boss from close by, once its picture has loaded. */
   private near: HTMLCanvasElement | null = null;
+  /** The canvas it moves on, while the second shot is up. */
+  private nearLive: CanvasRenderingContext2D | null = null;
   /** What stands behind it, and what is left to paint of that. */
   private land: ReturnType<typeof bossLand> | null = null;
   private landReady = false;
@@ -419,7 +421,13 @@ export class BossIntro {
       return;
     }
     let frame = 0;
-    this.frames = window.setInterval(() => draw(++frame), FRAME_MS);
+    this.frames = window.setInterval(() => {
+      const since = performance.now() - this.startedAt;
+      // Each shot moves only while it is seen.
+      if (this.nearLive && this.near && since > BOSS_INTRO.name - NEAR_LEAD)
+        drawSway(this.nearLive, this.near, since / 1000);
+      if (!this.nearLive || since < BOSS_INTRO.name + NEAR_LEAD) draw(++frame);
+    }, FRAME_MS);
     for (const beat of ["eyes", "rise", "light", "name"] as const)
       at(BOSS_INTRO[beat], () => this.onBeat(beat));
     at(BOSS_INTRO.out, () => root.classList.add("out"));
@@ -430,9 +438,13 @@ export class BossIntro {
   private addNear(root: HTMLElement, card: HTMLElement, stage: Stage, boss: HTMLCanvasElement) {
     root.classList.add("close");
     const near = el("div", "bi-near");
+    const live = el("canvas", "bi-near-boss");
+    [live.width, live.height] = [boss.width, boss.height];
+    this.nearLive = live.getContext("2d");
+    this.nearLive?.drawImage(boss, 0, 0);
     near.append(
       layer(this.land!.canvas, "bi-near-sky"),
-      layer(boss, "bi-near-boss"),
+      live,
       layer(stage.nearSparks, "bi-near-sparks"),
     );
     // Animations count from now, so a shot that comes in late waits for less.
@@ -482,6 +494,7 @@ export class BossIntro {
     this.timers = [];
     if (this.frames !== null) window.clearInterval(this.frames);
     this.frames = null;
+    this.nearLive = null;
     this.root?.remove();
     this.root = null;
     const done = this.onDone;

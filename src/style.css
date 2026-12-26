@@ -3617,9 +3617,10 @@ body {
   margin-left: calc(-189 * var(--n));
 }
 
-/* The camera comes to rest: the boss moves more than the light behind it. */
+/* The boss comes at the player out of the light, and then holds its place. */
 .play .bi-near-boss {
-  animation: bi-near-boss 3.2s var(--settle) var(--cut) backwards;
+  transform-origin: 45% 100%;
+  animation: bi-near-boss 1.5s var(--settle) var(--cut) backwards;
 }
 
 /* The sparks are nearest: they move the most, and go on rising. */
@@ -3639,7 +3640,7 @@ body {
 
 @keyframes bi-near-boss {
   from {
-    transform: translateX(9%);
+    transform: translate(10%, 4%) scale(0.82);
   }
 }
 
@@ -3685,6 +3686,12 @@ body {
 
 .boss-intro.close :is(.bi-line, .bi-trait) {
   order: 2;
+  /* An arm or a wave of a wide boss may reach the last word. */
+  text-shadow:
+    2px 0 0 #090710,
+    -2px 0 0 #090710,
+    0 2px 0 #090710,
+    0 -2px 0 #090710;
 }
 
 .bi-skip {
