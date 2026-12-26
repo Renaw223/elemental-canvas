@@ -2731,6 +2731,8 @@ body {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* What stands in front of something here stays behind the stone. */
+  isolation: isolate;
 }
 
 .story-layer {
@@ -2780,7 +2782,7 @@ body {
 
 /* A hero is smaller than the Herald: they stand a step further back, high enough over the stone. */
 .story.tall .story-figure.left {
-  --x: -48;
+  --x: -62;
   --feet: max(14 * var(--px), min(var(--sink) - 26 * var(--px), 76 * var(--px)));
 }
 
@@ -2803,45 +2805,19 @@ body {
   left: 0;
   margin-left: calc(var(--w) * var(--px) / -2);
   animation: story-in 0.5s steps(8);
-  --from: -40px;
   /* Nothing of them shows below the stone. */
   clip-path: inset(0 0 max(0px, var(--under) + var(--slab) / 2 - var(--floor) + var(--feet)) 0);
 }
 
-.story-figure.right .on-grid {
-  --from: 40px;
-}
-
-/* A hero on the right turns to face the other one. */
-.story-figure.right:not([data-who="lumi"], [data-who="herald"], [data-who="orin"]) {
+/* Everyone faces left in their picture, so the one on the left turns to face the other. */
+.story-figure.left {
+  z-index: 1;
   transform: scaleX(-1);
-}
-
-/* The one who speaks breathes; two pictures take turns. */
-.story-figure .on-grid + .on-grid {
-  opacity: 0;
-}
-
-.story-figure.speaks .on-grid + .on-grid {
-  animation: hero-breathe 1.4s step-end infinite;
-}
-
-/* The first steps aside meanwhile, or its outline would show over the second. */
-.story-figure.speaks .on-grid:has(+ .on-grid) {
-  animation:
-    story-in 0.5s steps(8),
-    story-breathe 1.4s step-end infinite;
-}
-
-@keyframes story-breathe {
-  50% {
-    opacity: 0;
-  }
 }
 
 @keyframes story-in {
   from {
-    transform: translateX(var(--from));
+    transform: translateX(40px);
     opacity: 0;
   }
 }
@@ -3031,11 +3007,11 @@ body {
   }
 
   .story.tall .story-figure.left {
-    --x: -60;
+    --x: -58;
   }
 
   .story.tall .story-figure.right {
-    --x: 34;
+    --x: 48;
   }
 }
 
@@ -3048,11 +3024,11 @@ body {
   }
 
   .story.tall .story-figure.left {
-    --x: -53;
+    --x: -50;
   }
 
   .story.tall .story-figure.right {
-    --x: 45;
+    --x: 54;
   }
 }
 
@@ -3096,8 +3072,6 @@ body {
   .story-layer.sparks,
   .story-next,
   .story-figure .on-grid,
-  .story-figure.speaks .on-grid + .on-grid,
-  .story-figure.speaks .on-grid:has(+ .on-grid),
   .reward-gem,
   .result-star.won,
   .result-hero,
