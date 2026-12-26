@@ -62,7 +62,8 @@ describe("Story", () => {
       expect(line.text.length).toBeLessThanOrEqual(110);
       expect(line.text).not.toContain("—");
       // Big sound effects belong to skills and bursts, not to the story.
-      expect(Object.keys(line)).toEqual(["who", "text"]);
+      // A line may only add what the speaker does (storyacting.ts).
+      expect(Object.keys(line).filter((key) => key !== "act")).toEqual(["who", "text"]);
     }
   });
 });
