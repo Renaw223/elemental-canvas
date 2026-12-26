@@ -769,3 +769,36 @@ Six judges for each try, half with the pictures swapped. The code of round 27 st
   the new card and the card of release 40 at the same moment. Four pairs are swapped, chosen by chance. The new
   card stays if it has at least five of the eight votes, a better mean total, and a mean readability at least equal.
   Stills do not show the motion, so no vote speaks about it.
+
+| Card       | Votes  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ---------- | ------ | ----- | ----------- | ----- | ------ | -------- | ------ |
+| New        | 2 of 8 | 35.9  | 7.75        | 6.88  | 7.25   | 7.38     | 6.62   |
+| Release 40 | 6 of 8 | 39.6  | 8.50        | 7.75  | 8.50   | 7.75     | 7.12   |
+
+| Boss         | Vote       | New | Release 40 |
+| ------------ | ---------- | --- | ---------- |
+| Dark Herald  | new        | 40  | 37         |
+| Storm Wisp   | release 40 | 36  | 41         |
+| Dusk Brute   | new        | 41  | 38         |
+| Ember Drake  | release 40 | 31  | 38         |
+| Pale Phantom | release 40 | 38  | 41         |
+| Tide King    | release 40 | 32  | 40         |
+| Hex Witch    | release 40 | 33  | 42         |
+| Ice Dragon   | release 40 | 36  | 40         |
+
+- Result: not kept. It misses all three parts of the rule: votes, total and readability. The card of release 40
+  stays. The code is on the branch `look/ui-r33` (fcab0f4), which merges into the main of release 40 without a
+  conflict; it is not merged here.
+- What the judges blame in the new card: from further away the face, which carries the menace, is small, and the
+  bodies turn to mush: four of the six who voted against it call them muddy, mushy, noisy or smeared. The wave of
+  the Tide King runs into the last word, and the hand of the witch is cut at the edge.
+- What they blame in the card of release 40: horns and crowns cut by the top edge, speckled cloth on the phantom,
+  the last words of the brute on his shoulder armor, and a boss drawn finer than its background.
+- The two bosses that won are the herald and the brute, whose cloak and armor stay readable from further away. One
+  vote for each boss is too little to keep these two alone; that would need a round of its own.
+- Looked at by eye before the votes: all eight cards at 1280x720, 844x390, 667x375 and 390x844. At 667x375 the
+  wave of the Tide King lies under the last word, which stays readable. The motion was looked at for the herald only.
+- Work of the main thread while the close shot is up, level 4, phone view, four times slower, in turn, three runs
+  each: 6.6 to 7.5 ms a frame for release 40 and 6.9 to 7.2 new. Speed was not the problem.
+- Still open: the comparison with the reference. Its stills are not in the repository and were not at hand. Not
+  tried on a real phone.
