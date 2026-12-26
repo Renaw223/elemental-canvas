@@ -112,7 +112,7 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
       const [x0, y0] = path[i]!;
       const [x1, y1] = path[i + 1]!;
       const len = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * k || 1;
-      for (let d = 0; d <= len; d += 2) {
+      for (let d = 0; d <= len; d++) {
         const f = d / len;
         const w = Math.round((from + (to - from) * ((i + f) / n) + grow) * unit);
         if (w < 1) continue;
@@ -175,27 +175,40 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
       // A fractal bolt from the sky to the target. It is rebuilt every few frames so it crackles.
       // It has a body: a white core in two violet tones, thick when it strikes, thin as it dies.
       const rng = new Rng(s.seed + Math.floor(s.age / 4));
-      const trunk = lightningPath([s.x, -4], [s.x, s.y], () => rng.next(), 0.26, 4);
+      const random = (): number => rng.next();
+      const trunk = lightningPath([s.x, -4], [s.x, s.y], random, 0.3, 5);
       const force = (t < 0.12 ? 1.35 : 1 - t * 0.75) * (s.big ? 1.25 : 1);
-      const limbs: { path: Point[]; from: number; to: number }[] = [
-        { path: trunk, from: 9 * force, to: 13 * force },
-      ];
-      // Branches split off on both sides and run out to a point.
-      for (let b = 0; b < 4; b++) {
-        const from = trunk[Math.floor(trunk.length * (0.22 + b * 0.18))]!;
-        const side = b & 1 ? 1 : -1;
+      const limbs: { path: Point[]; from: number; to: number }[] = [];
+      // The trunk in short pieces, each thick at its head and thin at its end, so its sides are torn.
+      const piece = 4;
+      for (let i = 0; i + 1 < trunk.length; i += piece) {
+        const down = i / trunk.length;
+        // Widest halfway down; it lands as a point, so it never hides what it strikes.
+        const body = down > 0.8 ? 3.5 : 6.5 + 4.5 * Math.sin(down * Math.PI);
+        const wide = body * force * (0.8 + 0.5 * rng.next());
+        limbs.push({ path: trunk.slice(i, i + piece + 1), from: wide * 1.25, to: wide * 0.6 });
+      }
+      // Branches split off on both sides and run out to a point, and each throws a twig of its own.
+      const branch = (from: Point, side: number, length: number, wide: number): Point[] => {
         const to: Point = [
-          from[0] + side * (9 + rng.next() * 13),
-          Math.min(s.y, from[1] + 9 + rng.next() * 14),
+          from[0] + side * length * (0.45 + 0.5 * rng.next()),
+          Math.min(s.y, from[1] + length * (0.6 + 0.6 * rng.next())),
         ];
-        const path = lightningPath(from, to, () => rng.next(), 0.34, 3);
-        limbs.push({ path, from: 6.5 * force, to: 1 });
+        const path = lightningPath(from, to, random, 0.42, 4);
+        limbs.push({ path, from: wide, to: 0.5 });
+        return path;
+      };
+      for (let b = 0; b < 5; b++) {
+        const from = trunk[Math.floor(trunk.length * (0.14 + b * 0.16))]!;
+        const side = b & 1 ? 1 : -1;
+        const path = branch(from, side, 14 + rng.next() * 10, 5.6 * force);
+        branch(path[Math.floor(path.length * 0.4)]!, side, 7 + rng.next() * 5, 2.4 * force);
       }
       const u = k === 1 ? 0.25 : 1;
       for (const [grow, color] of [
-        [4, BOLT_EDGE],
+        [3, BOLT_EDGE],
         [0, c.main],
-        [-4, c.white],
+        [-3, c.white],
       ] as const) {
         for (const limb of limbs) thick(limb.path, limb.from, limb.to, grow, u, color);
       }

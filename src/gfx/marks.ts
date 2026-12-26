@@ -5,6 +5,7 @@
 
 import { CONFIG } from "../config";
 import type { WeaponElement } from "../game/battle/weapons";
+import { BAYER } from "./blast";
 import { hash } from "./brush";
 import { TONE_OF, THEME, cssColor } from "./palette";
 import { fillPolygon, plotLine, regularPolygon } from "./shapes";
@@ -401,9 +402,13 @@ function filmOf(rx: number, ry: number, element: WeaponElement): HTMLCanvasEleme
 
 const glowCache = new Map<string, HTMLCanvasElement | null>();
 
+/** Steps from the edge of a glow to its middle. */
+const GLOW_STEPS = 5;
+
 /**
- * A soft round glow of one color, r cells in radius, centered on (cx, cy) in cells: full in the
- * middle and fading out toward its edge. Its strength is the context's globalAlpha.
+ * A round glow of one color, r cells in radius, centered on (cx, cy) in cells: full in the middle and
+ * fading out toward its edge, in hard steps with a dither like the light in the scenery. Its strength
+ * is the context's globalAlpha.
  */
 export function drawGlow(
   ctx: CanvasRenderingContext2D,
@@ -425,13 +430,16 @@ export function drawGlow(
       const data = image.data;
       for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
-          const d = Math.hypot(x + 0.5 - R, y + 0.5 - R) / R;
+          // Two canvas pixels to a dot, half as fine as the sprites.
+          const d = Math.hypot((x & ~1) + 1 - R, (y & ~1) + 1 - R) / R;
           if (d >= 1) continue;
           const i = (y * size + x) * 4;
           data[i] = (color >> 16) & 255;
           data[i + 1] = (color >> 8) & 255;
           data[i + 2] = color & 255;
-          data[i + 3] = Math.round(Math.min(1, 1.5 * (1 - d * d)) * 255);
+          const grain = (BAYER[((y & 6) << 1) | ((x >> 1) & 3)]! + 0.5) / 16;
+          const full = Math.min(1, 1.5 * (1 - d * d)) * GLOW_STEPS;
+          data[i + 3] = Math.round((Math.floor(full + grain) / GLOW_STEPS) * 255);
         }
       }
       g.putImageData(image, 0, 0);

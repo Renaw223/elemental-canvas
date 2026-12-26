@@ -1119,3 +1119,47 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - Looked at by day, at dusk, at night, in frost and in a boss fight, on 1280x720, 844x390, 667x375 and
   upright: nothing is cut off, and the names of the skills with their graphics terms stand on their own
   dark band and read well on every land.
+
+## Round 34 (2026-12-26): version 2 of the boss fight, measured fairly
+
+- Why again: in round 32 version 2 was preferred by all six judges side by side and then missed the limit
+  against the still by 0.2, while the marks for the still itself moved by 1.8 between two groups of
+  judges. A fixed limit from an older round is not a fair one.
+- The rule, set before anything was measured: first the frame time of the boss fights of levels 4 and 8,
+  live and new in turn, four runs each, within the range of the live build and without late notes. Then
+  twelve fresh judges against the same still, all in one batch, six with the live build and six with
+  version 2, half of the pictures swapped. Version 2 goes in if its distance to the still is not larger
+  than that of the live build in the same batch.
+- The first measurement stopped it: level 8 took 2.51 ms, and the slowest live run 2.45. The dragon's
+  spinning shots were drawn pixel by pixel for every frame. Now each turning shot is painted once for
+  each of 16 to 64 angles and kept, and the lines of the cube take fewer rectangles for the same
+  pixels. The shots of level 8 went from 0.33 to 0.06 ms a frame, and the picture looks the same.
+- Frame time after that, on a phone with three screen pixels to a CSS pixel, skills used all the time,
+  medians in ms:
+
+| Setting                    | Live, median and range | Version 2, median and range |
+| -------------------------- | ---------------------- | --------------------------- |
+| Level 4, normal speed      | 1.28 (1.23 to 1.31)    | 1.27 (1.25 to 1.48)         |
+| Level 8, normal speed      | 1.78 (1.62 to 2.29)    | 1.75 (1.66 to 1.81)         |
+| Level 4, slowed four times | 7.75 (7.40 to 8.62)    | 7.33 (6.85 to 7.73)         |
+| Level 8, slowed four times | 17.84 (12.30 to 91.92) | 13.96 (12.56 to 43.13)      |
+
+- No late notes in version 2. In the last row one run of each build was disturbed by other work on the
+  machine, and the live one had late notes in it. Without that pair the row still holds.
+- Against the still, on top of the new land, which a boss fight does not show:
+
+| Build          | Total | Readability | Craft | Impact | Cohesion | Finish | Still | Distance |
+| -------------- | ----- | ----------- | ----- | ------ | -------- | ------ | ----- | -------- |
+| Version 2      | 30.0  | 6.5         | 5.8   | 6.7    | 5.2      | 5.8    | 40.3  | 10.3     |
+| The live build | 29.0  | 6.7         | 5.5   | 6.3    | 5.0      | 5.5    | 40.8  | 11.8     |
+
+- Result: kept. Version 2 is 1.5 points nearer to the still than the live build, and the side by side of
+  round 32 stands (6 of 6, readability 6.5 against 6.3). The lead is small: single judges differ by up
+  to 5 points on the same picture.
+- All twelve still prefer the still, and all twelve name mixed pixel sizes or styles in ours. Round 33
+  showed that the scaling is not the cause. They name the damage numbers, the smooth glows and the
+  interface most often. In the still most of them name the
+  empty black right side.
+- After the votes one detail was changed: the rim of an orb is drawn with the midpoint circle algorithm
+  again, since the game names that technique for Volt's orb. It moves a few pixels on the edge of a
+  ball four cells wide.

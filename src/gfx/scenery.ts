@@ -245,6 +245,13 @@ const ARENAS: Record<Stage, Arena> = {
   },
 };
 
+/** The land of an arena fades into the glowing haze of its horizon, the far hills most. */
+const hazy = (a: Arena): Arena => ({
+  ...a,
+  hillFar: mix(a.hillFar, a.skyBottom, 0.62),
+  hillNear: mix(a.hillNear, a.skyBottom, 0.3),
+});
+
 /** Where the eclipse stands and how large its disc is, in cells. */
 const ECLIPSE = { x: 134, y: 42, r: 19 } as const;
 
@@ -315,7 +322,7 @@ function* paintLayers(
   scale: number,
   arena: boolean,
 ): Generator<void, Scenery> {
-  const pal = arena ? ARENAS[stage] : PALETTES[stage];
+  const pal = arena ? hazy(ARENAS[stage]) : PALETTES[stage];
   const k = scale;
   const p: Pic = { px: new Uint32Array(width * k * height * k), w: width * k, h: height * k };
   const rng = new Rng(9001);
@@ -1163,6 +1170,11 @@ function gloom(p: Pic, cx: number, cy: number, ground: number, k: number, deep: 
     for (let x = 0; x < p.w; x++) {
       const dx = (x - cx) * 0.8;
       let light = byFar[Math.min(FINE, Math.floor((dx * dx + dy2) * scale))]!;
+      // Low over the land the light of the eclipse lies in the haze, so the fight stands against it.
+      const low = 1 - (ground - y) / (52 * k);
+      if (low > 0 && y < ground) {
+        light = Math.max(light, 0.3 + 0.62 * Math.min(1, low * 2.2) - Math.abs(x - cx) / (260 * k));
+      }
       // The floor is lit where the eclipse stands over it.
       if (y >= ground) light = Math.max(light, 0.86 - Math.abs(x - cx) / (120 * k));
       const step = Math.floor(Math.min(0.999, light) * STEPS + bayer(x, y));

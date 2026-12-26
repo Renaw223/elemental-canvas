@@ -208,6 +208,15 @@ into square chunks that fall. The reduce motion setting turns off the shake and 
    blow (`NAME_AFTER` in `src/gfx/effects.ts`) and stands as long as before. The name of an enemy's
    attack steps back while a blow lands and then goes on, without losing any of its time.
 
+**One pixel size.** Shots, their tails, the glow around a boss and the lightning have the grain of the
+sprites, four pixels to a cell each way. A shot is drawn by the same primitives as before on a finer
+grid (`fine` in `src/gfx/overlay.ts`), with an ink rim and a side in shadow. Its tail
+(`src/gfx/comet.ts`) is a noise field cut into three hard tones, hot at the body and torn at the end.
+Tails, orbs and turning shapes are painted once for each angle and kept. The lightning is a trunk of
+short pieces, each thick at its head and thin at its end, with branches that throw twigs, and it lands
+as a point, so it never hides what it strikes. The marks for the next combo step wait until a heavy
+blow is over.
+
 The land behind the fight makes room for this all the time (`src/gfx/land.ts`). Every layer is painted
 in its own full colors: mountains, a far bridge, woods, a meadow, a round gate, ruined sister towers of
 the shrine, old trees and what is left of a wall. Every pixel remembers how far away its layer is, and
