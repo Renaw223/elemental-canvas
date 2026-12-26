@@ -729,3 +729,30 @@ Six judges for each try, half with the pictures swapped. The code of round 27 st
   inside the screen.
 - Left as it is: the stone over the legs in the sideways story scene. The people and the stone together are taller
   than the screen, and showing them from further away lost in round 30.
+
+## Round 32 (2026-12-26): a place behind the bosses on their title cards
+
+- Behind the boss there were rings of flat color around the eclipse. Now there is the land of the story scenes: hills,
+  pines, the shrine and the aqueduct in the light of the boss, long clouds, and grass at its feet. Sparks rise in
+  front of it, and the eclipse lights its edges inside the disc too. The words and the pictures of the bosses are
+  the same as before.
+
+| Version                                      | Against released | Scores       | Against Enter the Gungeon | Gap |
+| -------------------------------------------- | ---------------- | ------------ | ------------------------- | --- |
+| Released, judged again today                 |                  |              | 0 of 6, 33.2 to 41.0      | 7.8 |
+| 1. Heaps of cloud, the land before the disc  | 4 of 6           | 34.5 to 32.3 | 0 of 3, 35.3 to 41.3      | 6.0 |
+| 2. Calm land in haze, long clouds            | 5 of 6           | 34.5 to 32.2 | 0 of 3, 33.7 to 41.0      | 7.3 |
+| 3. The eclipse whole, firmer land (released) | 6 of 6           | 34.2 to 31.3 | 0 of 6, 33.7 to 41.0      | 7.3 |
+
+- Three bosses were judged against the released card (Ember Drake, Dark Herald, Ice Dragon), and the drake against the
+  reference.
+- The step toward the reference is small. The first three judges gave version 3 a gap of 7.7 against 8.0, too close
+  to tell, so three more were asked for each card. The rule was set before they answered: it ships only if the gap over
+  all six is smaller. Half a point is still within the spread of single judges (5 to 11).
+- Version 1 had the smallest gap, but from three judges only, and two of six liked the released card better: its land
+  was busy and cut the eclipse off.
+- What the judges still name: the boss is a still bust, cut by the edge of the screen, and drawn finer than the land.
+  In the reference the figure lunges at the player. That needs new pictures of the bosses, not a new background.
+- The land is painted ahead, one step at a time, like the other layers of the card. At four times slower the longest
+  step is as long as before (0.17 to 0.18 s); all steps together take about 0.1 s more.
+- On upright phones the picture now ends in the dark of the page without an edge.

@@ -82,75 +82,6 @@ export function nearDusk(x: number, y: number, tall: boolean): number {
 
 const channels = (color: number): number[] => [16, 8, 0].map((s) => (color >> s) & 255);
 
-/** The sky of the close shot with the eclipse in it, all in flat tones. */
-export function nearSky(color: number, tall: boolean): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = CLOSE.w * 2;
-  canvas.height = CLOSE.h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
-  const image = ctx.createImageData(canvas.width, canvas.height);
-  const lamp = channels(color);
-  const night = [9, 7, 16];
-  const cx = CLOSE.w;
-  // All tones are few and known ahead: the disc, its rim, and three for every ring of light (a cloud
-  // in the dark, the plain air, a cloud in the light). So a pixel only has to look its tone up.
-  const mixed = (light: number, white: number, base: number): number[] =>
-    night.map((n, k) => {
-      const lit = n * base + (lamp[k]! - n * base) * light;
-      return lit + (255 - lit) * white;
-    });
-  const disc = mixed(0, 0, 0.55);
-  const rim = mixed(1, 0.72, 1);
-  const glow = mixed(1, 0, 1);
-  const reach = RINGS[RINGS.length - 1]!;
-  const air: number[][][] = [];
-  for (let far = 0; far <= reach; far++)
-    air.push(
-      [-1, 0, 1].map((step) =>
-        mixed(
-          far < reach ? 0.6 * Math.max(0, nearAir(far) + step / RINGS.length) ** 1.35 : 0,
-          0,
-          1,
-        ),
-      ),
-    );
-  const sway = Array.from({ length: canvas.width }, (_, x) => Math.sin(x * 0.0144) * 1.9);
-  const d = image.data;
-  for (let y = 0, i = 0; y < canvas.height; y++) {
-    const dy = y + 0.5 - NEAR_SUN.y;
-    const keep = tall ? 1 - nearDusk(0, y, true) : 1;
-    for (let x = 0; x < canvas.width; x++, i += 4) {
-      const dx = x + 0.5 - cx;
-      const far = Math.sqrt(dx * dx + dy * dy) - NEAR_SUN.r;
-      let tone = disc;
-      if (far >= reach) tone = air[reach]![1]!;
-      else if (far >= 3) {
-        // Long clouds cut through the rings: they stay a step darker or catch a step more.
-        const ring = air[Math.floor(far)]!;
-        const cloud = Math.sin(y * 0.216 + sway[x]!) + Math.sin(y * 0.09 + x * 0.01 + 1.7);
-        tone = ring[cloud > 0.95 ? 2 : cloud < -1 ? 0 : 1]!;
-      } else if (far >= 1) tone = glow;
-      else if (far >= -1) tone = rim;
-      for (let k = 0; k < 3; k++) d[i + k] = night[k]! + (tone[k]! - night[k]!) * keep;
-      d[i + 3] = 255;
-    }
-  }
-  // Sparks that rise from below.
-  const [r, g, b] = lamp.map((v) => v + (255 - v) * 0.35);
-  for (let n = 0; n < 56; n++) {
-    const x = cx + Math.round((((n * 0.754877 + Math.sin(n * 7.3) * 0.11 + 1) % 1) - 0.5) * 350);
-    const y = 4 + Math.round(((n * 0.569841 + Math.sin(n * 3.1) * 0.13 + 1) % 1) * 164);
-    if (Math.hypot(x - cx, y - NEAR_SUN.y) < NEAR_SUN.r + 8) continue;
-    // None behind the words.
-    if (nearDusk(x, y, tall) > 0 || (x < cx - 54 && y > 87) || (x < cx - 93 && y < 20)) continue;
-    const i = (y * canvas.width + x) * 4;
-    [image.data[i], image.data[i + 1], image.data[i + 2]] = [r!, g!, b!];
-  }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
-}
-
 /** The boss, close, with the light of the eclipse around its edges. Empty until it has loaded. */
 export function nearBoss(kind: BossKind, color: number, tall: boolean): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
@@ -174,7 +105,7 @@ export function nearBoss(kind: BossKind, color: number, tall: boolean): HTMLCanv
       // The dark line around the figure glows where the light behind it comes past.
       const edge = open(x - 1, y) || open(x + 1, y) || open(x, y - 1) || open(x, y + 1);
       const far = Math.hypot(x - sun, y - NEAR_SUN.y) - NEAR_SUN.r;
-      const rim = edge && far > -4 ? 0.9 * nearAir(Math.max(0, far - 10)) : 0;
+      const rim = edge ? (far > -4 ? 0.9 * nearAir(Math.max(0, far - 10)) : 0.42) : 0;
       const dusk = 1 - 0.86 * nearDusk(x, y, tall);
       for (let k = 0; k < 3; k++) d[i + k] = (d[i + k]! + (lamp[k]! - d[i + k]!) * rim) * dusk;
     }

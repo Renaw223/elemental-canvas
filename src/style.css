@@ -3604,12 +3604,13 @@ body {
 
 .bi-near-sky {
   top: 0;
-  width: calc(840 * var(--n));
+  width: calc(560 * var(--n));
   height: calc(180 * var(--n));
-  margin-left: calc(-398 * var(--n));
+  margin-left: calc(-318 * var(--n));
 }
 
-.bi-near-boss {
+.bi-near-boss,
+.bi-near-sparks {
   top: 0;
   width: calc(420 * var(--n));
   height: calc(180 * var(--n));
@@ -3619,6 +3620,21 @@ body {
 /* The camera comes to rest: the boss moves more than the light behind it. */
 .play .bi-near-boss {
   animation: bi-near-boss 3.2s var(--settle) var(--cut) backwards;
+}
+
+/* The sparks are nearest: they move the most, and go on rising. */
+.play .bi-near-sparks {
+  animation: bi-near-sparks 6s linear var(--cut) both;
+}
+
+@keyframes bi-near-sparks {
+  from {
+    transform: translate(12%, 16%);
+  }
+
+  to {
+    transform: translate(-6%, -14%);
+  }
 }
 
 @keyframes bi-near-boss {
