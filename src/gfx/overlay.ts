@@ -1,6 +1,7 @@
 // Draws the battle actors on top of the grid from the state in Battle: the shrine, the hero, the
 // enemies with their aura marks, attack warnings, every shot in flight, and the Absolute Zero frost.
 
+import { drawBall, drawTail, drawTurning } from "./comet";
 import { CONFIG } from "../config";
 import { type BossKind, ENEMIES, type EnemyKind } from "../game/battle/enemies";
 import { bezier, swoopControl } from "../game/battle/actions";
@@ -28,13 +29,13 @@ import {
   PYRAMID_EDGES,
   PYRAMID_VERTICES,
   fillPolygon,
+  linePixels,
   plotCircle,
   plotLine,
   plotPolyline,
   projectShape,
   rotate2d,
   starPolygon,
-  translate2d,
 } from "./shapes";
 import { ENEMY_PIXELS } from "./enemypixels";
 import { drawHazards } from "./hazards";
@@ -142,7 +143,8 @@ export function drawBattle(
   drawHazards(ctx, battle, tick, "behind");
   if (hero) {
     drawHero(ctx, battle, tick, hero, stage);
-    drawComboPips(ctx, battle);
+    // Not in the moment of a heavy blow, which has the screen to itself.
+    if (!battle.foes.some((f) => f.struckHard && f.knock > 0)) drawComboPips(ctx, battle);
   }
   drawHeroShots(ctx, battle, tick);
   drawProjectiles(ctx, battle, tick);
@@ -165,8 +167,8 @@ function drawFrostShots(ctx: CanvasRenderingContext2D, battle: Battle, tick: num
     } else {
       const s = Math.max(2, Math.round(p.size)) + 1;
       ctx.strokeStyle = ICE;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(Math.round(p.x) - s + 0.5, Math.round(p.y) - s + 0.5, s * 2, s * 2);
+      ctx.lineWidth = 0.5;
+      ctx.strokeRect(Math.round(p.x) - s + 0.75, Math.round(p.y) - s + 0.75, s * 2, s * 2);
       ctx.fillStyle = ICE_EDGE;
       if ((tick >> 2) & 1) ctx.fillRect(Math.round(p.x), Math.round(p.y) - s - 1, 1, 1);
     }
@@ -417,6 +419,7 @@ function drawFoeSprite(
   y: number,
   zoom: number,
   lean = 0,
+  rear = 0,
 ): void {
   const smooth = ctx.imageSmoothingEnabled;
   // Art drawn smaller than it is made gets smoothing, which keeps its thin lines whole.
@@ -424,6 +427,9 @@ function drawFoeSprite(
   const snap = (v: number): number => Math.round(v * FOE_PX) / FOE_PX;
   // Leaning back: every row lies a little farther from the blow than the one under it.
   const foot = snap(y);
+  // Rearing up: the columns rise the more, the nearer they are to the hero. Its back stays down.
+  const back = snap(x + (sprite.canvas.width - sprite.centerX) * zoom * 0.6);
+  if (rear) ctx.transform(1, rear, 0, 1, 0, -rear * back);
   if (lean) ctx.transform(1, 0, -lean, 1, lean * foot, 0);
   ctx.drawImage(
     sprite.canvas,
@@ -433,6 +439,7 @@ function drawFoeSprite(
     sprite.canvas.height * zoom,
   );
   if (lean) ctx.transform(1, 0, lean, 1, -lean * foot, 0);
+  if (rear) ctx.transform(1, -rear, 0, 1, 0, rear * back);
   ctx.imageSmoothingEnabled = smooth;
 }
 
@@ -539,6 +546,8 @@ function drawFoe(
     enemy.struckHard && enemy.knock > 0
       ? Math.min(0.32, enemy.knock * (enemy.boss ? 0.02 : 0.03))
       : 0,
+    // A boss is too heavy to be thrown: its head and shoulders go up, and come down again.
+    enemy.boss && enemy.struckHard ? Math.min(0.1, enemy.knock * 0.025) : 0,
   );
   ctx.globalAlpha = 1;
   // Its shield, in the color of the element that cracks it.
@@ -910,7 +919,7 @@ function shotLook(p: Projectile): ShotLook {
   return SHOT_LOOKS[p.look ?? "herald"];
 }
 
-/** Shots that fly through the air get a glow and afterimages (see shotAura). */
+/** Shots that fly through the air trail fire in their own colors (see comet.ts). */
 const FLYING = new Set(["bolt", "triangle", "square", "cube", "nova", "star", "pyramid", "wheel"]);
 
 /** A filled disk drawn by scanlines (alpha comes from the caller). */
@@ -921,30 +930,92 @@ function disk(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number):
   }
 }
 
+/** Canvas pixels to a cell. */
+const FINE = CONFIG.grid.renderScale;
+
 /**
- * The neon look of an enemy shot in flight: three fading afterimages along its path and a glow in
- * its own color, dark at the rim and bright at the core, that pulses, so every shot reads at a
- * glance against the sky and the field.
+ * Draws around the middle of a shot in canvas pixels instead of cells, so its shape has the grain
+ * of the sprites. The primitives stay the same; they only get a finer grid.
  */
-function shotAura(ctx: CanvasRenderingContext2D, p: Projectile, c: ShotLook, tick: number): void {
-  const speed = Math.hypot(p.vx, p.vy);
-  const r = Math.max(2, Math.round(p.size));
-  ctx.fillStyle = c.main;
-  if (speed > 0.05) {
-    const step = Math.max(2, r * 0.9) / speed;
-    for (let k = 3; k >= 1; k--) {
-      ctx.globalAlpha = 0.13 * (4 - k);
-      disk(ctx, p.x - p.vx * step * k, p.y - p.vy * step * k, Math.max(1, r - k));
-    }
+function fine(ctx: CanvasRenderingContext2D, p: Projectile, draw: () => void): void {
+  ctx.save();
+  ctx.translate(Math.round((p.x + 0.5) * FINE) / FINE, Math.round((p.y + 0.5) * FINE) / FINE);
+  ctx.scale(1 / FINE, 1 / FINE);
+  draw();
+  ctx.restore();
+}
+
+const TURN = Math.PI * 2;
+
+/** A shot whose shape turns, from the pictures kept of it; `reach` is its radius in canvas pixels. */
+function turning(
+  ctx: CanvasRenderingContext2D,
+  p: Projectile,
+  c: ShotLook,
+  reach: number,
+  angle: number,
+  period: number,
+  steps: number,
+  paint: (to: CanvasRenderingContext2D, angle: number) => void,
+): void {
+  const key = `${p.kind}${p.size}${c.main}${c.hi}${c.deep}`;
+  drawTurning(ctx, p.x, p.y, key, reach + 4, angle, period, steps, paint);
+}
+
+/** A filled polygon with an ink rim and a light edge two pixels wide. */
+function solidShape(
+  ctx: CanvasRenderingContext2D,
+  pts: readonly (readonly [number, number])[],
+  fill: string,
+  edge: string,
+): void {
+  for (const [dx, dy] of [
+    [-1, 0],
+    [2, 0],
+    [0, -1],
+    [0, 2],
+  ] as const) {
+    plotPolyline(ctx, moved(pts, dx, dy), INK_RIM, true);
   }
-  const pulse = (tick >> 2) & 1;
-  ctx.globalAlpha = 0.22;
-  ctx.fillStyle = c.deep;
-  disk(ctx, p.x, p.y, r + 2 + pulse);
-  ctx.globalAlpha = 0.3 + 0.1 * pulse;
-  ctx.fillStyle = c.main;
-  disk(ctx, p.x, p.y, r + 1);
-  ctx.globalAlpha = 1;
+  fillPolygon(ctx, pts, fill);
+  plotPolyline(ctx, pts, edge, true);
+  plotPolyline(ctx, moved(pts, 1, 0), edge, true);
+  plotPolyline(ctx, moved(pts, 0, 1), edge, true);
+}
+
+const INK_RIM = "#0b0f1a";
+
+function moved(
+  pts: readonly (readonly [number, number])[],
+  dx: number,
+  dy: number,
+): [number, number][] {
+  return pts.map(([x, y]) => [x + dx, y + dy]);
+}
+
+/** A line three pixels wide: a cross of pixels at every step of a Bresenham line. */
+function thickLine(
+  ctx: CanvasRenderingContext2D,
+  a: readonly [number, number],
+  b: readonly [number, number],
+  color: string,
+): void {
+  ctx.fillStyle = color;
+  for (const [x, y] of linePixels(a[0], a[1], b[0], b[1])) {
+    ctx.fillRect(x - 1, y, 3, 1);
+    ctx.fillRect(x, y - 1, 1, 3);
+  }
+}
+
+/** A line two pixels wide. */
+function wideLine(
+  ctx: CanvasRenderingContext2D,
+  a: readonly [number, number],
+  b: readonly [number, number],
+  color: string,
+): void {
+  ctx.fillStyle = color;
+  for (const [x, y] of linePixels(a[0], a[1], b[0], b[1])) ctx.fillRect(x, y, 2, 1);
 }
 
 /**
@@ -993,9 +1064,8 @@ function landingMark(
 function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
   for (const p of battle.projectiles) {
     const x = Math.round(p.x);
-    const y = Math.round(p.y);
     const c = shotLook(p);
-    if (FLYING.has(p.kind)) shotAura(ctx, p, c, tick);
+    if (FLYING.has(p.kind)) drawTail(ctx, p.x, p.y, p.vx, p.vy, Math.max(2, p.size), c, tick);
     if (p.kind === "square") landingMark(ctx, battle, p, c, tick);
     switch (p.kind) {
       case "slam": {
@@ -1066,85 +1136,100 @@ function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: nu
       }
       case "triangle": {
         // A triangle rotated to point along its flight, filled by scanlines, then outlined.
-        const s = p.size;
-        const pts = (
-          [
-            [s * 1.3, 0],
-            [-s, -s * 0.9],
-            [-s, s * 0.9],
-          ] as const
-        ).map((v) => translate2d(rotate2d(v, p.angle), p.x, p.y));
-        fillPolygon(ctx, pts, c.main);
-        plotPolyline(ctx, pts, c.hi, true);
+        const s = p.size * FINE;
+        turning(ctx, p, c, s * 1.45, p.angle, TURN, 64, (to, angle) => {
+          const at = (x: number, y: number): [number, number] =>
+            rotate2d([x * s, y * s], angle) as [number, number];
+          solidShape(to, [at(1.3, 0), at(-1, -0.9), at(-1, 0.9)], c.main, c.hi);
+          // The side away from the light.
+          fillPolygon(to, [at(0.7, 0.1), at(-0.75, 0.1), at(-0.75, 0.6)], c.deep);
+        });
         break;
       }
       case "square": {
-        const s = p.size;
-        const box: [number, number][] = [
-          [p.x - s, p.y - s],
-          [p.x + s, p.y - s],
-          [p.x + s, p.y + s],
-          [p.x - s, p.y + s],
+        const s = p.size * FINE;
+        const box = (k: number): [number, number][] => [
+          [-s * k, -s * k],
+          [s * k, -s * k],
+          [s * k, s * k],
+          [-s * k, s * k],
         ];
-        // A streak above it shows it is falling fast.
-        ctx.globalAlpha = 0.4;
-        ctx.fillStyle = c.main;
-        ctx.fillRect(x - 1, y - s - 9, 3, 8);
-        ctx.globalAlpha = 1;
-        fillPolygon(ctx, box, c.deep);
-        const inner = box.map(
-          ([bx, by]) => [p.x + (bx - p.x) * 0.55, p.y + (by - p.y) * 0.55] as const,
-        );
-        fillPolygon(ctx, inner, c.main);
-        plotPolyline(ctx, box, c.hi, true);
+        fine(ctx, p, () => {
+          solidShape(ctx, box(1), c.main, c.hi);
+          // A bevel: the lower right lies in shadow, the face is set in.
+          fillPolygon(
+            ctx,
+            [box(1)[2]!, [s, -s * 0.8], [s * 0.6, -s * 0.6], [s * 0.6, s * 0.6]],
+            c.deep,
+          );
+          fillPolygon(
+            ctx,
+            [box(1)[2]!, [-s * 0.8, s], [-s * 0.6, s * 0.6], [s * 0.6, s * 0.6]],
+            c.deep,
+          );
+          plotPolyline(ctx, box(0.6), c.deep, true);
+          plotPolyline(ctx, box(0.35), c.hi, true);
+        });
         break;
       }
       case "wheel": {
-        // A circle by the midpoint algorithm with spokes rotated by the rolling angle.
-        const r = p.size;
-        plotCircle(ctx, x, y, r, c.hi);
-        plotCircle(ctx, x, y, r - 1, c.main);
-        plotCircle(ctx, x, y, 2, c.deep);
-        for (let k = 0; k < 4; k++) {
-          const end = translate2d(rotate2d([r - 1, 0], p.angle + (k * Math.PI) / 2), p.x, p.y);
-          plotLine(ctx, x, y, end[0], end[1], c.main);
-        }
-        ctx.fillStyle = c.hi;
-        ctx.fillRect(x, y, 1, 1);
+        // Rings around a hub (filled circles, the rim by the midpoint algorithm) with spokes rotated
+        // by the rolling angle.
+        const r = Math.round(p.size * FINE);
+        turning(ctx, p, c, r, p.angle, TURN / 5, 16, (to, turn) => {
+          for (const [k, color] of [
+            [r + 1, INK_RIM],
+            [r, c.main],
+            [r - 5, INK_RIM],
+            [r - 6, c.deep],
+          ] as const) {
+            to.fillStyle = color;
+            disk(to, 0, 0, k);
+          }
+          plotCircle(to, 0, 0, r - 1, c.hi);
+          for (let k = 0; k < 5; k++) {
+            const a = turn + (k * Math.PI * 2) / 5;
+            // Each spoke is bent back like a blade.
+            const mid = rotate2d([r * 0.45, 0], a) as [number, number];
+            const end = rotate2d([r - 4, 0], a - 0.45) as [number, number];
+            thickLine(to, [0, 0], mid, c.main);
+            thickLine(to, mid, end, c.main);
+            plotLine(to, mid[0], mid[1], end[0], end[1], c.hi);
+          }
+          for (const [k, color] of [
+            [5, INK_RIM],
+            [4, c.main],
+            [2, c.hi],
+          ] as const) {
+            to.fillStyle = color;
+            disk(to, 0, 0, k);
+          }
+        });
         break;
       }
       case "cube": {
-        const pts = projectShape(CUBE_VERTICES, p.size, p.rotX, p.rotY, 4).map((v) =>
-          translate2d(v, p.x, p.y),
-        );
-        for (const [a, b] of CUBE_EDGES) {
-          plotLine(
-            ctx,
-            pts[a]![0],
-            pts[a]![1],
-            pts[b]![0],
-            pts[b]![1],
-            (a + b) & 1 ? c.main : c.hi,
-          );
-        }
-        ctx.fillStyle = c.deep;
-        ctx.fillRect(x - 1, y - 1, 3, 3);
+        const pts = projectShape(CUBE_VERTICES, p.size * FINE, p.rotX, p.rotY, 4);
+        fine(ctx, p, () => {
+          for (const [a, b] of CUBE_EDGES) thickLine(ctx, pts[a]!, pts[b]!, INK_RIM);
+          for (const [a, b] of CUBE_EDGES) {
+            const color = (a + b) & 1 ? c.main : c.hi;
+            wideLine(ctx, pts[a]!, pts[b]!, color);
+          }
+        });
+        drawBall(ctx, p.x, p.y, 1.25, c);
         break;
       }
-      case "nova": {
-        // A small diamond.
-        ctx.fillStyle = c.main;
-        ctx.fillRect(x - 1, y, 3, 1);
-        ctx.fillRect(x, y - 1, 1, 3);
-        ctx.fillStyle = c.hi;
-        ctx.fillRect(x, y, 1, 1);
+      case "nova":
+        // A small ball of light.
+        drawBall(ctx, p.x, p.y, 1.5, c);
         break;
-      }
       case "star": {
         // A five-point star turning as it bounces, filled by scanlines and outlined.
-        const pts = starPolygon(p.x, p.y, p.size + 1.4, p.size * 0.5, 5, p.angle);
-        fillPolygon(ctx, pts, c.main);
-        plotPolyline(ctx, pts, c.hi, true);
+        const r = (p.size + 1.4) * FINE;
+        turning(ctx, p, c, r, p.angle, TURN / 5, 16, (to, turn) => {
+          solidShape(to, starPolygon(0, 0, r, p.size * 0.5 * FINE, 5, turn), c.main, c.hi);
+          fillPolygon(to, starPolygon(0, 0, r * 0.45, r * 0.2, 5, turn), c.hi);
+        });
         break;
       }
       case "beam": {
@@ -1160,34 +1245,19 @@ function drawProjectiles(ctx: CanvasRenderingContext2D, battle: Battle, tick: nu
         break;
       }
       case "pyramid": {
-        const pts = projectShape(PYRAMID_VERTICES, p.size, 0.35, p.rotY, 4).map((v) =>
-          translate2d(v, p.x, p.y),
-        );
-        for (const [a, b] of PYRAMID_EDGES) {
-          plotLine(ctx, pts[a]![0], pts[a]![1], pts[b]![0], pts[b]![1], b === 4 ? c.hi : c.main);
-        }
+        const size = p.size * FINE;
+        turning(ctx, p, c, size * 2.6, p.rotY, TURN, 48, (to, turn) => {
+          const pts = projectShape(PYRAMID_VERTICES, size, 0.35, turn, 4);
+          for (const [a, b] of PYRAMID_EDGES) thickLine(to, pts[a]!, pts[b]!, INK_RIM);
+          for (const [a, b] of PYRAMID_EDGES) {
+            wideLine(to, pts[a]!, pts[b]!, b === 4 ? c.hi : c.main);
+          }
+        });
         break;
       }
-      default: {
-        // The shadow orb: a small sphere lit from the upper left (each pixel's brightness follows
-        // how much it faces the light), with a short fading trail.
-        ctx.globalAlpha = 0.5;
-        ctx.fillStyle = c.deep;
-        ctx.fillRect(Math.round(p.x - p.vx * 7), Math.round(p.y - p.vy * 7), 1, 1);
-        ctx.fillRect(Math.round(p.x - p.vx * 4), Math.round(p.y - p.vy * 4), 2, 2);
-        ctx.globalAlpha = 1;
-        const r = 2;
-        for (let dy = -r; dy <= r; dy++) {
-          for (let dx = -r; dx <= r; dx++) {
-            if (dx * dx + dy * dy > r * r + 1) continue;
-            const nz = Math.sqrt(Math.max(0, 1 - (dx * dx + dy * dy) / (r * r + 1)));
-            const light = -0.45 * (dx / r) - 0.55 * (dy / r) + 0.7 * nz;
-            ctx.fillStyle =
-              light > 0.8 ? c.hi : light > 0.4 ? c.tint : light > 0.05 ? c.main : c.deep;
-            ctx.fillRect(x + dx, y + dy, 1, 1);
-          }
-        }
-      }
+      default:
+        // The shadow orb: a small sphere lit from the upper left (see comet.ts).
+        drawBall(ctx, p.x, p.y, 2.25, c);
     }
   }
 }

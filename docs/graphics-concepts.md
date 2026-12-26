@@ -9,8 +9,8 @@ All primitives live in [src/gfx/shapes.ts](../src/gfx/shapes.ts) and are covered
 
 | Idea                          | Function                             | Used for                                                               |
 | ----------------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
-| Bresenham line                | `linePixels`, `plotLine`             | Shadow Orb outline, wireframe edges, weapon edges                      |
-| Midpoint circle               | `circlePixels`, `plotCircle`         | Rolling Wheel, Hydro ripples                                           |
+| Bresenham line                | `linePixels`, `plotLine`             | Outlines of the shots, wireframe edges, weapon edges                   |
+| Midpoint circle               | `circlePixels`, `plotCircle`         | Rolling Wheel, rim of an orb, Hydro ripples                            |
 | Scanline polygon fill         | `polygonSpans`, `fillPolygon`        | Triangle Volley, Geo crystals and hexagons, blades and shafts          |
 | 2D rotation, scale, translate | `rotate2d`, `scale2d`, `translate2d` | Spinning projectiles, weapons in a swing, Flame Arc, Square Crush      |
 | 3D rotation                   | `rotate3d`                           | Cube Cannon, Pyramid Rain                                              |
@@ -172,6 +172,8 @@ one copy a frame, like any backdrop. The techniques:
 - **One light**: the arena grows darker with the distance from the eclipse, in seven even steps with
   an ordered dither between them (`gloom`). The floor is paved with worn slabs, wider toward the
   viewer, and the boss throws a deep shadow on it, an ellipse filled a row at a time.
+- **Haze**: the hills of the arena fade into the glow of the horizon, the far ones most (`hazy`), and
+  low over the land the light of the eclipse lies in that haze, so the fight stands against it.
 
 Before a boss wave a short cutscene plays (`src/ui/bossintro.ts`, layers in `src/gfx/bossstage.ts`). The
 level's own backdrop goes dark, mist slides in, and two eyes open. An eclipse comes up behind them,

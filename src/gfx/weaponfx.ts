@@ -1,3 +1,4 @@
+import { drawBall, drawTail } from "./comet";
 import { CONFIG } from "../config";
 import type { Battle } from "../game/battle/battle";
 import type { WeaponStyle } from "../game/battle/weapons";
@@ -394,14 +395,8 @@ export function drawHeroShots(ctx: CanvasRenderingContext2D, battle: Battle, tic
       }
       ctx.globalAlpha = 1;
     } else {
-      plotCircle(ctx, x, y, 2, c.main);
-      ctx.fillStyle = (tick >> 1) & 1 ? "#ffffff" : c.hi;
-      ctx.fillRect(x - 1, y - 1, 2, 2);
-      ctx.globalAlpha = 0.5;
-      ctx.fillStyle = c.hi;
-      ctx.fillRect(Math.round(s.x - s.vx * 3), Math.round(s.y - s.vy * 3), 1, 1);
-      ctx.fillRect(Math.round(s.x - s.vx * 6), Math.round(s.y - s.vy * 6), 1, 1);
-      ctx.globalAlpha = 1;
+      drawTail(ctx, s.x, s.y, s.vx, s.vy, 2, c, tick);
+      drawBall(ctx, s.x, s.y, 2, c);
     }
   }
 }
