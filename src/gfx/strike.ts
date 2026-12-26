@@ -172,8 +172,6 @@ export class Pane {
 }
 
 const MAX_BURSTS = 3;
-/** Canvas pixels to a pixel of the small picture that the glow of a swing comes from. */
-const SOFT = 8;
 /** Steps a swing still glows once something else has gone off. */
 const EMBERS = 13;
 const FIELD_W = CONFIG.grid.width * S;
@@ -187,8 +185,6 @@ export class Strikes {
   private quench = 0;
   private readonly burstPanes: Pane[] = [];
   private swingPane: Pane | null = null;
-  private small: HTMLCanvasElement | null = null;
-  private haze: HTMLCanvasElement | null = null;
 
   constructor() {
     // Build the tables now, at load, so the first blow never waits.
@@ -258,27 +254,6 @@ export class Strikes {
     while (this.bursts.length > 0 && this.bursts[0]!.age >= BURST_STEPS) this.bursts.shift();
   }
 
-  /** The same fire very small and blurred: drawn large again, it is the glow around the flames. */
-  private soften(fire: HTMLCanvasElement): void {
-    const w = FIELD_W / SOFT;
-    const h = FIELD_H / SOFT;
-    this.small ??= document.createElement("canvas");
-    this.haze ??= document.createElement("canvas");
-    // Setting the size also clears a canvas.
-    this.small.width = this.haze.width = w;
-    this.small.height = this.haze.height = h;
-    this.small.getContext("2d")?.drawImage(fire, 0, 0, w, h);
-    const ctx = this.haze.getContext("2d");
-    if (!ctx) return;
-    ctx.globalCompositeOperation = "lighter";
-    for (let y = -2; y <= 2; y++) {
-      for (let x = -2; x <= 2; x++) {
-        ctx.globalAlpha = ((3 - Math.abs(x)) * (3 - Math.abs(y))) / 81;
-        ctx.drawImage(this.small, x * 1.5, y * 1.5);
-      }
-    }
-  }
-
   /** Under the fighters. */
   drawBehind(ctx: CanvasRenderingContext2D): void {
     for (const b of this.bursts) {
@@ -310,14 +285,7 @@ export class Strikes {
       pane.show();
       pane.of = w;
       pane.age = age;
-      this.soften(pane.canvas);
     }
-    const crisp = ctx.imageSmoothingEnabled;
-    ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = 0.32;
-    if (this.haze) ctx.drawImage(this.haze, 0, 0, FIELD_W / S, FIELD_H / S);
-    ctx.globalAlpha = 1;
-    ctx.imageSmoothingEnabled = crisp;
     ctx.drawImage(pane.canvas, 0, 0, FIELD_W / S, FIELD_H / S);
   }
 }

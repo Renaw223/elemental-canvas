@@ -9,16 +9,17 @@ import { CONFIG } from "../config";
 import type { ReactionName } from "../game/battle/reactions";
 import type { Rect } from "../game/battle/types";
 import type { WeaponElement } from "../game/battle/weapons";
-import { css, mix } from "./color";
+import { mix } from "./color";
 import {
   GLYPH_HEIGHT,
   NUMERAL_HEIGHT,
   TITLE_HEIGHT,
-  drawOutlined,
-  drawTitle,
+  rowsOf,
+  smallRowsOf,
   textWidth,
   titleWidth,
 } from "./font";
+import { drawCut } from "./numerals";
 import { REACTION_COLOR, TONE_OF, cssColor } from "./palette";
 
 /** Pixels of the screen canvas to a cell. */
@@ -69,6 +70,10 @@ const LABEL_GAP = 1;
 const LABEL_SCALE = 0.5;
 /** A reaction's name over its number: the title font, two canvas pixels to a letter pixel. */
 const NAME_PX = 2;
+const DIGITS = "0123456789";
+const INK = 0x0b0f1a;
+const digitRows = (ch: string): string[] => rowsOf(ch, true);
+const nameRows = (ch: string): string[] => rowsOf(ch, false);
 
 export function colorOf(n: Pick<DamageNumber, "reaction" | "element">): string {
   if (n.reaction) return REACTION_COLOR[n.reaction];
@@ -76,14 +81,14 @@ export function colorOf(n: Pick<DamageNumber, "reaction" | "element">): string {
 }
 
 /** The two tones of a number: the upper half of its digits catches the light. */
-function facesOf(n: DamageNumber): [string, string] {
+function facesOf(n: DamageNumber): [number, number] {
   if (n.reaction) {
-    const color = REACTION_COLOR[n.reaction];
-    return [css(mix(parseInt(color.slice(1), 16), 0xffffff, 0.6)), color];
+    const color = parseInt(REACTION_COLOR[n.reaction].slice(1), 16);
+    return [mix(color, 0xffffff, 0.6), color];
   }
-  if (!n.element) return ["#ffffff", "#d9dde6"];
+  if (!n.element) return [0xffffff, 0xd9dde6];
   const tone = TONE_OF[n.element];
-  return [cssColor(tone.hi), cssColor(tone.main)];
+  return [tone.hi, tone.main];
 }
 
 function labelOf(n: DamageNumber): string {
@@ -299,18 +304,17 @@ function drawNumber(ctx: CanvasRenderingContext2D, n: DamageNumber): void {
   if (n.amount > 0) {
     const text = String(Math.max(1, Math.round(n.amount)));
     const fresh = n.fresh < 3;
-    drawTitle(
+    drawCut(
       ctx,
       text,
+      DIGITS,
+      digitRows,
       Math.round(x - titleWidth(text, px, true) / 2),
       Math.round(y - tall / 2),
       px,
       S,
-      fresh ? "#ffffff" : hi,
-      fresh ? hi : main,
-      undefined,
+      { hi: fresh ? 0xffffff : hi, main: fresh ? hi : main, edge: INK },
       n.rank === "tick" ? 1 : 2,
-      true,
     );
   }
   const label = labelOf(n);
@@ -318,6 +322,7 @@ function drawNumber(ctx: CanvasRenderingContext2D, n: DamageNumber): void {
   const box = labelBox(n);
   const lx = Math.round(x - (box.w * S) / 2);
   const ly = Math.round(y - tall / 2 - (box.h + LABEL_GAP) * S);
-  if (n.reaction) drawTitle(ctx, label, lx, ly, NAME_PX, S, hi, main, undefined, 2);
-  else drawOutlined(ctx, label, lx / S, ly / S, main, LABEL_SCALE);
+  const tones = { hi, main, edge: INK };
+  if (n.reaction) drawCut(ctx, label, label, nameRows, lx, ly, NAME_PX, S, tones, 2);
+  else drawCut(ctx, label, label, smallRowsOf, lx, ly, LABEL_SCALE * S, S, tones, 1);
 }

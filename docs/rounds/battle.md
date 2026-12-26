@@ -1163,3 +1163,18 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - After the votes one detail was changed: the rim of an orb is drawn with the midpoint circle algorithm
   again, since the game names that technique for Volt's orb. It moves a few pixels on the edge of a
   ball four cells wide.
+
+## Round 35 (2026-12-26): damage numbers and glows at the sprites' pixel size
+
+- Why: all twelve judges of round 34 name mixed pixel sizes, most often the damage numbers and the smooth glows.
+  Version 3 of round 32 went the same way, but cost too much. So here everything is painted once and kept.
+- What changed: the corners of the digits are cut on the pixels of the sprites, not in blocks of two to four. They
+  have a lit edge, two tones that meet in a dither, and a deep foot. The names of the reactions and `WEAK` are
+  drawn the same way. The light of a blast, of a skill on the land and around a boss or a lamp has hard steps with
+  a dither of one pixel. The blurred haze around Ember's swing is gone. Sizes, places and times are the same.
+- The rule, set before any vote: frame time in the boss fights of levels 4 and 8 within the range of the live build,
+  measured in turn. Then eight fresh judges, each with one pair of the same moment at 1280x720: three boss fights
+  (levels 2, 4 and 8), a skill by day, at night and in frost, and two reactions. Four pairs are swapped, chosen by
+  chance. The new build stays if it has at least five of the eight votes, a better mean total, and a mean
+  readability at least equal.
+- The pairs are taken with chance and the clock under control, so both pictures show the same moment.

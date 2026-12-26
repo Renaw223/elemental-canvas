@@ -5,9 +5,9 @@
 
 import { CONFIG } from "../config";
 import type { WeaponElement } from "../game/battle/weapons";
-import { BAYER } from "./blast";
 import { hash } from "./brush";
 import { TONE_OF, THEME, cssColor } from "./palette";
+import { roundLight } from "./roundlight";
 import { fillPolygon, plotLine, regularPolygon } from "./shapes";
 
 /** Pixels of the screen canvas to a cell. */
@@ -421,29 +421,8 @@ export function drawGlow(
   const key = `${R}:${color}`;
   let img = glowCache.get(key);
   if (img === undefined) {
-    const size = R * 2;
-    const g = sheet(size, size);
-    img = g ? g.canvas : null;
+    img = roundLight(R, color, GLOW_STEPS, (far) => Math.min(1, 1.5 * (1 - far * far)));
     glowCache.set(key, img);
-    if (g) {
-      const image = g.createImageData(size, size);
-      const data = image.data;
-      for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-          // Two canvas pixels to a dot, half as fine as the sprites.
-          const d = Math.hypot((x & ~1) + 1 - R, (y & ~1) + 1 - R) / R;
-          if (d >= 1) continue;
-          const i = (y * size + x) * 4;
-          data[i] = (color >> 16) & 255;
-          data[i + 1] = (color >> 8) & 255;
-          data[i + 2] = color & 255;
-          const grain = (BAYER[((y & 6) << 1) | ((x >> 1) & 3)]! + 0.5) / 16;
-          const full = Math.min(1, 1.5 * (1 - d * d)) * GLOW_STEPS;
-          data[i + 3] = Math.round((Math.floor(full + grain) / GLOW_STEPS) * 255);
-        }
-      }
-      g.putImageData(image, 0, 0);
-    }
   }
   if (img) stamp(ctx, img, cx, cy);
 }

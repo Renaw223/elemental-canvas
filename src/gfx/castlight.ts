@@ -5,12 +5,13 @@
 // The light is painted once for each element, in hard steps with an ordered dither like the rest of
 // the scenery, and only drawn after that.
 
+import { CONFIG } from "../config";
 import type { CharacterId } from "../game/party/characters";
-import { BAYER } from "./blast";
 import { THEME } from "./palette";
+import { roundLight } from "./roundlight";
 
-/** Pixels of the picture to a cell: half as fine as the sprites, which keeps it small. */
-const FINE = 2;
+/** Pixels of the picture to a cell: as fine as the sprites. */
+const FINE = CONFIG.grid.renderScale;
 /** How strong the light is, and how many cells it reaches. */
 const LIGHT = 0.34;
 const REACH = 46;
@@ -21,37 +22,7 @@ export const CAST_STEPS = 22;
 /** Steps between two reactions that may light the world; a skill always does. */
 const REST = 150;
 
-const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
-
-/** Paints alpha by the distance from the middle, in steps with a dithered edge. */
-function disc(
-  w: number,
-  h: number,
-  rgb: readonly [number, number, number],
-  alpha: (cells: number) => number,
-): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = w * FINE;
-  canvas.height = h * FINE;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
-  const image = ctx.createImageData(canvas.width, canvas.height);
-  const { data } = image;
-  for (let y = 0, i = 0; y < canvas.height; y++) {
-    for (let x = 0; x < canvas.width; x++, i += 4) {
-      const cells = Math.hypot(x + 0.5 - canvas.width / 2, y + 0.5 - canvas.height / 2) / FINE;
-      const grain = (BAYER[((y & 3) << 2) | (x & 3)]! + 0.5) / 16;
-      data[i] = rgb[0];
-      data[i + 1] = rgb[1];
-      data[i + 2] = rgb[2];
-      data[i + 3] = (Math.floor(alpha(cells) * STEPS + grain) / STEPS) * 255;
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
-}
-
-const lights = new Map<CharacterId, HTMLCanvasElement>();
+const lights = new Map<CharacterId, HTMLCanvasElement | null>();
 
 /** How strong the light is at an age: at once, held, then away. */
 export function castAt(age: number): number {
@@ -101,12 +72,11 @@ export class CastLight {
     if (k <= 0) return;
     const snap = (v: number): number => Math.round(v * FINE) / FINE;
     let light = lights.get(this.tone);
-    if (!light) {
-      const rgb = THEME[this.tone].hi;
-      const parts = [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255] as const;
-      light = disc(REACH * 2, REACH * 2, parts, (d) => clamp01(1 - d / REACH) ** 1.4);
+    if (light === undefined) {
+      light = roundLight(REACH * FINE, THEME[this.tone].hi, STEPS, (far) => (1 - far) ** 1.4);
       lights.set(this.tone, light);
     }
+    if (!light) return;
     ctx.globalAlpha = LIGHT * k;
     ctx.drawImage(light, snap(this.x - REACH), snap(this.y - REACH), REACH * 2, REACH * 2);
     // On the ground it lies flat, and strongest under the blow.

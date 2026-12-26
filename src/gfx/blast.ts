@@ -12,6 +12,7 @@
 import { CONFIG } from "../config";
 import { Rng } from "../core/rng";
 import type { ReactionName } from "../game/battle/reactions";
+import { roundLight } from "./roundlight";
 
 /** Canvas pixels to a cell. */
 const S = CONFIG.grid.renderScale;
@@ -138,6 +139,27 @@ export interface Blast {
   readonly bare: boolean;
   /** Below zero it has not gone off yet. */
   age: number;
+}
+
+/** The lights of blasts painted so far, by color and radius. The oldest goes when there are too many. */
+const lights = new Map<string, HTMLCanvasElement | null>();
+const MAX_LIGHTS = 10;
+
+/** How strong the light of a blast is at a share of its reach. */
+export function blastGlow(far: number): number {
+  if (far < 0.22) return 1 - (far / 0.22) * 0.45;
+  if (far < 0.55) return 0.55 - ((far - 0.22) / 0.33) * 0.39;
+  return Math.max(0, 0.16 * (1 - (far - 0.55) / 0.45));
+}
+
+function blastLight(rgb: number, radius: number): HTMLCanvasElement | null {
+  const key = `${rgb}:${radius}`;
+  const have = lights.get(key);
+  if (have !== undefined) return have;
+  if (lights.size >= MAX_LIGHTS) lights.delete(lights.keys().next().value!);
+  const made = roundLight(radius, rgb, 10, blastGlow);
+  lights.set(key, made);
+  return made;
 }
 
 /** Steps between the blow on a boss and its blast. */
@@ -1092,8 +1114,6 @@ export class Blasts {
   private readonly cssOf = new Map<number, number>();
   /** One painted picture for each blast on screen, kept until the blast changes. */
   private readonly slots: Slot[] = [];
-  private readonly lights = new Map<number, CanvasGradient>();
-  private lightsFor: CanvasRenderingContext2D | null = null;
 
   /** With reduced motion the light is half as strong. */
   constructor(private readonly reduced = false) {
@@ -1292,10 +1312,6 @@ export class Blasts {
 
   /** Each blast lights the scene around it: added light, strongest at the start, then fading. */
   private drawLights(ctx: CanvasRenderingContext2D): void {
-    if (this.lightsFor !== ctx) {
-      this.lights.clear();
-      this.lightsFor = ctx;
-    }
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     for (const b of this.list) {
@@ -1309,25 +1325,18 @@ export class Blasts {
       if (b.name === "Electro-Charged") glow *= 0.6 + 0.4 * hash(b.seed, 700 + (b.age >> 1));
       if (this.reduced) glow *= 0.5;
       if (glow < 0.01) continue;
-      let gradient = this.lights.get(recipe.light);
-      if (!gradient) {
-        gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-        const rgb = recipe.light;
-        const c = `${(rgb >> 16) & 0xff}, ${(rgb >> 8) & 0xff}, ${rgb & 0xff}`;
-        gradient.addColorStop(0, `rgba(${c}, 1)`);
-        gradient.addColorStop(0.22, `rgba(${c}, 0.55)`);
-        gradient.addColorStop(0.55, `rgba(${c}, 0.16)`);
-        gradient.addColorStop(1, `rgba(${c}, 0)`);
-        this.lights.set(recipe.light, gradient);
-      }
-      const reach = (b.r * recipe.reach) / S;
+      // In steps of eight pixels, so the foes of a level share a few pictures.
+      const radius = Math.round((b.r * recipe.reach) / 8) * 8;
+      const light = blastLight(recipe.light, radius);
+      if (!light) continue;
       ctx.globalAlpha = Math.min(1, glow);
-      ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.scale(reach, reach);
-      ctx.fillStyle = gradient;
-      ctx.fillRect(-1, -1, 2, 2);
-      ctx.restore();
+      ctx.drawImage(
+        light,
+        Math.round(b.x * S - radius) / S,
+        Math.round(b.y * S - radius) / S,
+        (radius * 2) / S,
+        (radius * 2) / S,
+      );
     }
     ctx.restore();
   }

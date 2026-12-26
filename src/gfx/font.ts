@@ -85,6 +85,11 @@ export function edgeOf(scale: number): number {
   return Math.min(0.75, Math.max(0.25, Math.round(scale * 2) / 4));
 }
 
+/** The picture of a letter of the small font. */
+export function smallRowsOf(ch: string): string[] {
+  return ROWS[ch] ?? ROWS[" "]!;
+}
+
 /**
  * Draws text with a dark edge on every side, so it reads on any background: each pixel of a letter
  * is first drawn a little larger all around in the dark color, then the letter goes on top.
@@ -186,7 +191,7 @@ const NUMERAL_ROWS: Record<string, string[]> = {
 export const NUMERAL_HEIGHT = 8;
 
 /** The picture of a letter of the title font, or of a heavy digit. */
-function rowsOf(ch: string, heavy: boolean): string[] {
+export function rowsOf(ch: string, heavy: boolean): string[] {
   return (heavy ? NUMERAL_ROWS[ch] : undefined) ?? TITLE_ROWS[ch] ?? TITLE_ROWS[" "]!;
 }
 
