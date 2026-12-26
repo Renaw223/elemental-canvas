@@ -387,6 +387,17 @@ const SHOTS = {
       await reaction("shatter", "ice", "electro", t);
     },
   },
+  icebound: {
+    about: "the boss of level 2 held in ice by Rime's burst",
+    async run({ fresh, level, ev, still }) {
+      await fresh();
+      await level(2);
+      await toBoss(ev);
+      await ev(`window.requestAnimationFrame = () => 0; ec.battle.skipEntrance(); ec.advance(200);
+        ec.battle.freezeAll(240); ec.effects.clear(); ec.advance(20); return 1;`);
+      await still("icebound", "ec.advance(8)");
+    },
+  },
   crystallize: {
     about: "reaction: Crystallize (Pyro, then Geo) on a foe in level 1",
     async run(t) {

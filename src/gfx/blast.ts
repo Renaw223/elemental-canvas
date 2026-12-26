@@ -1,8 +1,9 @@
 // Reaction blasts: each elemental reaction on a foe drawn at the sprites' own pixel size (four
 // canvas pixels to a cell), with a shape and a light of its own. Overloaded bursts into a ball of
 // fire in hard bands of color that cools into smoke, Vaporize boils into puffs of steam, Melt
-// spills molten drops, Electro-Charged crawls over the body in bolts, Freeze grows ice spikes out
-// of the foe, Shatter cracks and throws shards, and Crystallize raises a ring of gold crystals.
+// spills molten drops, Electro-Charged crawls over the body in bolts, Freeze grows crystals
+// behind the foe, Shatter cracks it in a ring of frost (the ice itself is in icetomb.ts), and
+// Crystallize raises a ring of gold crystals.
 // The light is added on top of the scene, so the foe, the ground, and the sky around it brighten.
 //
 // Pixels go into one shared buffer and reach the screen at one canvas pixel each, so a blast is as
@@ -84,9 +85,14 @@ const STEAM = bands([
   [0xc9d3de, 220],
   [0xaebaca, 180],
 ]);
-const ICE = { hi: pix(0xf2fdff), light: pix(0xdff8ff), mid: pix(0x9fe6f2), deep: pix(0x3a6f9a) };
+const ICE = {
+  hi: pix(0xf2fdff),
+  light: pix(0xdff8ff),
+  mid: pix(0x9fe6f2),
+  deep: pix(0x3a6f9a),
+  rim: pix(0x0c1c38),
+};
 const MIST = pix(0xd8f6ff, 150);
-const SHARD = { hi: pix(0xffffff), edge: pix(0xeafff5), mid: pix(0x9ff5cf), deep: pix(0x2a8a6a) };
 const GEM = {
   hi: pix(0xffffff),
   light: pix(0xfff1c4),
@@ -729,7 +735,7 @@ function charged(o: Uint32Array, h: number, b: Blast): void {
   }
 }
 
-/** Freeze: a frost mist rings the foe, and ice spikes burst out of its body and snap still. */
+/** Freeze: a frost mist rings the foe, and thick crystals burst out behind it and snap still. */
 function freeze(o: Uint32Array, h: number, b: Blast): void {
   const tex = tile();
   const t = b.age / b.life;
@@ -739,46 +745,52 @@ function freeze(o: Uint32Array, h: number, b: Blast): void {
   const outer = 1 + 0.55 * spread;
   const ext = Math.min(h - 1, Math.ceil(Math.max(b.rx, b.ry) * (outer + 0.2)));
   const ox = hash(b.seed, 4) * 64;
+  // The cheap tests come first, and the noise is read only where the mist can be.
   for (let y = -ext; y <= ext; y++) {
+    const v = (y * y) / (b.ry * b.ry);
+    if (v > outer * outer) continue;
     for (let x = -ext; x <= ext; x++) {
-      const e = Math.sqrt((x * x) / (b.rx * b.rx) + (y * y) / (b.ry * b.ry));
-      if (e < 0.95 || e > outer) continue;
-      const nz = noise(tex, (x + ox) * 0.3, (y + ox) * 0.3 - b.age * 0.15);
-      const col = h + x;
-      const row = h + y;
-      if (nz < 0.45 + fade * 0.5 + (e - 1) * 0.4) continue;
       if (BAYER[((y & 3) << 2) | (x & 3)]! < 6) continue;
-      o[row * BUF + col] = MIST;
+      const e2 = (x * x) / (b.rx * b.rx) + v;
+      if (e2 < 0.9 || e2 > outer * outer) continue;
+      const nz = noise(tex, (x + ox) * 0.3, (y + ox) * 0.3 - b.age * 0.15);
+      if (nz < 0.45 + fade * 0.5 + (Math.sqrt(e2) - 1) * 0.4) continue;
+      o[(h + y) * BUF + h + x] = MIST;
     }
   }
-  const n = 11;
+  // Behind the foe: thick crystals that burst out of the ground and out of its back.
+  const n = 9;
   for (let i = 0; i < n; i++) {
-    const a = ((i + (hash(b.seed, 90 + i) - 0.5) * 0.5) / n) * Math.PI * 2;
+    const a = Math.PI * (0.94 + 1.12 * ((i + 0.5 + (hash(b.seed, 90 + i) - 0.5) * 0.6) / n));
     const ca = Math.cos(a);
     const sa = Math.sin(a);
-    const grow = easeBack(clamp01((t - hash(b.seed, 100 + i) * 0.12) / 0.13));
+    const grow = easeBack(clamp01((t - hash(b.seed, 100 + i) * 0.05) / 0.09)) * (1 - fade * 0.3);
     if (grow <= 0) continue;
     const edge = Math.hypot(ca * b.rx, sa * b.ry);
-    const len = ((0.45 + 0.55 * hash(b.seed, 110 + i)) * edge * 0.7 + 7) * grow + edge * 0.3;
-    const wide = 3 + hash(b.seed, 120 + i) * 4;
-    const bx = h + ca * edge * 0.7;
-    const by = h + sa * edge * 0.7;
+    const len = (edge * (0.62 + 0.3 * hash(b.seed, 110 + i)) + 14) * grow;
+    const wide = 9 + hash(b.seed, 120 + i) * 8;
+    const bx = h + ca * edge * 0.5;
+    const by = h + sa * edge * 0.5 + b.ry * 0.25;
     const tx = bx + ca * len;
     const ty = by + sa * len;
-    const lx = bx - sa * wide * 0.5;
-    const ly = by + ca * wide * 0.5;
-    const qx = bx + sa * wide * 0.5;
-    const qy = by - ca * wide * 0.5;
-    tri(o, h, lx, ly, qx, qy, tx, ty, ICE.mid, fade);
+    const lx = bx + sa * wide * 0.5;
+    const ly = by - ca * wide * 0.5;
+    const qx = bx - sa * wide * 0.5;
+    const qy = by + ca * wide * 0.5;
     tri(o, h, lx, ly, bx, by, tx, ty, ICE.light, fade);
+    tri(o, h, bx, by, qx, qy, tx, ty, ICE.mid, fade);
     if (fade < 0.5) {
-      line(o, h, qx, qy, tx, ty, ICE.deep);
+      line(o, h, lx, ly, tx, ty, ICE.rim);
+      line(o, h, qx, qy, tx, ty, ICE.rim);
       line(o, h, bx, by, tx, ty, ICE.hi);
     }
   }
 }
 
-/** Shatter: bright cracks split the foe, then shards fly out, spin, fall, and dissolve. */
+/** Steps in which the ring of frost of a Shatter flies out. */
+const FROST_RING = 20;
+
+/** Shatter: bright cracks split the foe. Its shards fly on their own (see icetomb.ts). */
 function shatter(o: Uint32Array, h: number, b: Blast): void {
   const t = b.age / b.life;
   const base = Math.max(b.rx, b.ry);
@@ -789,31 +801,25 @@ function shatter(o: Uint32Array, h: number, b: Blast): void {
       bolt(o, h, h, h, h + Math.cos(a) * len, h + Math.sin(a) * len, b.seed + i * 29, CRACK, 0.22);
     }
   }
-  if (b.age < 1) return;
-  const fade = clamp01((t - 0.55) / 0.45);
-  const age = b.age - 1;
-  const drag = 0.93;
-  const travel = (1 - Math.pow(drag, age)) / (1 - drag);
-  for (let i = 0; i < 16; i++) {
-    const a = ((i + hash(b.seed, 150 + i)) / 16) * Math.PI * 2;
-    const speed = 1.8 + hash(b.seed, 160 + i) * 2.4;
-    const start = base * 0.3;
-    const x = h + Math.cos(a) * (start + speed * travel);
-    const y = h + Math.sin(a) * (start + speed * travel) + 0.02 * age * age;
-    const size = 3.5 + hash(b.seed, 170 + i) * 4;
-    const spin = hash(b.seed, 180 + i) * 6 + (hash(b.seed, 190 + i) - 0.5) * 0.5 * age;
-    const x0 = x + Math.cos(spin) * size;
-    const y0 = y + Math.sin(spin) * size;
-    const x1 = x + Math.cos(spin + 2.2) * size * 0.8;
-    const y1 = y + Math.sin(spin + 2.2) * size * 0.8;
-    const x2 = x + Math.cos(spin + 4.2) * size * 0.6;
-    const y2 = y + Math.sin(spin + 4.2) * size * 0.6;
-    tri(o, h, x0, y0, x1, y1, x2, y2, SHARD.mid, fade);
-    if (fade < 0.6) {
-      line(o, h, x0, y0, x1, y1, SHARD.edge);
-      line(o, h, x1, y1, x2, y2, SHARD.deep);
-      line(o, h, x2, y2, x0, y0, SHARD.deep);
-      put(o, h, x0, y0, SHARD.hi);
+  // Then a ring of fine frost flies out and thins, and is gone before the shards are.
+  if (b.age >= FROST_RING) return;
+  const tex = tile();
+  const spread = easeOut(b.age / FROST_RING);
+  const outer = Math.min(h - 1, base * (0.5 + 1.1 * spread));
+  const inner = outer * (0.55 + 0.4 * spread);
+  const middle = ((inner + outer) / 2) ** 2;
+  const thin = (b.age / FROST_RING) * 0.75;
+  for (let y = -Math.floor(outer); y <= outer; y++) {
+    const from = Math.floor(Math.sqrt(Math.max(0, inner * inner - y * y)));
+    const to = Math.floor(Math.sqrt(Math.max(0, outer * outer - y * y)));
+    for (let k = from; k <= to; k++) {
+      const color = k * k + y * y > middle ? ICE.hi : ICE.light;
+      for (const x of [-k, k]) {
+        // The noise is read a sample at a time, four pixels wide.
+        const grain = tex[(((y + 128) >> 2) & 63) * NOISE + (((x + 128) >> 2) & 63)]! * 1.3;
+        if (grain - thin < BAYER[((y & 3) << 2) | (x & 3)]! / 16) continue;
+        o[(h + y) * BUF + h + x] = color;
+      }
     }
   }
 }
@@ -907,13 +913,9 @@ export function reachOf(b: Blast): number {
     case "Freeze":
       reach = big * 1.8 + 12;
       break;
-    case "Shatter": {
-      const age = Math.max(0, b.age - 1);
-      const travel = (1 - Math.pow(0.93, age)) / 0.07;
-      const shards = big * 0.3 + 4.2 * travel + 0.02 * age * age + 8;
-      reach = Math.max(t < 0.12 ? big * 1.5 : 0, shards);
+    case "Shatter":
+      reach = b.age < FROST_RING ? big * 1.6 : 0;
       break;
-    }
     case "Crystallize":
       reach = big * 0.75 + 30;
       break;
@@ -1072,7 +1074,13 @@ interface Slot {
  * The blasts that burst out from behind the foe, so its figure stands against the fire instead of
  * being lost in it. The others grow on its body (ice, crystals, bolts) and lie over it.
  */
-const BEHIND: ReadonlySet<ReactionName> = new Set(["Overloaded", "Vaporize", "Melt"]);
+const BEHIND: ReadonlySet<ReactionName> = new Set([
+  "Overloaded",
+  "Vaporize",
+  "Melt",
+  "Freeze",
+  "Shatter",
+]);
 
 /** The reaction blasts on screen and their sparks. */
 export class Blasts {

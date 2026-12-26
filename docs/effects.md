@@ -77,12 +77,13 @@ strokes two wide, in two tones, the lighter one on top.
   shrink away, with a shock wave in arcs, and chips of rock with burning tails
   (Overloaded); puffs of steam boiling out of a hot core (Vaporize); a pink burst that cools into
   steam and spills molten drops (Melt); bolts crawling over the body and leaping off it
-  (Electro-Charged); frost mist and ice spikes bursting out of the foe (Freeze); bright cracks, then
-  spinning shards (Shatter); and a ring of gold crystals that catch a gleam (Crystallize). Each blast
+  (Electro-Charged); frost mist and thick crystals that burst out behind the foe (Freeze); bright cracks
+  and a ring of fine frost, with large shards of ice that fly apart (Shatter); and a ring of gold crystals that catch a gleam (Crystallize). Each blast
   also lights the scene around it in its color, strongest at the start, and throws sparks, drops, or
   glints of one pixel. A blast is painted again only when it changes, every step while it bursts and
-  every other step once it cools. The balls of fire and steam (Overloaded, Vaporize, Melt) burst out
-  from behind the foe, which stands dark against them; the others grow on its body. On a long boss a
+  every other step once it cools. The balls of fire and steam (Overloaded, Vaporize, Melt) and the
+  ice (Freeze, Shatter) burst out from behind the foe, which stands dark against them; the others
+  grow on its body. On a long boss a
   blast opens over the back, so that its white heart shows and the head stands clear of it.
 - Volt's bolt has a body: a white core in two violet tones, thick when it strikes and thin as it
   dies, with branches that run out to a point (`src/gfx/sigils.ts`). It comes down behind the foe. The
@@ -125,8 +126,12 @@ kept, so they sit in the scene at the scale of the foes they mark.
   hero's colors.
 - On a boss the marks, the glows and the shield lie around its picture, and damage numbers stand in
   front of it on the hero's side, so its head stays clear.
-- A frozen enemy turns into a statue of ice (`litTones` in the tones of ice) with crystals at its
-  feet, and flickers back to life just before the ice breaks.
+- A frozen fighter stands still and dark in a cluster of clear crystals (`src/gfx/icetomb.ts`): a foe,
+  a boss, or the hero. Tall crystals stand behind it, clear blocks in front of it with a lit and a
+  shaded face, a sheen in slanted bars and a dark rim, and small solid ones root it to the ground, or
+  hang under a foe that flies high. The ice shoots up in 5 steps. In its last 24 steps it cracks, in
+  the last 12 it trembles, and then it breaks into 26 shards that turn, fall, hop once on the ground
+  and come to rest on their side. Shatter throws the same shards, faster. With reduced motion 8 fly.
 - The glows around an enemy (a boss breathing, a burst winding up, an opening after a combo) are
   soft round glows that fade toward their edge.
 
