@@ -1015,3 +1015,44 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - The edges and pools have a price. Frame time in normal waves on a phone slowed four times, live and
   new in turn, three runs each: level 1 6.0 to 6.3 ms live and 6.8 to 6.9 new; level 6 8.3 to 8.6 live
   and 9.0 to 11.3 new. No late notes. This is not solved.
+
+## Round 32 (2026-12-26): the boss fight at one pixel size
+
+- Why: against a still of a boss fight from a released game, the judges name mixed pixel sizes almost
+  every time. The live build was 9.0 points behind it when that was last measured, in round 27.
+- The rule, set before the votes: six fresh judges side by side with the live build, half of the pairs
+  swapped, two boss fights together, readability at least equal and the total better. Then six fresh
+  judges against the still, and the distance not above 9.0. Both parts must hold.
+- Version 1: shots, their tails and the glow around a boss are painted at the sprites' pixel size, the
+  haze low behind the fight is lit by the eclipse, and the lightning is torn, uneven in width and runs
+  out in twigs. Version 2: the lightning lands as a point, where version 1 had a white slab. Version 3:
+  damage numbers with cut corners and a lit edge, the light of a blast and of a skill in dithered
+  steps, no smooth haze around a swing, less white in the fire, and no column of violet cells beside
+  the lightning.
+- Side by side with the live build, six judges each:
+
+| Build                | Votes  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| -------------------- | ------ | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Version 1            | 4 of 6 | 31.8  | 6.5         | 6.3   | 7.0    | 6.3      | 5.7    |
+| Live, with version 1 | 2 of 6 | 30.3  | 6.5         | 6.0   | 6.2    | 6.0      | 5.7    |
+| Version 2            | 6 of 6 | 32.7  | 6.5         | 6.8   | 7.0    | 6.3      | 6.0    |
+| Live, with version 2 | 0 of 6 | 29.3  | 6.3         | 5.5   | 6.0    | 6.0      | 5.5    |
+
+- Against the still, six judges each: version 2 has 29.8 and the still 39.0, a distance of 9.2. Version
+  3 has 30.3 and the still 40.8, a distance of 10.5. All twelve prefer the still.
+- Result: not kept. Version 2 holds the first part of the rule and misses the second by 0.2. Version 3
+  misses it by 1.5, and was not judged against the live build.
+- All twelve name mixed pixel sizes, and still smooth glows in version 3, where the light of blasts
+  and skills is dithered. One cause outside the painting was measured: in the pictures the judges get,
+  1280x720, the canvas of 768x432 is shown 1.67 times as large, so in every group of three canvas
+  pixels two are two screen pixels wide and one is one wide. That holds for the live build too. Whether
+  the judges mean this is not known. The same pictures at exactly twice the size, 1536x864, would tell.
+- The distance to the still also moves by itself: the still got 39.0 and then 40.8 from two groups of
+  judges for the same picture. A gap of 0.2 is smaller than that.
+- Version 3 also costs too much, which alone would keep it out. Frame time in boss fights with skills
+  used all the time, on a phone slowed four times, live and new in turn, four runs each: level 4 3.2 to
+  15.0 ms live and 13.6 to 45.0 new; level 8 19.5 to 23.0 live and 27.5 to 40.5 new. Late notes in
+  three of the eight new runs (6, 1 and 1) and in none of the live ones. Which part costs the time was
+  not looked into. Version 2 was measured while other work ran on the machine, so its numbers say
+  nothing certain.
+- Not looked at: the phone views of these versions.
