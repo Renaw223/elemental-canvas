@@ -689,3 +689,43 @@ Six judges for each try, half with the pictures swapped. The code of round 27 st
   looks like two games.
 - Looked at upright at 360x800, 390x844, 412x915 and 430x932, and 360x700, which keeps the old size. Not tried on
   a real phone.
+
+## Round 31 (2026-12-26): a scene of its own after a loss; the win screen tried six times and not kept
+
+- After a loss the hero stood in the middle of a dark party over three boxes. Now they stand alone and large in the
+  land of the story scenes, under the eclipse, eyes shut, the weapon dragging on the grass. The title and the
+  words are in the dark sky beside them, and a low stone holds the numbers and the ways on.
+- The win screen was tried in the same family, six versions, judged one after the other. None of them got a
+  majority, so the released one stays as it was.
+
+| Win, version                                   | Against released | Scores       | Against Sea of Stars | Gap |
+| ---------------------------------------------- | ---------------- | ------------ | -------------------- | --- |
+| Released, before this round                    |                  |              | 33.7 to 40.0         | 6.3 |
+| 1. The hero alone, words on a dark fade        | 2 of 3           | 33.7 to 34.3 | 0 of 3, 34.3 to 39.3 | 5.0 |
+| 2. The hero alone, words in a tall stone       | 0 of 3           | 33.0 to 35.7 | 0 of 3, 34.7 to 39.7 | 5.0 |
+| 3. The hero alone, words in the sky, low stone | 0 of 6           | 31.3 to 36.0 | 0 of 3, 32.7 to 37.7 | 5.0 |
+| 4. The whole party around the hero, one stone  | 2 of 6           | 33.3 to 34.8 | 1 of 3, 34.0 to 39.0 | 5.0 |
+| 5. The same, stars apart, lower stone          | 3 of 6           | 33.7 to 34.3 | 0 of 4, 33.8 to 39.3 | 5.5 |
+| 6. Bare fists and laughing, buttons beside it  | 0 of 6           | 31.0 to 34.5 | 0 of 4, 33.3 to 39.3 | 6.0 |
+
+- Version 1 had two votes of three but the lower mean, and its layout was the crowded one, so it was not taken as a win.
+- What the judges like in the released one is that the five hold hands: "a shared celebration". The new ones read
+  as a lineup, however they held their arms. What they dislike in it is the murky world behind the party with its
+  strips and flat trees, and the small text of the story.
+
+| Loss, version                               | Against released | Scores       |
+| ------------------------------------------- | ---------------- | ------------ |
+| 1. Words on a dark fade at the right        | 3 of 3           | 37.0 to 26.0 |
+| 2. Words in a tall stone                    | 3 of 3           | 36.0 to 25.3 |
+| 3. Words in the sky, a low stone (released) | 6 of 6           | 36.2 to 25.5 |
+
+- There is no still of a lost fight among the references, so the loss was judged only against the released screen.
+- What the judges still name: the numbers and the buttons are tight in the stone, with small labels.
+- The land is painted after the screen opens. At four times slower the screen is up at once and the land follows
+  0.7 to 1.0 s later, with single steps of up to 0.25 s; the old screen had none of that. The opening of the
+  story did not change beyond the spread of the measurement (1.48 to 1.68 s, before 1.41 to 1.62 s).
+- Small ones: in Heroes the sword of Ember touched her name on upright phones, now the hero is measured up to the
+  tip of the weapon. At 667x375 the portraits are smaller and stay clear of the weapons, and the frame of Rime ends
+  inside the screen.
+- Left as it is: the stone over the legs in the sideways story scene. The people and the stone together are taller
+  than the screen, and showing them from further away lost in round 30.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PARTY } from "../src/game/party/characters";
 import { ARMS, POLE } from "../src/ui/heroarms";
-import { FIGURE, STANCE, weaponPixels, weaponPoint } from "../src/ui/herofigure";
+import { FALLEN, FIGURE, STANCE, weaponPixels, weaponPoint } from "../src/ui/herofigure";
 import { sameLight } from "../src/ui/heroland";
 import { personOf } from "../src/ui/storystage";
 
@@ -36,6 +36,18 @@ describe("the hero of the Heroes screen", () => {
     for (let dy = -3; dy <= 3; dy++)
       for (let dx = -3; dx <= 3; dx++) if (pixels[(y + dy) * FIGURE.w + x + dx]) near++;
     expect(near).toBeGreaterThan(20);
+  });
+
+  it.each(heroes)("%s lets the weapon hang after a loss", (id) => {
+    const tips = ARMS[id].flatMap(([, ...shape]) =>
+      shape.map((p) => {
+        const [x, y] = weaponPoint(id, p, true);
+        expect(x).toBeGreaterThanOrEqual(0);
+        return FALLEN.h - y;
+      }),
+    );
+    expect(Math.min(...tips)).toBeLessThan(60);
+    expect(Math.max(...tips)).toBeLessThan(personOf(id).height);
   });
 
   it("takes the light along with a pixel that has sunk by one row", () => {

@@ -1,11 +1,10 @@
-// What the screen after a fight shows between its title and its buttons: the place, the stars, the
-// whole party cheering (or on its knees after a loss) in the world they fought for, and a band with a
-// line or two and the numbers of the run. World, stars and heroes share one pixel size (--px in
-// style.css), so they read as one picture.
+// What the screen after a won fight shows between its title and its buttons: the place, the stars, the
+// whole party cheering in the world they fought for, and a band with a line or two and the numbers of
+// the run. World, stars and heroes share one pixel size (--px in style.css), so they read as one
+// picture. After a loss it is another screen: see fallen.ts.
 
 import type { CharacterId } from "../game/party/characters";
 import { PARTY } from "../game/party/characters";
-import { heroSprite } from "../gfx/heroes";
 import { THEME, cssColor, type Tone } from "../gfx/palette";
 import { cheerSprite, type Raised, type Step } from "./cheer";
 import { el, spriteCopy } from "./dom";
@@ -128,7 +127,7 @@ function starRow(stars: number): HTMLElement {
 }
 
 /** The arms and legs at each place in the line: the five hold one chain of raised hands and dance. */
-const WON_POSES: readonly (readonly [Raised, Step])[] = [
+const POSES: readonly (readonly [Raised, Step])[] = [
   ["right", "left"],
   ["both", "wide"],
   ["both", "right"],
@@ -136,15 +135,14 @@ const WON_POSES: readonly (readonly [Raised, Step])[] = [
   ["left", "right"],
 ];
 
-function partyRow(lead: CharacterId, won: boolean): HTMLElement {
-  const row = el("div", won ? "results-party" : "results-party fallen");
+function partyRow(lead: CharacterId): HTMLElement {
+  const row = el("div", "results-party");
   row.setAttribute("aria-hidden", "true");
   lineUp(lead).forEach((id, i) => {
     const slot = el("div", id === lead ? "result-slot lead" : "result-slot");
     slot.style.setProperty("--i", String(i));
-    const figure = won ? cheerSprite(id, ...WON_POSES[i]!) : heroSprite(id, false, 0, 0, "kneel");
-    const hero = spriteCopy(figure, "result-hero");
-    slot.append(onGrid(won ? sunEdge(hero, Math.sign(2 - i)) : hero));
+    const hero = spriteCopy(cheerSprite(id, ...POSES[i]!), "result-hero");
+    slot.append(onGrid(sunEdge(hero, Math.sign(2 - i))));
     row.append(slot);
   });
   return row;
@@ -152,31 +150,10 @@ function partyRow(lead: CharacterId, won: boolean): HTMLElement {
 
 const toneOf = (id: CharacterId): Tone => PARTY.find((c) => c.id === id)!.tone;
 
-/** Builds the middle of the results screen. */
-export function resultsContent(view: ResultsView): HTMLElement[] {
-  const won = view.stars !== null;
-  const cast = el("div", "results-cast");
-  const { scene, earth, grass } = paintStage(view.stage, won ? "won" : "lost");
-  const world = el("div", "results-world");
-  world.append(onGrid(scene));
-  if (won) {
-    const tones = lineUp(view.lead).map(toneOf);
-    world.append(onGrid(paintRain(tones, scene.width, 260)));
-  }
-  cast.append(world);
-  if (view.stars !== null) cast.append(starRow(view.stars));
-  const front = el("div", "results-front");
-  front.append(onGrid(grass));
-  cast.append(partyRow(view.lead, won), front);
-  const ground = el("div", "results-earth");
-  ground.append(onGrid(earth));
-
-  const say = el("div", "results-say");
-  say.append(el("div", "results-place", view.place), el("p", "results-note", view.note));
-  if (view.words) say.append(el("p", "results-words", view.words));
-
-  const stats = el("dl", "results-stats");
-  for (const s of view.stats) {
+/** The numbers of the run, each with its picture and its name. */
+export function statTiles(list: readonly ResultStat[], className: string): HTMLElement {
+  const stats = el("dl", className);
+  for (const s of list) {
     const tile = el("div", "result-stat");
     tile.append(
       el("dt", "result-label", s.label),
@@ -185,5 +162,27 @@ export function resultsContent(view: ResultsView): HTMLElement[] {
     );
     stats.append(tile);
   }
-  return [cast, ground, say, stats];
+  return stats;
+}
+
+/** Builds the middle of the screen after a win. */
+export function resultsContent(view: ResultsView, stars: number): HTMLElement[] {
+  const cast = el("div", "results-cast");
+  const { scene, earth, grass } = paintStage(view.stage, "won");
+  const world = el("div", "results-world");
+  world.append(onGrid(scene));
+  const tones = lineUp(view.lead).map(toneOf);
+  world.append(onGrid(paintRain(tones, scene.width, 260)));
+  cast.append(world, starRow(stars));
+  const front = el("div", "results-front");
+  front.append(onGrid(grass));
+  cast.append(partyRow(view.lead), front);
+  const ground = el("div", "results-earth");
+  ground.append(onGrid(earth));
+
+  const say = el("div", "results-say");
+  say.append(el("div", "results-place", view.place), el("p", "results-note", view.note));
+  if (view.words) say.append(el("p", "results-words", view.words));
+
+  return [cast, ground, say, statTiles(view.stats, "results-stats")];
 }

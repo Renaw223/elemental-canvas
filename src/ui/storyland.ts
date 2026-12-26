@@ -40,9 +40,16 @@ export const nearHill = (x: number): number =>
 
 /**
  * Paints the land over the lower part of `scene`, whose first `ground` rows lie above the grass.
- * `sky` tells which of its pixels are sky; `grass` is the tone of the grass.
+ * `sky` tells which of its pixels are sky; `grass` is the tone of the grass, and `boughs` whether
+ * leaves frame the upper corners.
  */
-export function paintLand(scene: ImageData, sky: Uint8Array, ground: number, grass: Tone): Land {
+export function paintLand(
+  scene: ImageData,
+  sky: Uint8Array,
+  ground: number,
+  grass: Tone,
+  boughs = true,
+): Land {
   const { width: w } = scene;
   const picture = new ImageData(new Uint8ClampedArray(scene.data), w, scene.height);
   const d = picture.data;
@@ -324,14 +331,15 @@ export function paintLand(scene: ImageData, sky: Uint8Array, ground: number, gra
   }
 
   // A frame in the upper corners: boughs of trees that stand beside the viewer.
-  for (const side of [-1, 1])
+  const sides = boughs ? [-1, 1] : [];
+  for (const side of sides)
     for (let n = 0; n < 110; n++) {
       const y = 166 - n * 0.16 - 5 * Math.sin(n * 0.045);
       const thick = 3.4 * (1 - n / 118);
       for (let dy = -thick; dy <= thick; dy++)
         put(side * (242 - n), y + dy, FAR.frame + 0.4, "earth", dy > 0 ? 2 : 1);
     }
-  for (const side of [-1, 1])
+  for (const side of sides)
     for (let n = 0; n < 46; n++) {
       const along = n / 46;
       const x = side * (246 - along * 118 + chance(n, 31) * 14);

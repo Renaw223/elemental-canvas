@@ -59,7 +59,7 @@ function evening(tone: Tone): ImageData {
 }
 
 /** The dark right under the soles, so that the hero stands on the grass. */
-function underFeet(floor: ImageData, cx: number, feet: number): void {
+export function underFeet(floor: ImageData, cx: number, feet: number): void {
   for (let dy = -3; dy <= 3; dy++)
     for (let dx = -25; dx <= 25; dx++) {
       const far = Math.hypot(dx / 25, dy / 3.4);

@@ -8,6 +8,16 @@ import { grain } from "./storyshrine";
 /** Rows of ground in sight below the horizon line. */
 export const FLOOR_ROWS = 96;
 
+/** The color of the level's grass in the dusk. */
+export function grassTone(backdrop: HTMLCanvasElement, ground: number, grim: boolean): number[] {
+  const d = backdrop.getContext("2d")?.getImageData(0, ground + 1, backdrop.width, 2).data;
+  if (!d) return [40, 50, 50];
+  const sum = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k]! += d[i + k]!;
+  const dusk = grim ? [0.52, 0.42, 0.56] : [0.52, 0.56, 0.72];
+  return sum.map((v, k) => (v / (d.length / 4)) * dusk[k]!);
+}
+
 /** Someone or something that stands on the ground, `cx` its middle column and `feet` its row. */
 export interface Standing {
   picture: ImageData;
@@ -108,7 +118,8 @@ export const SLAB_TOP = 7;
 /**
  * The stone with the words, `w` by `h` pixels with SLAB_TOP rows over it: a chipped edge, a line cut
  * around the words, and grass at its foot and on its shoulders. The light touches its upper edge,
- * most of all at column `point`, where a small peak shows who speaks.
+ * most of all at column `point`, where a small peak shows who speaks. Without a point there is no
+ * peak, and the light comes from the left.
  */
 export function paintSlab(
   canvas: HTMLCanvasElement,
@@ -116,7 +127,7 @@ export function paintSlab(
   h: number,
   color: number,
   tone: readonly number[],
-  point: number,
+  point: number | null,
 ): void {
   canvas.width = w;
   canvas.height = h;
@@ -138,7 +149,7 @@ export function paintSlab(
   };
   for (let x = 0; x < w; x++) {
     const from = edge(x);
-    const near = Math.max(0.25, 1 - Math.abs(x - point) / (w * 0.55));
+    const near = Math.max(0.25, 1 - Math.abs(x - (point ?? 0)) / (w * 0.55));
     const foot = h - Math.max(0, 3 - Math.min(x, w - 1 - x));
     put(ink, x, from - 1, 1, foot - from + 1);
     if (x < 1 || x > w - 2) continue;
@@ -167,9 +178,10 @@ export function paintSlab(
       put(ink, x + 1, y + 1, 2, 2);
     }
   // The peak toward the speaker.
-  for (let k = 0; k < 6; k++) put(ink, point - k - 1, top - 6 + k, k * 2 + 3);
-  for (let k = 0; k < 6; k++) {
-    put(blend(stone, lamp, 0.95 - k * 0.09), point - k, top - 5 + k, k * 2 + 1);
+  if (point !== null) {
+    for (let k = 0; k < 6; k++) put(ink, point - k - 1, top - 6 + k, k * 2 + 3);
+    for (let k = 0; k < 6; k++)
+      put(blend(stone, lamp, 0.95 - k * 0.09), point - k, top - 5 + k, k * 2 + 1);
   }
   // Grass around the stone.
   for (let x = 0; x < w; x++) {
