@@ -593,7 +593,8 @@ function showOptions(onBack: () => void, backLabel?: string): void {
       },
       onFullscreen: toggleFullscreen,
     },
-    lightOf(battle.level.id),
+    // From the title it is always the light of the first level, whatever was played last.
+    lightOf(battle.phase === "ready" ? 1 : battle.level.id),
     onBack,
     backLabel,
   );

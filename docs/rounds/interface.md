@@ -1065,3 +1065,38 @@ one of the released build; everything else lies within its range.
   so they did not see it.
 - A panel now starts without any of those names, so no later screen can leave its style behind. Checked by opening the
   Journey, Shapes, Heroes and Options after each other.
+
+## Round 41 (2026-12-28): Options, and the question before leaving a fight
+
+- Both open from the new pause and still had the old blue box with small type.
+- The rule was written before anything was built: two votes, one for each screen, each at least 4 of 6 against release
+  46 with a higher mean and readability not lower; 1280x720, half of the pairs swapped, two versions at most. No
+  setting, button or Tab stop may be lost, and what a finger touches is at least 44 pixels high. Opening them on the
+  phone view slowed six times at most 10 percent over release 46 (median and p95).
+- Options is now the window of the pause with two cards in the light of the level: the volumes as gauges of ten cells
+  with their number, and the keys as caps of a keyboard. The plates for full screen and the way back are as wide as the
+  cards over them.
+- The question before leaving shows the window of the level that is left, with its wave and "This level starts over.",
+  and the two ways under it at one size.
+
+| Vote                     | Options, new | Release 46 | Leaving, new | Release 46 |
+| ------------------------ | ------------ | ---------- | ------------ | ---------- |
+| Better                   | 6            | 0          | 6            | 0          |
+| Mean of 50               | 33.8         | 24.7       | 34.3         | 26.3       |
+| Readability, mean of ten | 8.0          | 6.0        | 7.8          | 7.5        |
+| Impact, mean of ten      | 6.0          | 4.0        | 7.0          | 3.3        |
+
+- What the judges still blame: the windows are large and hide the fight (all twelve), and the orange frames of level 4
+  are too loud (all six on Options).
+- Found and repaired while the vote ran, without a change to the pictures that were judged: at 667x375 the widest line of keys ran over the edge of its
+  card, and Options opened from the title took the light of the last level played.
+- New check for every round, because round 40 let a style stay behind: all menu and pause screens are opened after each
+  other in one page (34 openings, title and pause, desktop and phone) and compared with the same screen from a fresh
+  page, part by part. No difference.
+- Gate A: the same settings and words, one heading more ("Sound"). No rule changed.
+- Gate B: opened from the pause of level 4 on the phone view slowed six times, six runs each in both orders. Options:
+  median frame 17.4 ms (release 46: 17.6), p95 43.2 (42.2), shown after 103 ms (113). The question before leaving:
+  median 15.7 (15.8), p95 35.4 (37.0), shown after 56 ms (41), so 15 ms later. Desktop view, not slowed, three runs
+  each: median 8.3 and p95 8.8 for both screens and both builds.
+- 710 quick tests, 39 of 39 steps with keys and touch at the four sizes, the gauges pulled by mouse, finger and arrow
+  keys, all seven sizes without words cut off. Not tried on a real phone.

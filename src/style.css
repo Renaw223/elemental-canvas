@@ -2457,6 +2457,17 @@ body {
   }
 }
 
+/* The keys need more room than the sound. */
+@media (max-width: 720px) and (orientation: landscape) {
+  .panel.paused.options {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .option-keys {
+    padding-right: 8px;
+  }
+}
+
 /* Upright: the sound, the keys under it, and the two plates side by side. */
 @media (max-width: 640px) and (orientation: portrait) {
   .panel.paused.leave {
