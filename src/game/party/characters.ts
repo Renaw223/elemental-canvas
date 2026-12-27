@@ -137,7 +137,7 @@ export const PARTY: readonly Character[] = [
     skillName: "Thunderfall",
     burstName: "Storm Surge",
     technique: "Fractal Line",
-    skillText: "A bolt strikes the enemy and chains to every other one.",
+    skillText: "A bolt strikes the enemy, chains to every other one, and delays their attacks.",
     burstText: "An 8 second storm: bolts strike the enemies and zap their shots out of the air.",
     perk: {
       ...NO_PERK,

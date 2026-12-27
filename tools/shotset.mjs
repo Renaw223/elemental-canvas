@@ -595,6 +595,9 @@ const browser = spawn(
     "--disable-background-networking",
     "--disable-sync",
     "--disable-default-apps",
+    // More switches for the browser, for example --force_high_performance_gpu to draw on the graphics
+    // card of a laptop with two chips. Measure frame time without it: most players have no such card.
+    ...(process.env.EC_BROWSER_ARGS ?? "").split(" ").filter(Boolean),
     "about:blank",
   ],
   { stdio: "ignore" },

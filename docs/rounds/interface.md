@@ -802,3 +802,114 @@ Six judges for each try, half with the pictures swapped. The code of round 27 st
   each: 6.6 to 7.5 ms a frame for release 40 and 6.9 to 7.2 new. Speed was not the problem.
 - Still open: the comparison with the reference. Its stills are not in the repository and were not at hand. Not
   tried on a real phone.
+
+## Round 34 (2026-12-27): the people of the story scenes act
+
+- Why: two people stood still before each other while the words went by, and the judges of earlier rounds named
+  stiff figures as what keeps the scene behind the reference.
+- What changed: a hero holds out a hand, bows with the eyes shut, blinks and breathes. The Herald levels his brush,
+  leans in and bows, and his cloak stirs. When he threatens, the hero he speaks to wakes their own element over the
+  open hand. 60 lines of `src/game/campaign/script.ts` carry an `act`; the words are the same. The heroes face the
+  one they speak to and have a smaller head in the story only. All of it is made in `src/ui/storyacting.ts` by
+  moving whole pixels of the figures that were there.
+- The rule, set before any vote: six fresh judges compare the new scene with the released one (a line of the
+  Herald, of Ember and of Marin, each both ways), and it needs four votes. Twelve more compare the new and the
+  released scene with a still of Hades, six each, and the gap of the new one must be smaller. Less than 0.5 smaller
+  counts as no step toward the reference. One repair and one more vote at most.
+
+| Vote                             | Against the released scene | Gap to Hades, new | Gap to Hades, released | Result   |
+| -------------------------------- | -------------------------- | ----------------- | ---------------------- | -------- |
+| First, with the weapon raised    | 3 of 6                     | 8.2               | 6.7                    | not kept |
+| Second, with the element in hand | 6 of 6 (32.2 v 29.7)       | 7.67              | 7.83                   | kept     |
+
+- What lost the first vote: the raised sword of Ember was huge, pale and flat, sat loose in her hand and took the
+  eye from the faces. Marin, who only held out an open hand, won both of her pairs. So no weapon is drawn in the
+  story any more, and the open hand carries the element.
+- Result: kept, because it beats the released scene by all six votes. It is **not** a step toward the reference:
+  the gap is smaller by 0.17, far under the 0.5 set before.
+- What the judges still blame: a small hero with a big head beside a finely drawn Herald, and the box of words that
+  cuts the legs.
+- Gate A, the first aims: the five heroes and the Herald carry the story of the shrine. No rule, skill or name is
+  touched. Canvas 2D without an engine.
+- Gate B, frame time: the first build failed. It painted three pictures for each person and pose (held, a breath
+  later, halfway in), and on the slowed phone view the median frame took about twice as long as in the released
+  build. Now one picture is painted for each pose. The breath and the way into a pose move slices of that picture
+  by a row, and the closed eyes are a small piece laid over it. Six lines of the first scene, both builds in turn,
+  five runs each, on the graphics chip inside the processor:
+
+| View                    | Build            | Median frame    | 95 of 100 under | Slowest frame | First letter    |
+| ----------------------- | ---------------- | --------------- | --------------- | ------------- | --------------- |
+| Phone, slowed six times | released         | 26.4 to 79.9 ms | 122 to 165 ms   | 786 to 975 ms | 1406 to 2322 ms |
+| Phone, slowed six times | new, first build | 54.4 to 81.5 ms | 132 to 166 ms   | 811 to 940 ms | 1296 to 2148 ms |
+| Phone, slowed six times | new              | 33.4 to 65.3 ms | 124 to 157 ms   | 799 to 987 ms | 1348 to 2063 ms |
+| Desktop, not slowed     | released         | 8.3 ms          | 9.4 to 9.6 ms   | 108 to 608 ms | 237 to 343 ms   |
+| Desktop, not slowed     | new              | 8.3 ms          | 9.4 to 10.0 ms  | 126 to 137 ms | 240 to 336 ms   |
+
+The first build was measured in a batch of its own, where the released build had a median of 25.0 to 43.6 ms. The
+slowest frame is the opening of the scene. On the phone view one run of the new build is 12 ms over the slowest
+one of the released build; everything else lies within its range.
+
+- The stills the judges saw are of the first build. The way of painting changed after the vote, the held poses did
+  not. Stills do not show the motion, so no vote speaks about it.
+
+## A walk through every screen (2026-12-27)
+
+- No vote, only faults. Title, menu, levels, Heroes, Shapes, Options, a fight, pause, tutorial card, boss card,
+  story, win and loss at 1280x720, 844x390, 667x375 and 390x844. At each one a script looked for words that are cut
+  or lie on each other, things off the screen and buttons that cannot be pressed, and the stills were looked at.
+- Mended: on a phone on its side the levels 7 and 8 lay half under the button, now all eight stand in two rows.
+  In Shapes the list showed again below the button, and on a desktop the last two shapes were cut; now the edge
+  under the button is plain, and at 1280x720 all eight shapes stand without scrolling.
+- Left as it is: on phones Shapes scrolls, with its button always in sight. Escape on a screen opened from the
+  pause menu goes back to the fight, not to the pause menu.
+- Keys and touch through the menu, its screens, a level, pause, win and loss: no fault at 1280x720, 844x390 and
+  390x844, and at 667x375 after the mending.
+
+## Round 35 (2026-12-27): a window into every level on the Journey screen
+
+- The level select was eight dark boxes with small text, and the screen before every fight. Now it fills the
+  screen, and every level is a window: its place in a light of its own, the eclipse, and the boss who waits there.
+  A boss that is not beaten yet is only a dark shape with lit edges, a beaten one stands in full color, a closed
+  level lies in the dark. The level that is next has a bright frame. Names are twice as large as before.
+- Everything is painted in code from the land of the story scenes and the bosses of the field
+  (`src/ui/journey.ts`). The words, the order, the keys and what is locked did not change.
+- The rule was written before the vote: at least 4 of 6 against the released screen, and a smaller gap to the party
+  menu of Sea of Stars than the released screen has. Eighteen fresh judges, half of the pairs swapped, 1280x720,
+  levels 1 to 3 won, 4 next, 5 to 8 locked.
+
+| Vote                              | New               | Released           | Result           |
+| --------------------------------- | ----------------- | ------------------ | ---------------- |
+| New against released, mean of 50  | 36.3              | 20.7               | 6 of 6, kept     |
+| Gap to the reference, mean of six | 4.0 (33.7 v 37.7) | 13.8 (25.7 v 39.5) | a step toward it |
+
+- The new screen has more impact than the reference (6.5 v 4.3) and less finish (7.0 v 9.0). No judge put it over
+  the reference yet.
+- What the judges still blame, nearly all of them: the hints, "Locked" and the rules for the stars are small and
+  thin. Then: eight windows with one composition, and a dark row of closed levels.
+- Gate A, the first aims: the eight levels and their bosses are the journey of the five heroes. No rule and no
+  unlock is touched. Canvas 2D without an engine.
+- Gate B, the frame time, first failed: the first opening stood still for 509 ms on the phone view slowed six
+  times (released: 129 to 151 ms). It was made cheaper in steps, nothing was dropped:
+  - the land and the windows are painted in turns of 16 ms, one per frame, after the screen has been shown;
+  - the title screen behind the full panel is no longer drawn, and work for free moments waits for the windows;
+  - `color-mix()` in the card gradients stalled the built in graphics for 150 ms: plain colors, mixed in code;
+  - the gradient clipped to the letters of the title did the same: the big titles of Journey and Heroes are now
+    painted from the letters of the game's own type (`src/ui/littitle.ts`).
+- Measured in turn with the released build, on the built in graphics, five runs each. All windows of the first visit
+  are there after 0.3 s on the desktop and after 2.2 to 2.7 s on the slowed phone, later visits show them at once.
+
+| Opening the Journey, then four seconds in it | New           | Released      |
+| -------------------------------------------- | ------------- | ------------- |
+| Phone view x6, first: shown after            | 286 to 362 ms | 290 to 432 ms |
+| Phone view x6, first: median frame           | 13.0 ms       | 56.4 ms       |
+| Phone view x6, first: slowest frame          | 66 to 115 ms  | 141 to 170 ms |
+| Phone view x6, again: median frame           | 10.5 ms       | 55.6 ms       |
+| Phone view x6, again: slowest frame          | 67 to 136 ms  | 102 to 154 ms |
+| Desktop, first: shown after                  | 22 to 31 ms   | 33 to 40 ms   |
+| Desktop, first: median frame                 | 8.3 ms        | 8.3 ms        |
+| Desktop, first: slowest frame                | 41 to 50 ms   | 47 to 56 ms   |
+
+- After the vote the picture changed in three small ways only: the colors of the cards by at most 2 of 255, the edges
+  of the title, which are sharp now, and on upright phones the level that is next shows its hint.
+- Checked at 1280x720, 844x390, 667x375 and 390x844: every button in view, 39 of 39 steps with keys and touch at each
+  size, 661 quick tests.

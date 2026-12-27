@@ -72,32 +72,6 @@ export function drawn(
   return canvas;
 }
 
-/** The middle of the Herald's mask in his picture. */
-const MASK = { x: 41, y: 47 } as const;
-
-/** The same man with the mask off: where the porcelain was, a tired face in the hood's shade. */
-function orin(): HTMLCanvasElement {
-  const canvas = drawn(personOf("herald"), 0, 0);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
-  const { width: w, height: h } = canvas;
-  const image = ctx.getImageData(0, 0, w, h);
-  const d = image.data;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      if (!d[i + 3] || Math.hypot((x - MASK.x) * 1.3, y - MASK.y) > 21) continue;
-      const [r, g, b] = [d[i]!, d[i + 1]!, d[i + 2]!];
-      const light = (r + g + b) / 765;
-      if (r > 130 && g < 110) [d[i], d[i + 1], d[i + 2]] = [52, 34, 40];
-      else if (light > 0.42)
-        [d[i], d[i + 1], d[i + 2]] = [70 + light * 160, 40 + light * 140, 36 + light * 112];
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
-}
-
 const LUMI = 56;
 /** How high over the ground Lumi floats, in pixels. */
 const LUMI_RISE = 84;
@@ -106,7 +80,7 @@ const LUMI_RISE = 84;
  * Lumi has no body: a point of light with a glow that falls off with the square of the distance,
  * drawn in a few flat steps with ordered dithering between them.
  */
-function lumi(): HTMLCanvasElement {
+export function lumi(): HTMLCanvasElement {
   const canvas = el("canvas", "");
   canvas.width = LUMI;
   canvas.height = LUMI + LUMI_RISE;
@@ -136,16 +110,6 @@ function lumi(): HTMLCanvasElement {
 const BREATH = 0.86;
 export const legsOf = ({ height }: Pixels): number => Math.round(height * BREATH);
 
-/** The picture of a person, whole, with their feet on its last row. A hero has two, for the breath. */
-export function figureOf(who: Speaker): HTMLCanvasElement[] {
-  if (who === "lumi") return [lumi()];
-  if (who === "herald") return [drawn(personOf("herald"), 0, 0)];
-  if (who === "orin") return [orin()];
-  const pixels = personOf(who);
-  const legs = legsOf(pixels);
-  return ([0, 1] as const).map((breath) => drawn(pixels, breath, legs));
-}
-
 /**
  * How much of the light behind the speaker a pixel near the edge of a figure takes, 0 to 1: the one
  * inside the dark outline, and faintly the next, so the outline stays sharp. `v` runs from 0 at the head to 1 at the feet, where
@@ -158,9 +122,16 @@ export function edgeLight(depth: number, v: number): number {
 /**
  * Puts the light behind the speaker on the edges of a figure, so both people stand in the same
  * light. `side` is where it comes from: -1 the left, 1 the right, 0 from behind the figure itself.
- * Toward the feet both sink into the same dusk.
+ * Toward the feet both sink into the same dusk. `below` and `tall` are the rows under a picture that ends
+ * above the ground, and the height of the person: a raised weapon does not change the light.
  */
-export function underLight(clean: ImageData, color: number, side: number): ImageData {
+export function underLight(
+  clean: ImageData,
+  color: number,
+  side: number,
+  below = 0,
+  tall = clean.height,
+): ImageData {
   const { width: w, height: h } = clean;
   // The one who listens is dimmed as a whole (style.css); the light on their edge stays bright.
   const bright = side === 0 ? 1.12 : 1.3;
@@ -189,7 +160,7 @@ export function underLight(clean: ImageData, color: number, side: number): Image
     );
   for (let k = 0; k < w * h; k++) {
     if (!solid[k]) continue;
-    const v = Math.floor(k / w) / h;
+    const v = Math.max(0, 1 - (h - Math.floor(k / w) + below) / tall);
     const light = rim[k] ? edgeLight(0, v) : inner[k] ? edgeLight(1, v) : 0;
     const turned = rim[k] || inner[k] ? 1 : away?.[k] ? 0.66 : behind?.[k] ? 0.82 : 1;
     const dusk = (1 - 0.34 * Math.max(0, v - 0.45)) * turned;

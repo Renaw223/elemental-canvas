@@ -27,6 +27,8 @@ import {
   type Layout,
 } from "./fightbar";
 import { heroPages } from "./heropages";
+import { journeyGrid, type LevelCard } from "./journey";
+import { lightTitle } from "./littitle";
 import { fallenContent } from "./fallen";
 import { resultsContent, type ResultsView } from "./results";
 import { T } from "./strings";
@@ -95,16 +97,6 @@ export interface ActionView {
 }
 
 export type Highlight = "geo" | "skill" | "burst" | null;
-
-export interface LevelCard {
-  id: number;
-  name: string;
-  subtitle: string;
-  stage: string;
-  locked: boolean;
-  /** 0 when not cleared yet. */
-  stars: number;
-}
 
 /** Three stars, filled up to `n`. */
 export function starText(n: number): string {
@@ -492,6 +484,7 @@ export class Hud {
       buttons,
     );
     this.panel.hidden = true;
+    window.addEventListener("resize", this.litTitle);
 
     this.fpsLabel = el("div", "fps");
     this.fpsLabel.hidden = true;
@@ -745,13 +738,20 @@ export class Hud {
     }
     this.panelExtra.replaceChildren();
     this.title.hide();
-    this.panel.classList.remove("wide", "guide", "menu", "results", "fallen", "heroes");
+    this.panel.classList.remove("wide", "guide", "menu", "results", "fallen", "heroes", "journey");
     this.panel.hidden = false;
     // Over a fight the panel takes the stage: the field dims and the fight's controls step away.
     this.root.classList.add("panel-open");
     // The main choice takes the keyboard, so Enter goes on without reaching for the mouse.
     this.panelButton.focus({ preventScroll: true });
   }
+
+  /** The full screens have a painted title. With the next frame, when the style is known anyway. */
+  private readonly litTitle = (): void => {
+    requestAnimationFrame(() => {
+      if (this.panel.matches(".heroes, .journey")) lightTitle(this.panelTitle);
+    });
+  };
 
   /**
    * A menu: the title, an optional short line, one wide main button, and the other choices in an
@@ -810,6 +810,11 @@ export class Hud {
   /** True while a panel is up: a win, a loss, the pause screen, or a screen from the title. */
   get panelOpen(): boolean {
     return !this.panel.hidden;
+  }
+
+  /** True while a panel covers the whole screen: what lies behind it need not be drawn. */
+  get covering(): boolean {
+    return this.panelOpen && this.panel.classList.contains("journey");
   }
 
   /**
@@ -939,11 +944,12 @@ export class Hud {
   showGuide(onBack: () => void, backLabel: string = T.back): void {
     this.showPanel(T.guideTitle, T.guideBody, backLabel, onBack);
     this.panel.classList.add("heroes");
+    this.litTitle();
     this.panelExtra.append(...heroPages());
     this.panel.scrollTop = 0;
   }
 
-  /** The level select screen: one card per level, locked ones greyed out. */
+  /** The level select screen: a window into every level (journey.ts). */
   showLevels(
     levels: LevelCard[],
     onPick: (id: number) => void,
@@ -951,28 +957,16 @@ export class Hud {
     backLabel: string = T.back,
   ): void {
     this.showPanel(T.levelsTitle, "", backLabel, onBack);
-    this.panel.classList.add("wide");
+    this.panel.classList.add("journey");
+    this.litTitle();
     const rules = el(
       "p",
       "star-rules",
       T.starRules(Math.round(STAR_SHRINE.two * 100), Math.round(STAR_SHRINE.three * 100)),
     );
-    const grid = el("div", "level-grid");
-    for (const level of levels) {
-      const card = el("button", "level-card");
-      card.type = "button";
-      card.disabled = level.locked;
-      card.dataset.stage = level.stage;
-      card.append(
-        el("span", "level-number", String(level.id)),
-        el("span", "level-name", level.name),
-        el("span", "level-sub", level.locked ? T.locked : level.subtitle),
-        el("span", "level-stars", starText(level.stars)),
-      );
-      if (!level.locked) card.addEventListener("click", () => onPick(level.id));
-      grid.append(card);
-    }
-    this.panelExtra.append(rules, grid);
+    this.panelExtra.append(journeyGrid(levels, onPick), rules);
+    // With the next frame: asked for now, the browser would lay out the whole screen twice.
+    requestAnimationFrame(() => (this.panel.scrollTop = 0));
   }
 
   hidePanel(): void {

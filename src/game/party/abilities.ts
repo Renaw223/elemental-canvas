@@ -345,7 +345,7 @@ export class Abilities {
       case "pyro":
         // Flame Arc: a heavy hit, and the spin burns enemy shots around Ember.
         this.scatter(r.x - 2, r.y + 6, r.x + r.w + 2, r.y + 10, Element.Fire, 0.9);
-        this.hit("fire", 30);
+        this.hit("fire", 38);
         this.battle.burnShotsNear(hero.centerX, groundY - 12, 40);
         this.battle.thawHero();
         return this.enemyCenter();
@@ -370,6 +370,8 @@ export class Abilities {
         this.lightning(Math.round(r.x + r.w / 2), r.y + 4);
         const focus = this.battle.enemy;
         this.hit("electro", 22, focus);
+        // The shock makes every foe lose its rhythm, which gives Volt the time he needs from afar.
+        for (const e of this.battle.alive) this.battle.stagger(e, CONFIG.party.boltStaggerSec);
         for (const e of this.battle.alive) if (e !== focus) this.hit("electro", 12, e);
         return this.enemyCenter();
       }

@@ -7,6 +7,10 @@ of the same size, an outline of one cell, and about as many colors, and stand be
 drawn by one hand. The plain cloth of the heroes also gets folds and a band of ornament along
 its trim, like the robe of the Herald.
 
+A hero is drawn with a large head, the Herald like a grown man. In the story scenes they stand side by side,
+so there the heroes have a smaller head: paths of cells that differ least from their neighbours are taken
+out of the hair, from top to bottom and from side to side. The face keeps every cell, and none is stretched.
+
 Usage: python -I tools/story-heroes.py [preview_dir]
 """
 import sys
@@ -29,6 +33,17 @@ PEOPLE = {
 }
 # The share of the height of a hero that is head; the cloth begins below it.
 CHIN = 0.36
+# The head of a hero in the story scenes: the row the head ends in, the first column of each eye, their first row and
+# their width, and how many paths go out of the hair, down and across. The hair of cryo falls past the
+# shoulders: `HAIR` rows further down it is as wide as before.
+HEADS = {
+    "pyro": (45, (31, 46, 33, 7), 12, 7),
+    "hydro": (49, (34, 49, 34, 7), 12, 7),
+    "geo": (45, (15, 32, 30, 8), 10, 6),
+    "electro": (45, (15, 28, 31, 6), 10, 6),
+    "cryo": (49, (23, 38, 31, 7), 12, 7),
+}
+HAIR = {"cryo": 56}
 ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -151,6 +166,75 @@ def dressed(px: np.ndarray) -> np.ndarray:
     return out
 
 
+def path(px: np.ndarray, keep: np.ndarray) -> list[int]:
+    """The column of each row that is missed least, one path from top to bottom. `keep` guards cells."""
+    f = np.where(px[..., :1] < 0, np.array([90, 60, 120]), px).astype(float)
+    side = np.abs(np.diff(f, axis=1)).sum(axis=2)
+    down = np.abs(np.diff(f, axis=0)).sum(axis=2) * 0.5
+    cost = keep.copy()
+    cost[:, 1:] += side
+    cost[:, :-1] += side
+    cost[1:] += down
+    cost[:-1] += down
+    # A step to the side costs a little, so the paths run straight through the strands.
+    bend = 25
+    h, w = cost.shape
+    best = cost.copy()
+    for y in range(1, h):
+        left, right = np.r_[1e12, best[y - 1, :-1]], np.r_[best[y - 1, 1:], 1e12]
+        best[y] += np.minimum(np.minimum(left, right) + bend, best[y - 1])
+    way = [int(best[-1].argmin())]
+    for y in range(h - 2, -1, -1):
+        x = way[-1]
+        way.append(min((k for k in (x, x - 1, x + 1) if 0 <= k < w), key=lambda k: best[y, k] + bend * (k != x)))
+    return way[::-1]
+
+
+def without(grid: np.ndarray, way: list[int], front: bool, empty: float) -> np.ndarray:
+    """The rows without the cells of a path, filled up with an empty one in front or behind."""
+    h, w = grid.shape[:2]
+    keep = np.ones((h, w), dtype=bool)
+    keep[range(h), way] = False
+    rest = grid[keep].reshape(h, w - 1, *grid.shape[2:])
+    room = np.full((h, 1, *grid.shape[2:]), empty, dtype=grid.dtype)
+    return np.concatenate([room, rest] if front else [rest, room], axis=1)
+
+
+def small_head(who: str, px: np.ndarray) -> np.ndarray:
+    """The upper part of a hero with a smaller head, as many rows as change."""
+    neck, (first, second, top, wide), cols, rows = HEADS[who]
+    head = px[:neck].copy()
+    guard = np.where(head[..., 0] < 0, 300.0, 0.0)
+    eyes = np.zeros(guard.shape)
+    for n, eye in enumerate((first, second)):
+        guard[top - 3 : top + 9, eye - 1 : eye + wide + 1] = 900
+        eyes[top, eye] = n + 1
+    # One path on each side of the face in turn, so the face stays over the collar.
+    middle = (first + second + wide) // 2
+    for i in range(cols):
+        left = i % 2 == 0
+        other = np.arange(px.shape[1]) >= middle if left else np.arange(px.shape[1]) < middle
+        way = path(head, guard + other * 1e6)
+        head, guard = without(head, way, left, -1), without(guard, way, left, 300)
+        eyes = without(eyes, way, left, 0)
+    head, guard, eyes = (g.swapaxes(0, 1) for g in (head, guard, eyes))
+    for _ in range(rows):
+        way = path(head, guard)
+        head, guard, eyes = without(head, way, True, -1), without(guard, way, True, 300), without(eyes, way, True, 0)
+    head, eyes = head.swapaxes(0, 1), eyes.swapaxes(0, 1)
+    print(who, "eyes", [[int(v) for v in np.argwhere(eyes == n)[0]][::-1] for n in (1, 2)])
+    # Long hair comes back to its old width on its way down.
+    lower = px[neck : neck + HAIR.get(who, 0)].copy()
+    for y, row in enumerate(lower):
+        off = round(cols / 2 * (1 - y / len(lower)))
+        for turn in (1, -1):
+            cells = row[::turn].copy()
+            start = int(np.nonzero(cells[:, 0] >= 0)[0][0])
+            gone = [start + k for k in (3, 5, 7, 9, 11, 4)[:off]]
+            row[::turn] = np.concatenate([np.full((off, 3), -1), np.delete(cells, gone, axis=0)])
+    return np.concatenate([head, lower])
+
+
 def encode(px: np.ndarray) -> tuple[str, str]:
     """The palette, six digits to a color, and the rows: a count before a letter that repeats."""
     solid = px[..., 0] >= 0
@@ -185,7 +269,7 @@ def encode(px: np.ndarray) -> tuple[str, str]:
 
 def main() -> None:
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-    blocks = []
+    blocks, heads = [], []
     for who, (name, left, tall, wide) in PEOPLE.items():
         px = centered(read(name, left, tall, wide))
         if who != "herald":
@@ -197,13 +281,18 @@ def main() -> None:
             rgba[..., :3] = np.maximum(px, 0)
             rgba[..., 3] = (px[..., 0] >= 0) * 255
             Image.fromarray(rgba).save(folder / f"{who}.png")
-        blocks.append(f'  {who}: {{\n    width: {px.shape[1]},\n    palette: "{palette}",\n    rows: "{rows}",\n  }},')
+        block = '  {}: {{\n    width: {},\n    palette: "{}",\n    rows: "{}",\n  }},'
+        blocks.append(block.format(who, px.shape[1], palette, rows))
+        if who in HEADS:
+            heads.append(block.format(who, px.shape[1], *encode(small_head(who, px))))
     text = (
         "// Made by tools/story-heroes.py from the pictures in art/. Do not edit by hand.\n\n"
         'import type { CharacterId } from "../game/party/characters";\n'
         'import type { EnemyPixels } from "../gfx/enemypixels";\n\n'
         "/** The people of the story scenes, run-length coded like the enemies of the field. */\n"
-        'export const STORY_PIXELS: Record<CharacterId | "herald", EnemyPixels> = {\n' + "\n".join(blocks) + "\n};\n"
+        'export const STORY_PIXELS: Record<CharacterId | "herald", EnemyPixels> = {\n' + "\n".join(blocks) + "\n};\n\n"
+        "/** The upper rows of the heroes with the smaller head they have beside the Herald. */\n"
+        "export const STORY_HEADS: Record<CharacterId, EnemyPixels> = {\n" + "\n".join(heads) + "\n};\n"
     )
     (ROOT / "src" / "ui" / "storypixels.ts").write_text(text, encoding="utf-8", newline="\n")
     print("wrote src/ui/storypixels.ts")

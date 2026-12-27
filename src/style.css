@@ -1512,6 +1512,8 @@ body {
   width: 100%;
   padding: 14px 0 2px;
   background: linear-gradient(180deg, rgba(11, 16, 32, 0), rgba(11, 16, 32, 0.97) 40%);
+  /* Nothing of the list shows again in the edge of the panel below the button. */
+  box-shadow: 0 30px 0 rgba(11, 16, 32, 0.97);
 }
 
 .panel.guide,
@@ -1519,97 +1521,276 @@ body {
   overflow-x: hidden;
 }
 
+/* The Journey (see src/ui/journey.ts) ------------------------------------------------------------- */
+
+/* The mixed colors of a card come from journey.ts: with color-mix() in these gradients the graphics chip
+   of a laptop stood still for 150 ms when the screen opened. */
+/* A window into every level fills the screen. --px is the size of one painted pixel; the window shows
+   the middle of its picture, as much of it as there is room for. */
+.panel.journey {
+  --px: 2px;
+  --view: 192px;
+  --between: 14px;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 20px 48px 16px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0;
+  background: radial-gradient(120% 90% at 50% 0, rgba(88, 60, 128, 0.42), transparent 70%), #0b0a1c;
+  box-shadow: none;
+}
+
+.panel.journey .panel-title {
+  font-size: var(--title);
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.panel.journey .ornament {
+  display: none;
+}
+
+.panel.journey .panel-extra {
+  display: grid;
+  gap: 14px;
+  align-content: center;
+  justify-items: center;
+  width: 100%;
+}
+
 .level-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 272px));
+  gap: calc(var(--between) + 6px) var(--between);
+  justify-content: center;
   width: 100%;
 }
 
 .level-card {
   touch-action: manipulation;
+  font: inherit;
   display: grid;
-  gap: 3px;
-  justify-items: start;
-  text-align: left;
-  padding: 10px 12px;
+  grid-template-rows: var(--view) auto;
+  padding: 0;
   border: 0;
   border-radius: 0;
   color: var(--cream);
-  background: linear-gradient(160deg, rgba(98, 185, 228, 0.18), rgba(14, 20, 36, 0.6));
-  box-shadow: 0 0 0 1px var(--hairline);
+  text-align: left;
+  background: #160c28;
+  box-shadow:
+    0 0 0 2px #160c28,
+    0 0 0 4px var(--edge),
+    0 0 0 6px #08060f;
   cursor: pointer;
-  font-family: var(--serif);
-  transition: transform 0.1s ease;
 }
 
-.level-card[data-stage="dusk"] {
-  background: linear-gradient(160deg, rgba(238, 138, 76, 0.22), rgba(14, 20, 36, 0.6));
+.level-window {
+  position: relative;
+  display: grid;
+
+  place-content: start center;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0b0a1c, var(--air));
 }
 
-.level-card[data-stage="night"] {
-  background: linear-gradient(160deg, rgba(169, 127, 224, 0.24), rgba(14, 20, 36, 0.6));
+.level-view,
+.level-stars canvas {
+  display: block;
+  width: calc(var(--w) * var(--px));
+  height: calc(var(--h) * var(--px));
+  image-rendering: pixelated;
 }
 
-.star-rules {
-  margin: 0 0 10px;
-  font-weight: 600;
-  color: var(--gold);
-  text-align: center;
+/* A low window looks at the head: it cuts the sky or the grass, whichever is further from it. */
+.level-view {
+  margin-top: clamp(
+    var(--view) - var(--h) * var(--px),
+    var(--view) * 0.48 - var(--head) * var(--px),
+    0px
+  );
 }
 
-.level-card[data-stage="frost"] {
-  background: linear-gradient(160deg, rgba(159, 232, 255, 0.28), rgba(14, 20, 36, 0.6));
+.level-stars {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  display: flex;
+  gap: 2px;
+}
+
+.level-plate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: baseline;
+  padding: 6px 10px 8px;
+  background: linear-gradient(180deg, var(--plate), var(--foot));
+}
+
+.level-number,
+.level-name {
+  font-size: 32px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.level-number {
+  color: var(--light);
+}
+
+.level-sub {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 16px;
+  line-height: 1;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--cream) 78%, var(--light));
+}
+
+.level-card.next,
+.level-card:hover:not(:disabled),
+.level-card:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px #160c28,
+    0 0 0 6px var(--light),
+    0 0 0 8px #08060f;
 }
 
 .level-card:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 0 0 1px var(--gold);
 }
 
 .level-card:disabled {
-  opacity: 0.45;
+  color: #b9b2d2;
   cursor: default;
 }
 
-.level-number {
-  font: 600 16px / 1 var(--serif);
+.level-card:disabled .level-number,
+.level-card:disabled .level-sub {
+  color: #a19abd;
+}
+
+.star-rules {
+  margin: 0;
   color: var(--gold);
+  text-align: center;
 }
 
-.level-name {
-  font: 600 16px / 1.2 var(--serif);
-  letter-spacing: 0;
-}
+@media (min-width: 1880px) and (min-height: 940px) {
+  .panel.journey {
+    --px: 3px;
+    --view: 288px;
+    --between: 20px;
+  }
 
-.level-sub {
-  font: 600 16px / 1.3 var(--serif);
-  opacity: 0.75;
-}
-
-.level-stars {
-  font-size: 16px;
-  letter-spacing: 1px;
-  color: var(--gold);
-}
-
-@media (max-width: 560px) {
   .level-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 408px));
   }
 }
 
-@media (max-width: 560px), (max-height: 480px) {
-  .level-grid {
-    gap: 6px;
+@media (min-width: 1560px) and (max-width: 1879px) and (min-height: 860px) {
+  .panel.journey {
+    --view: 208px;
+    --between: 20px;
   }
 
-  .level-card {
-    padding: 6px 9px;
+  .level-grid {
+    grid-template-columns: repeat(4, minmax(0, 352px));
+  }
+}
+
+@media (max-width: 1200px), (max-height: 700px) {
+  .panel.journey {
+    --view: 148px;
+    padding: 16px 24px 12px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .level-number,
+  .level-name {
+    font-size: 16px;
+  }
+}
+
+/* A phone on its side: two rows between the title and the way out, with the rules beside the button. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .panel.journey {
+    --px: 1.5px;
+    --view: calc((100vh - 210px) / 2);
+    --between: 12px;
+    padding: 10px 24px 8px;
+  }
+
+  .panel.journey .panel-title {
+    font-size: 32px;
+  }
+
+  .level-number,
+  .level-name {
+    font-size: 16px;
+  }
+
+  .level-plate {
+    padding: 5px 8px 6px;
   }
 
   .level-sub {
     display: none;
+  }
+
+  .star-rules {
+    position: absolute;
+    left: 24px;
+    bottom: 12px;
+    width: 170px;
+    text-align: left;
+  }
+
+  .level-stars {
+    --px: 1px;
+  }
+}
+
+/* Upright: two windows side by side, and the way out stays in sight. */
+@media (max-width: 640px) {
+  .panel.journey {
+    --px: 1.5px;
+    --view: clamp(84px, calc((100vh - 330px) / 4), 150px);
+    --between: 12px;
+    padding: 18px 16px 12px;
+  }
+
+  .panel.journey .panel-title {
+    font-size: 32px;
+  }
+
+  .level-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .level-sub {
+    display: none;
+  }
+
+  .star-rules {
+    max-width: calc(100% - 8px);
+  }
+}
+
+/* With room to spare the level that is next tells its hint. */
+@media (max-width: 640px) and (min-height: 700px) {
+  .panel.journey {
+    --view: clamp(84px, calc((100vh - 366px) / 4), 150px);
+  }
+
+  .level-card.next .level-sub {
+    display: block;
+    white-space: normal;
   }
 }
 
@@ -1619,6 +1800,13 @@ body {
   max-height: 92%;
   overflow-y: auto;
   gap: 10px;
+}
+
+/* Wide enough that all eight shapes stand on a desktop screen without scrolling. */
+@media (min-width: 1000px) {
+  .panel.wide.guide {
+    width: 880px;
+  }
 }
 
 .guide-list {
@@ -1741,12 +1929,19 @@ body {
   margin-left: 36px;
   font-size: var(--title);
   line-height: 1;
+}
+
+/* The words are there to be read out and to give the line its size; littitle.ts paints them. */
+.panel.heroes .panel-title,
+.panel.journey .panel-title {
+  position: relative;
   color: transparent;
-  background: linear-gradient(180deg, #fffdf2 0 46%, #ffe7ac 46% 60%, #f6c469 60% 74%, #dd8f45 74%);
-  background-clip: text;
-  -webkit-background-clip: text;
-  filter: drop-shadow(2px 0 0 #160c28) drop-shadow(-2px 0 0 #160c28) drop-shadow(0 -2px 0 #160c28)
-    drop-shadow(0 4px 0 #160c28);
+}
+
+.panel-title canvas {
+  position: absolute;
+  max-width: none;
+  image-rendering: pixelated;
 }
 
 /* The hint is a note under the frame. */
@@ -2731,6 +2926,8 @@ body {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* What stands in front of something here stays behind the stone. */
+  isolation: isolate;
 }
 
 .story-layer {
@@ -2780,7 +2977,7 @@ body {
 
 /* A hero is smaller than the Herald: they stand a step further back, high enough over the stone. */
 .story.tall .story-figure.left {
-  --x: -48;
+  --x: -62;
   --feet: max(14 * var(--px), min(var(--sink) - 26 * var(--px), 76 * var(--px)));
 }
 
@@ -2803,45 +3000,19 @@ body {
   left: 0;
   margin-left: calc(var(--w) * var(--px) / -2);
   animation: story-in 0.5s steps(8);
-  --from: -40px;
   /* Nothing of them shows below the stone. */
   clip-path: inset(0 0 max(0px, var(--under) + var(--slab) / 2 - var(--floor) + var(--feet)) 0);
 }
 
-.story-figure.right .on-grid {
-  --from: 40px;
-}
-
-/* A hero on the right turns to face the other one. */
-.story-figure.right:not([data-who="lumi"], [data-who="herald"], [data-who="orin"]) {
+/* Everyone faces left in their picture, so the one on the left turns to face the other. */
+.story-figure.left {
+  z-index: 1;
   transform: scaleX(-1);
-}
-
-/* The one who speaks breathes; two pictures take turns. */
-.story-figure .on-grid + .on-grid {
-  opacity: 0;
-}
-
-.story-figure.speaks .on-grid + .on-grid {
-  animation: hero-breathe 1.4s step-end infinite;
-}
-
-/* The first steps aside meanwhile, or its outline would show over the second. */
-.story-figure.speaks .on-grid:has(+ .on-grid) {
-  animation:
-    story-in 0.5s steps(8),
-    story-breathe 1.4s step-end infinite;
-}
-
-@keyframes story-breathe {
-  50% {
-    opacity: 0;
-  }
 }
 
 @keyframes story-in {
   from {
-    transform: translateX(var(--from));
+    transform: translateX(40px);
     opacity: 0;
   }
 }
@@ -3031,11 +3202,11 @@ body {
   }
 
   .story.tall .story-figure.left {
-    --x: -60;
+    --x: -58;
   }
 
   .story.tall .story-figure.right {
-    --x: 34;
+    --x: 48;
   }
 }
 
@@ -3048,11 +3219,11 @@ body {
   }
 
   .story.tall .story-figure.left {
-    --x: -53;
+    --x: -50;
   }
 
   .story.tall .story-figure.right {
-    --x: 45;
+    --x: 54;
   }
 }
 
@@ -3096,8 +3267,6 @@ body {
   .story-layer.sparks,
   .story-next,
   .story-figure .on-grid,
-  .story-figure.speaks .on-grid + .on-grid,
-  .story-figure.speaks .on-grid:has(+ .on-grid),
   .reward-gem,
   .result-star.won,
   .result-hero,

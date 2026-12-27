@@ -1,8 +1,10 @@
 import { PARTY } from "../game/party/characters";
-import type { Speaker, StoryLine } from "../game/campaign/script";
+import type { Act, Speaker, StoryLine } from "../game/campaign/script";
 import { THEME, cssColor } from "../gfx/palette";
+import type { Pixels } from "../gfx/enlarge";
 import { withoutLight } from "./onelight";
 import { onGrid } from "./results";
+import { actsOf, bodyOf, breathOf, lidsOf, pose, poseOf, stageOf } from "./storyacting";
 import { GROUND_ROWS, paintStage, type StageView } from "./resultsstage";
 import { shrine } from "./storyshrine";
 import { airOf, lightLand, paintLand, type Land } from "./storyland";
@@ -17,9 +19,9 @@ import {
 import {
   backLight,
   enter,
-  figureOf,
   headAt,
   lightHeight,
+  lumi,
   openingCast,
   paintLight,
   underLight,
@@ -40,17 +42,31 @@ function lookOf(who: Speaker): { name: string; color: number } {
 /** The Herald stands almost twice as tall as the party, so his scenes are framed for him. */
 const isTall = (who: Speaker): boolean => who === "herald" || who === "orin";
 
-/** The pictures of one person, each with its pixels before any light falls on it. */
-type Person = readonly (readonly [HTMLCanvasElement, ImageData])[];
-
 /** One picture the light of a speaker falls on. The same key always gives the same picture. */
 interface Piece {
   key: string;
   canvas: HTMLCanvasElement;
-  /** The row of the canvas the picture begins in. */
+  /** The row and the column of the canvas the picture begins in. */
   top: number;
+  left?: number;
+  /** The first half of the work, if it can be done ahead: false once it is done. */
+  first?: () => boolean;
   paint: () => ImageData | null;
 }
+
+/** What one of the people is doing: the picture of it by its key, and how it is seen. */
+interface Playing {
+  who: Exclude<Speaker, "lumi">;
+  act: Act;
+  canvas: HTMLCanvasElement;
+  key: string;
+  since: number;
+  seen: string;
+}
+
+/** The beats of the people, in milliseconds: how often they are looked at, how long they sink into a new
+ * pose, a breath of the one who speaks and of the one who listens, and the time between two blinks. */
+const BEAT = { tick: 70, settle: 130, speaks: 700, listens: 1100, blink: 3700, shut: 140 } as const;
 
 /** How many rows of the land, the sky and the ground are painted in one go. */
 const BAND = 48;
@@ -99,8 +115,12 @@ export class StoryDialog {
   /** Runs while the pictures for the next speaker are painted. */
   private ahead: number | null = null;
   private readonly figures: Record<Side, HTMLElement>;
-  /** The people of this scene. */
-  private people = new Map<Speaker, Person>();
+  /** The people of this scene, each on a canvas of their own, and what they are doing. */
+  private people = new Map<Speaker, HTMLCanvasElement>();
+  private playing: Playing[] = [];
+  private beat: number | null = null;
+  private readonly lids = new Map<Pixels, HTMLCanvasElement>();
+  private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   /** The layer with the light behind the speaker, and where the sky is open for it. */
   private light: HTMLCanvasElement | null = null;
   private sky = new Uint8Array(0);
@@ -218,6 +238,8 @@ export class StoryDialog {
     this.stopTyping();
     if (this.ahead !== null) window.clearTimeout(this.ahead);
     this.ahead = null;
+    if (this.beat !== null) window.clearInterval(this.beat);
+    this.beat = null;
     this.root.hidden = true;
     const done = this.onDone;
     this.onDone = () => {};
@@ -237,8 +259,9 @@ export class StoryDialog {
       this.nameTag.textContent = look.name;
       for (const s of ["left", "right"] as const)
         this.figures[s].classList.toggle("speaks", s === side);
-      this.shine();
     }
+    this.shine();
+    this.beat ??= window.setInterval(() => this.act(), BEAT.tick);
     this.ahead ??= window.setTimeout(() => this.prepare(), AHEAD);
 
     this.shown = 0;
@@ -259,6 +282,7 @@ export class StoryDialog {
   private setStage(grim: boolean): void {
     this.painted.clear();
     this.people.clear();
+    this.playing = [];
     const { backdrop, ground } = this.place();
     // The light behind the speaker is the only one: the level's own sun or moon is out.
     const view = { backdrop: withoutLight(backdrop, ground), ground };
@@ -299,17 +323,18 @@ export class StoryDialog {
     );
   }
 
-  /** The pictures of one of the cast, as they are and before any light falls on them. */
-  private person(who: Speaker): Person {
-    let person = this.people.get(who);
-    if (!person) {
-      person = figureOf(who).flatMap((c) => {
-        const image = c.getContext("2d")?.getImageData(0, 0, c.width, c.height);
-        return image ? [[onGrid(c), image] as const] : [];
-      });
-      this.people.set(who, person);
+  /** The canvas one of the cast is drawn on. */
+  private person(who: Speaker): HTMLCanvasElement {
+    let canvas = this.people.get(who);
+    if (!canvas) {
+      if (who === "lumi") canvas = lumi();
+      else {
+        canvas = document.createElement("canvas");
+        ({ w: canvas.width, h: canvas.height } = stageOf(who));
+      }
+      this.people.set(who, onGrid(canvas));
     }
-    return person;
+    return canvas;
   }
 
   /** Brings the cast onto the stage. Whoever already stands there stays. */
@@ -317,7 +342,7 @@ export class StoryDialog {
     for (const side of ["left", "right"] as const) {
       const who = cast[side];
       if (who === this.cast[side]) continue;
-      this.figures[side].replaceChildren(...(who ? this.person(who).map(([c]) => c) : []));
+      this.figures[side].replaceChildren(...(who ? [this.person(who)] : []));
       this.figures[side].dataset.who = who ?? "";
     }
     this.cast = cast;
@@ -325,17 +350,69 @@ export class StoryDialog {
 
   /** Puts the light behind the one who speaks, and its shine on everything around them. */
   private shine(): void {
-    if (!this.speaker) return;
-    for (const piece of this.pieces(this.speaker, this.cast)) {
+    const line = this.lines[this.index];
+    if (!line || !this.speaker) return;
+    const before = this.playing;
+    this.playing = [];
+    for (const piece of this.pieces(line, this.cast, this.playing)) {
       const image = this.painted.get(piece.key) ?? this.paint(piece);
-      if (!image) continue;
-      const { canvas, top } = piece;
+      const { canvas, top, left } = piece;
+      // The people change their pose on the beat.
+      if (!image || left !== undefined) continue;
       // The stone of the words is as large as its box.
       if (canvas === this.slab) [canvas.width, canvas.height] = [image.width, image.height];
       canvas.getContext("2d")?.putImageData(image, 0, top);
     }
+    for (const one of this.playing) {
+      const old = before.find(({ canvas }) => canvas === one.canvas);
+      // Whoever goes on doing the same does not begin again.
+      if (old && old.act === one.act) one.since = old.since;
+      // Somebody who comes in is there at once, in the pose they hold.
+      else if (!old) one.since = -Infinity;
+    }
+    this.act();
     if (this.sparks)
       paintSparks(this.sparks, this.lightX(this.speaker, this.cast), lookOf(this.speaker).color);
+  }
+
+  /** Shows everyone as they are at this moment: sinking into a pose, breathing, or with the eyes shut. */
+  private act(): void {
+    const now = performance.now();
+    this.playing.forEach((one, n) => {
+      const { who, act, canvas, key, since } = one;
+      const beat = who === this.speaker ? BEAT.speaks : BEAT.listens;
+      const calm = this.calm.matches;
+      const low =
+        !calm && (now - since < BEAT.settle || Math.floor((now + n * 400) / beat) % 2 === 1);
+      const lids =
+        !calm && !low && (now + n * 1700) % BEAT.blink < BEAT.shut ? lidsOf(who, act) : null;
+      const seen = key + (low ? "low" : lids ? "shut" : "");
+      const image = this.painted.get(key);
+      const ctx = canvas.getContext("2d");
+      if (seen === one.seen || !image || !ctx) return;
+      one.seen = seen;
+      const { left, top } = poseOf(who, act);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (low)
+        for (const { x, y, w, h, dy } of breathOf(who, act))
+          ctx.putImageData(image, left, top + dy, x, y, w, h);
+      else ctx.putImageData(image, left, top);
+      if (lids) ctx.drawImage(this.lid(lids), lids.left, lids.top);
+    });
+  }
+
+  /** The closed eyes of a hero on a canvas, to lay over the open ones. */
+  private lid(eyes: Pixels): HTMLCanvasElement {
+    const { width, height, px } = eyes;
+    let lid = this.lids.get(eyes);
+    if (!lid) {
+      lid = document.createElement("canvas");
+      [lid.width, lid.height] = [width, height];
+      const data = new Uint8ClampedArray(px.slice().buffer);
+      lid.getContext("2d")?.putImageData(new ImageData(data, width, height), 0, 0);
+      this.lids.set(eyes, lid);
+    }
+    return lid;
   }
 
   private paint({ key, paint }: Piece): ImageData | null {
@@ -351,17 +428,17 @@ export class StoryDialog {
   private prepare(): void {
     if (this.ahead !== null) window.clearTimeout(this.ahead);
     this.ahead = null;
-    const next = this.lines.slice(this.index).find((line) => line.who !== this.speaker);
-    if (!next || !this.open) return;
-    const cast = enter(this.cast, next.who, this.speaker);
-    const waiting = [cast.left, cast.right].find((who) => who && !this.people.has(who));
-    let more = true;
-    if (waiting) this.person(waiting);
-    else {
-      const piece = this.pieces(next.who, cast).find(({ key }) => !this.painted.has(key));
-      if (piece) more = this.paint(piece) !== null;
-      else more = false;
+    const now = this.lines[this.index];
+    if (!now || !this.open) return;
+    // First what is left of this line, then the next ones, until somebody else has spoken.
+    let [cast, spoke, piece]: [Cast, Speaker, Piece | undefined] = [this.cast, now.who, undefined];
+    for (const line of this.lines.slice(this.index)) {
+      if (line.who !== spoke) cast = enter(cast, line.who, spoke);
+      piece = this.pieces(line, cast).find(({ key }) => !this.painted.has(key));
+      if (piece || line.who !== now.who) break;
+      spoke = line.who;
     }
+    const more = piece !== undefined && (piece.first?.() || this.paint(piece) !== null);
     if (more) this.ahead = window.setTimeout(() => this.prepare(), AHEAD);
   }
 
@@ -382,8 +459,12 @@ export class StoryDialog {
     return Math.round((this.figures[side].getBoundingClientRect().bottom - horizon) / px);
   }
 
-  /** Everything the light of a speaker falls on, each with the way to paint it. */
-  private pieces(speaker: Speaker, cast: Cast): Piece[] {
+  /**
+   * Everything the light of a speaker falls on while they say `line`, each with the way to paint it. What the
+   * people do goes into `playing`.
+   */
+  private pieces(line: StoryLine, cast: Cast, playing: Playing[] = []): Piece[] {
+    const speaker = line.who;
     const { scene, land, light, sky, floor, tower, towerArt, tone } = this;
     if (!scene || !land || !light || !floor || !tower || !towerArt) return [];
     const { color } = lookOf(speaker);
@@ -408,21 +489,30 @@ export class StoryDialog {
       for (let from = 0; from < rows; from += BAND)
         add(canvas, what, () => paint(from, Math.min(rows, from + BAND)), from);
     };
+    const acts = actsOf(line, cast);
     const people: Standing[] = [{ picture: tower, cx: shrineX, feet: SHRINE_ROW, mirrored: false }];
     for (const side of ["left", "right"] as const) {
       const who = cast[side];
       // Lumi is light: none falls on it, and it throws no shadow.
       if (!who || who === "lumi") continue;
       const toward = who === speaker ? 0 : side === "left" ? 1 : -1;
-      // A hero on the right is drawn mirrored (style.css), and so is the light on them.
-      const mirrored = side === "right" && !isTall(who);
+      // Everyone faces left in their picture. On the left they are mirrored (style.css), and so is the light.
+      const mirrored = side === "left";
       const from = mirrored ? -toward : toward;
-      this.person(who).forEach(([canvas, clean], n) =>
-        add(canvas, [who, n, from].join(), () => underLight(clean, color, from)),
-      );
-      const picture = this.person(who)[0]?.[1];
+      const canvas = this.person(who);
+      const act = acts[side];
+      const key = [who, act, from, color].join();
+      const paint = (): ImageData => {
+        const { px, width, height, top } = poseOf(who, act);
+        const clean = new ImageData(new Uint8ClampedArray(px.slice().buffer), width, height);
+        return underLight(clean, color, from, canvas.height - top - height, bodyOf(who).height);
+      };
+      pieces.push({ key, canvas, top: 0, left: 0, first: () => pose(who, act), paint });
+      playing.push({ who, act, canvas, key, since: performance.now(), seen: "" });
+      const { px, width, height } = bodyOf(who);
       const cx = this.column(this.figures[side], "--x");
-      if (picture) people.push({ picture, cx, feet: this.feetRow(side), mirrored });
+      const picture = { width, height, data: new Uint8ClampedArray(px.buffer) } as ImageData;
+      people.push({ picture, cx, feet: this.feetRow(side), mirrored });
     }
 
     // The hills, the trees and the ruins; the shrine; the sky; the ground with the shadows.
