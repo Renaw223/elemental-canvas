@@ -279,14 +279,13 @@ export class Renderer {
     ctx.restore();
   }
 
-  draw(grid: Grid, battle?: Battle, effects?: Effects, hero?: HeroView): void {
-    const { cells, life } = grid;
+  /** Brings the grid to the small canvas, where every cell is one pixel. */
+  private paintCells({ cells, life }: Grid, effects?: Effects): void {
     const { pixels, c, width, height } = this;
     // With a picture, empty cells and the floor's stone are left clear for it to show through.
     const painted = this.scenery !== null;
     const fireLife = ELEMENTS[Element.Fire].lifetime;
     const steamLife = ELEMENTS[Element.Steam].lifetime;
-    this.frame++;
 
     let i = 0;
     for (let y = 0; y < height; y++) {
@@ -349,6 +348,12 @@ export class Renderer {
       }
     }
     this.cellCtx.putImageData(this.image, 0, 0);
+  }
+
+  draw(grid: Grid, battle?: Battle, effects?: Effects, hero?: HeroView): void {
+    // While a hero draws back, what the blow does to the field is not seen yet: the cells stay.
+    this.frame++;
+    if (!hero?.drawnBack) this.paintCells(grid, effects);
     const scale = CONFIG.grid.renderScale;
     const ctx = this.ctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -375,6 +380,7 @@ export class Renderer {
     effects?.light.draw(this.ctx, this.groundY);
     effects?.drawBehind(this.ctx);
     if (battle) drawBattle(this.ctx, battle, this.frame, hero, stage);
+    if (battle) effects?.drawMark(this.ctx, battle);
     effects?.draw(this.ctx);
     this.drawShake();
     this.drawFocus();

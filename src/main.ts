@@ -1092,7 +1092,8 @@ function simulateStep(): void {
     reactionHeat = 4 * CONFIG.loop.simHz;
   }
   const casts = abilities.drainEvents();
-  if (casts.some((a) => a.kind === "skill" && a.character.id === "pyro")) effects.drawBack(battle);
+  const skill = casts.find((a) => a.kind === "skill");
+  if (skill) effects.drawBack(skill.character.id, battle);
   let reacted = reactions.length > 0;
   if (battle.phase === "fighting") stats.steps++;
   stats.reactions += reactions.length;

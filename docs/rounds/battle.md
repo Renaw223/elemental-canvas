@@ -1337,3 +1337,39 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - Result: kept.
 - Left over, named by the judges: the fire reads as a flat ribbon and stays too long after the hit, the burst
   stands still over the foe, and a boss struck by lightning still hardly shows it.
+
+## Round 43 (2026-12-27): the other four heroes strike with the whole body
+
+- What: Marin, Terra, Volt and Rime held one lunge through their whole skill. Now each has four keys of its own,
+  drawn back, the blow, carried on by it and up again. Marin crouches, fires up into the sky and is thrown back by
+  the shot; Terra brings the maul down on the ground; Volt lifts the staff to the sky and throws it down toward
+  the foe; Rime drives the lance at the ground. A small mark shows where the weapon does its work. The three steps
+  of waiting that Ember has since round 42 hold for all: the hit counts in the step of the press as before, and what
+  it does to the cells of the field is not shown before the blow is seen.
+- Rule, set before: six fresh judges, one pair each, half swapped, one batch: at least 4 of 6 for the new version,
+  more impact, readability not lower. The nine frames of each hero and two stills, both at the same step after
+  the blow is seen. Frame time as in round 42, the desktop in both orders of the builds.
+- Side by side: 6 of 6.
+
+| Version          | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ---------------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| The build before | 28.8  | 6.1         | 5.5   | 5.3    | 6.3      | 5.6    |
+| New              | 31.3  | 6.6         | 6.2   | 6.2    | 6.4      | 5.9    |
+
+- What decided it, in all six: the hero now visibly causes what happens to the foe. Before, the lightning, the spikes
+  and the water seemed to come on their own beside a hero who stood still.
+- Frame time, the same fight in both builds, phone view slowed six times, in milliseconds:
+
+| Fight                        | Build before: median, 95th, longest | New: median, 95th, longest |
+| ---------------------------- | ----------------------------------- | -------------------------- |
+| Level 1, mean of both orders | 16.4, 36.7, 129                     | 16.7, 36.7, 88             |
+| Level 4 boss                 | 30.5, 72.7, 212                     | 31.8, 71.8, 194            |
+| Level 8 boss                 | 27.4, 59.7, 266                     | 21.6, 52.4, 190            |
+
+- The gain on level 8 is not to be trusted: the laptop itself was a quarter faster in that half of the run. A first run
+  of level 1, with the new build second, had shown it 12 to 41 percent slower; in both orders that went away.
+- Desktop, not slowed: level 4 boss median 1.68 against 1.65 and 95th 3.9 against 3.8 (four runs of 600 frames each,
+  after two shorter ones had shown 1.9 against 1.7), level 8 boss 1.7 against 1.6 and 4.5 against 4.1.
+- Result: kept. Nothing was changed after the votes. Ember's swing is the same as before.
+- Left over, named by the judges: the maul has no arc and no strong flash where it lands, the bolt and the ice stand
+  still for many steps after the hit, and the water swamps the foes and their numbers.
