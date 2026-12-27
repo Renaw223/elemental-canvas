@@ -40,6 +40,7 @@ import {
 import { ENEMY_PIXELS } from "./enemypixels";
 import { drawHazards } from "./hazards";
 import { drawCharge, drawElementMark, drawGlow, drawShield } from "./marks";
+import { drawTomb, iceAge, type TombPlace } from "./icetomb";
 import { drawSolids } from "./solidfx";
 import { SHRINE_H, SHRINE_PAD, shrinePicture } from "./shrine";
 import { againstLight } from "./backlight";
@@ -155,7 +156,6 @@ export function drawBattle(
 
 const ICE = "#bfeeff";
 const ICE_EDGE = "#f2fdff";
-const ICE_DEEP = cssColor(THEME.cryo.deep);
 
 /** The Ice Dragon's shots glitter with frost, and its breath is an icy line. */
 function drawFrostShots(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
@@ -298,20 +298,16 @@ function drawHero(
     }
   }
   if (hero.frozen > 0) {
-    // Frozen: a block of ice with bright edges and a crack, that blinks as it is about to break.
-    if (hero.frozen < 30 && (tick >> 2) & 1) return;
-    const x = Math.round(hero.x) - 2;
-    const y = battle.groundY - 25 - Math.round(hero.lift);
-    ctx.globalAlpha = 0.5;
-    ctx.fillStyle = ICE;
-    ctx.fillRect(x, y, 17, 25);
-    ctx.globalAlpha = 0.9;
-    ctx.strokeStyle = ICE_EDGE;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, 16, 24);
-    plotLine(ctx, x + 4, y + 3, x + 9, y + 11, ICE_EDGE);
-    plotLine(ctx, x + 9, y + 11, x + 6, y + 18, ICE_EDGE);
-    ctx.globalAlpha = 1;
+    // Frozen: the same block of clear ice as around a foe.
+    const place: TombPlace = {
+      x: Math.round(hero.x) + 6.5,
+      foot: battle.groundY - Math.round(hero.lift),
+      w: 14,
+      h: 23,
+      seed: 1,
+      flies: hero.lift > 3,
+    };
+    drawTomb(ctx, place, iceAge(hero, hero.frozen), hero.frozen, "front");
   }
 }
 
@@ -459,11 +455,13 @@ function drawFoe(
   // Marks and glows lie around the box of a plain enemy, and around the picture of a boss.
   const r: Rect = enemy.boss ? foeBody(enemy) : enemy.rect;
   // A hit lights it up for a few frames in the tones of its element (see game/battle/impact.ts).
-  // Frozen, it is a statue of ice, and flickers back to life just before the ice breaks.
-  const iced = enemy.frozen > 0 && enemy.vanish <= 0 && !(enemy.frozen < 30 && (tick >> 2) & 1);
-  const light = enemy.flash > 0 ? (enemy.struckBy ?? "plain") : iced ? "ice" : null;
+  // Frozen, it stands still and dark in a block of clear ice (see icetomb.ts).
+  const ice = iceAge(enemy, enemy.frozen);
+  const iced = enemy.frozen > 0 && enemy.vanish <= 0;
+  const flash = enemy.flash > 0 ? (enemy.struckBy ?? "plain") : null;
+  const light = iced && (!flash || flash === "ice") ? "ice" : flash;
   // A heavy blow with an element has a bright burst behind it: the enemy stands dark against it.
-  const dark = enemy.flash > 0 && light !== "plain" && enemy.struckHard;
+  const dark = iced ? light === "ice" : flash !== null && flash !== "plain" && enemy.struckHard;
   const arriving =
     enemy.enter > 0 ? enterPose(enemy.kind, Math.min(1, enemy.enter / ENTER_STEPS)) : null;
   const move = enemyOffset(
@@ -536,6 +534,19 @@ function drawFoe(
   // The light of the sky on a small foe, and a heavier line around it in front of a burst.
   if (stage && !enemy.boss && (!light || dark))
     sprite.canvas = standingOut(sprite.canvas, dark ? null : stage, -1, dark || glow === null);
+  const body = foeBody(enemy);
+  // The ice reaches down to the ground, unless the foe hangs too high above it.
+  const flies = height > 12;
+  const foot = flies ? body.y + body.h + move.dy : battle.groundY;
+  const tomb: TombPlace = {
+    x: body.x + body.w / 2 + move.dx,
+    foot,
+    w: Math.min(body.w, 66),
+    h: foot - body.y - move.dy,
+    seed: enemy.slot,
+    flies,
+  };
+  if (iced) drawTomb(ctx, tomb, ice, enemy.frozen, "back");
   drawFoeSprite(
     ctx,
     sprite,
@@ -550,6 +561,7 @@ function drawFoe(
     enemy.boss && enemy.struckHard ? Math.min(0.1, enemy.knock * 0.025) : 0,
   );
   ctx.globalAlpha = 1;
+  if (iced) drawTomb(ctx, tomb, ice, enemy.frozen, "front");
   // Its shield, in the color of the element that cracks it.
   const shield = shieldOf(enemy);
   // It blinks out for the moment of a heavy blow, so nothing lies between the eye and the enemy.
@@ -569,7 +581,6 @@ function drawFoe(
     );
   }
 
-  if (iced) drawFrost(ctx, r.x + move.dx, r.w, r.y + r.h + move.dy, enemy.slot);
   // Stunned (a parried rush, or a wall in the way): three stars circle over its head.
   if (enemy.stun > 0 && !gone) {
     const cx = r.x + r.w / 2 + move.dx;
@@ -602,36 +613,6 @@ function drawFoe(
       const sx = r.x + ((seed * 37) % r.w);
       const sy = r.y + ((seed * 53) % r.h);
       plotLine(ctx, sx, sy, sx + (seed & 1 ? 2 : -2), sy + 2, k === 0 ? "#ffffff" : electro);
-    }
-  }
-}
-
-/** Crystals of ice that grip the feet of a frozen enemy, or hang under one that flies. */
-function drawFrost(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  w: number,
-  foot: number,
-  seed: number,
-): void {
-  const S = CONFIG.grid.renderScale;
-  const n = Math.max(4, Math.round(w / 4));
-  for (let k = 0; k < n; k++) {
-    const lean = ((k * 37 + seed * 11) % 7) - 3;
-    const tall = 9 + ((k * 53 + seed * 17) % 5) * 4;
-    const half = 3 + ((k * 29) % 3);
-    const mid = Math.round((x + ((k + 0.5) * w) / n) * S);
-    for (let j = 0; j < tall; j++) {
-      const t = 1 - j / tall;
-      const wide = Math.max(1, Math.round(half * 2 * t));
-      const left = Math.round(mid + (lean * j) / tall - wide / 2);
-      const y = (foot * S - j - 1) / S;
-      ctx.fillStyle = ICE_DEEP;
-      ctx.fillRect((left - 1) / S, y, (wide + 2) / S, 1 / S);
-      ctx.fillStyle = ICE;
-      ctx.fillRect(left / S, y, wide / S, 1 / S);
-      ctx.fillStyle = ICE_EDGE;
-      ctx.fillRect(left / S, y, Math.max(1, Math.round(wide * 0.35)) / S, 1 / S);
     }
   }
 }

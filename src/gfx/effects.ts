@@ -39,6 +39,7 @@ import { SIGIL_OF, drawSigil, type Sigil, type SigilKind } from "./sigils";
 import { REACTION_COLOR, THEME, cssColor } from "./palette";
 import { DamageNumbers } from "./numbers";
 import { Blasts } from "./blast";
+import { iceAge, IceShards } from "./icetomb";
 import { Kindle } from "./kindle";
 import { bladeAt, pathTo } from "./flameswing";
 import { ARM, handOf, shoulderOf } from "./heroes";
@@ -480,6 +481,9 @@ export class Effects {
   private columns: { x: number; left: number }[] = [];
   /** Each reaction's own blast and light over the foe (see blast.ts). */
   readonly blasts: Blasts;
+  /** The shards of broken ice, and the fighters that ice holds now (see icetomb.ts). */
+  readonly ice: IceShards;
+  private readonly iced = new Map<object, Rect>();
   private skillBanner: { character: Character; age: number } | null = null;
   /** 0 (calm) to 1 (the shrine is about to fall): drives the red edge pulse. */
   private urgency = 0;
@@ -496,6 +500,7 @@ export class Effects {
       CONFIG.effects.reducedMotion ||
       (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
     this.blasts = new Blasts(this.reduced);
+    this.ice = new IceShards(this.reduced);
   }
 
   get particleCount(): number {
@@ -525,6 +530,8 @@ export class Effects {
     this.fusions = [];
     this.zaps = [];
     this.blasts.clear();
+    this.ice.clear();
+    this.iced.clear();
     this.columns = [];
     this.skillBanner = null;
     this.urgency = 0;
@@ -741,8 +748,18 @@ export class Effects {
           }
           this.light.react(...landing(battle, x, y), REACTION_TONE[e.name]);
         } else {
-          this.blasts.add(e.name, e.x, e.y, e.w, e.h, seed);
+          // Ice takes the size of the figure, which is often wider than its box.
+          const icy = e.name === "Freeze" || e.name === "Shatter";
+          const at = icy ? foeBody(foe) : box;
+          // It is thrown back in the same moment, and the ice goes with it.
+          const x = at.x + at.w * (icy ? 0.68 : 0.5);
+          this.blasts.add(e.name, x, at.y + at.h / 2, at.w, at.h, seed);
           this.light.react(e.x, e.y, REACTION_TONE[e.name]);
+        }
+        // The frost on the foe breaks into large shards of ice.
+        if (e.name === "Shatter") {
+          const at = foe.boss ? frontOf(foe) : foeBody(foe);
+          this.ice.burst(at.x + at.w * 0.68, at.y + at.h / 2, at.w, at.h, seed, 1.15);
         }
         this.strikes.douse();
         this.addShake(REACTION_SHAKE[e.name]);
@@ -1835,6 +1852,8 @@ export class Effects {
     this.fusions = this.fusions.filter((f) => f.age < FUSION_STEPS);
     for (const z of this.zaps) z.age++;
     this.blasts.step();
+    this.breakIce(battle);
+    this.ice.step(battle.groundY);
     this.columns = this.columns.filter((c) => --c.left > 0);
     this.zaps = this.zaps.filter((z) => z.age < ZAP_STEPS);
     this.pulse++;
@@ -1846,6 +1865,23 @@ export class Effects {
     this.ghosts = this.ghosts.filter((g) => g.age < GHOST_STEPS);
     // A hero's cut-in covers the screen: the numbers wait behind it and go on afterwards.
     if (!this.cutIn) this.numbers.step();
+  }
+
+  /** Ice that lets go of a fighter, or whose fighter has fallen, breaks into shards. */
+  private breakIce(battle: Battle): void {
+    const now = new Map<object, Rect>();
+    for (const foe of battle.foes)
+      if (iceAge(foe, foe.frozen) >= 0 && foe.frozen > 0 && !foe.dead && foe.vanish <= 0)
+        now.set(foe, foeBody(foe));
+    const h = battle.hero;
+    if (iceAge(h, h.frozen) >= 0 && h.frozen > 0)
+      now.set(h, { x: h.x, y: battle.groundY - h.lift - 23, w: 14, h: 23 });
+    for (const [who, r] of this.iced) {
+      if (now.has(who)) continue;
+      this.ice.burst(r.x + r.w / 2, r.y + r.h / 2, r.w, r.h, this.rng.int(0x40000000), 0.75);
+    }
+    this.iced.clear();
+    for (const [who, r] of now) this.iced.set(who, r);
   }
 
   /** The damage numbers. The renderer calls this last, after the letterbox of the drawing mode. */
@@ -1862,6 +1898,7 @@ export class Effects {
     this.shapes.drawBehind(ctx);
     for (const s of this.sigils) if (BEHIND.has(s.kind)) this.drawSign(ctx, s);
     this.blasts.drawBehind(ctx);
+    this.ice.draw(ctx, true);
   }
 
   private drawSign(ctx: CanvasRenderingContext2D, s: Sigil): void {
@@ -1933,6 +1970,7 @@ export class Effects {
     }
     ctx.globalAlpha = 1;
     this.blasts.draw(ctx);
+    this.ice.draw(ctx, false);
 
     for (const t of this.tags) this.drawTag(ctx, t);
     for (const t of this.texts) {

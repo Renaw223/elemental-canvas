@@ -37,7 +37,8 @@ describe("Fusion of a drawing into a solid", () => {
     const fx = new Effects();
     const path = square();
     fx.fuse(recognizeShape(path)!, path, "geo");
-    const battle = { baseHp: 100, phase: "fighting", enemy: { rect: { x: 0, y: 0, w: 1, h: 1 } } };
+    const enemy = { rect: { x: 0, y: 0, w: 1, h: 1 } };
+    const battle = { baseHp: 100, phase: "fighting", enemy, foes: [], hero: { frozen: 0 } };
     for (let i = 0; i < 60; i++) fx.step(battle as never);
     expect(fx.particleCount).toBe(0);
   });
