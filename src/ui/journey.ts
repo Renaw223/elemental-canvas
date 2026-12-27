@@ -363,13 +363,15 @@ export function journeyParts(
   onPick: (id: number) => void,
 ): HTMLElement[] {
   const grid = el("div", "level-grid");
+  const foot = el("div", "level-foot");
   const hint = el("p", "level-hint");
   const jobs: Job[] = [];
   const tell = (level: LevelCard | undefined): void => {
     if (!level) return;
-    const number = el("b", "", String(level.id));
-    number.style.color = tonesOf(level.id)["--light"]!;
-    hint.replaceChildren(number, el("span", "", wordOf(level)));
+    // The foot takes the light of the level it speaks of, like the frame of its window.
+    for (const [name, color] of Object.entries(tonesOf(level.id)))
+      foot.style.setProperty(name, color);
+    hint.replaceChildren(el("b", "", String(level.id)), el("span", "", wordOf(level)));
   };
   const first = chosenAt(levels);
   tell(first);
@@ -406,7 +408,8 @@ export function journeyParts(
     jobs.unshift({ key: `rule ${count}`, frame, paint: () => goldStars(count) });
   }
   hang(jobs);
-  return [grid, hint, legend];
+  foot.append(hint, legend);
+  return [grid, foot];
 }
 
 /** The level the foot speaks of until another one is pointed at: the next one, or the first. */
