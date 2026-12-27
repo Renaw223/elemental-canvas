@@ -142,6 +142,9 @@ function pixelsOf(from: HTMLCanvasElement): ImageData | null {
 /** For each picture, what was made of it: by stage, and the side that faces the light. */
 const cut = new WeakMap<HTMLCanvasElement, Partial<Record<Stage | "line", HTMLCanvasElement>>[]>();
 
+/** For each picture, whether it is pale as a whole. */
+const tones = new WeakMap<HTMLCanvasElement, boolean>();
+
 /** No light of its own: only the dark line, for a figure in front of the burst of a blow. */
 const LINE = { lamp: 0, lit: 0, deep: 0 } as const;
 
@@ -166,7 +169,9 @@ export function standingOut(
   canvas.height = from.height;
   const ctx = canvas.getContext("2d");
   if (!image || !ctx) return from;
-  // From here on the pixels are those of the new picture.
+  // From here on the pixels are those of the new picture. Whether the old one is pale is worked out
+  // first, or its pixels would have to be read back for it later.
+  if (!tones.has(from)) tones.set(from, paleOf(image.data));
   painted.delete(from);
   relief(image.data, canvas.width, canvas.height, stage ? LOOKS[stage] : LINE, toward, ring);
   ctx.putImageData(image, 0, 0);
@@ -174,14 +179,18 @@ export function standingOut(
   return canvas;
 }
 
-const tones = new WeakMap<HTMLCanvasElement, boolean>();
-
 /** Whether a figure is pale as a whole. Measured once. */
 export function isPale(from: HTMLCanvasElement): boolean {
   const known = tones.get(from);
   if (known !== undefined) return known;
   const data = pixelsOf(from)?.data;
   if (!data) return false;
+  const pale = paleOf(data);
+  tones.set(from, pale);
+  return pale;
+}
+
+function paleOf(data: Uint8ClampedArray): boolean {
   let sum = 0;
   let count = 0;
   for (let i = 0; i < data.length; i += 4) {
@@ -189,9 +198,7 @@ export function isPale(from: HTMLCanvasElement): boolean {
     sum += data[i]! * 0.299 + data[i + 1]! * 0.587 + data[i + 2]! * 0.114;
     count++;
   }
-  const pale = sum > 105 * count;
-  tones.set(from, pale);
-  return pale;
+  return sum > 105 * count;
 }
 
 /** Half the width and height of a pool in cells, and pixels to a cell, as fine as the land. */
@@ -204,7 +211,7 @@ const pools: Record<"pale" | "dark", Partial<Record<Stage, HTMLCanvasElement>>> 
   dark: {},
 };
 
-function pool(stage: Stage, pale: boolean): HTMLCanvasElement {
+export function pool(stage: Stage, pale: boolean): HTMLCanvasElement {
   const kept = pools[pale ? "pale" : "dark"];
   const have = kept[stage];
   if (have) return have;

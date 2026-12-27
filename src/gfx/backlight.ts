@@ -19,6 +19,12 @@ export function backlight(
   const open = (x: number, y: number): boolean =>
     x < 0 || y < 0 || x >= w || y >= h || solid[y * w + x] === 0;
   const light = [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255];
+  const tint = light.map((v) => (v / 255 - 0.6) * 0.12);
+  // How much of its color a pixel keeps, by its brightest part.
+  const keep = Float64Array.from(
+    { length: 256 },
+    (_, v) => depth + (1 - depth) * (v / 255) ** 4 * 0.6,
+  );
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (!solid[y * w + x]) continue;
@@ -29,10 +35,9 @@ export function backlight(
         if (open(x + 2, y)) t = 0.8;
         else if (open(x + 3, y) || (!open(x, y - 1) && open(x, y - 2))) t = 0.45;
       }
-      const bright = Math.max(data[i]!, data[i + 1]!, data[i + 2]!) / 255;
-      const k = depth + (1 - depth) * bright ** 4 * 0.6;
+      const k = keep[Math.max(data[i]!, data[i + 1]!, data[i + 2]!)]!;
       for (let c = 0; c < 3; c++) {
-        const base = data[i + c]! * (k + (light[c]! / 255 - 0.6) * 0.12);
+        const base = data[i + c]! * (k + tint[c]!);
         data[i + c] = base + (light[c]! - base) * t;
       }
     }

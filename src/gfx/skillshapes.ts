@@ -42,11 +42,33 @@ interface Spike {
   readonly seed: number;
 }
 
+/** Some rows of a picture: the first, and the one after the last. */
+type Rows = readonly [top: number, bottom: number];
+
+/** How wide a stone is at a part `u` of its length: (1 - u) to the power 0.82, looked up between steps. */
+const NARROW = 1024;
+const narrow = Float64Array.from({ length: NARROW + 1 }, (_, i) => (1 - i / NARROW) ** 0.82);
+function narrowing(u: number): number {
+  // Right at the point the curve is too steep for the table.
+  if (u > 0.97) return (1 - u) ** 0.82;
+  const at = u * NARROW;
+  const i = at | 0;
+  return narrow[i]! + (narrow[i + 1]! - narrow[i]!) * (at - i);
+}
+
 /**
- * Paints one spike. Ice is a prism with three faces that narrows only near its point. Stone narrows
- * all the way, bends a little toward the foe, and is cracked and layered.
+ * Paints one spike, behind whatever is there already, so the ones in front are painted first and no
+ * pixel is worked out twice. Ice is a prism with three faces that narrows only near its point. Stone narrows
+ * all the way, bends a little toward the foe, and is cracked and layered. Only the rows from `top` to
+ * `bottom` are painted.
  */
-function paintSpike(o: Uint32Array, w: number, h: number, s: Spike, stone: boolean): void {
+function paintSpike(
+  o: Uint32Array,
+  w: number,
+  [top, bottom]: Rows,
+  s: Spike,
+  stone: boolean,
+): void {
   const tex = tile();
   const tones = stone ? STONE : ICE;
   const ax = Math.sin(s.lean);
@@ -54,24 +76,36 @@ function paintSpike(o: Uint32Array, w: number, h: number, s: Spike, stone: boole
   const reach = Math.abs(ax) * s.length + s.half * 1.6 + 2;
   const x0 = Math.max(0, Math.floor(s.x - (ax < 0 ? reach : s.half * 1.6 + 2)));
   const x1 = Math.min(w - 1, Math.ceil(s.x + (ax > 0 ? reach : s.half * 1.6 + 2)));
-  const y0 = Math.max(0, Math.floor(s.y + ay * s.length - s.half * Math.abs(ax) - 2));
-  const y1 = Math.min(h - 1, Math.ceil(s.y));
+  const y0 = Math.max(top, Math.floor(s.y + ay * s.length - s.half * Math.abs(ax) - 2));
+  const y1 = Math.min(bottom - 1, Math.ceil(s.y));
   const ridge = -0.28 + 0.2 * hash(s.seed, 1);
   const second = ridge + 0.55 + 0.15 * hash(s.seed, 2);
+  // The most it can be wide and bent, so the empty corners around a leaning spike are passed over.
+  const most = s.half * (stone ? 1.25 : 1);
+  const bulge = stone ? s.half * 0.9 : 0;
+  const slim = stone ? 0.82 : 0.24;
   for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
+    const dy = y - s.y;
+    const down = dy * ay;
+    const side0 = dy * ax;
+    const from = Math.max(x0, Math.floor(s.x - (most + dy * ax) / -ay));
+    const to = Math.min(x1, Math.ceil(s.x + (most + bulge - dy * ax) / -ay));
+    for (let x = from; x <= to; x++) {
+      if (o[y * w + x]) continue;
       const dx = x - s.x;
-      const dy = y - s.y;
-      const t = (dx * ax + dy * ay) / s.length;
+      const t = (dx * ax + down) / s.length;
       if (t > 1 || t < -0.4) continue;
       const u = t < 0 ? 0 : t;
-      const grain = noise(tex, x * 0.22 + s.seed, y * 0.22) - 0.5;
       const bend = stone ? s.half * 0.9 * u * u : 0;
-      const across = dx * -ay + dy * ax - bend;
+      const across = dx * -ay + side0 - bend;
+      const off = across < 0 ? -across : across;
+      // Surely beside it, however rough the stone is here.
+      if (off > most * (1 - u * slim)) continue;
+      const grain = noise(tex, x * 0.22 + s.seed, y * 0.22) - 0.5;
       const wide = stone
-        ? s.half * (1 - u) ** 0.82 * (1 + grain * 0.5)
+        ? s.half * narrowing(u) * (1 + grain * 0.5)
         : s.half * (u < 0.66 ? 1 - u * 0.24 : ((1 - u) / 0.34) * 0.84);
-      const inside = wide - Math.abs(across);
+      const inside = wide - off;
       if (inside < 0) continue;
       const v = across / (wide || 1);
       let tone: number;
@@ -109,8 +143,14 @@ export const FANG_H = 104;
 const FANG_FOOT = 42;
 
 /** A cluster of spikes around the middle of the picture, the tallest at the back. */
-export function paintCluster(o: Uint32Array, stone: boolean, length: number, seed: number): void {
-  o.fill(0);
+export function paintCluster(
+  o: Uint32Array,
+  stone: boolean,
+  length: number,
+  seed: number,
+  rows: Rows = [0, CLUSTER_H],
+): void {
+  o.fill(0, rows[0] * CLUSTER_W, rows[1] * CLUSTER_W);
   // Chance makes a spike up to 7% longer: it still ends inside the picture.
   const tall = Math.min(CLUSTER_H * 0.9, length);
   const foot = CLUSTER_H - 1;
@@ -137,12 +177,13 @@ export function paintCluster(o: Uint32Array, stone: boolean, length: number, see
         [-0.5, 0.3, 0.07, -46],
         [0.56, 0.3, 0.07, 48],
       ];
-  plan.forEach(([lean, part, half, off], i) => {
+  for (let i = plan.length - 1; i >= 0; i--) {
+    const [lean, part, half, off] = plan[i]!;
     const wobble = hash(seed, 20 + i) - 0.5;
     paintSpike(
       o,
       CLUSTER_W,
-      CLUSTER_H,
+      rows,
       {
         x: mid + off + wobble * 8,
         y: foot,
@@ -153,21 +194,21 @@ export function paintCluster(o: Uint32Array, stone: boolean, length: number, see
       },
       stone,
     );
-  });
+  }
 }
 
 /** One of the stone fangs between the shrine and the foe, with a stump at its foot. */
-export function paintFang(o: Uint32Array, seed: number): void {
-  o.fill(0);
+export function paintFang(o: Uint32Array, seed: number, rows: Rows = [0, FANG_H]): void {
+  o.fill(0, rows[0] * FANG_W, rows[1] * FANG_W);
   const y = FANG_H - 1;
   const x = FANG_FOOT;
   const turn = hash(seed, 3) - 0.5;
   const spike = (dx: number, lean: number, length: number, half: number, k: number): void =>
-    paintSpike(o, FANG_W, FANG_H, { x: x + dx, y, lean, length, half, seed: seed + k }, true);
+    paintSpike(o, FANG_W, rows, { x: x + dx, y, lean, length, half, seed: seed + k }, true);
+  spike(20, 0.46, 46, 12, 9);
+  spike(-20, -0.3, 40, 11, 5);
   // Wide enough to stand in front of the spike of field cells that stops the shots.
   spike(-2, 0.1 + turn * 0.1, 90 + turn * 12, 26, 0);
-  spike(-20, -0.3, 40, 11, 5);
-  spike(20, 0.46, 46, 12, 9);
 }
 
 // The streaks of falling water: long down, narrow across, and seamless both ways.
@@ -295,6 +336,13 @@ interface Standing {
   readonly h: number;
   /** Where its foot is in the picture, from the left, in canvas pixels. */
   readonly foot: number;
+  /**
+   * Paints some of its rows. It comes out of the ground point first over a few steps, and is painted
+   * as it comes, so the step of the blow has less to do.
+   */
+  readonly paint: (rows: Rows) => void;
+  /** Rows painted so far, from the top. */
+  painted: number;
   age: number;
 }
 
@@ -340,8 +388,6 @@ export class SkillShapes {
   cluster(stone: boolean, x: number, ground: number, height: number, seed: number): void {
     const pane = (this.clusterPane ??= new Pane(CLUSTER_W, CLUSTER_H));
     this.standing = this.standing.filter((s) => s.pane !== pane);
-    paintCluster(pane.px, stone, height * S, seed % 97);
-    pane.show();
     this.standing.push({
       x,
       ground,
@@ -349,6 +395,8 @@ export class SkillShapes {
       w: CLUSTER_W,
       h: CLUSTER_H,
       foot: CLUSTER_W / 2,
+      paint: (rows) => paintCluster(pane.px, stone, height * S, seed % 97, rows),
+      painted: 0,
       age: 0,
     });
   }
@@ -358,9 +406,17 @@ export class SkillShapes {
     this.standing = this.standing.filter((s) => !this.fangPanes.includes(s.pane));
     xs.forEach((x, i) => {
       const pane = (this.fangPanes[i] ??= new Pane(FANG_W, FANG_H));
-      paintFang(pane.px, (seed % 97) + i * 13);
-      pane.show();
-      this.standing.push({ x, ground, pane, w: FANG_W, h: FANG_H, foot: FANG_FOOT, age: 0 });
+      this.standing.push({
+        x,
+        ground,
+        pane,
+        w: FANG_W,
+        h: FANG_H,
+        foot: FANG_FOOT,
+        paint: (rows) => paintFang(pane.px, (seed % 97) + i * 13, rows),
+        painted: 0,
+        age: 0,
+      });
     });
   }
 
@@ -376,6 +432,11 @@ export class SkillShapes {
     for (const s of this.standing) {
       const seen = Math.round(s.h * standing(s.age));
       if (seen < 1) continue;
+      if (seen > s.painted) {
+        s.paint([s.painted, seen]);
+        s.pane.show(s.painted, seen);
+        s.painted = seen;
+      }
       const left = Math.round(s.x * S - s.foot) / S;
       ctx.drawImage(s.pane.canvas, 0, 0, s.w, seen, left, s.ground - seen / S, s.w / S, seen / S);
     }

@@ -1253,3 +1253,29 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - Against the still: the live build 30.5 (the still 39.3), the branch 29.3 (the still 40.0). Lower, so the rule
   fails.
 - Result: not kept. Without a hint nobody named the lettering as what decided it. Frame time was not measured.
+
+## Round 41 (2026-12-27): the slow frames of a fight, with the same pictures
+
+- Why: since the great effects came in, the first blow of each kind stuttered. The pictures of heroes, foes, ice
+  and stone were painted in the very frame that first needed them, and a phone paid for that with frames of a
+  quarter to half a second.
+- Done: the heroes, the foes and the great effects are painted in idle moments before they are needed
+  (`src/gfx/rehearsal.ts`, `heroPictures` and `smallFoePictures` in `src/gfx/overlay.ts`). Stone and ice are painted
+  row by row as they rise. The painters skip empty air, look tones up in tables and no longer read a canvas
+  back. A number or a title in full strength is one kept picture.
+- No judges: the pictures are the same. Every painter was compared with the one before it, pixel by pixel, and
+  so was every fifth frame of three whole fights (levels 1, 4 boss, 8 boss; 144 frames each) with the same clock
+  and the same chance: no pixel differs.
+- Frame time, the same fight frame by frame, phone view slowed six times, a skill every 45 steps and a reaction
+  every 60, in milliseconds (the laptop at 55 to 58 C):
+
+| Fight        | Build before: median, 95th, longest | Now: median, 95th, longest | Before the great effects |
+| ------------ | ----------------------------------- | -------------------------- | ------------------------ |
+| Level 1      | 28.7, 78.6, 416                     | 23.5, 51.6, 205            | 14.7, 28.0, 95           |
+| Level 4 boss | 30.2, 100.1, 346                    | 27.5, 67.6, 196            | 16.8, 44.2, 83           |
+| Level 8 boss | 30.2, 159.6, 352                    | 16.8, 55.0, 269            | 17.5, 84.5, 204          |
+
+- On the desktop, not slowed: level 1 median 2.6 to 2.3, 95th 7.3 to 5.4, longest 45 to 22; level 4 boss 3.2 to
+  3.1, 12.2 to 6.6, 43 to 23.
+- Left over: the first cast of a fight is still the longest frame. It holds the laying out of Ember's fire and
+  the bars and portraits being painted for the first time.

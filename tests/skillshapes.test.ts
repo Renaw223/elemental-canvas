@@ -44,6 +44,21 @@ describe("The great shapes of the skills", () => {
     }
   });
 
+  it("painted row by row as they rise, they are the same as painted at once", () => {
+    for (const stone of [true, false]) {
+      const whole = new Uint32Array(CLUSTER_W * CLUSTER_H);
+      paintCluster(whole, stone, 250, 40);
+      // What the last one left behind does not show through.
+      const parts = new Uint32Array(CLUSTER_W * CLUSTER_H).fill(7);
+      for (let age = 0, from = 0; from < CLUSTER_H; age++) {
+        const to = Math.round(CLUSTER_H * standing(age));
+        paintCluster(parts, stone, 250, 40, [from, to]);
+        from = to;
+      }
+      expect(parts.every((v, i) => v === whole[i])).toBe(true);
+    }
+  });
+
   it("a fang covers the spike of field cells it stands on", () => {
     const px = new Uint32Array(FANG_W * FANG_H);
     paintFang(px, 11);

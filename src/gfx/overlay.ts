@@ -38,6 +38,7 @@ import {
   starPolygon,
 } from "./shapes";
 import { ENEMY_PIXELS } from "./enemypixels";
+import { bladeAt, SWING_STEPS } from "./flameswing";
 import { drawHazards } from "./hazards";
 import { drawCharge, drawElementMark, drawGlow, drawShield } from "./marks";
 import { drawTomb, iceAge, type TombPlace } from "./icetomb";
@@ -51,6 +52,7 @@ import {
   FOE_PX,
   foeFrame,
   foeShape,
+  FOE_FRAMES,
   foeSprite,
   type FoeRank,
   type FoeSprite,
@@ -100,6 +102,49 @@ export function eclipsePictures(boss: BossKind, heroes: readonly CharacterId[]):
     for (const [bob, walk, pose] of poses)
       work.push(() => void againstLight(heroSprite(id, false, bob, walk, pose), rim, 1));
   }
+  return work;
+}
+
+/** Every light a blow can throw on a foe, and the frames of the bright and the dark ones. */
+export const BLOW_LIGHTS = ["fire", "water", "geo", "electro", "ice", "plain"] as const;
+
+/**
+ * The pictures of the small foes of a level, each as a small piece of work that can be done ahead:
+ * their idle motion in the light of the land, and how they look as each element strikes them.
+ */
+export function smallFoePictures(kinds: readonly EnemyKind[], stage: Stage): (() => void)[] {
+  const work: (() => void)[] = [];
+  for (const kind of new Set(kinds)) {
+    const rank = ENEMY_PIXELS[kind].lesser ? "lesser" : "boss";
+    for (let f = 0; f < FOE_FRAMES; f++)
+      work.push(() => void standingOut(foeSprite(kind, rank, f).canvas, stage, -1, true));
+    for (const light of BLOW_LIGHTS) {
+      work.push(() => void foeSprite(kind, rank, 0, null, light));
+      // A blow without an element throws no shadow.
+      if (light !== "plain")
+        work.push(
+          () =>
+            void standingOut(foeSprite(kind, rank, 0, null, light, true).canvas, null, -1, true),
+        );
+    }
+  }
+  return work;
+}
+
+/** The same for the heroes: standing, walking, casting and striking, and Ember's swing. */
+export function heroPictures(heroes: readonly CharacterId[], stage: Stage): (() => void)[] {
+  const work: (() => void)[] = [];
+  const add = (paint: () => HTMLCanvasElement): void => {
+    work.push(() => void standingOut(paint(), stage, 1, false));
+  };
+  for (const id of heroes) {
+    for (const bob of [0, 1] as const) {
+      for (const walk of [0, 1, 2] as const) add(() => heroSprite(id, false, bob, walk));
+      add(() => heroSprite(id, true, bob));
+      add(() => heroSprite(id, false, bob, 0, "strike"));
+    }
+  }
+  for (let age = 0; age < SWING_STEPS; age++) add(() => swingSprite("pyro", bladeAt(age)));
   return work;
 }
 

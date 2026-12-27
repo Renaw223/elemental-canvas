@@ -3,7 +3,7 @@ import { css } from "./color";
 import { HERO_PIXELS, PIXEL_ALPHABET } from "./heropixels";
 import { THEME } from "./palette";
 import type { Point } from "./shapes";
-import { bake } from "./sprites";
+import { bake, type Draw } from "./sprites";
 
 /**
  * The party members as pixel sprites at four pixels per cell (56 by 88, plus an outline), from
@@ -375,7 +375,7 @@ export function heroSprite(
 
 export function bakeGrid(grid: Grid): HTMLCanvasElement {
   const width = grid[0]!.length;
-  return bake(width, grid.length, OUTLINE, (rect) => {
+  const paint: Draw = (rect) => {
     grid.forEach((row, y) => {
       for (let x = 0; x < width; x++) {
         const color = row[x];
@@ -387,7 +387,8 @@ export function bakeGrid(grid: Grid): HTMLCanvasElement {
         x += run - 1;
       }
     });
-  });
+  };
+  return bake(width, grid.length, OUTLINE, paint, true);
 }
 
 /** Pixels of the sprite (outline included) kept for a portrait: the head and shoulders. */

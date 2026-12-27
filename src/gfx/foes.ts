@@ -83,80 +83,139 @@ export const BOSS_EYES: Record<BossKind, { x: number; y: number }> = {
   dragon: { x: 0.04, y: 0.53 },
 };
 
+/** How far a point of a picture is shifted, in pixels. */
+interface Shift {
+  dx: number;
+  dy: number;
+}
+
 /**
- * The idle motion of a kind: how far the picture is shifted, in pixels, at a point of it. `u` and
- * `v` run from 0 to 1 across and down the picture; `phase` runs from 0 to 2 pi over one loop.
+ * The idle motion of a kind at a moment: gives how far the picture is shifted, in pixels, at a point
+ * of it. `u` and `v` run from 0 to 1 across and down the picture; `phase` runs from 0 to 2 pi over
+ * one loop. A picture asks for every one of its pixels, so what is the same for all of them is worked
+ * out once, and the answer is always the same object, filled in again.
  */
-export function foeShift(
-  kind: EnemyKind,
-  u: number,
-  v: number,
-  phase: number,
-): { dx: number; dy: number } {
+function foeMotion(kind: EnemyKind, phase: number): (u: number, v: number) => Shift {
   const wave = (k: number): number => Math.sin(phase - k);
+  const at: Shift = { dx: 0, dy: 0 };
   switch (kind) {
     case "herald":
     case "witch": {
-      // The gown: still at the shoulders, swaying at the hem, the train a little behind the rest.
-      const cloth = Math.max(0, v - 0.35) / 0.65;
-      return { dx: 3.2 * cloth * cloth * wave(v * 3 + u * 2), dy: v < 0.5 ? wave(0) * 0.8 : 0 };
+      const lift = wave(0) * 0.8;
+      return (u, v) => {
+        // The gown: still at the shoulders, swaying at the hem, the train a little behind the rest.
+        const cloth = Math.max(0, v - 0.35) / 0.65;
+        at.dx = cloth && 3.2 * cloth * cloth * wave(v * 3 + u * 2);
+        at.dy = v < 0.5 ? lift : 0;
+        return at;
+      };
     }
     case "veil":
     case "phantom": {
-      // Veil and mist: the whole ghost drifts, the frayed end most of all.
-      const free = v * v + u * 0.35;
-      return { dx: 3.4 * free * wave(v * 5), dy: wave(0.6) };
+      at.dy = wave(0.6);
+      return (u, v) => {
+        // Veil and mist: the whole ghost drifts, the frayed end most of all.
+        const free = v * v + u * 0.35;
+        at.dx = 3.4 * free * wave(v * 5);
+        return at;
+      };
     }
-    case "wisp": {
-      // Smoke: the mask holds still while the tails curl.
-      const away = Math.min(1, Math.hypot(u - 0.3, v - 0.4) * 1.5);
-      return { dx: 2.6 * away * wave(v * 5), dy: 1.8 * away * wave(u * 5 + 1) };
-    }
+    case "wisp":
+      return (u, v) => {
+        // Smoke: the mask holds still while the tails curl.
+        const away = Math.min(1, Math.hypot(u - 0.3, v - 0.4) * 1.5);
+        at.dx = 2.6 * away * wave(v * 5);
+        at.dy = 1.8 * away * wave(u * 5 + 1);
+        return at;
+      };
     case "blot": {
-      // Ink: the hood sways, the puddle stays where it was spilled.
-      const up = 1 - v;
-      return { dx: 2.4 * up * wave(v * 3), dy: 1.2 * up * wave(1) };
+      const drip = wave(1);
+      return (_, v) => {
+        // Ink: the hood sways, the puddle stays where it was spilled.
+        const up = 1 - v;
+        at.dx = 2.4 * up * wave(v * 3);
+        at.dy = 1.2 * up * drip;
+        return at;
+      };
     }
-    case "chime":
-      // A bell swings about its crown, and the spark under it swings further.
-      return { dx: 3.4 * v * v * wave(0), dy: 0.8 * wave(1.5) };
-    case "hearth": {
-      // Iron stands still; only the flame over the chimney moves.
-      const flame = Math.max(0, 0.35 - v) / 0.35;
-      return { dx: 2.6 * flame * wave(v * 9), dy: 0 };
+    case "chime": {
+      const swing = wave(0);
+      at.dy = 0.8 * wave(1.5);
+      return (_, v) => {
+        // A bell swings about its crown, and the spark under it swings further.
+        at.dx = 3.4 * v * v * swing;
+        return at;
+      };
     }
+    case "hearth":
+      return (_, v) => {
+        // Iron stands still; only the flame over the chimney moves.
+        const flame = Math.max(0, 0.35 - v) / 0.35;
+        at.dx = flame && 2.6 * flame * wave(v * 9);
+        return at;
+      };
     case "doll":
-      // Cloth on a string: the head nods, the feet dangle a little late.
-      return { dx: 3.6 * wave(v * 4) * Math.abs(v - 0.45), dy: 1.2 * wave(0) };
+      at.dy = 1.2 * wave(0);
+      return (_, v) => {
+        // Cloth on a string: the head nods, the feet dangle a little late.
+        at.dx = 3.6 * wave(v * 4) * Math.abs(v - 0.45);
+        return at;
+      };
     case "crow": {
-      const wing = Math.max(0, 0.55 - v) / 0.55;
-      return { dx: 1.5 * wing * wave(1), dy: 6.5 * wing * wing * wave(0) + 1.2 * wave(2) };
+      const [fold, beat, drift] = [wave(1), wave(0), 1.2 * wave(2)];
+      return (_, v) => {
+        const wing = Math.max(0, 0.55 - v) / 0.55;
+        at.dx = 1.5 * wing * fold;
+        at.dy = 6.5 * wing * wing * beat + drift;
+        return at;
+      };
     }
     case "gatehand":
-    case "brute":
-      // Stone: the chest rises and falls, the feet never move.
-      return { dx: 0, dy: v < 0.62 ? 1.5 * wave(0) * (1 - v * 0.8) : 0 };
-    case "slime":
-      // Water: the dome sinks and swells, and a slow wave runs through it.
-      return { dx: (u - 0.5) * 5 * wave(0) * v, dy: (1 - v) * 3.2 * wave(Math.PI) };
-    case "drake": {
-      // Flames lean back along the spine, the tail swings, the legs stay planted.
-      const tail = Math.max(0, u - 0.55) / 0.45;
-      const flame = Math.max(0, 0.45 - v);
-      return { dx: 5 * flame * wave(u * 9), dy: 3.5 * tail * tail * wave(u * 3) };
+    case "brute": {
+      const breath = 1.5 * wave(0);
+      return (_, v) => {
+        // Stone: the chest rises and falls, the feet never move.
+        at.dy = v < 0.62 ? breath * (1 - v * 0.8) : 0;
+        return at;
+      };
     }
+    case "slime": {
+      const [slow, swell] = [wave(0), wave(Math.PI)];
+      return (u, v) => {
+        // Water: the dome sinks and swells, and a slow wave runs through it.
+        at.dx = (u - 0.5) * 5 * slow * v;
+        at.dy = (1 - v) * 3.2 * swell;
+        return at;
+      };
+    }
+    case "drake":
+      return (u, v) => {
+        // Flames lean back along the spine, the tail swings, the legs stay planted.
+        const tail = Math.max(0, u - 0.55) / 0.45;
+        const flame = Math.max(0, 0.45 - v);
+        at.dx = flame && 5 * flame * wave(u * 9);
+        at.dy = tail && 3.5 * tail * tail * wave(u * 3);
+        return at;
+      };
     case "dragon": {
-      // The wings beat: the higher above the back, the further they travel. The neck and the tail
-      // answer half a beat later.
-      const wing = u > 0.24 && u < 0.92 ? Math.max(0, 0.62 - v) / 0.62 : 0;
-      const tail = Math.max(0, u - 0.72) / 0.28;
-      const neck = Math.max(0, 0.22 - u) / 0.22;
-      return {
-        dx: 2 * wing * wave(1),
-        dy: 11 * wing * wing * wave(0) + 3 * tail * wave(2.2) + 2 * neck * wave(1.6),
+      const [fold, beat, follow, nod] = [wave(1), wave(0), wave(2.2), wave(1.6)];
+      return (u, v) => {
+        // The wings beat: the higher above the back, the further they travel. The neck and the tail
+        // answer half a beat later.
+        const wing = u > 0.24 && u < 0.92 ? Math.max(0, 0.62 - v) / 0.62 : 0;
+        const tail = Math.max(0, u - 0.72) / 0.28;
+        const neck = Math.max(0, 0.22 - u) / 0.22;
+        at.dx = 2 * wing * fold;
+        at.dy = 11 * wing * wing * beat + 3 * tail * follow + 2 * neck * nod;
+        return at;
       };
     }
   }
+}
+
+/** The idle motion of a kind at one point of its picture. */
+export function foeShift(kind: EnemyKind, u: number, v: number, phase: number): Shift {
+  return foeMotion(kind, phase)(u, v);
 }
 
 interface Still extends Pixels {
@@ -165,6 +224,44 @@ interface Still extends Pixels {
 }
 
 const stills = new Map<string, Still>();
+
+/** The most pixels any point of a creature moves away from its place, the sway of a giant included. */
+export const strayOf = (kind: EnemyKind): number => (kind === "dragon" ? 18 : 10);
+
+const spansKept = new WeakMap<Pixels, Int16Array>();
+/**
+ * For each row of a finished picture, margin included, the first and the last column that a pixel of
+ * the figure can reach when it moves by up to `far`: the empty air beside it is passed over.
+ */
+function spansOf(art: Pixels, far: number): Int16Array {
+  let spans = spansKept.get(art);
+  if (spans) return spans;
+  const { width, height, px } = art;
+  const h = height + FOE_MARGIN * 2;
+  spans = new Int16Array(h * 2);
+  const first = new Int16Array(height).fill(width);
+  const last = new Int16Array(height).fill(-1);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!px[y * width + x]) continue;
+      if (last[y] === -1) first[y] = x;
+      last[y] = x;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    let [from, to] = [width, -1];
+    const at = y - FOE_MARGIN;
+    for (let k = Math.max(0, at - far); k <= Math.min(height - 1, at + far); k++) {
+      from = Math.min(from, first[k]!);
+      to = Math.max(to, last[k]!);
+    }
+    // An empty row stays empty: its first column lies far behind its last one.
+    spans[y * 2] = to < 0 ? 1 : from - far + FOE_MARGIN;
+    spans[y * 2 + 1] = to < 0 ? 0 : to + far + FOE_MARGIN;
+  }
+  spansKept.set(art, spans);
+  return spans;
+}
 
 /** Unpacks the run-length rows of a picture. */
 export function decodePixels(art: EnemyPixels): Pixels {
@@ -398,6 +495,16 @@ function outline(px: Uint32Array, w: number, h: number, color: number, far = col
   }
 }
 
+/** The places of the pixels that outline() would paint around a big foe, for each of its frames. */
+const rings = new WeakMap<HTMLCanvasElement, Uint32Array>();
+function ringOf(px: Uint32Array, w: number, h: number): Uint32Array {
+  const ring: number[] = [];
+  for (let y = 1; y < h - 1; y++)
+    for (let i = y * w + 1; i < y * w + w - 1; i++)
+      if (!px[i] && (px[i + 1] || px[i - 1] || px[i - w] || px[i + w])) ring.push(i);
+  return Uint32Array.from(ring);
+}
+
 /**
  * One frame of an enemy. `glow` (0xRRGGBB) rings it with the color of the element it carries;
  * `light` lights it up in the tones of the blow for the moment it is hit, inside a dark edge;
@@ -424,6 +531,9 @@ export function foeSprite(
 
   const w = art.width + FOE_MARGIN * 2;
   const h = art.height + FOE_MARGIN * 2;
+  // A big foe in the color of an element is its common picture with a ring around it.
+  const plain =
+    !light && glow !== null && rank !== "lesser" ? foeSprite(kind, rank, f).canvas : null;
   canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -431,18 +541,30 @@ export function foeSprite(
   if (!ctx) throw new Error("2D canvas is not supported");
   const image = ctx.createImageData(w, h);
   const px = new Uint32Array(image.data.buffer);
+  if (plain && glow !== null) {
+    const color = pack(glow);
+    for (const i of rings.get(plain) ?? []) px[i] = color;
+    ctx.putImageData(image, 0, 0);
+    ctx.drawImage(plain, 0, 0);
+    cache.set(key, canvas);
+    return { canvas, ...at };
+  }
   const phase = (f / FOE_FRAMES) * Math.PI * 2;
   const lit = light && !dark ? litTones(art.px, light) : null;
   const from = light && dark ? shadowed(art, light) : art.px;
   // The motion grows with the picture, but not all the way, so a giant moves heavily.
   const sway = rank === "giant" ? 1.25 : 1;
+  const motion = foeMotion(kind, phase);
+  const spans = spansOf(art, strayOf(kind));
   for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
+    const sy = y - FOE_MARGIN;
+    const v = Math.min(1, Math.max(0, sy / art.height));
+    const start = Math.max(0, spans[y * 2]!);
+    const end = Math.min(w - 1, spans[y * 2 + 1]!);
+    for (let x = start; x <= end; x++) {
       const sx = x - FOE_MARGIN;
-      const sy = y - FOE_MARGIN;
       const u = Math.min(1, Math.max(0, sx / art.width));
-      const v = Math.min(1, Math.max(0, sy / art.height));
-      const { dx, dy } = foeShift(kind, u, v, phase);
+      const { dx, dy } = motion(u, v);
       const ax = Math.round(sx - dx * sway);
       const ay = Math.round(sy - dy * sway);
       if (ax < 0 || ay < 0 || ax >= art.width || ay >= art.height) continue;
@@ -457,10 +579,8 @@ export function foeSprite(
     const rim = light === "plain" ? PLAIN : TONE_OF[light];
     if (dark && rank === "giant") outline(px, w, h, pack(rim.hi), pack(rim.deep));
     else outline(px, w, h, pack(INK));
-  } else if (glow !== null) {
-    const bgr = ((glow & 255) << 16) | (glow & 0xff00) | (glow >> 16);
-    outline(px, w, h, (0xff000000 | bgr) >>> 0);
-  }
+  } else if (glow !== null) outline(px, w, h, pack(glow));
+  else if (rank !== "lesser") rings.set(canvas, ringOf(px, w, h));
   ctx.putImageData(image, 0, 0);
   // Only a small foe gets the light of the sky on its edges.
   if (rank === "lesser") rememberPixels(canvas, image);

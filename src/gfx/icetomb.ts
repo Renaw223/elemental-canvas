@@ -49,8 +49,12 @@ export interface TombArt {
   front: Uint32Array;
 }
 
-const clear = (rgb: number, alpha: number): number =>
-  ((pack(rgb) & 0xffffff) | (alpha << 24)) >>> 0;
+/** The tones of a crystal by number, the solid ones already sunk toward the deep of the ice. */
+const FACES = [TONE.hi, TONE.light, TONE.main, TONE.deep, TONE.dark] as const;
+const [HI, LIGHT, MAIN, DEEP, DARK] = [0, 1, 2, 3, 4] as const;
+const CLEAR = FACES.map((rgb) => pack(rgb) & 0xffffff);
+const SOLID = FACES.map((rgb) => pack(mix(rgb, TONE.deep, 0.28)));
+const SOLID_TOP = FACES.map((rgb) => pack(mix(rgb, TONE.deep, 0.1)));
 
 /** Paints one crystal. With `glass` its faces let the figure behind them show through. */
 function shaft(px: Uint32Array, w: number, foot: number, c: Shaft, glass: boolean): void {
@@ -67,25 +71,32 @@ function shaft(px: Uint32Array, w: number, foot: number, c: Shaft, glass: boolea
     const left = Math.round(cx - half);
     const right = Math.round(cx + half);
     const ridge = Math.round(cx + half * c.ridge * (1 - point));
+    const top = point > 0;
+    const solid = top ? SOLID_TOP : SOLID;
     for (let x = Math.max(0, left); x <= Math.min(w - 1, right); x++) {
       const edge = x === left || x === right;
-      const top = point > 0;
-      let rgb: number = x < ridge ? TONE.light : TONE.main;
+      let face: number = x < ridge ? LIGHT : MAIN;
       let alpha = x < ridge ? 58 : 44;
       if (top) {
-        rgb = x < ridge ? TONE.hi : TONE.light;
+        face = x < ridge ? HI : LIGHT;
         alpha = 165;
       } else if (x > cx + half * 0.62) {
-        rgb = TONE.deep;
+        face = DEEP;
         alpha = 104;
       } else if (x < ridge - 2 && (x + (y >> 1) + (c.tall | 0)) % 23 < 3) {
         // The sheen on the lit face, in slanted bars.
-        rgb = TONE.hi;
+        face = HI;
         alpha = 140;
       }
-      if (x === ridge) [rgb, alpha] = [TONE.hi, 215];
-      if (edge) [rgb, alpha] = [x === left ? TONE.hi : TONE.dark, 255];
-      px[y * w + x] = glass ? clear(rgb, alpha) : pack(mix(rgb, TONE.deep, top ? 0.1 : 0.28));
+      if (x === ridge) {
+        face = HI;
+        alpha = 215;
+      }
+      if (edge) {
+        face = x === left ? HI : DARK;
+        alpha = 255;
+      }
+      px[y * w + x] = glass ? (CLEAR[face]! | (alpha << 24)) >>> 0 : solid[face]!;
     }
   }
 }

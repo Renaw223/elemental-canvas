@@ -91,8 +91,8 @@ strokes two wide, in two tones, the lighter one on top.
 - The other three heroes have great shapes of their own (`src/gfx/skillshapes.ts`), which stand
   behind the foes: Marin's Downpour is a torrent on every foe, torn into strands in the sky and wide
   where it lands; Terra's Geo Spikes are fangs of cracked stone over the spikes on the field, the
-  greatest under the foe; Rime's Frost Spire is a cluster of ice prisms. Stone and ice are painted
-  once and slide out of the ground and back.
+  greatest under the foe; Rime's Frost Spire is a cluster of ice prisms. Stone and ice are
+  painted row by row as they rise out of the ground, kept, and slide back.
 - The name of a skill and its graphics technique stand on one line, on a slim dark band on the strip
   of earth under the fight, so they never cover the foes, the party or the buttons. The name of an
   attack stands over its enemy and moves up when a number comes up there. Both are painted at the
@@ -235,6 +235,10 @@ one pass at the end (`airAndLight`) does the rest:
 
 A land is painted once and is one copy a frame. The lands of the other levels are painted ahead in the
 idle moments of the title and results screens, never in a fight (`prepareLands` in `src/main.ts`).
+The same idle moments rehearse every great effect once on a hidden canvas (`src/gfx/rehearsal.ts`), so
+the first blow of a fight does not have to work out its noise, its glows and its light on the spot. The
+pictures of the heroes and the foes of a level are painted in small pieces while its first wave walks in, and those of
+its boss before it appears. A number or a title in full strength is one kept picture.
 
 The figures are lifted off the land in turn (`src/gfx/standout.ts`). The side that faces the sky has a
 bright edge, the other side a deep one, and small foes have a dark line around them. Behind every

@@ -23,35 +23,48 @@ const REST = 150;
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-/** Paints alpha by the distance from the middle, in steps with a dithered edge. */
-function disc(
-  w: number,
-  h: number,
-  rgb: readonly [number, number, number],
-  alpha: (cells: number) => number,
-): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = w * FINE;
-  canvas.height = h * FINE;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
-  const image = ctx.createImageData(canvas.width, canvas.height);
-  const { data } = image;
-  for (let y = 0, i = 0; y < canvas.height; y++) {
-    for (let x = 0; x < canvas.width; x++, i += 4) {
-      const cells = Math.hypot(x + 0.5 - canvas.width / 2, y + 0.5 - canvas.height / 2) / FINE;
+/** The strength of the light in every pixel of its picture, in steps with a dithered edge. */
+const SIDE = REACH * 2 * FINE;
+let shares: Uint8ClampedArray | null = null;
+function strength(): Uint8ClampedArray {
+  if (shares) return shares;
+  shares = new Uint8ClampedArray(SIDE * SIDE);
+  for (let y = 0, i = 0; y < SIDE; y++) {
+    for (let x = 0; x < SIDE; x++, i++) {
+      const cells = Math.hypot(x + 0.5 - SIDE / 2, y + 0.5 - SIDE / 2) / FINE;
       const grain = (BAYER[((y & 3) << 2) | (x & 3)]! + 0.5) / 16;
-      data[i] = rgb[0];
-      data[i + 1] = rgb[1];
-      data[i + 2] = rgb[2];
-      data[i + 3] = (Math.floor(alpha(cells) * STEPS + grain) / STEPS) * 255;
+      const near = clamp01(1 - cells / REACH) ** 1.4;
+      shares[i] = (Math.floor(near * STEPS + grain) / STEPS) * 255;
     }
   }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
+  return shares;
 }
 
 const lights = new Map<CharacterId, HTMLCanvasElement>();
+
+/** The light of an element, painted once and kept. The title screen asks for all of them ahead. */
+export function castLight(tone: CharacterId): HTMLCanvasElement {
+  let light = lights.get(tone);
+  if (light) return light;
+  light = document.createElement("canvas");
+  light.width = SIDE;
+  light.height = SIDE;
+  lights.set(tone, light);
+  const ctx = light.getContext("2d");
+  if (!ctx) return light;
+  const image = ctx.createImageData(SIDE, SIDE);
+  const { data } = image;
+  const rgb = THEME[tone].hi;
+  strength().forEach((alpha, k) => {
+    const i = k * 4;
+    data[i] = (rgb >> 16) & 255;
+    data[i + 1] = (rgb >> 8) & 255;
+    data[i + 2] = rgb & 255;
+    data[i + 3] = alpha;
+  });
+  ctx.putImageData(image, 0, 0);
+  return light;
+}
 
 /** How strong the light is at an age: at once, held, then away. */
 export function castAt(age: number): number {
@@ -100,13 +113,7 @@ export class CastLight {
     const k = this.now;
     if (k <= 0) return;
     const snap = (v: number): number => Math.round(v * FINE) / FINE;
-    let light = lights.get(this.tone);
-    if (!light) {
-      const rgb = THEME[this.tone].hi;
-      const parts = [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255] as const;
-      light = disc(REACH * 2, REACH * 2, parts, (d) => clamp01(1 - d / REACH) ** 1.4);
-      lights.set(this.tone, light);
-    }
+    const light = castLight(this.tone);
     ctx.globalAlpha = LIGHT * k;
     ctx.drawImage(light, snap(this.x - REACH), snap(this.y - REACH), REACH * 2, REACH * 2);
     // On the ground it lies flat, and strongest under the blow.

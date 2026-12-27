@@ -107,9 +107,11 @@ export interface Fire {
 /** Lays fire of a width along a path out in a picture `w` by `h` pixels. */
 export function layFire(path: Path, width: number, seed: number, w: number, h: number): Fire {
   const taken = new Uint8Array(w * h);
-  const at: number[] = [];
-  const along: number[] = [];
-  const depth: number[] = [];
+  const most = Math.ceil((width * 1.1 + 1) / 0.5 + 1) * path.n * 2;
+  const at = new Uint32Array(most);
+  const along = new Float32Array(most);
+  const depth = new Float32Array(most);
+  let n = 0;
   // Half pixels both ways leave no holes; the first to come takes a pixel.
   for (let d = -1; d < width * 1.1; d += 0.5) {
     for (let j = 0; j < path.n * 2 - 1; j++) {
@@ -120,18 +122,18 @@ export function layFire(path: Path, width: number, seed: number, w: number, h: n
       const k = y * w + x;
       if (taken[k]) continue;
       taken[k] = 1;
-      at.push(k);
-      along.push(i);
-      depth.push(d);
+      at[n] = k;
+      along[n] = i;
+      depth[n++] = d;
     }
   }
   return {
     path,
     width,
     seed,
-    at: Uint32Array.from(at),
-    along: Float32Array.from(along),
-    depth: Float32Array.from(depth),
+    at: at.subarray(0, n),
+    along: along.subarray(0, n),
+    depth: depth.subarray(0, n),
   };
 }
 

@@ -27,7 +27,7 @@ import { PARTY, SOLID_ELEMENT } from "./game/party/characters";
 import { missedShape, recognizeShape, type Pt } from "./game/drawing/gesture";
 import { SHAPE_INK_REWARD, drawnSolid, missedShapeInk, solidInk } from "./game/drawing/solids";
 import { Ink } from "./game/drawing/ink";
-import { LEVELS, levelById, nextLevel } from "./game/campaign/levels";
+import { LEVELS, levelById, nextLevel, waveKinds } from "./game/campaign/levels";
 import { TRAITS } from "./game/battle/traits";
 import {
   STAR_SHRINE,
@@ -45,8 +45,9 @@ import { FOE_FRAMES, foeSprite } from "./gfx/foes";
 import { FixedStepper } from "./core/stepper";
 import { Tutorial, type Lesson } from "./game/campaign/tutorial";
 import { Effects } from "./gfx/effects";
-import { eclipsePictures } from "./gfx/overlay";
+import { BLOW_LIGHTS, eclipsePictures, heroPictures, smallFoePictures } from "./gfx/overlay";
 import { THEME, cssColor } from "./gfx/palette";
+import { rehearsal } from "./gfx/rehearsal";
 import { Renderer } from "./gfx/renderer";
 import { buildScenery, paintAhead, type Scenery, type Stage } from "./gfx/scenery";
 import { attachStrokeInput } from "./input/pointer";
@@ -229,6 +230,14 @@ const whenIdle =
     ? (fn: (left: () => number) => void): void =>
         void requestIdleCallback((idle) => fn(() => idle.timeRemaining()), { timeout: 50 })
     : (fn: (left: () => number) => void): void => void window.setTimeout(() => fn(() => 0), 50);
+// The great effects are painted once where nobody sees them, a little in every free moment, so the
+// first blow of a fight finds its light, its tables and its sheets ready.
+const acts = rehearsal(STAGES, battle.groundY);
+whenIdle(function next(left) {
+  do acts.shift()?.();
+  while (acts.length > 0 && left() > 8);
+  if (acts.length > 0) whenIdle(next);
+});
 /** The boss of the level is ready, so the lands of the other levels may have the free moments. */
 let bossReady = false;
 let landsRunning = false;
@@ -293,7 +302,7 @@ function prepareBoss(): void {
     // Then one frame of the idle loop per free moment, then the boss as each element strikes it, lit
     // up and dark (a light and a heavy hit), then the shrine and the heroes in the light of the
     // eclipse.
-    const lights = ["fire", "water", "geo", "electro", "ice", "plain"] as const;
+    const lights = BLOW_LIGHTS;
     const frames = FOE_FRAMES + lights.length * 2 - 1;
     let k = 0;
     const bake = (left: () => number): void => {
@@ -310,7 +319,19 @@ function prepareBoss(): void {
     };
     whenIdle(bake);
   };
-  whenIdle(step);
+  // The heroes and the small foes come first in the fight, so they come first here.
+  const small = [
+    ...heroPictures(
+      PARTY.map((c) => c.id),
+      scenery.stage,
+    ),
+    ...smallFoePictures(battle.level.roster.flatMap(waveKinds), scenery.stage),
+  ];
+  whenIdle(function next(left) {
+    do small.shift()?.();
+    while (small.length > 0 && left() > 8);
+    whenIdle(small.length > 0 ? next : step);
+  });
 }
 
 /** Plays the boss intro for the current level, then shows the boss banner. */

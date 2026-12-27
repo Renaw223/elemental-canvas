@@ -166,8 +166,9 @@ export class Pane {
     this.px = new Uint32Array(this.image.data.buffer);
   }
 
-  show(): void {
-    this.context.putImageData(this.image, 0, 0);
+  /** Brings the picture to its canvas, or only some of its rows. */
+  show(top = 0, bottom = this.h): void {
+    this.context.putImageData(this.image, 0, 0, 0, top, this.w, bottom - top);
   }
 }
 
