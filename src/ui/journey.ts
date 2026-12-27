@@ -370,13 +370,13 @@ export function lightBy(light: number, node: HTMLElement): void {
   for (const [name, color] of Object.entries(tonesOf(light))) node.style.setProperty(name, color);
 }
 
-/** Where the party stands while the fight is paused: the window of its level, the wave and the hint. */
-export function pauseView(level: LevelCard, wave: string): HTMLElement {
+/** Where the party stands while the fight is paused: the window of its level, the wave, and the hint or another word. */
+export function pauseView(level: LevelCard, wave: string, word = wordOf(level)): HTMLElement {
   const card = el("div", "level-card");
   const jobs: Job[] = [];
   lightBy(lightOf(level.id), card);
   const [frame, plate] = faceOf(level, jobs);
-  plate.append(el("span", "level-wave", wave), el("span", "level-word", wordOf(level)));
+  plate.append(el("span", "level-wave", wave), el("span", "level-word", word));
   card.append(frame, plate);
   // The fight is drawn behind it, so a frame has less room for the painter.
   hang(jobs, 10);

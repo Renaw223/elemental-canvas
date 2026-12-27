@@ -28,6 +28,7 @@ import {
 } from "./fightbar";
 import { heroPages } from "./heropages";
 import { journeyParts, pauseView, type LevelCard } from "./journey";
+import { optionParts, type OptionsView } from "./optionspage";
 import { shapeParts } from "./shapepages";
 import { lightTitle } from "./littitle";
 import { fallenContent } from "./fallen";
@@ -50,18 +51,6 @@ export interface HudHandlers {
 export interface PanelAction {
   label: string;
   onClick: () => void;
-}
-
-export interface OptionsView {
-  /** 0..1 */
-  music: number;
-  /** 0..1 */
-  effects: number;
-  fullscreenAvailable: boolean;
-  fullscreen: boolean;
-  onMusic(value: number): void;
-  onEffects(value: number): void;
-  onFullscreen(): void;
 }
 
 export interface BattleView {
@@ -292,12 +281,6 @@ function gestureIcon(kind: SolidKind): HTMLCanvasElement {
   ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
   ctx.fill();
   return canvas;
-}
-
-function guideLine(label: string, text: string): HTMLElement {
-  const line = el("p", "guide-line");
-  line.append(el("span", "guide-label", label), document.createTextNode(` ${text}`));
-  return line;
 }
 
 /** A bar: what is left, and behind it, for a moment, what was just lost. */
@@ -770,6 +753,14 @@ export class Hud {
     this.panelExtra.append(pauseView(level, wave), grid);
   }
 
+  /** Leaving drops the fight, so this asks once more, over the window of the level that is left. */
+  showLeave(level: LevelCard, wave: string, main: PanelAction, leave: PanelAction): void {
+    this.showPanel(T.leaveTitle, "", main.label, main.onClick, leave);
+    this.panel.classList.add("paused", "leave");
+    this.litTitle();
+    this.panelExtra.append(pauseView(level, wave, T.leaveBody));
+  }
+
   /** The end of a fight: no box, just the title and the party in their land, or the hero who fell. */
   showResults(view: ResultsView, main: PanelAction, quiet: [PanelAction, PanelAction]): void {
     this.showPanel(view.title, "", main.label, main.onClick, quiet);
@@ -891,43 +882,17 @@ export class Hud {
     requestAnimationFrame(() => (this.panel.scrollTop = 0));
   }
 
-  /** Volume sliders, full screen, and the list of keys. Every change applies at once. */
-  showOptions(opts: OptionsView, onBack: () => void, backLabel: string = T.back): void {
+  /** The volumes, full screen, and the list of keys (optionspage.ts). Every change applies at once. */
+  showOptions(
+    opts: OptionsView,
+    light: number,
+    onBack: () => void,
+    backLabel: string = T.back,
+  ): void {
     this.showPanel(T.optionsTitle, "", backLabel, onBack);
-    const slider = (label: string, value: number, onInput: (v: number) => void): HTMLElement => {
-      const row = el("label", "option-row");
-      const input = document.createElement("input");
-      input.type = "range";
-      input.min = "0";
-      input.max = "100";
-      input.value = String(Math.round(value * 100));
-      input.setAttribute("aria-label", label);
-      input.addEventListener("input", () => onInput(Number(input.value) / 100));
-      row.append(el("span", "guide-label", label), input);
-      return row;
-    };
-    const box = el("div", "guide-shapes");
-    box.append(
-      slider(T.music, opts.music, opts.onMusic),
-      slider(T.effects, opts.effects, opts.onEffects),
-    );
-    if (opts.fullscreenAvailable) {
-      const full = el(
-        "button",
-        "panel-secondary option-full",
-        opts.fullscreen ? T.exitFullscreen : T.fullscreen,
-      );
-      full.type = "button";
-      full.addEventListener("click", () => {
-        opts.onFullscreen();
-        full.textContent = document.fullscreenElement ? T.fullscreen : T.exitFullscreen;
-      });
-      box.append(full);
-    }
-    const keys = el("div", "guide-shapes");
-    keys.append(el("div", "guide-name", T.controlsTitle));
-    for (const [label, text] of T.controls) keys.append(guideLine(label, text));
-    this.panelExtra.append(box, keys);
+    this.panel.classList.add("paused", "options");
+    this.litTitle();
+    this.panelExtra.append(...optionParts(opts, light));
   }
 
   /** The Heroes screen: one hero at a time, with tabs to turn the pages. */
