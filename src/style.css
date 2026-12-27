@@ -1572,6 +1572,35 @@ body {
   z-index: 1;
 }
 
+/* The way out is set in the type of the windows, on a plate of gold light with the frame inside, so that it
+   keeps its size for a finger. */
+.panel.journey .panel-button {
+  min-width: 204px;
+  padding: 0 14px;
+  border: 0;
+  border-image: none;
+  color: var(--cream);
+  background: linear-gradient(180deg, #4d3d41, #271b30);
+  box-shadow:
+    0 0 0 2px #08060f inset,
+    0 0 0 4px var(--gold) inset,
+    0 0 0 6px #160c28 inset;
+  font: var(--weight, 400) var(--words) / 1 var(--serif);
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: none;
+}
+
+.panel.journey .panel-button:hover,
+.panel.journey .panel-button:focus-visible {
+  outline: none;
+  filter: none;
+  box-shadow:
+    0 0 0 2px #08060f inset,
+    0 0 0 6px var(--gold) inset,
+    0 0 0 8px #160c28 inset;
+}
+
 /* The foot, framed like a window: what waits in the chosen level, and what the stars are given for. */
 .level-foot {
   grid-area: 4 / 1 / 5 / -1;
@@ -1781,6 +1810,10 @@ body {
   .panel.journey {
     --words: 16px;
     --weight: 700;
+  }
+
+  .panel.journey .panel-button {
+    min-width: 170px;
   }
 
   .level-number,
