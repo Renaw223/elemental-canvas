@@ -1398,3 +1398,41 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - Result: not kept, on the votes and on impact. Nothing of it is in the game.
 - For a next try: only shorten what covers the foe on a small foe, keep the bolt whole on a boss and let the burst
   end in shards. Before the votes, compare the first pictures of each pair, which must be the same.
+
+## Round 45 (2026-12-27): the maul of Terra leaves a trail, and light where it lands
+
+- What: since round 43 Terra brings the maul down in one step, and nothing showed the way it went. Now a torn band
+  of gold follows it from behind her head to the ground, swept between the two keys of her blow, and half a star of
+  light stands on the ground behind the head of the maul. The trail is gone after 9 steps and the light after 7.
+  Seven small pictures in the five tones of stone, at the pixel size of the figures, painted once and kept
+  (`src/gfx/maulswing.ts`). They lie behind her and behind the foes, so no foe and no number is covered.
+- Rule, set before: six fresh judges, one pair each, half swapped, one batch: at least 4 of 6 for the new version, mean
+  impact and mean readability not lower. Median and 95th percentile of the frame time not more than 10 percent over
+  release 44, frame by frame, in both orders of the builds.
+- The pictures: nine steps of Terra's skill in levels 1, 3, 6 and 7 and on the bosses of levels 4 and 8. They are
+  now played with a clock and a chance of their own, so both builds show the same fight: before the blow and
+  after the trail is gone the two pictures of a pair are the same, but for 4 pixels in one of them. In round 44
+  they were not.
+- Side by side: 6 of 6.
+
+| Version    | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ---------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Release 44 | 28.9  | 5.9         | 5.8   | 4.8    | 6.8      | 5.7    |
+| New        | 31.7  | 6.4         | 6.3   | 6.4    | 6.6      | 5.9    |
+
+- What decided it, in all six: one sees who struck and where the spikes come from. Before, they seemed to appear by
+  themselves beside a hero in a landed pose.
+- Frame time, phone view slowed six times, in milliseconds, the mean of both orders:
+
+| Fight        | Release 44: median, 95th | New: median, 95th |
+| ------------ | ------------------------ | ----------------- |
+| Level 1      | 27.6, 57.4               | 25.5, 53.1        |
+| Level 4 boss | 31.9, 70.9               | 31.8, 72.9        |
+| Level 8 boss | 29.7, 75.2               | 29.1, 80.2        |
+
+- In two of the six single runs the 95th percentile of the new build was 12 and 14 percent higher, in the other order of the
+  same fight it was 6 percent lower and the same. The desktop was not measured.
+- Result: kept. Nothing was changed after the votes.
+- Left over, named by the judges: the band and the light hold nearly the same shape for the steps in which the fight
+  stands still after the hit, so they can read as a decal; the spikes stay at full brightness for long, and gold
+  on gold makes one pale heap at dusk and at night.

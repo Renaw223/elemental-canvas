@@ -379,6 +379,7 @@ export class Renderer {
     if (battle) drawShrine(this.ctx, battle, this.frame);
     effects?.light.draw(this.ctx, this.groundY);
     effects?.drawBehind(this.ctx);
+    if (battle) effects?.drawMaul(this.ctx, battle);
     if (battle) drawBattle(this.ctx, battle, this.frame, hero, stage);
     if (battle) effects?.drawMark(this.ctx, battle);
     effects?.draw(this.ctx);

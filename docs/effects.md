@@ -174,6 +174,10 @@ damage numbers stay still.
   head and brings it down on the ground; Volt lifts the staff to the sky and throws it down toward the foe; Rime
   holds the lance back over her shoulder and drives it at the ground. A small mark shows where the weapon
   does its work (`src/gfx/blowmarks.ts`): the shot, dust, a charge, frost.
+- **The way of the maul.** Terra's maul leaves a torn band of gold from behind her head to the ground, and half a star
+  of light stands behind it where it lands (`src/gfx/maulswing.ts`). The band is swept: the hand and the angle go
+  from one key to the next, and the head of the maul is laid down in streaks along the way. Seven small pictures,
+  painted once and kept; the band is gone after 9 steps and the light after 7. Both lie behind her and the foes.
 - **Giving way.** A hard blow bends a foe in three poses: driven in, thrown back, up again. It is an image
   warp of its picture that leaves its feet alone (`flinchBend`). A boss is shoved out of its place as well
   and comes home; hits still land where it stands (`shoveOf`).
