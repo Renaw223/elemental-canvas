@@ -37,6 +37,18 @@ function instrumentsOf(score: Score): Instrument[] {
 // Notes are handed to the audio thread this far ahead, so a stall of the page of up to about a
 // quarter second (a phone busy drawing a boss's arrival) never makes the music stumble.
 const LOOKAHEAD = 0.3;
+/** The furthest ahead on a page that stumbles: further, and a new theme would come in late. */
+const LOOKAHEAD_MAX = 0.7;
+
+/**
+ * How far ahead to hand over notes, in seconds: three times the longest recent gap between two looks at the
+ * clock. A smooth page keeps the short reach, a slow phone gets a longer one before the big stall comes, and
+ * it shrinks again within some seconds. The first look of a scene follows a silence, so every theme starts
+ * with the long reach: the start of a fight is when a phone is busiest.
+ */
+export function reachAhead(gap: number, before: number): number {
+  return Math.min(LOOKAHEAD_MAX, Math.max(LOOKAHEAD, gap * 3, before * 0.99));
+}
 const TICK_MS = 50;
 /**
  * Level of each battle layer. Measured offline: the layers alone were within 1.7 dB of each other,
@@ -59,6 +71,8 @@ export class MusicPlayer {
   private intensity: 0 | 1 | 2 = 0;
   private step = 0;
   private nextTime = 0;
+  private lastLook = 0;
+  private reach = LOOKAHEAD;
   private timer: number | null = null;
   private layerGains = new Map<Layer, GainNode>();
   private menuGain: GainNode | null = null;
@@ -201,12 +215,14 @@ export class MusicPlayer {
     const ctx = this.engine.context;
     const noise = this.noise;
     if (!ctx || !noise || ctx.state !== "running" || !this.scene || this.scene === "off") return;
+    this.reach = reachAhead(ctx.currentTime - this.lastLook, this.reach);
+    this.lastLook = ctx.currentTime;
     if (this.nextTime < ctx.currentTime - 0.5) this.nextTime = ctx.currentTime + 0.05; // after a pause
 
     const score = this.score;
     const stepLength = stepSeconds(score.bpm);
     const menu = this.scene === "menu";
-    while (this.nextTime < ctx.currentTime + LOOKAHEAD) {
+    while (this.nextTime < ctx.currentTime + this.reach) {
       this.stats.steps++;
       if (this.nextTime < ctx.currentTime) this.stats.late++;
       for (const layer of LAYERS) {

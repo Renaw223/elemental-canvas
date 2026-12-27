@@ -35,8 +35,9 @@ key and color, so the whole journey sounds like one story.
   (`node tools/render-music.mjs levels`). Tune each voice in `SAMPLED` (`voices.ts`).
 - **Phones:** only the recordings of the current place are kept, each cut to about two seconds
   (a longer note loops its steady middle), about 40 MB decoded. Notes are handed to the audio
-  thread 0.3 s ahead, so a short stall of the page does not make the music stumble. In a test at a
-  quarter of a desktop's speed, no note started late in any theme.
+  thread 0.3 s ahead, and up to 0.7 s ahead when the page begins to stumble (`reachAhead` in
+  `music.ts`), so a short stall does not make the music stumble. `ec.music.stats` with `?debug` counts
+  the notes that start late.
 
 `tools/build-instruments.mjs` makes the recordings from the original WAV files (it measures each
 pitch; `--add` adds families to the existing set). `tools/render-music.mjs` measures levels
