@@ -16,7 +16,7 @@ export const FIGURE = { w: 180, h: 178 } as const;
 /** The same after a loss, with room for the weapon beside the feet. */
 export const FALLEN = { w: 236, h: 178 } as const;
 
-interface Stance {
+export interface Stance {
   /** The column between the feet, in the picture of the person. */
   feet: number;
   /** The arm that hangs is cut off at the elbow: its middle, and the columns at the row of the elbow
@@ -173,9 +173,14 @@ const cornerOf = (id: CharacterId, { w, h }: typeof FIGURE | typeof FALLEN = FIG
 ];
 
 /** A point of a weapon in the picture of the hero. */
-export function weaponPoint(id: CharacterId, [along, across]: Point, fallen = false): Point {
-  const { size, grip, turned } = STANCE[id];
-  const { fist, angle } = fallen ? { ...FALL[id], fist: FALL[id].hand } : STANCE[id];
+export function weaponPoint(
+  id: CharacterId,
+  [along, across]: Point,
+  fallen = false,
+  stance = STANCE[id],
+): Point {
+  const { size, grip, turned } = stance;
+  const { fist, angle } = fallen ? { ...FALL[id], fist: FALL[id].hand } : stance;
   const [left, top] = cornerOf(id, fallen ? FALLEN : FIGURE);
   const [x, y] = rotate2d([(along - grip) * size, across * size * (turned ? -1 : 1)], angle);
   return [left + fist[0] + x, top + fist[1] + y];
@@ -188,7 +193,7 @@ function packed(css: string): number {
 }
 
 /** The weapon of a hero in their picture, with a dark outline of one pixel. */
-export function weaponPixels(id: CharacterId, fallen = false): Uint32Array {
+export function weaponPixels(id: CharacterId, fallen = false, stance = STANCE[id]): Uint32Array {
   const { w, h } = fallen ? FALLEN : FIGURE;
   const px = new Uint32Array(w * h);
   const put = (x: number, y: number, color: number): void => {
@@ -196,7 +201,7 @@ export function weaponPixels(id: CharacterId, fallen = false): Uint32Array {
   };
   for (const [css, ...shape] of ARMS[id]) {
     const color = packed(css);
-    const points = shape.map((p) => weaponPoint(id, p, fallen));
+    const points = shape.map((p) => weaponPoint(id, p, fallen, stance));
     if (points.length === 2) {
       const [a, b] = points as [Point, Point];
       for (const [x, y] of linePixels(a[0], a[1], b[0], b[1])) put(x, y, color);
@@ -236,9 +241,25 @@ const FIST = [
   ".ooooo.",
 ];
 
+/** An open hand that is held out, the fingers toward the one it speaks to. */
+const PALM = [
+  "...........",
+  "ooo....oo..",
+  "ohhooooho..",
+  "oohhhhhsso.",
+  ".oohhsssddo",
+  "..oossssddo",
+  "...oosddoo.",
+  ".....ooo...",
+];
+
 /** Draws the lower arm from the elbow to the fist, with a cuff at its end. */
-function lowerArm(px: Uint32Array, id: CharacterId, down: number): void {
-  const { elbow, fist, sleeve } = STANCE[id];
+function lowerArm(
+  px: Uint32Array,
+  id: CharacterId,
+  down: number,
+  { elbow, fist, sleeve }: Stance,
+): void {
   const { w, h } = FIGURE;
   const [left, top] = cornerOf(id);
   const [ax, ay] = [left + elbow[0], top + elbow[1] + down];
@@ -272,10 +293,19 @@ function lowerArm(px: Uint32Array, id: CharacterId, down: number): void {
 
 /** The hero with their weapon. In the second picture the body has sunk a pixel, for a breath. */
 export function heroFigure(id: CharacterId, breath: 0 | 1): HTMLCanvasElement {
+  return drawn(heroPixels(id, breath, personOf(id), STANCE[id], true), 0, 0);
+}
+
+/** A hero with one arm lifted: with the weapon in the fist, or with the hand open. */
+export function heroPixels(
+  id: CharacterId,
+  breath: 0 | 1,
+  body: Pixels,
+  stance: Stance,
+  armed: boolean,
+): Pixels {
   const { w, h } = FIGURE;
-  const stance = STANCE[id];
-  const body: Pixels = personOf(id);
-  const weapon = weaponPixels(id);
+  const weapon = armed ? weaponPixels(id, false, stance) : new Uint32Array(w * h);
   const px = weapon.slice();
   const [left, top] = cornerOf(id);
   const legs = legsOf(body);
@@ -293,7 +323,7 @@ export function heroFigure(id: CharacterId, breath: 0 | 1): HTMLCanvasElement {
       const bare = hangs(stance, x - 1, from) || hangs(stance, x, from - 1);
       px[(top + y) * w + left + x] = bare ? ink : color;
     }
-  lowerArm(px, id, breath);
+  lowerArm(px, id, breath, stance);
 
   // The weapon lies in the open hand, and the fingers close over it.
   const [fx, fy] = [left + stance.fist[0], top + stance.fist[1]];
@@ -304,12 +334,13 @@ export function heroFigure(id: CharacterId, breath: 0 | 1): HTMLCanvasElement {
     }
   const [hi, skin, low] = stance.sleeve.skin.map(packed);
   const colors: Record<string, number> = { o: ink, h: hi!, s: skin!, d: low! };
-  FIST.forEach((row, y) =>
+  const side = armed ? 3 : 7;
+  (armed ? FIST : PALM).forEach((row, y) =>
     [...row].forEach((dot, x) => {
-      if (dot !== ".") px[(fy - 4 + y) * w + fx - 3 + x] = colors[dot]!;
+      if (dot !== ".") px[(fy - 4 + y) * w + fx - side + x] = colors[dot]!;
     }),
   );
-  return drawn({ width: w, height: h, px }, 0, 0);
+  return { width: w, height: h, px };
 }
 
 /** The hero after a loss: the head bowed, the eyes shut, the weapon hanging from the hand. */
