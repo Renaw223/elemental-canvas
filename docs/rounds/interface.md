@@ -802,3 +802,52 @@ Six judges for each try, half with the pictures swapped. The code of round 27 st
   each: 6.6 to 7.5 ms a frame for release 40 and 6.9 to 7.2 new. Speed was not the problem.
 - Still open: the comparison with the reference. Its stills are not in the repository and were not at hand. Not
   tried on a real phone.
+
+## Round 34 (2026-12-27): the people of the story scenes act
+
+- Why: two people stood still before each other while the words went by, and the judges of earlier rounds named
+  stiff figures as what keeps the scene behind the reference.
+- What changed: a hero holds out a hand, bows with the eyes shut, blinks and breathes. The Herald levels his brush,
+  leans in and bows, and his cloak stirs. When he threatens, the hero he speaks to wakes their own element over the
+  open hand. 60 lines of `src/game/campaign/script.ts` carry an `act`; the words are the same. The heroes face the
+  one they speak to and have a smaller head in the story only. All of it is made in `src/ui/storyacting.ts` by
+  moving whole pixels of the figures that were there.
+- The rule, set before any vote: six fresh judges compare the new scene with the released one (a line of the
+  Herald, of Ember and of Marin, each both ways), and it needs four votes. Twelve more compare the new and the
+  released scene with a still of Hades, six each, and the gap of the new one must be smaller. Less than 0.5 smaller
+  counts as no step toward the reference. One repair and one more vote at most.
+
+| Vote                             | Against the released scene | Gap to Hades, new | Gap to Hades, released | Result   |
+| -------------------------------- | -------------------------- | ----------------- | ---------------------- | -------- |
+| First, with the weapon raised    | 3 of 6                     | 8.2               | 6.7                    | not kept |
+| Second, with the element in hand | 6 of 6 (32.2 v 29.7)       | 7.67              | 7.83                   | kept     |
+
+- What lost the first vote: the raised sword of Ember was huge, pale and flat, sat loose in her hand and took the
+  eye from the faces. Marin, who only held out an open hand, won both of her pairs. So no weapon is drawn in the
+  story any more, and the open hand carries the element.
+- Result: kept, because it beats the released scene by all six votes. It is **not** a step toward the reference:
+  the gap is smaller by 0.17, far under the 0.5 set before.
+- What the judges still blame: a small hero with a big head beside a finely drawn Herald, and the box of words that
+  cuts the legs.
+- Gate A, the first aims: the five heroes and the Herald carry the story of the shrine. No rule, skill or name is
+  touched. Canvas 2D without an engine.
+- Gate B, frame time: the first build failed. It painted three pictures for each person and pose (held, a breath
+  later, halfway in), and on the slowed phone view the median frame took about twice as long as in the released
+  build. Now one picture is painted for each pose. The breath and the way into a pose move slices of that picture
+  by a row, and the closed eyes are a small piece laid over it. Six lines of the first scene, both builds in turn,
+  five runs each, on the graphics chip inside the processor:
+
+| View                    | Build            | Median frame    | 95 of 100 under | Slowest frame | First letter    |
+| ----------------------- | ---------------- | --------------- | --------------- | ------------- | --------------- |
+| Phone, slowed six times | released         | 26.4 to 79.9 ms | 122 to 165 ms   | 786 to 975 ms | 1406 to 2322 ms |
+| Phone, slowed six times | new, first build | 54.4 to 81.5 ms | 132 to 166 ms   | 811 to 940 ms | 1296 to 2148 ms |
+| Phone, slowed six times | new              | 33.4 to 65.3 ms | 124 to 157 ms   | 799 to 987 ms | 1348 to 2063 ms |
+| Desktop, not slowed     | released         | 8.3 ms          | 9.4 to 9.6 ms   | 108 to 608 ms | 237 to 343 ms   |
+| Desktop, not slowed     | new              | 8.3 ms          | 9.4 to 10.0 ms  | 126 to 137 ms | 240 to 336 ms   |
+
+The first build was measured in a batch of its own, where the released build had a median of 25.0 to 43.6 ms. The
+slowest frame is the opening of the scene. On the phone view one run of the new build is 12 ms over the slowest
+one of the released build; everything else lies within its range.
+
+- The stills the judges saw are of the first build. The way of painting changed after the vote, the held poses did
+  not. Stills do not show the motion, so no vote speaks about it.
