@@ -864,3 +864,52 @@ one of the released build; everything else lies within its range.
   pause menu goes back to the fight, not to the pause menu.
 - Keys and touch through the menu, its screens, a level, pause, win and loss: no fault at 1280x720, 844x390 and
   390x844, and at 667x375 after the mending.
+
+## Round 35 (2026-12-27): a window into every level on the Journey screen
+
+- The level select was eight dark boxes with small text, and the screen before every fight. Now it fills the
+  screen, and every level is a window: its place in a light of its own, the eclipse, and the boss who waits there.
+  A boss that is not beaten yet is only a dark shape with lit edges, a beaten one stands in full color, a closed
+  level lies in the dark. The level that is next has a bright frame. Names are twice as large as before.
+- Everything is painted in code from the land of the story scenes and the bosses of the field
+  (`src/ui/journey.ts`). The words, the order, the keys and what is locked did not change.
+- The rule was written before the vote: at least 4 of 6 against the released screen, and a smaller gap to the party
+  menu of Sea of Stars than the released screen has. Eighteen fresh judges, half of the pairs swapped, 1280x720,
+  levels 1 to 3 won, 4 next, 5 to 8 locked.
+
+| Vote                              | New               | Released           | Result           |
+| --------------------------------- | ----------------- | ------------------ | ---------------- |
+| New against released, mean of 50  | 36.3              | 20.7               | 6 of 6, kept     |
+| Gap to the reference, mean of six | 4.0 (33.7 v 37.7) | 13.8 (25.7 v 39.5) | a step toward it |
+
+- The new screen has more impact than the reference (6.5 v 4.3) and less finish (7.0 v 9.0). No judge put it over
+  the reference yet.
+- What the judges still blame, nearly all of them: the hints, "Locked" and the rules for the stars are small and
+  thin. Then: eight windows with one composition, and a dark row of closed levels.
+- Gate A, the first aims: the eight levels and their bosses are the journey of the five heroes. No rule and no
+  unlock is touched. Canvas 2D without an engine.
+- Gate B, the frame time, first failed: the first opening stood still for 509 ms on the phone view slowed six
+  times (released: 129 to 151 ms). It was made cheaper in steps, nothing was dropped:
+  - the land and the windows are painted in turns of 16 ms, one per frame, after the screen has been shown;
+  - the title screen behind the full panel is no longer drawn, and work for free moments waits for the windows;
+  - `color-mix()` in the card gradients stalled the built in graphics for 150 ms: plain colors, mixed in code;
+  - the gradient clipped to the letters of the title did the same: the big titles of Journey and Heroes are now
+    painted from the letters of the game's own type (`src/ui/littitle.ts`).
+- Measured in turn with the released build, on the built in graphics, five runs each. All windows of the first visit
+  are there after 0.3 s on the desktop and after 2.2 to 2.7 s on the slowed phone, later visits show them at once.
+
+| Opening the Journey, then four seconds in it | New           | Released      |
+| -------------------------------------------- | ------------- | ------------- |
+| Phone view x6, first: shown after            | 286 to 362 ms | 290 to 432 ms |
+| Phone view x6, first: median frame           | 13.0 ms       | 56.4 ms       |
+| Phone view x6, first: slowest frame          | 66 to 115 ms  | 141 to 170 ms |
+| Phone view x6, again: median frame           | 10.5 ms       | 55.6 ms       |
+| Phone view x6, again: slowest frame          | 67 to 136 ms  | 102 to 154 ms |
+| Desktop, first: shown after                  | 22 to 31 ms   | 33 to 40 ms   |
+| Desktop, first: median frame                 | 8.3 ms        | 8.3 ms        |
+| Desktop, first: slowest frame                | 41 to 50 ms   | 47 to 56 ms   |
+
+- After the vote the picture changed in three small ways only: the colors of the cards by at most 2 of 255, the edges
+  of the title, which are sharp now, and on upright phones the level that is next shows its hint.
+- Checked at 1280x720, 844x390, 667x375 and 390x844: every button in view, 39 of 39 steps with keys and touch at each
+  size, 661 quick tests.
