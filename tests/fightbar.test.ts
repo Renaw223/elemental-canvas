@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PARTY } from "../src/game/party/characters";
 import { GLYPH_CODE } from "../src/ui/pixelface";
-import { SIGNS, SIZES, TAGS, filled, pictureRows } from "../src/ui/fightbar";
+import { SIGNS, SIZES, TAGS, filled, leftOf, pictureRows } from "../src/ui/fightbar";
 
 describe("The controls of a fight", () => {
   it("shows an empty bar only at nothing and a full one only at all", () => {
@@ -26,6 +26,15 @@ describe("The controls of a fight", () => {
       expect(rows.length, id).toBe(7);
       for (const row of rows) expect(row.length, `${id}: ${row}`).toBe(7);
     }
+  });
+
+  it("writes what is left without promising ink or taking the last of the shrine", () => {
+    expect(leftOf("shrine", 0.0004, 200)).toBe(1);
+    expect(leftOf("shrine", 0, 200)).toBe(0);
+    expect(leftOf("shrine", 0.63, 200)).toBe(126);
+    expect(leftOf("ink", 35.9 / 240, 240)).toBe(35);
+    expect(leftOf("ink", 104 / 240, 240)).toBe(104);
+    expect(leftOf("ink", 1, 240)).toBe(240);
   });
 
   it("has a tag for every key and a digit for every second", () => {
