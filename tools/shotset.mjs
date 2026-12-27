@@ -177,13 +177,7 @@ const SHOTS = {
   },
   bossintro: {
     about: "the boss intro card of level 4, with the name written",
-    async run({ fresh, level, ev, still }) {
-      await fresh();
-      await level(4);
-      await ev(`ec.bossIntro(); return 1;`);
-      await sleep(4700);
-      await still("bossintro");
-    },
+    run: (t) => bossCard(4, t, "bossintro"),
   },
   boss: {
     about: "the boss fight of level 4, stepped by hand",
@@ -425,7 +419,26 @@ const SHOTS = {
       );
     },
   },
+  // Every boss on its title card; the numbers are the levels.
+  ...Object.fromEntries(
+    [1, 2, 3, 4, 5, 6, 7, 8].map((lvl) => [
+      `bossintro${lvl}`,
+      {
+        about: `the boss intro card of level ${lvl}, with the name written`,
+        run: (t) => bossCard(lvl, t),
+      },
+    ]),
+  ),
 };
+
+/** The title card of the boss of a level, once its name is written. */
+async function bossCard(lvl, { fresh, level, ev, still }, name = `bossintro${lvl}`) {
+  await fresh();
+  await level(lvl);
+  await ev(`ec.bossIntro(); return 1;`);
+  await sleep(4700);
+  await still(name);
+}
 
 /** Opens the title menu and the screen at line `index` of it. */
 async function titleScreen({ fresh, ev, still }, index, name) {

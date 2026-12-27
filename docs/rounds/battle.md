@@ -1158,8 +1158,51 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   to 5 points on the same picture.
 - All twelve still prefer the still, and all twelve name mixed pixel sizes or styles in ours. Round 33
   showed that the scaling is not the cause. They name the damage numbers, the smooth glows and the
-  interface most often. In the still most of them name the
-  empty black right side.
+  interface most often. In the still most of them name the empty black right side.
 - After the votes one detail was changed: the rim of an orb is drawn with the midpoint circle algorithm
   again, since the game names that technique for Volt's orb. It moves a few pixels on the edge of a
   ball four cells wide.
+
+## Round 35 (2026-12-27): damage numbers and light at the sprites' pixel size
+
+- Why: the judges of round 34 named mixed pixel sizes, most often in the damage numbers and the glows.
+- Tried: the digits and the names of reactions blown up by the Scale2x and Scale3x rules, leaned over
+  and shaded, one canvas pixel to a pixel. The light of a blast and of a blow in flat steps with an
+  ordered dither, added to the ground so that its paving stays clear.
+- Rule, set before: side by side with the live build (six fresh judges, two bosses, half swapped),
+  readability not lower and a better total. Then frame time, then the still.
+- Result: not kept. 1 of 6 for the new version, 33.1 against 33.8, readability 7.1 for both.
+- Learned: the blocky numbers are read as part of the pixel art, and the smooth, leaning ones as
+  something pasted over it. All six named another flaw in both versions: a heavy blow does not land.
+  The white fire opens behind the chest, and nothing marks the place on the body.
+- Code: local branch battle-r35.
+
+## Round 36 (2026-12-27): the place where a blow lands on a boss
+
+- Tried: a star of hard spikes in front of the body where the blow lands, chips that break off, less
+  white in the fire behind, and the head thrown up higher. Same rule as round 35.
+
+| Version                                         | Side by side        | Readability | Impact    |
+| ----------------------------------------------- | ------------------- | ----------- | --------- |
+| 1. A large star on the chest and the shoulders  | 5 of 6, 33.2 v 32.6 | 6.5 v 6.9   | 7.3 v 6.5 |
+| 2. A small one, the bolt ends on it, faces free | 5 of 6, 32.3 v 32.1 | 6.4 v 6.6   | 7.2 v 6.6 |
+
+- Result: not kept by the rule, since readability went down in both. The judges want the clear point of
+  contact and call the star a flat sticker over the head in the same breath.
+- Frame time of version 2, three runs of each build in turn: at first over the limit in three of four
+  settings, since the star was worked out again in every step. Painted once for each element and age it
+  holds in all four, without late notes. Medians in ms, live and new: level 4 1.92 and 1.95, level 8
+  3.01 and 2.81, slowed four times level 4 10.35 and 11.35, level 8 21.91 and 15.38.
+- Not taken to the still, since the side by side had stopped it. The owner has the picture and may
+  still choose it.
+- Code: local branch battle-r36.
+
+## Round 37 (2026-12-27): the light of a blow on the scales of a boss
+
+- Tried: no star over the body. The boss's own scales light up around the place of the blow and fade
+  into the dark body through an ordered dither, with a small spark at the point. Same rule, one try.
+- Result: not kept. 3 of 6, 32.9 against 33.0, readability 6.7 against 6.8. The light bleaches the head
+  into noise, though the impact is the highest of the three (7.5 against 6.7).
+- A note on the judges: in rounds 35 to 37 the second picture won 18 of 24 votes. Each round had as many
+  pairs one way as the other, so the results hold, but a group that is not balanced would not.
+- Code: local branch battle-r37.
