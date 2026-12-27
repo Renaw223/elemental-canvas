@@ -292,7 +292,7 @@ function* goldStars(count: number): Generator<void, HTMLElement> {
   return row;
 }
 
-interface Job {
+export interface Job {
   /** What the picture shows: one that was painted before is taken from the shelf. */
   key: string;
   frame: HTMLElement;
@@ -308,7 +308,7 @@ let busy = false;
 export const journeyBusy = (): boolean => busy;
 
 /** Hangs the pictures that are there already, and the others as soon as they are painted. */
-function hang(jobs: readonly Job[]): void {
+export function hang(jobs: readonly Job[], turn = TURN): void {
   const mine = ++visit;
   const wait = jobs.filter(({ key, frame }) => {
     const known = shelf.get(key);
@@ -317,7 +317,7 @@ function hang(jobs: readonly Job[]): void {
   });
   let steps: Generator<void, HTMLElement> | null = null;
   const next = (): void => {
-    const until = performance.now() + TURN;
+    const until = performance.now() + turn;
     const job = wait[0];
     if (mine !== visit) return;
     // Whoever leaves takes no paint along: the rest is painted at the next visit.
@@ -342,8 +342,7 @@ function hang(jobs: readonly Job[]): void {
 }
 
 /** The colors of a card: its light, and what is left of it on the frame, in the sky and on the plate. */
-function tonesOf(id: number): Record<string, string> {
-  const light = lightOf(id);
+function tonesOf(light: number): Record<string, string> {
   return {
     "--light": css(light),
     "--edge": css(mix(CARD, light, 0.45)),
@@ -351,6 +350,37 @@ function tonesOf(id: number): Record<string, string> {
     "--plate": css(mix(CARD, light, 0.26)),
     "--foot": css(mix(CARD, light, 0.08)),
   };
+}
+
+/** The window of a level with its stars or its lock, and the plate with its name. */
+function faceOf(level: LevelCard, jobs: Job[]): [frame: HTMLElement, plate: HTMLElement] {
+  const { id, stars, locked } = level;
+  const frame = el("span", "level-window");
+  if (level.boss) frame.style.setProperty("--head", String(sunOf(level.boss).y));
+  if (stars > 0) jobs.push({ key: `stars ${id} ${stars}`, frame, paint: () => starsOf(level) });
+  if (locked) jobs.push({ key: `lock ${id}`, frame, paint: () => lockOf(level) });
+  jobs.push({ key: `${standingOf(level)} ${id}`, frame, paint: () => windowOf(level) });
+  const plate = el("span", "level-plate");
+  plate.append(el("span", "level-number", String(id)), el("span", "level-name", level.name));
+  return [frame, plate];
+}
+
+/** A window, and the bar that speaks of it, take the light of the level or of the hero. */
+export function lightBy(light: number, node: HTMLElement): void {
+  for (const [name, color] of Object.entries(tonesOf(light))) node.style.setProperty(name, color);
+}
+
+/** Where the party stands while the fight is paused: the window of its level, the wave and the hint. */
+export function pauseView(level: LevelCard, wave: string): HTMLElement {
+  const card = el("div", "level-card");
+  const jobs: Job[] = [];
+  lightBy(lightOf(level.id), card);
+  const [frame, plate] = faceOf(level, jobs);
+  plate.append(el("span", "level-wave", wave), el("span", "level-word", wordOf(level)));
+  card.append(frame, plate);
+  // The fight is drawn behind it, so a frame has less room for the painter.
+  hang(jobs, 10);
+  return card;
 }
 
 /**
@@ -368,28 +398,19 @@ export function journeyParts(
   const jobs: Job[] = [];
   const tell = (level: LevelCard | undefined): void => {
     if (!level) return;
-    // The foot takes the light of the level it speaks of, like the frame of its window.
-    for (const [name, color] of Object.entries(tonesOf(level.id)))
-      foot.style.setProperty(name, color);
+    lightBy(lightOf(level.id), foot);
     hint.replaceChildren(el("b", "", String(level.id)), el("span", "", wordOf(level)));
   };
   const first = chosenAt(levels);
   tell(first);
   for (const level of levels) {
-    const { id, stars, locked } = level;
+    const { id, locked } = level;
     const card = el("button", `level-card ${standingOf(level)}`);
     card.type = "button";
     card.disabled = locked;
     card.setAttribute("aria-label", `${id} ${level.name}. ${wordOf(level)}`);
-    for (const [name, color] of Object.entries(tonesOf(id))) card.style.setProperty(name, color);
-    const frame = el("span", "level-window");
-    if (level.boss) frame.style.setProperty("--head", String(sunOf(level.boss).y));
-    if (stars > 0) jobs.push({ key: `stars ${id} ${stars}`, frame, paint: () => starsOf(level) });
-    if (locked) jobs.push({ key: `lock ${id}`, frame, paint: () => lockOf(level) });
-    jobs.push({ key: `${standingOf(level)} ${id}`, frame, paint: () => windowOf(level) });
-    const plate = el("span", "level-plate");
-    plate.append(el("span", "level-number", String(id)), el("span", "level-name", level.name));
-    card.append(frame, plate);
+    lightBy(lightOf(id), card);
+    card.append(...faceOf(level, jobs));
     if (!locked) card.addEventListener("click", () => onPick(id));
     card.addEventListener("pointerenter", () => tell(level));
     card.addEventListener("focus", () => tell(level));

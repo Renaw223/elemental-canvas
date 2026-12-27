@@ -27,7 +27,7 @@ import { PARTY, SOLID_ELEMENT } from "./game/party/characters";
 import { missedShape, recognizeShape, type Pt } from "./game/drawing/gesture";
 import { SHAPE_INK_REWARD, drawnSolid, missedShapeInk, solidInk } from "./game/drawing/solids";
 import { Ink } from "./game/drawing/ink";
-import { LEVELS, levelById, nextLevel, waveKinds } from "./game/campaign/levels";
+import { LEVELS, levelById, nextLevel, waveKinds, type LevelDef } from "./game/campaign/levels";
 import { TRAITS } from "./game/battle/traits";
 import {
   STAR_SHRINE,
@@ -62,7 +62,7 @@ import { buildScenery, paintAhead, type Scenery, type Stage } from "./gfx/scener
 import { attachStrokeInput } from "./input/pointer";
 import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "./ui/fullscreen";
 import { Hud, starText } from "./ui/hud";
-import { journeyBusy } from "./ui/journey";
+import { journeyBusy, type LevelCard } from "./ui/journey";
 import { installPixelFace } from "./ui/pixelface";
 import { resultStats } from "./ui/results";
 import { T } from "./ui/strings";
@@ -468,11 +468,23 @@ function setPaused(value: boolean): void {
   }
 }
 
+/** The wave of the fight, as the bar at the top and the pause screen name it. */
+const waveName = (): string =>
+  battle.phase === "intermission"
+    ? T.waveIncoming(battle.wave + 1)
+    : battle.isBossWave && battle.level.boss
+      ? T.bossWave(battle.level.boss.title)
+      : T.wave(battle.wave, battle.waves);
+
 /** The pause screen: back to the fight, the guides, and the way out to the main menu. */
 function showPausePanel(): void {
-  hud.showMenu(T.pausedTitle, "", { label: T.resume, onClick: () => setPaused(false) }, [
+  const resume = { label: T.resume, onClick: () => setPaused(false) };
+  hud.showPause(cardOf(battle.level), waveName(), resume, [
     { label: T.guide, onClick: () => hud.showGuide(showPausePanel) },
-    { label: T.shapes, onClick: () => hud.showShapes(showPausePanel) },
+    {
+      label: T.shapes,
+      onClick: () => hud.showShapes(SOLID_ELEMENT[abilities.active.id], showPausePanel),
+    },
     { label: T.options, onClick: () => showOptions(showPausePanel) },
     { label: T.mainMenu, onClick: confirmLeave },
   ]);
@@ -536,7 +548,10 @@ function showTitlePanel(): void {
         label: T.shapes,
         note: T.titleShapesNote,
         color: "cryo",
-        onClick: () => openScreen(() => hud.showShapes(showTitlePanel, T.mainMenu)),
+        onClick: () =>
+          openScreen(() =>
+            hud.showShapes(SOLID_ELEMENT[abilities.active.id], showTitlePanel, T.mainMenu),
+          ),
       },
       {
         label: T.tutorialReplay,
@@ -906,17 +921,20 @@ function syncPhase(): void {
 
 let progress = loadProgress();
 
+/** A level as its window shows it. */
+const cardOf = (l: LevelDef): LevelCard => ({
+  id: l.id,
+  name: l.name,
+  subtitle: l.subtitle,
+  boss: l.boss?.kind,
+  locked: l.id > progress.unlocked,
+  stars: progress.stars[l.id] ?? 0,
+});
+
 function openLevels(): void {
   audio.play("tap");
   hud.showLevels(
-    LEVELS.map((l) => ({
-      id: l.id,
-      name: l.name,
-      subtitle: l.subtitle,
-      boss: l.boss?.kind,
-      locked: l.id > progress.unlocked,
-      stars: progress.stars[l.id] ?? 0,
-    })),
+    LEVELS.map(cardOf),
     playLevel,
     // From the title the fight never started; after a fight, it is dropped on the way out.
     () => (battle.phase === "ready" ? showTitlePanel() : backToMenu()),
@@ -1312,8 +1330,9 @@ function tick(now: number): void {
   renderer.setShake(s ? (Math.random() * 2 - 1) * s : 0, s ? (Math.random() * 2 - 1) * s : 0);
   // While the boss intro covers the screen the field is frozen and hidden: no need to draw it.
   // The same goes for the title, which has a picture of its own, and for the Journey over both.
+  // Behind the pause the field stands still: the window of the level is painted first, in that time.
   const title = battle.phase === "ready" && hud.title.visible;
-  const covered = hud.covering || (!title && bossIntro.covering);
+  const covered = hud.covering || (paused && journeyBusy()) || (!title && bossIntro.covering);
   if (title && !covered) hud.title.tick(performance.now());
   else if (!covered)
     renderer.draw(grid, battle, effects, {
@@ -1350,12 +1369,7 @@ function tick(now: number): void {
     foeMax += f.maxHp;
   }
   hud.setBattle({
-    waveText:
-      battle.phase === "intermission"
-        ? T.waveIncoming(battle.wave + 1)
-        : battle.isBossWave && battle.level.boss
-          ? T.bossWave(battle.level.boss.title)
-          : T.wave(battle.wave, battle.waves),
+    waveText: waveName(),
     boss: battle.isBossWave && battle.phase !== "intermission",
     enemy: foeMax > 0 ? foeHp / foeMax : 0,
     shrine: battle.baseHp / CONFIG.base.hp,

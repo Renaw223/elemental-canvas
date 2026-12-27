@@ -5,7 +5,7 @@ import type { Aura } from "../game/battle/battle";
 import type { WeaponElement } from "../game/battle/weapons";
 import { PARTY } from "../game/party/characters";
 import { STAR_SHRINE } from "../game/campaign/progress";
-import { SOLIDS, type SolidKind } from "../game/drawing/solids";
+import { SOLIDS, type SolidElement, type SolidKind } from "../game/drawing/solids";
 import { LESSONS, type Lesson } from "../game/campaign/tutorial";
 import { drawPortrait } from "../gfx/heroes";
 import { THEME, TONE_OF, cssColor } from "../gfx/palette";
@@ -27,7 +27,8 @@ import {
   type Layout,
 } from "./fightbar";
 import { heroPages } from "./heropages";
-import { journeyParts, type LevelCard } from "./journey";
+import { journeyParts, pauseView, type LevelCard } from "./journey";
+import { shapeParts } from "./shapepages";
 import { lightTitle } from "./littitle";
 import { fallenContent } from "./fallen";
 import { resultsContent, type ResultsView } from "./results";
@@ -738,7 +739,15 @@ export class Hud {
     }
     this.panelExtra.replaceChildren();
     this.title.hide();
-    this.panel.classList.remove("wide", "guide", "menu", "results", "fallen", "heroes", "journey");
+    this.panel.classList.remove(
+      "wide",
+      "guide",
+      "paused",
+      "results",
+      "fallen",
+      "heroes",
+      "journey",
+    );
     this.panel.hidden = false;
     // Over a fight the panel takes the stage: the field dims and the fight's controls step away.
     this.root.classList.add("panel-open");
@@ -749,17 +758,15 @@ export class Hud {
   /** The full screens have a painted title. With the next frame, when the style is known anyway. */
   private readonly litTitle = (): void => {
     requestAnimationFrame(() => {
-      if (this.panel.matches(".heroes, .journey")) lightTitle(this.panelTitle);
+      if (this.panel.matches(".heroes, .journey, .paused")) lightTitle(this.panelTitle);
     });
   };
 
-  /**
-   * A menu: the title, an optional short line, one wide main button, and the other choices in an
-   * even grid of two columns under it.
-   */
-  showMenu(title: string, body: string, main: PanelAction, choices: PanelAction[]): void {
-    this.showPanel(title, body, main.label, main.onClick);
-    this.panel.classList.add("menu");
+  /** The pause screen: the level the party stands in, the way on, and the other choices under it. */
+  showPause(level: LevelCard, wave: string, main: PanelAction, choices: PanelAction[]): void {
+    this.showPanel(T.pausedTitle, "", main.label, main.onClick);
+    this.panel.classList.add("paused");
+    this.litTitle();
     const grid = el("div", "menu-grid");
     for (const choice of choices) {
       const b = el("button", "panel-secondary", choice.label);
@@ -767,7 +774,7 @@ export class Hud {
       b.addEventListener("click", choice.onClick);
       grid.append(b);
     }
-    this.panelExtra.append(grid);
+    this.panelExtra.append(pauseView(level, wave), grid);
   }
 
   /** The end of a fight: no box, just the title and the party in their land, or the hero who fell. */
@@ -879,26 +886,16 @@ export class Hud {
   }
 
   /**
-   * The shape guide: one card for every shape that can be drawn, with a picture of the stroke
-   * (a dot where it starts), what it becomes, the graphics technique behind it, what it does, and
-   * its ink. Then the ink rule, so a player knows a clean drawing pays off.
+   * The shape guide (shapepages.ts): a window for every shape that can be drawn, with its stroke (a dot where
+   * it starts) and what it becomes in the element of the hero. Over them stands the ink rule, so a player knows
+   * a clean drawing pays off.
    */
-  showShapes(onBack: () => void, backLabel: string = T.back): void {
+  showShapes(element: SolidElement, onBack: () => void, backLabel: string = T.back): void {
     this.showPanel(T.shapesTitle, T.shapesBody, backLabel, onBack);
-    this.panel.classList.add("wide", "guide");
-    const list = el("div", "shape-list");
-    for (const s of Object.values(SOLIDS)) {
-      const card = el("div", "shape-card");
-      const text = el("div", "guide-text");
-      text.append(
-        el("div", "guide-name", `${s.gesture}: ${s.name}`),
-        el("p", "guide-role", s.short),
-        el("div", "shape-tech", `${s.ink} ink`),
-      );
-      card.append(gestureIcon(s.kind), text);
-      list.append(card);
-    }
-    this.panelExtra.append(list);
+    this.panel.classList.add("journey", "shapes");
+    this.litTitle();
+    this.panelExtra.append(...shapeParts(element));
+    requestAnimationFrame(() => (this.panel.scrollTop = 0));
   }
 
   /** Volume sliders, full screen, and the list of keys. Every change applies at once. */
