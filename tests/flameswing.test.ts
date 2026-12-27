@@ -1,23 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
-  SWING_FROM,
   SWING_STEPS,
-  SWING_TO,
-  bladeAt,
+  aimAt,
   layFire,
   paintSwing,
   pathTo,
   spanAt,
   type Swing,
 } from "../src/gfx/flameswing";
-import { ARM, shoulderOf, swingHand } from "../src/gfx/heroes";
 
 const W = 640;
 const H = 400;
 const RAMP = Uint32Array.from([1, 2, 3, 4, 5]);
 const [CX, CY] = [120, 300];
 const swing: Swing = {
-  fire: layFire(pathTo(CX, CY, 74, 560, 320), 80, 7, W, H),
+  fire: layFire(pathTo(CX, CY, 74, 560, 320), 80, 7, W, H).done(),
   age: 0,
 };
 
@@ -33,38 +30,35 @@ function painted(age: number): { x: number; y: number; tone: number }[] {
 }
 
 describe("Flame Arc", () => {
-  it("swings the blade from over her head to low in front, then lifts it", () => {
-    for (let age = 1; age <= 7; age++) {
-      expect(bladeAt(age)).toBeGreaterThanOrEqual(bladeAt(age - 1));
-    }
-    expect(bladeAt(0)).toBeGreaterThan(SWING_FROM);
-    expect(bladeAt(7)).toBeCloseTo(SWING_TO, 5);
-    expect(bladeAt(SWING_STEPS)).toBeLessThan(SWING_TO - 0.5);
-  });
-
-  it("moves her whole body: upright at first, then low and far forward, her hand on her arm", () => {
-    const [x0, y0] = shoulderOf("pyro", -2);
-    const [x1, y1] = shoulderOf("pyro", SWING_TO);
-    expect(x1).toBeGreaterThan(x0 + 4);
-    expect(y1).toBeGreaterThan(y0 + 4);
-    const [hx, hy] = swingHand("pyro", 0);
-    const [sx, sy] = shoulderOf("pyro", 0);
-    expect(Math.hypot(hx - sx, hy - sy)).toBeCloseTo(ARM, 5);
-  });
-
   it("takes the fire from the tip of the blade out to the foe, without a gap", () => {
     const { x, y, n } = swing.fire.path;
-    // It leaves along the blade as she holds it two or three steps in.
+    // It leaves along the blade as she holds it out.
     expect(Math.hypot(x[0]! - CX, y[0]! - CY)).toBeCloseTo(74, -1);
     const leaves = Math.atan2(y[0]! - CY, x[0]! - CX);
-    expect(leaves).toBeGreaterThan(bladeAt(2) - 0.1);
-    expect(leaves).toBeLessThan(bladeAt(3));
+    expect(leaves).toBeCloseTo(aimAt(Math.atan2(320 - CY, 560 - CX)), 1);
     expect(Math.hypot(x[n - 1]! - 560, y[n - 1]! - 320)).toBeLessThan(2);
     for (let i = 1; i < n; i++) {
       expect(Math.hypot(x[i]! - x[i - 1]!, y[i]! - y[i - 1]!)).toBeLessThan(2);
     }
     // Every pixel is laid out once.
     expect(new Set(swing.fire.at).size).toBe(swing.fire.at.length);
+    // And the box that is copied to the screen holds all of them.
+    const { left, top, right, bottom } = swing.fire.box;
+    const cols = Array.from(swing.fire.at, (k) => k % W);
+    expect([Math.min(...cols), Math.max(...cols) + 1]).toEqual([left, right]);
+    expect(Math.floor(swing.fire.at.reduce((m, k) => Math.min(m, k)) / W)).toBe(top);
+    expect(Math.floor(swing.fire.at.reduce((m, k) => Math.max(m, k)) / W) + 1).toBe(bottom);
+  });
+
+  it("is broad at the blade while it streams off it, and a point once it has left", () => {
+    const deep = (age: number, from: number, to: number): number => {
+      const rows = new Map<number, number>();
+      for (const { x } of painted(age)) rows.set(x, (rows.get(x) ?? 0) + 1);
+      return Math.max(0, ...[...rows].filter(([x]) => x >= from && x < to).map(([, n]) => n));
+    };
+    expect(deep(3, CX + 60, CX + 130)).toBeGreaterThan(20);
+    const left = Math.min(...painted(10).map((p) => p.x));
+    expect(deep(10, left, left + 12)).toBeLessThan(20);
   });
 
   it("reaches the foe in three steps, hottest at the cut, and burns away from her end", () => {

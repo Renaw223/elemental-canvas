@@ -52,6 +52,7 @@ times, and has to be measured in turn with the live build.
 - Frame time: about 0. Each pose is a picture painted once and kept.
 - Work: 2 to 3 days for Ember and two foes, then about half a day for each other hero. Drawing only, no rule changes.
 - Judge: `swing` as nine frames, and `day-hit`, `night-hit` and `boss-hit`. Impact has to rise, not only the total.
+- Done for Ember and for every foe in round 42 (`src/gfx/blowpose.ts`). The other four heroes still lunge in one pose.
 
 ### 2. A blow that lights what it touches
 

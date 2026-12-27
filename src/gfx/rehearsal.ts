@@ -6,13 +6,15 @@
 import { REACTIONS, type ReactionName } from "../game/battle/reactions";
 import { PARTY } from "../game/party/characters";
 import { Blasts } from "./blast";
+import { WIND_UP, blowArm } from "./blowpose";
 import { castLight } from "./castlight";
 import { pathTo } from "./flameswing";
 import { paintTomb } from "./icetomb";
 import type { Stage } from "./scenery";
 import { SkillShapes } from "./skillshapes";
 import { pool } from "./standout";
-import { Strikes } from "./strike";
+import { KINDLINGS, Strikes, kindling } from "./strike";
+import { SWORD_LENGTH } from "./weaponfx";
 
 /** The ages at which an effect is looked at, in steps: as it opens, at its height, as it fades. */
 const LOOKS = 3;
@@ -49,9 +51,14 @@ export function rehearsal(stages: readonly Stage[], ground: number): (() => void
     strikes.burst(90, 60, 20, "pyro", 7);
     return strikes;
   });
+  for (let left = WIND_UP; left > 0; left--)
+    acts.push(() => {
+      const angle = blowArm({ step: "wind", aim: 0 });
+      for (let k = 0; k < KINDLINGS; k++) kindling(left, k, angle, SWORD_LENGTH);
+    });
   play(() => {
     const strikes = new Strikes();
-    strikes.cut(pathTo(100, 250, 60, 420, 280), 42, 7);
+    strikes.cut(strikes.lay(pathTo(100, 250, 60, 420, 280), 42, 7).done());
     return strikes;
   });
   play(() => {

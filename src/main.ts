@@ -45,7 +45,16 @@ import { FOE_FRAMES, foeSprite } from "./gfx/foes";
 import { FixedStepper } from "./core/stepper";
 import { Tutorial, type Lesson } from "./game/campaign/tutorial";
 import { Effects } from "./gfx/effects";
-import { BLOW_LIGHTS, eclipsePictures, heroPictures, smallFoePictures } from "./gfx/overlay";
+import {
+  BLOW_LIGHTS,
+  FIRST_AURAS,
+  OTHER_AURAS,
+  bentBoss,
+  bentFoePictures,
+  eclipsePictures,
+  heroPictures,
+  smallFoePictures,
+} from "./gfx/overlay";
 import { THEME, cssColor } from "./gfx/palette";
 import { rehearsal } from "./gfx/rehearsal";
 import { Renderer } from "./gfx/renderer";
@@ -289,29 +298,35 @@ function prepareBoss(): void {
     } while (left() > 8);
     whenIdle(paint);
   };
-  const pictures = eclipsePictures(
-    boss.kind,
-    PARTY.map((c) => c.id),
-  );
+  const kinds = battle.level.roster.flatMap(waveKinds);
+  const pictures = [
+    ...bentBoss(boss.kind),
+    ...eclipsePictures(
+      boss.kind,
+      PARTY.map((c) => c.id),
+    ),
+    ...bentFoePictures(kinds, scenery.stage, OTHER_AURAS),
+  ];
   const relight = (left: () => number): void => {
     do pictures.shift()?.();
     while (pictures.length > 0 && left() > 8);
     whenIdle(pictures.length > 0 ? relight : paint);
   };
   const sprites = (): void => {
-    // Then one frame of the idle loop per free moment, then the boss as each element strikes it, lit
-    // up and dark (a light and a heavy hit), then the shrine and the heroes in the light of the
-    // eclipse.
+    // Then the boss as each element strikes it, one picture per free moment: dark in a heavy hit first,
+    // since that takes the longest and comes in the fullest frames, then lit up by a light one. Then
+    // the frames of its idle loop, the boss bent by a heavy hit, and the shrine and the heroes in the
+    // light of the eclipse.
     const lights = BLOW_LIGHTS;
-    const frames = FOE_FRAMES + lights.length * 2 - 1;
+    const darks = lights.length - 1;
+    const frames = darks + lights.length + FOE_FRAMES;
     let k = 0;
     const bake = (left: () => number): void => {
       do {
-        if (k < FOE_FRAMES) foeSprite(boss.kind, "giant", k);
-        else {
-          const i = k - FOE_FRAMES;
-          foeSprite(boss.kind, "giant", 0, null, lights[i % lights.length], i >= lights.length);
-        }
+        // A blow without an element, the last of the lights, throws no shadow.
+        if (k < darks) foeSprite(boss.kind, "giant", 0, null, lights[k], true, "struck");
+        else if (k < frames - FOE_FRAMES) foeSprite(boss.kind, "giant", 0, null, lights[k - darks]);
+        else foeSprite(boss.kind, "giant", k - frames + FOE_FRAMES);
         k++;
       } while (k < frames && left() > 8);
       if (k < frames) return whenIdle(bake);
@@ -325,7 +340,8 @@ function prepareBoss(): void {
       PARTY.map((c) => c.id),
       scenery.stage,
     ),
-    ...smallFoePictures(battle.level.roster.flatMap(waveKinds), scenery.stage),
+    ...smallFoePictures(kinds, scenery.stage),
+    ...bentFoePictures(kinds, scenery.stage, FIRST_AURAS),
   ];
   whenIdle(function next(left) {
     do small.shift()?.();
@@ -1054,6 +1070,7 @@ let shownMember = abilities.activeIndex;
 let wasBurstReady = false;
 
 function simulateStep(): void {
+  if (effects.waitForBlow()) return;
   // The player walks the hero; its weapon attacks by itself (see Battle.heroAttack).
   const hero = battle.hero;
   hero.dir = inputDir();
@@ -1074,6 +1091,8 @@ function simulateStep(): void {
     audio.play(r.kind);
     reactionHeat = 4 * CONFIG.loop.simHz;
   }
+  const casts = abilities.drainEvents();
+  if (casts.some((a) => a.kind === "skill" && a.character.id === "pyro")) effects.drawBack(battle);
   let reacted = reactions.length > 0;
   if (battle.phase === "fighting") stats.steps++;
   stats.reactions += reactions.length;
@@ -1084,7 +1103,7 @@ function simulateStep(): void {
     if (e.kind === "heroAttack") {
       audio.play(e.finisher ? "finisher" : e.weapon.melee ? "swing" : "shoot");
     } else if (e.kind === "reaction") {
-      audio.play(REACTION_SOUND[e.name]);
+      effects.withBlow(() => audio.play(REACTION_SOUND[e.name]));
       reactionHeat = 4 * CONFIG.loop.simHz;
       if (tutorial.onReaction()) audio.play("hint");
     }
@@ -1094,7 +1113,8 @@ function simulateStep(): void {
       audio.play("thunder");
     }
     if (e.kind === "damage") {
-      if (e.impact.tier === "heavy" || e.impact.tier === "huge") audio.play("heavyHit");
+      if (e.impact.tier === "heavy" || e.impact.tier === "huge")
+        effects.withBlow(() => audio.play("heavyHit"));
       const boss = battle.level.boss;
       if (e.weak && boss && battle.isBossWave && e.element === ENEMIES[boss.kind].weakness) {
         foundWeakness.add(boss.kind);
@@ -1152,7 +1172,7 @@ function simulateStep(): void {
     else if (e.kind === "bodyAttack" && e.attack === "slam") audio.play("slam");
   }
 
-  for (const a of abilities.drainEvents()) {
+  for (const a of casts) {
     effects.handleAbility(a, battle);
     if (a.kind === "strike") {
       audio.play(a.character.id === "pyro" ? "heavyHit" : "thunder");
@@ -1291,6 +1311,7 @@ function tick(now: number): void {
       casting: effects.casting,
       blow: effects.blow,
       swing: effects.swing,
+      drawnBack: effects.drawnBack,
     });
 
   music.setFinalWave(battle.wave >= battle.waves);

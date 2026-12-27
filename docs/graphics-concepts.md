@@ -18,6 +18,7 @@ All primitives live in [src/gfx/shapes.ts](../src/gfx/shapes.ts) and are covered
 | Midpoint displacement         | `lightningPath`                      | Electro lightning (fractal line)                                       |
 | Regular and star polygons     | `regularPolygon`, `starPolygon`      | Sigils, triangle and square shapes                                     |
 | Shear                         | `leanAt` (`src/gfx/heroes.ts`)       | The lean of a hero who lunges                                          |
+| Image warp                    | `flinchBend` (`src/gfx/blowpose.ts`) | A foe that is driven in and thrown back by a hard blow                 |
 | Polar coordinates             | `paintBurst` (`src/gfx/strike.ts`)   | The burst of flame behind a heavy blow                                 |
 | Histogram equalization        | `litTones` (`src/gfx/foes.ts`)       | How far each tone of an enemy is lit up by a hit, or sinks into shadow |
 

@@ -1,3 +1,4 @@
+import { flinchBend, flinchRoom, type Flinch } from "./blowpose";
 import { rememberPixels } from "./standout";
 import type { BossKind, EnemyKind } from "../game/battle/enemies";
 import type { WeaponElement } from "../game/battle/weapons";
@@ -451,23 +452,32 @@ export function shadowed(art: Pixels, light: FoeLight): Uint32Array {
   const near = pack(hi);
   const next = pack(main);
   const out = new Uint32Array(px.length);
-  const open = (x: number, y: number): boolean => x < 0 || y >= h || !px[y * w + x];
+  // The same few tones come again and again, so each is mixed once for every step of the wash.
+  const mixed = new Map<number, number>();
+  let [last, tone] = [-1, 0];
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const p = px[i]!;
       if (!p) continue;
       // Only an edge with open air beyond it is lit, not every hole in a ragged cloak.
-      const edge = open(x - 1, y) && open(x - 3, y) && open(x - 6, y);
-      const band = open(x - 2, y) && open(x - 4, y) && open(x - 7, y);
-      if (edge) out[i] = near;
-      else if (band) out[i] = next;
+      const body = (d: number): boolean => x >= d && px[i - d] !== 0;
+      if (!body(1) && !body(3) && !body(6)) out[i] = near;
+      else if (!body(2) && !body(4) && !body(7)) out[i] = next;
       else {
-        const own = ((p & 255) << 16) | (p & 0xff00) | ((p >> 16) & 255);
-        const k = sink[brightness(p)]!;
         // In five steps, and gone past the middle of the body.
-        const wash = Math.max(0, Math.ceil((1 - x / (w * 0.5)) * 5)) / 5;
-        out[i] = pack(mix(mix(own, INK, steps[k]!), warm[k]!, wash * 0.55));
+        const wash = Math.max(0, Math.ceil((1 - x / (w * 0.5)) * 5));
+        const key = (p & 0xffffff) * 8 + wash;
+        const have = key === last ? tone : mixed.get(key);
+        if (have !== undefined) tone = have;
+        else {
+          const own = ((p & 255) << 16) | (p & 0xff00) | ((p >> 16) & 255);
+          const k = sink[brightness(p)]!;
+          tone = pack(mix(mix(own, INK, steps[k]!), warm[k]!, (wash / 5) * 0.55));
+          mixed.set(key, tone);
+        }
+        last = key;
+        out[i] = tone;
       }
     }
   }
@@ -505,6 +515,73 @@ function ringOf(px: Uint32Array, w: number, h: number): Uint32Array {
   return Uint32Array.from(ring);
 }
 
+/** The art in shadow against a light, kept: a hard blow shows it in one pose after another. */
+const darks = new WeakMap<Pixels, Partial<Record<FoeLight, Uint32Array>>>();
+function darkened(art: Pixels, light: FoeLight): Uint32Array {
+  let made = darks.get(art);
+  if (!made) darks.set(art, (made = {}));
+  return (made[light] ??= shadowed(art, light));
+}
+
+/** A picture bent by a blow: which pixel of the art goes where, and the ring around its shape. */
+interface Bent {
+  readonly to: Uint32Array;
+  readonly from: Uint32Array;
+  /** First the `near` places that have the body on their right, where a blow comes from. */
+  readonly ring: Uint32Array;
+  readonly near: number;
+}
+
+const bents = new WeakMap<Pixels, Partial<Record<Flinch, Bent>>>();
+
+/** Worked out once for each pose, and used for every light the foe is seen in. */
+function bentOf(art: Pixels, pose: Flinch, room: number, w: number, h: number): Bent {
+  let made = bents.get(art);
+  if (!made) bents.set(art, (made = {}));
+  const have = made[pose];
+  if (have) return have;
+  const across = Float64Array.from({ length: w }, (_, x) =>
+    Math.min(1, Math.max(0, (x - room) / art.width)),
+  );
+  const { dx, dy, row } = flinchBend(pose, across, art.width, art.height);
+  const to: number[] = [];
+  const from: number[] = [];
+  const body = new Uint8Array(w * h);
+  let [left, right] = [w, 0];
+  for (let y = 0; y < h; y++) {
+    row(Math.min(1, Math.max(0, (y - room) / art.height)));
+    for (let x = 0; x < w; x++) {
+      const ay = Math.round(y - room - dy[x]!);
+      if (ay < 0 || ay >= art.height) continue;
+      const ax = Math.round(x - room - dx[x]!);
+      if (ax < 0 || ax >= art.width || !art.px[ay * art.width + ax]) continue;
+      to.push(y * w + x);
+      from.push(ay * art.width + ax);
+      body[y * w + x] = 1;
+      if (x < left) left = x;
+      if (x > right) right = x;
+    }
+  }
+  const near: number[] = [];
+  const far: number[] = [];
+  const top = Math.max(1, Math.floor((to[0] ?? 0) / w) - 1);
+  const bottom = Math.min(h - 2, Math.floor((to.at(-1) ?? 0) / w) + 1);
+  for (let y = top; y <= bottom; y++) {
+    for (let x = Math.max(1, left - 1); x <= Math.min(w - 2, right + 1); x++) {
+      const i = y * w + x;
+      if (body[i]) continue;
+      if (body[i + 1]) near.push(i);
+      else if (body[i - 1] || body[i - w] || body[i + w]) far.push(i);
+    }
+  }
+  return (made[pose] = {
+    to: Uint32Array.from(to),
+    from: Uint32Array.from(from),
+    ring: Uint32Array.from([...near, ...far]),
+    near: near.length,
+  });
+}
+
 /**
  * One frame of an enemy. `glow` (0xRRGGBB) rings it with the color of the element it carries;
  * `light` lights it up in the tones of the blow for the moment it is hit, inside a dark edge;
@@ -517,23 +594,27 @@ export function foeSprite(
   glow: number | null = null,
   light: FoeLight | null = null,
   dark = false,
+  flinch: Flinch | null = null,
 ): FoeSprite {
   const art = still(kind, rank);
+  const room = FOE_MARGIN + (flinch ? flinchRoom(art.width, art.height) : 0);
   const at = {
-    centerX: FOE_MARGIN + art.foot,
-    baseY: FOE_MARGIN + art.height,
+    centerX: room + art.foot,
+    baseY: room + art.height,
   };
-  // A flash lasts a few frames: one lit picture is enough for it.
-  const f = light ? 0 : ((frame % FOE_FRAMES) + FOE_FRAMES) % FOE_FRAMES;
-  const key = `${kind}:${rank}:${f}:${light ?? glow ?? ""}${light && dark ? ":dark" : ""}`;
+  // A flash lasts a few frames: one lit picture is enough for it. Bent by a blow, it holds its breath.
+  const f = light || flinch ? 0 : ((frame % FOE_FRAMES) + FOE_FRAMES) % FOE_FRAMES;
+  const key = `${kind}:${rank}:${f}:${light ?? glow ?? ""}${light && dark ? ":dark" : ""}:${flinch ?? ""}`;
   let canvas = cache.get(key);
   if (canvas) return { canvas, ...at };
 
-  const w = art.width + FOE_MARGIN * 2;
-  const h = art.height + FOE_MARGIN * 2;
+  const w = art.width + room * 2;
+  const h = art.height + room * 2;
   // A big foe in the color of an element is its common picture with a ring around it.
   const plain =
-    !light && glow !== null && rank !== "lesser" ? foeSprite(kind, rank, f).canvas : null;
+    !light && glow !== null && rank !== "lesser"
+      ? foeSprite(kind, rank, f, null, null, false, flinch).canvas
+      : null;
   canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -551,18 +632,35 @@ export function foeSprite(
   }
   const phase = (f / FOE_FRAMES) * Math.PI * 2;
   const lit = light && !dark ? litTones(art.px, light) : null;
-  const from = light && dark ? shadowed(art, light) : art.px;
+  const from = light && dark ? darkened(art, light) : art.px;
+  if (flinch) {
+    const bent = bentOf(art, flinch, room, w, h);
+    for (let i = 0; i < bent.to.length; i++) {
+      const p = from[bent.from[i]!]!;
+      px[bent.to[i]!] = lit ? lit[brightness(p)]! : p;
+    }
+    if (light || glow !== null) {
+      const { hi, deep }: Tone = !light || light === "plain" ? PLAIN : TONE_OF[light];
+      const burning = dark && rank === "giant";
+      const near = pack(burning ? hi : light ? INK : glow!);
+      const far = pack(burning ? deep : light ? INK : glow!);
+      bent.ring.forEach((at, i) => (px[at] = i < bent.near ? near : far));
+    } else if (rank !== "lesser") rings.set(canvas, bent.ring);
+    ctx.putImageData(image, 0, 0);
+    if (rank === "lesser") rememberPixels(canvas, image);
+    cache.set(key, canvas);
+    return { canvas, ...at };
+  }
   // The motion grows with the picture, but not all the way, so a giant moves heavily.
   const sway = rank === "giant" ? 1.25 : 1;
   const motion = foeMotion(kind, phase);
   const spans = spansOf(art, strayOf(kind));
   for (let y = 0; y < h; y++) {
-    const sy = y - FOE_MARGIN;
+    const sy = y - room;
     const v = Math.min(1, Math.max(0, sy / art.height));
-    const start = Math.max(0, spans[y * 2]!);
     const end = Math.min(w - 1, spans[y * 2 + 1]!);
-    for (let x = start; x <= end; x++) {
-      const sx = x - FOE_MARGIN;
+    for (let x = Math.max(0, spans[y * 2]!); x <= end; x++) {
+      const sx = x - room;
       const u = Math.min(1, Math.max(0, sx / art.width));
       const { dx, dy } = motion(u, v);
       const ax = Math.round(sx - dx * sway);

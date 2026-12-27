@@ -1254,6 +1254,22 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   fails.
 - Result: not kept. Without a hint nobody named the lettering as what decided it. Frame time was not measured.
 
+## Round 40 (2026-12-27): the whole body in Ember's blow, not kept
+
+- What: four poses instead of one turned arm, both feet on their spots, a foe bent by the blow, the fire
+  starting at the blade.
+- Rule, set before: six fresh judges, one pair each, half swapped; at least 4 of 6 for the new version, more
+  impact, readability not lower.
+
+| Version          | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ---------------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| The build before | 30.8  | 6.8         | 6.1   | 6.1    | 6.2      | 5.7    |
+| New              | 31.3  | 6.8         | 6.1   | 6.4    | 6.1      | 5.8    |
+
+- Result: not kept, 3 of 6. The judges missed a wind-up, found the fire too thin at the blade and the follow
+  through held too long, and saw the boss hardly react. The lunge and the fire starting at the blade were what
+  they liked.
+
 ## Round 41 (2026-12-27): the slow frames of a fight, with the same pictures
 
 - Why: since the great effects came in, the first blow of each kind stuttered. The pictures of heroes, foes, ice
@@ -1279,3 +1295,45 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   3.1, 12.2 to 6.6, 43 to 23.
 - Left over: the first cast of a fight is still the longest frame. It holds the laying out of Ember's fire and
   the bars and portraits being painted for the first time.
+
+## Round 42 (2026-12-27): Ember draws back, and a foe gives way
+
+- What: the poses of round 40 with those three faults mended. The hit counts in the step of the press, as
+  before; then the fight waits for three steps while she draws back with fire on her blade, and only then the
+  blow is seen. The fire is broad at the blade. A foe is driven in, thrown back and comes up again; a boss is
+  shoved out of its place for a moment.
+- Rule, set before: six fresh judges, one pair each, half swapped, one batch: at least 4 of 6 for the new version,
+  more impact, readability not lower. The stills show both builds two steps after the blow is seen. Frame time,
+  the same fight in both builds, phone view slowed six times and the desktop: median and 95th percentile not over
+  the build before by more than 10 percent, the longest frame not by more than 20.
+- Side by side: 6 of 6.
+
+| Version          | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ---------------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| The build before | 30.0  | 6.5         | 5.8   | 5.8    | 6.3      | 5.7    |
+| New              | 32.3  | 7.0         | 6.3   | 6.8    | 6.4      | 5.8    |
+
+- What decided it: the wind-up makes cause and effect clear, and the low lunge with the thicker fire drives the
+  hit into the foe.
+- The cost at first was too high: the 95th percentile rose by 23 percent on level 1 and by 78 on the level 4 boss.
+  Bent foes were painted in the middle of the fight, since the ones painted ahead lacked the ring of the element
+  the blow leaves. Made lighter before anything was dropped: the bent shape is worked out once and used for every
+  light, Ember's keys take a quarter of the time, the fire is laid out in pieces while she draws back, only the
+  part of the field it touches is copied, and the pictures that take the longest are prepared first.
+- Frame time after that, the same fight in both builds, phone view slowed six times, in milliseconds (the laptop
+  at 57 C):
+
+| Fight        | Build before: median, 95th, longest | New: median, 95th, longest |
+| ------------ | ----------------------------------- | -------------------------- |
+| Level 1      | 23.3, 52.7, 211                     | 24.5, 56.5, 201            |
+| Level 4 boss | 28.7, 72.1, 209                     | 30.2, 67.4, 209            |
+| Level 8 boss | 26.4, 69.3, 286                     | 28.0, 69.1, 275            |
+
+- Desktop, not slowed, both orders of the two builds: level 4 boss median 3.0 against 3.0 and 95th 6.5 against 6.2,
+  level 8 boss 2.6 against 2.8 and 6.7 against 6.7. A first run with the new build always second had shown it 14 to
+  21 percent slower; turned around, that went away.
+- Changed after the votes: a bent foe no longer sways with its breath, and the sound of the blow comes with the
+  picture and not with the press. The pictures were looked at again next to the judged ones.
+- Result: kept.
+- Left over, named by the judges: the fire reads as a flat ribbon and stays too long after the hit, the burst
+  stands still over the foe, and a boss struck by lightning still hardly shows it.
