@@ -1009,8 +1009,7 @@ export class Battle {
     switch (name) {
       case "Overloaded": {
         // The blast staggers it: its next attack comes later, and it is knocked back.
-        const delay = Math.round(CONFIG.battle.overloadedStaggerSec * STEPS_PER_SECOND);
-        e.attackSteps = Math.min(e.attackInterval, e.attackSteps + delay);
+        this.stagger(e, CONFIG.battle.overloadedStaggerSec);
         e.recoil = -10; // negative: thrown backward instead of lunging
         break;
       }
@@ -2166,6 +2165,12 @@ export class Battle {
   /** Rime's Permafrost: every enemy freezes (a boss for half as long). */
   freezeAll(steps: number): void {
     for (const e of this.alive) this.freezeFoe(e, steps, true);
+  }
+
+  /** Pushes the next attack of a foe back by this many seconds, at most to a full wait. */
+  stagger(e: Enemy, seconds: number): void {
+    const delay = Math.round(seconds * STEPS_PER_SECOND);
+    e.attackSteps = Math.min(e.attackInterval, e.attackSteps + delay);
   }
 
   /**

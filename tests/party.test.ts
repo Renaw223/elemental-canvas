@@ -69,6 +69,19 @@ describe("Skills", () => {
     expect(grid.get(cx, battle.groundY - 1)).toBe(Element.Ice);
   });
 
+  it("Volt's Thunderfall pushes the next attack of a foe back, never past a full wait", () => {
+    const { battle, abilities } = setup();
+    battle.skipEntrance();
+    selectById(abilities, "electro");
+    const e = battle.enemy;
+    const delay = Math.round(CONFIG.party.boltStaggerSec * CONFIG.loop.simHz);
+    e.attackSteps = 5;
+    expect(abilities.useSkill()).toBe(true);
+    expect(e.attackSteps).toBe(Math.min(e.attackInterval, 5 + delay));
+    battle.stagger(e, 1000);
+    expect(e.attackSteps).toBe(e.attackInterval);
+  });
+
   it("Pyro scorches the enemy, puts an aura on it, and goes on cooldown", () => {
     const { battle, abilities } = setup();
     expect(abilities.useSkill()).toBe(true);

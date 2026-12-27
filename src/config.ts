@@ -333,6 +333,8 @@ export const CONFIG = {
     domeHeal: 20,
     /** Seconds Rime's Frost Spire pins the enemy in focus (a boss for half as long). */
     spireFreezeSec: 1.6,
+    /** Seconds Volt's Thunderfall pushes the next attack of every foe back. */
+    boltStaggerSec: 0.8,
   },
 
   /** Slow motion while a stroke is being drawn (see game/drawing/drawtime.ts). */

@@ -76,7 +76,7 @@ export const ATTACKS: Record<AttackKind, AttackInfo> = {
   charge: { name: "Rushing Charge", technique: "Velocity Vector", damage: 24 },
   swoop: { name: "Diving Swoop", technique: "Bezier Curve", damage: 20 },
   slam: { name: "Ground Slam", technique: "Sine Wave", damage: 16 },
-  rune: { name: "Rune Eruption", technique: "Polar Rose", damage: 15 },
+  rune: { name: "Rune Eruption", technique: "Polar Rose", damage: 11 },
   slash: { name: "Shadow Slash", technique: "Parametric Arc", damage: 18 },
   erase: { name: "Painted Out", technique: "Alpha Mask", damage: 14 },
   thunder: { name: "Thunder Song", technique: "Midpoint Displacement", damage: 14 },
