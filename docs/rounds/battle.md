@@ -1538,3 +1538,26 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - Result: kept. The look was not changed after the votes; only a comment and the documents were.
 - Left over, named by all six judges: the plain stone is a flat, muddy brown, like cardboard or a layer that is
   switched off. It wants cracks, crumbs that fall or a last glow in its seams, so that it reads as stone that cools.
+
+## Round 49 (2026-12-28): Marin's water a last time, thinner and bluer (not kept)
+
+- What: the trial of round 47 again, with what the judges had said of it. The peak is in width more than in white; on a
+  boss a thin blue sheet with gaps lies on the back instead of a white crust, spray is thrown up from it as drops, and
+  strands run down the flanks; the picture in front of the body is painted in other steps than the torrent, and less
+  often.
+- Tried on the way and changed before the votes: thick tongues of water on the back, which read as blue horns.
+- Rule, set before: at least 4 of 6 votes, mean impact and readability not lower, frame time not over by more than 10
+  percent, all against main 385a376. If it is lost, the subject is closed.
+- Side by side: 3 of 6. For it: levels 1 and 6 and the boss of level 4. Against: levels 3 and 7 and the boss of level 8.
+
+| Version | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Main    | 30.75 | 6.6         | 6.1   | 6.0    | 6.3      | 5.75   |
+| New     | 30.75 | 6.3         | 6.1   | 6.3    | 6.25     | 5.75   |
+
+- All six judges chose the picture that was called B, whichever version it was. With half of the pairs swapped that gives
+  3 of 6, so it says that the two are too close to tell apart, not that half of the judges like the new one.
+- Frame time: not measured. The votes had settled it, so the runs were taken out of the queue before they started.
+- Result: not kept, and the subject is closed as the rule says. The trial is on the local branch `battle-r49`.
+- Left over: every judge calls the column a stiff beam without weight, in both versions. Another try would have to change
+  how the water moves, not how it is painted.
