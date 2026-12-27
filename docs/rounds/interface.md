@@ -913,3 +913,38 @@ one of the released build; everything else lies within its range.
   of the title, which are sharp now, and on upright phones the level that is next shows its hint.
 - Checked at 1280x720, 844x390, 667x375 and 390x844: every button in view, 39 of 39 steps with keys and touch at each
   size, 661 quick tests.
+
+## Round 36 (2026-12-27): the small words of the Journey screen
+
+- Nearly every judge of round 35 blamed the small thin words: the hint in each card, "Locked" and the rules for the
+  stars. No card has small words now. The hint of the next level stands large at the foot of the screen, and changes
+  to the level under the pointer or the focus. "Locked" is a painted padlock where the stars are, and the foot says
+  the word when a closed level is pointed at. The rules stand large on the other side of the button, with the same
+  gold stars as in the windows. The windows are a little taller. On phones the small type is bold.
+- The rule was written before the vote: at least 4 of 6 against the screen of round 35, a higher mean, and a mean for
+  readability that is higher by 0.5 or more. One batch of six fresh judges, half of the pairs swapped, 1280x720.
+
+| Vote                     | New  | Round 35 | Result        |
+| ------------------------ | ---- | -------- | ------------- |
+| Better                   | 6    | 0        | kept          |
+| Mean of 50               | 34.8 | 34.2     | a small step  |
+| Readability, mean of ten | 7.3  | 6.7      | higher by 0.7 |
+
+- All six named the same flaw in the new screen: the foot is three separate pieces, the hint on the left, the button
+  and the rules in two lines on the right, and only the number ties the hint to its card. Cohesion went from 7.0 to
+  6.8. That is the next thing to repair here; it was not touched after the vote.
+- No vote against the reference this time, to save the budget: the gap of 4.0 is that of round 35.
+- Gate A, the first aims: the hint says how to fight the next boss before the fight, on phones on their side too, where
+  it was missing until now. No rule, no unlock and no hint changed its words.
+- Gate B, measured in turn with the released build on the built in graphics, five runs each:
+
+| Opening the Journey, then four seconds in it | New          | Released     |
+| -------------------------------------------- | ------------ | ------------ |
+| Phone view x6, first: median frame           | 17.4 ms      | 55.3 ms      |
+| Phone view x6, first: slowest frame          | 62 to 119 ms | 91 to 195 ms |
+| Phone view x6, again: slowest frame          | 51 to 129 ms | 70 to 194 ms |
+| Desktop, first: median frame                 | 8.3 ms       | 8.3 ms       |
+| Desktop, first: slowest frame                | 47 to 54 ms  | 48 to 56 ms  |
+
+- Checked at seven sizes from 360x700 to 1720x968: every button in view. 39 of 39 steps with keys and touch at
+  1280x720, 844x390, 667x375 and 390x844, 663 quick tests.
