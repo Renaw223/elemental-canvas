@@ -973,3 +973,22 @@ one of the released build; everything else lies within its range.
   199 to 373), median frame 36 to 40 ms (36 to 44), slowest frame 56 to 70 ms (56 to 86).
 - Checked at seven sizes from 360x700 to 1720x968: every button in view. 39 of 39 steps with keys and touch at
   1280x720, 844x390, 667x375 and 390x844, 682 quick tests.
+
+## Round 38 (2026-12-27): the Main menu button of the Journey screen
+
+- Five of six judges of round 37 said the small flat button came from another kit. On this screen it now has the type
+  of the level names and a dark plate with a gold frame like the windows. The word, the place and the size for a
+  finger are the same, and no other screen changed.
+- The rule was written before the vote: at least 4 of 6 against release 43, a higher mean, cohesion not lower. One
+  batch of six fresh judges, half of the pairs swapped, 1280x720.
+
+| Vote                  | New  | Release 43 | Result        |
+| --------------------- | ---- | ---------- | ------------- |
+| Better                | 6    | 0          | kept          |
+| Mean of 50            | 36.5 | 33.8       | higher by 2.7 |
+| Cohesion, mean of ten | 7.8  | 6.3        | higher by 1.5 |
+
+- What the judges still blame: the bar and the button are a stack of thin strips (three), and the closed levels and
+  the next boss are dark (three).
+- Gate A: nothing but the look of one button. Gate B: no filter and no layer was added, so the frame time was not
+  measured again. 39 of 39 steps with keys and touch at the four sizes, 685 quick tests.
