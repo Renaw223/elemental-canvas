@@ -89,6 +89,27 @@ describe("The great shapes of the skills", () => {
     }
   });
 
+  it("the crown leaps up at once and sinks soon, and leaves the number beside the foe to be read", () => {
+    const beside = (age: number, seed: number): number[] => {
+      const px = fall(age, seed);
+      const seen: number[] = [];
+      for (let y = GROUND - 110; y < GROUND; y++)
+        for (let x = 1; x < FALL_W - 1; x++) {
+          const at = px[y * FALL_W + x]!;
+          if (Math.abs(x - FALL_W / 2) > 64 && at !== 0) seen.push(at);
+        }
+      return seen;
+    };
+    for (const seed of [0, 5, 23, 41, 66, 96]) {
+      const high = beside(5, seed);
+      expect(high.length, `${seed}`).toBeGreaterThan(300);
+      // Most of it is blue: the numbers are white.
+      const pale = high.filter((v) => v === WATER[4] || v === WATER[5]).length;
+      expect(pale / high.length, `${seed}`).toBeLessThan(0.4);
+      expect(beside(21, seed).length, `${seed}`).toBeLessThan(high.length * 0.75);
+    }
+  });
+
   it("spikes shoot up, stand, and sink back into the ground", () => {
     expect(standing(0)).toBeGreaterThan(0.4);
     expect(standing(8)).toBe(1);

@@ -1436,3 +1436,37 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - Left over, named by the judges: the band and the light hold nearly the same shape for the steps in which the fight
   stands still after the hit, so they can read as a decal; the spikes stay at full brightness for long, and gold
   on gold makes one pale heap at dusk and at night.
+
+## Round 46 (2026-12-27): Marin's water leaves the foe and its number to be read
+
+- What: judges of rounds 42 and 43 said that the water swamps the foes and their numbers. The torrent stands behind the
+  foe and helps its shape; what got in the way was the crown where it lands, a heap of pale beads as bright as the
+  numbers and as high as the foe. It is now eight uneven tongues of blue water with a bright lip that curl away to
+  both sides, with a few drops. They leap up as the torrent lands and sink soon. The foot of the torrent is white
+  only behind the foe. Height, width and length in time of the torrent are the same.
+- Tried on the way and dropped before the votes: a jagged wall, which read as ice, and a round swell, which read as snow.
+- Rule, set before: as in round 45, with the frame time against release 44, so rounds 45 and 46 are measured together.
+- The pictures: nine steps of Marin's skill in the same six fights as in round 45. Before the water lands the pairs
+  differ in at most 10 pixels.
+- Side by side: 6 of 6.
+
+| Version  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| -------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Round 45 | 27.6  | 6.2         | 5.2   | 5.7    | 5.5      | 5.1    |
+| New      | 30.3  | 6.6         | 5.8   | 6.1    | 6.2      | 5.7    |
+
+- What decided it: the tongues read as water that is pushed aside, the beads read as soap; three of the six also named
+  the clearer shape or feet of the foe.
+- Frame time, phone view slowed six times, in milliseconds, the mean of both orders:
+
+| Fight        | Release 44: median, 95th | New: median, 95th |
+| ------------ | ------------------------ | ----------------- |
+| Level 1      | 27.1, 57.5               | 28.1, 59.9        |
+| Level 4 boss | 30.0, 66.3               | 30.3, 67.7        |
+| Level 8 boss | 28.5, 76.6               | 28.7, 76.0        |
+
+- One single run of level 1 showed the 95th percentile 14 percent higher; the laptop itself was a fifth slower in that
+  half. In the other order it was 4 percent lower. The desktop was not measured.
+- Result: kept. The look was not changed after the votes; only a test for the new crown was added.
+- Left over, named by the judges: the torrent is a flat straight strip that hardly changes for most of its time, with no
+  clear peak and no collapse, and on a boss it has no point of contact, because it passes behind the body.

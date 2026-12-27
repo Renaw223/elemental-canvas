@@ -90,7 +90,8 @@ strokes two wide, in two tones, the lighter one on top.
   Electro cells it leaves on the field still spark and stop shots, but show only faintly.
 - The other three heroes have great shapes of their own (`src/gfx/skillshapes.ts`), which stand
   behind the foes: Marin's Downpour is a torrent on every foe, torn into strands in the sky and wide
-  where it lands; Terra's Geo Spikes are fangs of cracked stone over the spikes on the field, the
+  where it lands, white only behind the foe, with tongues of blue water that curl away to both sides and
+  sink soon, so the foe and its number can be read; Terra's Geo Spikes are fangs of cracked stone over the spikes on the field, the
   greatest under the foe; Rime's Frost Spire is a cluster of ice prisms. Stone and ice are
   painted row by row as they rise out of the ground, kept, and slide back.
 - The name of a skill and its graphics technique stand on one line, on a slim dark band on the strip
