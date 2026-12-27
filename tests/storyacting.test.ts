@@ -7,7 +7,7 @@ import {
   type StoryLine,
 } from "../src/game/campaign/script";
 import { PARTY } from "../src/game/party/characters";
-import { actsOf, bodyOf, lidsOf, poseOf, stageOf } from "../src/ui/storyacting";
+import { actsOf, bodyOf, breathOf, lidsOf, poseOf, stageOf } from "../src/ui/storyacting";
 import { personOf } from "../src/ui/storystage";
 
 const heroes = PARTY.map((c) => c.id);
@@ -38,20 +38,28 @@ describe("the people of the story act", () => {
 
   it.each(cast)("%s can %s inside the picture, on both feet", (who, act) => {
     const { w, h } = stageOf(who);
-    const held = poseOf(who, act, "held");
-    for (const moment of ["held", "breath", "half"] as const) {
-      const { left, top, width, height, px } = poseOf(who, act, moment);
-      expect(left).toBeGreaterThanOrEqual(0);
-      expect(left + width).toBeLessThanOrEqual(w);
-      expect(top).toBeGreaterThanOrEqual(0);
-      expect(top + height).toBeGreaterThanOrEqual(h - 3);
-      expect(top + height).toBeLessThanOrEqual(h);
-      // Nobody loses a part of the body on the way.
-      const body = bodyOf(who).px.reduce((n, v) => n + (v ? 1 : 0), 0);
-      expect(px.reduce((n, v) => n + (v ? 1 : 0), 0)).toBeGreaterThan(body * 0.93);
+    const held = poseOf(who, act);
+    const { left, top, width, height, px } = held;
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(left + width).toBeLessThanOrEqual(w);
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(top + height).toBeGreaterThanOrEqual(h - 3);
+    expect(top + height).toBeLessThanOrEqual(h);
+    // Nobody loses a part of the body on the way.
+    const filled = (all: Uint32Array): number => all.reduce((n, v) => n + (v ? 1 : 0), 0);
+    expect(filled(px)).toBeGreaterThan(filled(bodyOf(who).px) * 0.93);
+    // The parts that breathe cover the whole picture, but for the one row the body sinks into.
+    const seen = new Uint8Array(width * height);
+    for (const { x, y, w: sw, h: sh, dy } of breathOf(who, act)) {
+      expect(Math.abs(dy)).toBeLessThanOrEqual(1);
+      expect(Math.min(x, y, sw, sh)).toBeGreaterThanOrEqual(0);
+      for (let v = y; v < y + sh; v++) for (let u = x; u < x + sw; u++) seen[v * width + u]!++;
     }
+    expect(Math.max(...new Set(seen))).toBe(1);
+    const missed = seen.reduce((n, v) => n + (v ? 0 : 1), 0);
+    expect(missed).toBeLessThanOrEqual(width);
     if (act !== "rest") {
-      const rest = poseOf(who, "rest", "held");
+      const rest = poseOf(who, "rest");
       expect([held.left, held.top, held.width, held.px.length]).not.toEqual([
         rest.left,
         rest.top,
@@ -87,7 +95,7 @@ describe("the people of the story act", () => {
   it.each(heroes)("%s blinks inside the face", (id) => {
     for (const act of ["rest", "open", "ready"] as const) {
       const lids = lidsOf(id, act)!;
-      const { left, top, width, height, px } = poseOf(id, act, "held");
+      const { left, top, width, height, px } = poseOf(id, act);
       expect(lids.height).toBe(8);
       expect(lids.width).toBeLessThan(24);
       for (let y = 0; y < lids.height; y++)

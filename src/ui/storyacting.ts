@@ -17,8 +17,14 @@ export interface Pose extends Pixels {
   top: number;
 }
 
-/** The moments of a pose: as it is held, a breath later, and halfway into it. */
-export type Moment = "held" | "breath" | "half";
+/** A part of a picture that moves as a whole while its person breathes, and by how many rows. */
+export interface Slice {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  dy: number;
+}
 
 /** The picture of the Herald, with room for his brush and his cloak on both sides. */
 const TALL = { w: 244, h: 242, side: 34 } as const;
@@ -224,10 +230,8 @@ function shutEyes(to: Pixels, id: CharacterId, left: number, top: number): void 
 }
 
 /** A hero in a pose. All of them face the one on the other side: left in the picture. */
-function heroPose(id: CharacterId, act: Act, moment: Moment): Pixels {
+function heroPose(id: CharacterId, act: Act): Pixels {
   const { w, h } = FIGURE;
-  const half = moment === "half";
-  const breath = moment === "breath" ? 1 : 0;
   const hero = heroOf(id);
   const own = STANCE[id];
   const [left, top] = [w / 2 - own.feet, h - hero.height];
@@ -235,29 +239,24 @@ function heroPose(id: CharacterId, act: Act, moment: Moment): Pixels {
   if (act === "ready" || act === "open") {
     const [ex, ey] = own.elbow;
     const up = act === "ready";
-    const fist: Stance["fist"] = half
-      ? [ex - 17, ey - 1]
-      : up
-        ? [ex - 16, ey - 13]
-        : [ex - 17, ey - 7];
-    picture = heroPixels(id, breath, hero, { ...own, fist }, false);
-    if (up && !half) wake(picture, id, left + fist[0], top + fist[1]);
+    const fist: Stance["fist"] = up ? [ex - 16, ey - 13] : [ex - 17, ey - 7];
+    picture = heroPixels(id, 0, hero, { ...own, fist }, false);
+    if (up) wake(picture, id, left + fist[0], top + fist[1]);
   } else {
     picture = { width: w, height: h, px: new Uint32Array(w * h) };
-    const legs = legsOf(hero);
     // A bowed head: it sinks over the collar.
-    const bow = act === "low" ? (half ? 1 : 3) : 0;
+    const bow = act === "low" ? 3 : 0;
     const neck = EYES[id].top + 15;
     for (let y = 0; y < hero.height; y++) {
-      const from = y - (y < legs ? breath : 0) - (y < neck ? bow : 0);
+      const from = y - (y < neck ? bow : 0);
       if (from < 0) continue;
       const row = hero.px.subarray(from * hero.width, (from + 1) * hero.width);
       picture.px.set(row, (top + y) * w + left);
     }
-    if (act === "low" && !half) shutEyes(picture, id, left, top + bow + breath);
+    if (act === "low") shutEyes(picture, id, left, top + bow);
   }
   // Who is ready to fight leans in.
-  return act === "ready" && !half ? leaning(picture, 4, top + legsOf(hero)) : picture;
+  return act === "ready" ? leaning(picture, 4, top + legsOf(hero)) : picture;
 }
 
 /** Draws the element of a hero over the open hand at `x` and `y`, and its light on what is near. */
@@ -388,32 +387,29 @@ function layersOf(who: "herald" | "orin"): { robe: Uint32Array; brush: Uint32Arr
 }
 
 /** The Herald in a pose. */
-function heraldPose(who: "herald" | "orin", act: Act, moment: Moment): Pixels {
+function heraldPose(who: "herald" | "orin", act: Act): Pixels {
   const full = BEARING[act] ?? BEARING.rest!;
-  const much = moment === "half" ? 0.5 : 1;
-  const sway = moment === "breath" ? 1 : 0;
   const { width: iw, height: ih } = heraldOf(who);
   const { robe, brush: held } = layersOf(who);
   const { w, h, side } = TALL;
   const px = new Uint32Array(w * h);
-  const [hx, hy] = full.hand.map((v) => Math.round(v * much)) as [number, number];
-  const bow = Math.round(full.bow * much) + sway;
-  const lean = (y: number): number =>
-    Math.round(full.lean * much * Math.max(0, 1 - y / 205) ** 1.2);
+  const [hx, hy] = full.hand;
+  const { bow } = full;
+  const lean = (y: number): number => Math.round(full.lean * Math.max(0, 1 - y / 205) ** 1.2);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       let [u, v] = [x - side + lean(y), y];
       // The cloak behind him rises more the further it is from his back, in slow waves.
       const out = Math.max(0, u - 78) / 90;
       if (out > 0) {
-        const wave = Math.sin(u * 0.13 + v * 0.05 + sway * 1.9) * (1.2 + full.cloak * much * 0.12);
-        v += Math.round(full.cloak * much * out ** 1.25 + wave * Math.min(1, out * 2.5));
+        const wave = Math.sin(u * 0.13 + v * 0.05) * (1.2 + full.cloak * 0.12);
+        v += Math.round(full.cloak * out ** 1.25 + wave * Math.min(1, out * 2.5));
       }
-      // The head and the hood sink over the collar, and the shoulders with the breath.
+      // The head and the hood sink over the collar.
       if (v < 76) {
         u += Math.round(bow * 0.5);
         v -= bow;
-      } else if (v < 150) v -= sway;
+      }
       // The sleeve follows the hand, less and less on the way to the shoulder.
       const near = Math.min(1, Math.max(0, 1 - (u - hx - 21) / 18));
       const drop = v < HAND.y + hy ? Math.max(0, 1 - (HAND.y + hy - v) / 26) : 1;
@@ -430,13 +426,13 @@ function heraldPose(who: "herald" | "orin", act: Act, moment: Moment): Pixels {
   for (let v = 0; v < ih; v++) {
     // The ink that has left the brush falls straight.
     const row = Math.max(v, 0);
-    const off = base - Math.round((HAND.y - row) * full.slope * much);
-    const y = v + hy + (v < 150 ? sway : 0);
+    const off = base - Math.round((HAND.y - row) * full.slope);
+    const y = v + hy;
     if (y < 0 || y >= h) continue;
     for (let u = 0; u < 32; u++) {
       const color = held[v * iw + u];
       const ink = u < 6 && v > 60 && v < 95;
-      const x = u + (ink ? base - Math.round((HAND.y - 60) * full.slope * much) : off);
+      const x = u + (ink ? base - Math.round((HAND.y - 60) * full.slope) : off);
       if (color && x >= 0 && x < w) px[y * w + x] = color;
     }
   }
@@ -494,30 +490,61 @@ function trimmed({ width, height, px }: Pixels): Pose {
 const poses = new Map<string, Pose>();
 
 /** The picture of a person in a pose. Painted once, then kept. */
-export function poseOf(who: Exclude<Speaker, "lumi">, act: Act, moment: Moment): Pose {
-  const key = [who, act, moment].join();
+export function poseOf(who: Exclude<Speaker, "lumi">, act: Act): Pose {
+  const key = [who, act].join();
   let pose = poses.get(key);
   if (!pose) {
-    pose = trimmed(isHero(who) ? heroPose(who, act, moment) : heraldPose(who, act, moment));
+    pose = trimmed(isHero(who) ? heroPose(who, act) : heraldPose(who, act));
     poses.set(key, pose);
   }
   return pose;
 }
 
+/** The row the body of the Herald breathes above, the column his cloak hangs free from, and its folds. */
+const CLOAK = { waist: 150, from: TALL.side + 98, fold: 12 } as const;
+
+/**
+ * How the picture of a pose is cut while its person breathes in: the body above the legs sinks by a row,
+ * and the free part of the cloak goes up and down fold by fold. No picture is painted for it.
+ */
+export function breathOf(who: Exclude<Speaker, "lumi">, act: Act): Slice[] {
+  const { left, top, width, height } = poseOf(who, act);
+  const hero = isHero(who) ? heroOf(who) : null;
+  const waist = (hero ? FIGURE.h - hero.height + legsOf(hero) : CLOAK.waist) - top;
+  const back = hero ? width : Math.min(width, CLOAK.from - left);
+  const slices: Slice[] = [
+    { x: 0, y: 0, w: back, h: waist - 1, dy: 1 },
+    { x: 0, y: waist, w: back, h: height - waist, dy: 0 },
+  ];
+  for (let x = back, n = 0; x < width; x += CLOAK.fold, n++) {
+    const w = Math.min(CLOAK.fold, width - x);
+    slices.push({ x, y: 0, w, h: height, dy: Math.round(1.3 * Math.sin(n * 1.3 + 0.6)) });
+  }
+  return slices;
+}
+
 /** Paints a pose ahead of time. False if it was there already. */
-export function pose(who: Exclude<Speaker, "lumi">, act: Act, moment: Moment): boolean {
+export function pose(who: Exclude<Speaker, "lumi">, act: Act): boolean {
   const before = poses.size;
-  poseOf(who, act, moment);
+  poseOf(who, act);
   return poses.size > before;
 }
+
+const lids = new Map<string, Pose>();
 
 /** The closed eyes of a hero who stands with the head up, as a piece to lay over the picture. */
 export function lidsOf(who: Speaker, act: Act): Pose | null {
   if (!isHero(who) || act === "low") return null;
-  const { w, h } = FIGURE;
-  const hero = heroOf(who);
-  const [left, top] = [w / 2 - STANCE[who].feet, h - hero.height];
-  const face: Pixels = { width: w, height: h, px: new Uint32Array(w * h) };
-  shutEyes(face, who, left, top);
-  return trimmed(act === "ready" ? leaning(face, 4, top + legsOf(hero)) : face);
+  const key = [who, act].join();
+  let lid = lids.get(key);
+  if (!lid) {
+    const { w, h } = FIGURE;
+    const hero = heroOf(who);
+    const [left, top] = [w / 2 - STANCE[who].feet, h - hero.height];
+    const face: Pixels = { width: w, height: h, px: new Uint32Array(w * h) };
+    shutEyes(face, who, left, top);
+    lid = trimmed(act === "ready" ? leaning(face, 4, top + legsOf(hero)) : face);
+    lids.set(key, lid);
+  }
+  return lid;
 }

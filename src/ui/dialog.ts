@@ -1,9 +1,10 @@
 import { PARTY } from "../game/party/characters";
 import type { Act, Speaker, StoryLine } from "../game/campaign/script";
 import { THEME, cssColor } from "../gfx/palette";
+import type { Pixels } from "../gfx/enlarge";
 import { withoutLight } from "./onelight";
 import { onGrid } from "./results";
-import { actsOf, bodyOf, lidsOf, pose, poseOf, stageOf, type Moment } from "./storyacting";
+import { actsOf, bodyOf, breathOf, lidsOf, pose, poseOf, stageOf } from "./storyacting";
 import { GROUND_ROWS, paintStage, type StageView } from "./resultsstage";
 import { shrine } from "./storyshrine";
 import { airOf, lightLand, paintLand, type Land } from "./storyland";
@@ -48,28 +49,24 @@ interface Piece {
   /** The row and the column of the canvas the picture begins in. */
   top: number;
   left?: number;
-  /** Not seen at once: a person a breath later, or on the way into a pose. */
-  later?: true;
   /** The first half of the work, if it can be done ahead: false once it is done. */
   first?: () => boolean;
   paint: () => ImageData | null;
 }
 
-/** What one of the people is doing: the pictures of it by their keys, and the one that is seen. */
+/** What one of the people is doing: the picture of it by its key, and how it is seen. */
 interface Playing {
   who: Exclude<Speaker, "lumi">;
   act: Act;
   canvas: HTMLCanvasElement;
-  keys: Record<Moment, string>;
+  key: string;
   since: number;
   seen: string;
 }
 
-const MOMENTS: readonly Moment[] = ["held", "breath", "half"];
-
-/** The beats of the people, in milliseconds: how often they are looked at, how long the way into a pose
- * takes, a breath of the one who speaks and of the one who listens, and the time between two blinks. */
-const BEAT = { tick: 70, half: 130, speaks: 700, listens: 1100, blink: 3700, shut: 140 } as const;
+/** The beats of the people, in milliseconds: how often they are looked at, how long they sink into a new
+ * pose, a breath of the one who speaks and of the one who listens, and the time between two blinks. */
+const BEAT = { tick: 70, settle: 130, speaks: 700, listens: 1100, blink: 3700, shut: 140 } as const;
 
 /** How many rows of the land, the sky and the ground are painted in one go. */
 const BAND = 48;
@@ -122,6 +119,8 @@ export class StoryDialog {
   private people = new Map<Speaker, HTMLCanvasElement>();
   private playing: Playing[] = [];
   private beat: number | null = null;
+  private readonly lids = new Map<Pixels, HTMLCanvasElement>();
+  private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   /** The layer with the light behind the speaker, and where the sky is open for it. */
   private light: HTMLCanvasElement | null = null;
   private sky = new Uint8Array(0);
@@ -356,10 +355,9 @@ export class StoryDialog {
     const before = this.playing;
     this.playing = [];
     for (const piece of this.pieces(line, this.cast, this.playing)) {
-      if (piece.later) continue;
       const image = this.painted.get(piece.key) ?? this.paint(piece);
       const { canvas, top, left } = piece;
-      // The people change their pose on the beat, or a picture halfway would be missed.
+      // The people change their pose on the beat.
       if (!image || left !== undefined) continue;
       // The stone of the words is as large as its box.
       if (canvas === this.slab) [canvas.width, canvas.height] = [image.width, image.height];
@@ -377,38 +375,44 @@ export class StoryDialog {
       paintSparks(this.sparks, this.lightX(this.speaker, this.cast), lookOf(this.speaker).color);
   }
 
-  /** Shows everyone as they are at this moment: on the way into a pose, breathing, or with the eyes shut. */
+  /** Shows everyone as they are at this moment: sinking into a pose, breathing, or with the eyes shut. */
   private act(): void {
     const now = performance.now();
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.playing.forEach((one, n) => {
-      const { who, act, canvas, keys, since } = one;
-      const speaks = who === this.speaker;
-      const breath = Math.floor((now + n * 400) / (speaks ? BEAT.speaks : BEAT.listens)) % 2;
-      const moment: Moment = now - since < BEAT.half ? "half" : breath ? "breath" : "held";
-      const shut = !calm && moment === "held" && (now + n * 1700) % BEAT.blink < BEAT.shut;
-      const key = calm || !this.painted.has(keys[moment]) ? keys.held : keys[moment];
-      const seen = key + (shut && lidsOf(who, act) ? "shut" : "");
+      const { who, act, canvas, key, since } = one;
+      const beat = who === this.speaker ? BEAT.speaks : BEAT.listens;
+      const calm = this.calm.matches;
+      const low =
+        !calm && (now - since < BEAT.settle || Math.floor((now + n * 400) / beat) % 2 === 1);
+      const lids =
+        !calm && !low && (now + n * 1700) % BEAT.blink < BEAT.shut ? lidsOf(who, act) : null;
+      const seen = key + (low ? "low" : lids ? "shut" : "");
       const image = this.painted.get(key);
       const ctx = canvas.getContext("2d");
       if (seen === one.seen || !image || !ctx) return;
       one.seen = seen;
-      const pose = poseOf(who, act, key === keys.held ? "held" : moment);
+      const { left, top } = poseOf(who, act);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.putImageData(image, pose.left, pose.top);
-      if (seen !== key) this.shut(ctx, who, act);
+      if (low)
+        for (const { x, y, w, h, dy } of breathOf(who, act))
+          ctx.putImageData(image, left, top + dy, x, y, w, h);
+      else ctx.putImageData(image, left, top);
+      if (lids) ctx.drawImage(this.lid(lids), lids.left, lids.top);
     });
   }
 
-  /** Lays the lids over the eyes of a hero. */
-  private shut(ctx: CanvasRenderingContext2D, who: Speaker, act: Act): void {
-    const lids = lidsOf(who, act);
-    if (!lids) return;
-    const { left, top, width: w, height: h, px } = lids;
-    const under = ctx.getImageData(left, top, w, h);
-    const to = new Uint32Array(under.data.buffer);
-    px.forEach((v, k) => v && (to[k] = v));
-    ctx.putImageData(under, left, top);
+  /** The closed eyes of a hero on a canvas, to lay over the open ones. */
+  private lid(eyes: Pixels): HTMLCanvasElement {
+    const { width, height, px } = eyes;
+    let lid = this.lids.get(eyes);
+    if (!lid) {
+      lid = document.createElement("canvas");
+      [lid.width, lid.height] = [width, height];
+      const data = new Uint8ClampedArray(px.slice().buffer);
+      lid.getContext("2d")?.putImageData(new ImageData(data, width, height), 0, 0);
+      this.lids.set(eyes, lid);
+    }
+    return lid;
   }
 
   private paint({ key, paint }: Piece): ImageData | null {
@@ -497,25 +501,14 @@ export class StoryDialog {
       const from = mirrored ? -toward : toward;
       const canvas = this.person(who);
       const act = acts[side];
-      const keys = {} as Playing["keys"];
-      for (const moment of MOMENTS) {
-        // There is no way into standing still.
-        if (moment === "half" && act === "rest") {
-          keys.half = keys.held;
-          continue;
-        }
-        const paint = (): ImageData => {
-          const { px, width, height, top } = poseOf(who, act, moment);
-          const clean = new ImageData(new Uint8ClampedArray(px.slice().buffer), width, height);
-          return underLight(clean, color, from, canvas.height - top - height, bodyOf(who).height);
-        };
-        const key = [who, act, moment, from, color].join();
-        keys[moment] = key;
-        const first = (): boolean => pose(who, act, moment);
-        const piece: Piece = { key, canvas, top: 0, left: 0, first, paint };
-        pieces.push(moment === "held" ? piece : { ...piece, later: true });
-      }
-      playing.push({ who, act, canvas, keys, since: performance.now(), seen: "" });
+      const key = [who, act, from, color].join();
+      const paint = (): ImageData => {
+        const { px, width, height, top } = poseOf(who, act);
+        const clean = new ImageData(new Uint8ClampedArray(px.slice().buffer), width, height);
+        return underLight(clean, color, from, canvas.height - top - height, bodyOf(who).height);
+      };
+      pieces.push({ key, canvas, top: 0, left: 0, first: () => pose(who, act), paint });
+      playing.push({ who, act, canvas, key, since: performance.now(), seen: "" });
       const { px, width, height } = bodyOf(who);
       const cx = this.column(this.figures[side], "--x");
       const picture = { width, height, data: new Uint8ClampedArray(px.buffer) } as ImageData;
