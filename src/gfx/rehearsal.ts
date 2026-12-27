@@ -53,7 +53,7 @@ export function rehearsal(stages: readonly Stage[], ground: number): (() => void
   });
   for (let left = WIND_UP; left > 0; left--)
     acts.push(() => {
-      const angle = blowArm({ step: "wind", aim: 0 });
+      const angle = blowArm({ who: "pyro", step: "wind", aim: 0 });
       for (let k = 0; k < KINDLINGS; k++) kindling(left, k, angle, SWORD_LENGTH);
     });
   play(() => {

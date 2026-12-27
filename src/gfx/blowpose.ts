@@ -4,13 +4,14 @@
 // image warp (see foes.ts). Each picture is painted once and kept, and held for a few steps, the way
 // a drawn animation holds its keys.
 
+import { BODIES, KEYS, type Body, type BlowStep, type Key } from "./blowkeys";
 import { ARM, HERO_ART_HEIGHT, HERO_ART_WIDTH, OUTLINE, REACH_ROOM } from "./heroes";
 import { bakeGrid, picture, type Box, type Grid } from "./heroes";
+import type { CharacterId } from "../game/party/characters";
 import type { Aura } from "../game/battle/types";
 import type { Point } from "./shapes";
 
-/** The keys of Ember's swing: drawn back, the cut, the body carried on by it, and back up. */
-export type BlowStep = "wind" | "cut" | "through" | "rise";
+export type { BlowStep } from "./blowkeys";
 
 /**
  * Steps she is seen drawn back before the cut. The hit has counted in the step the key was pressed;
@@ -23,76 +24,14 @@ export function blowStep(age: number): BlowStep {
   return age < 5 ? "cut" : age < 10 ? "through" : "rise";
 }
 
-/** One key of the swing. Angles in radians, clockwise on the screen; places in sprite pixels. */
-interface Key {
-  hip: Point;
-  /** How far the chest leans into the blow, and the head on top of that. */
-  chest: number;
-  head: number;
-  /** Where the weapon arm and the other arm point: 0 at the foe, half a pi down. */
-  arm: number;
-  off: number;
-  /** How far the hem of the coat is left behind, and how high it flies. */
-  coat: number;
-  fly: number;
-  /** How far the tail of hair is swept up behind her. */
-  hair: number;
-}
-
-const KEYS: Record<BlowStep, Key> = {
-  wind: {
-    hip: [24, 61],
-    chest: -0.32,
-    head: 0.3,
-    arm: -2.45,
-    off: 0.25,
-    coat: -4,
-    fly: 0,
-    hair: -0.2,
-  },
-  cut: {
-    hip: [33, 60],
-    chest: 0.36,
-    head: -0.16,
-    arm: -0.6,
-    off: 2.7,
-    coat: 15,
-    fly: 7,
-    hair: 0.95,
-  },
-  through: {
-    hip: [36, 63],
-    chest: 0.56,
-    head: -0.24,
-    arm: 0.62,
-    off: 3.3,
-    coat: 12,
-    fly: 13,
-    hair: 1.45,
-  },
-  rise: {
-    hip: [31, 57],
-    chest: 0.2,
-    head: -0.08,
-    arm: 0.3,
-    off: 2.2,
-    coat: 7,
-    fly: 1,
-    hair: 0.45,
-  },
-};
-
 /** Where her feet stand in all of them: the ankle behind and the ankle in front. */
 const FEET: readonly [Point, Point] = [
   [13, 82],
   [45, 82],
 ];
 
-/** The joints in the resting picture. */
+/** The hip in every resting picture, and the root of Ember's tail of hair. */
 const HIP: Point = [28, 52];
-const NECK: Point = [28, 32];
-const SHOULDER: Point = [38, 37];
-const OFF_SHOULDER: Point = [18, 37];
 const TAIL: Point = [40, 12];
 /** Room above the head is not needed: she is lower than at rest in every key. */
 const W = HERO_ART_WIDTH + 2 * REACH_ROOM;
@@ -108,50 +47,61 @@ const onChest = (key: Key, [x, y]: Point): Point => {
   return [key.hip[0] + dx, key.hip[1] + dy];
 };
 
-/** Whether the weapon arm reaches back behind the head. */
-const reachesBack = (key: Key): boolean => key.arm < -Math.PI / 2;
+/** Whether an arm reaches back behind the head. */
+const reachesBack = (angle: number): boolean => angle < -Math.PI / 2;
 
 /** The shoulder of the weapon arm in a key: it comes forward with the blow, and goes far back before it. */
-function shoulder(key: Key): Point {
-  const [x, y] = onChest(key, SHOULDER);
-  return reachesBack(key) ? [x - 9, y - 5] : [x - 1, y + 1];
+function shoulder(key: Key, body: Body): Point {
+  const [x, y] = onChest(key, body.shoulder);
+  return reachesBack(key.arm) ? [x - 9, y - 5] : [x - 1, y + 1];
 }
 
-/** One moment of the swing: the key, and the angle at which the blade is held out to the foe. */
+/** One moment of a blow: whose, the key, and the angle at which Ember's blade is held out to the foe. */
 export interface Blow {
+  who: CharacterId;
   step: BlowStep;
   aim: number;
 }
 
 /** Between two pictures of the cut, which are painted for the height of the foe. */
 const AIM = Math.PI / 16;
-const keyOf = ({ step, aim }: Blow): Key =>
-  step === "cut" ? { ...KEYS.cut, arm: Math.round(aim / AIM) * AIM } : KEYS[step];
+const keyOf = ({ who, step, aim }: Blow): Key =>
+  who === "pyro" && step === "cut"
+    ? { ...KEYS.pyro.cut, arm: Math.round(aim / AIM) * AIM }
+    : KEYS[who][step];
 
-/** The angle of the weapon in a moment of the swing. */
-export const blowArm = (blow: Blow): number => keyOf(blow).arm;
+/** The angle of the weapon in a moment of a blow. */
+export function blowArm(blow: Blow): number {
+  const key = keyOf(blow);
+  return key.weapon ?? key.arm;
+}
 
-/** Where the shoulder is that the cut turns about. */
-export const cutShoulder = (): Point => shoulder(KEYS.cut);
+/** Whether the weapon is held behind the body then. */
+export const heldBehind = (blow: Blow): boolean => keyOf(blow).behind ?? false;
+
+/** Where the shoulder is that Ember's cut turns about. */
+export const cutShoulder = (): Point => shoulder(KEYS.pyro.cut, BODIES.pyro);
 
 /** The hand that holds the weapon, in sprite pixels of the hero's box. */
 export function blowHand(blow: Blow): Point {
   const key = keyOf(blow);
-  const [x, y] = shoulder(key);
+  const [x, y] = shoulder(key, BODIES[blow.who]);
   return [x + Math.cos(key.arm) * ARM, y + Math.sin(key.arm) * ARM];
 }
 
-/** A part of her body: its color at a point, and the box outside which there is nothing of it. */
+/** A part of a body: its color at a point, and the box outside which there is nothing of it. */
 interface Part {
   at(x: number, y: number): string | null | undefined;
   readonly box: Box;
 }
 
-function paintKey(key: Key): Grid {
-  const art = picture("pyro");
+function paintKey(who: CharacterId, key: Key): Grid {
+  const art = picture(who);
+  const body = BODIES[who];
   const out: Grid = Array.from({ length: H }, () => new Array<string | null>(W).fill(null));
   // Draws one part and rings it where it lies over another, so the parts stay apart.
-  const lay = ({ at, box }: Part): void => {
+  // From the row `sewn` on it goes over into what it lies on.
+  const lay = ({ at, box }: Part, sewn = H): void => {
     const placed: Grid = [];
     const left = Math.max(0, Math.floor(box.x) + REACH_ROOM - 1);
     const right = Math.min(W - 1, Math.ceil(box.x + box.w) + REACH_ROOM + 1);
@@ -165,7 +115,8 @@ function paintKey(key: Key): Grid {
       const [over, row, under, to] = [placed[y - 1], placed[y]!, placed[y + 1], out[y]!];
       for (let x = left; x <= right; x++) {
         if (row[x]) to[x] = row[x]!;
-        else if (to[x] && (row[x - 1] || row[x + 1] || over?.[x] || under?.[x])) to[x] = OUTLINE;
+        else if (y < sewn && to[x] && (row[x - 1] || row[x + 1] || over?.[x] || under?.[x]))
+          to[x] = OUTLINE;
       }
     }
   };
@@ -204,37 +155,43 @@ function paintKey(key: Key): Grid {
 
   // From back to front: the tail of hair, the arm behind, the legs, the coat, the chest, the head
   // and the arm with the weapon.
-  const neck = onChest(key, NECK);
+  const neck = onChest(key, body.neck);
   const nod = key.chest + key.head;
-  const [bx, by] = turned([19 - NECK[0], 13 - NECK[1]], nod);
-  lay(part(TAIL, [neck[0] + bx, neck[1] + by], key.hair, tail, undefined, true));
+  if (key.hair !== undefined) {
+    const [bx, by] = turned([19 - body.neck[0], 13 - body.neck[1]], nod);
+    lay(part(TAIL, [neck[0] + bx, neck[1] + by], key.hair, tail, undefined, true));
+  }
   const rest = Math.PI / 2;
-  lay(part(OFF_SHOULDER, onChest(key, [20, 37]), key.off - rest, { x: 13, y: 36, w: 6, h: 21 }));
-  const arm = part(SHOULDER, shoulder(key), key.arm - rest, { x: 37, y: 36, w: 6, h: 21 });
-  if (reachesBack(key)) lay(arm);
-  for (const back of [true, false]) lay(leg(key, back));
+  const [ox, oy] = body.offShoulder;
+  const off = part(body.offShoulder, onChest(key, [ox + 2, oy]), key.off - rest, body.off);
+  lay(off);
+  const arm = part(body.shoulder, shoulder(key, body), key.arm - rest, body.arm);
+  if (reachesBack(key.arm)) lay(arm);
+  for (const back of [true, false]) lay(leg(key, body, back));
+  const long = body.hem - HIP[1] + 5;
   const coat = (x: number, y: number): string | null | undefined => {
     // Every row lies farther behind than the one above it, and the side left behind flies.
     const side = Math.max(0, Math.min(1, (key.hip[0] - x) / 22));
-    const t = Math.max(0, (y + key.fly * side - key.hip[1] + 4) / 28);
+    const t = Math.max(0, (y + key.fly * side - key.hip[1] + 4) / long);
     if (t <= 0 || t > 1) return null;
     const sx = Math.round(HIP[0] + (x - key.hip[0] + key.coat * t ** 1.2) / (1 + 0.3 * t));
-    const sy = Math.round(HIP[1] - 4 + t * 28);
-    if (sy > 75 || sx < 13 || sx > 43 || (sy < 57 && (sx < 19 || sx > 36))) return null;
+    const sy = Math.round(HIP[1] - 4 + t * long);
+    if (sy > body.hem || sx < 13 || sx > 43) return null;
+    if (sy < body.flare && (sx < body.sides[0] || sx > body.sides[1])) return null;
     return art[sy]?.[sx];
   };
   const flies = Math.max(0, key.fly);
-  lay({ at: coat, box: { x: -REACH_ROOM, y: key.hip[1] - 5 - flies, w: W, h: 31 + flies } });
-  const chest: Box = { x: 19, y: 30, w: 21, h: 23 };
-  lay(part(HIP, key.hip, key.chest, chest, (x, y) => y < 37 || x <= 36));
-  const head: Box = { x: 0, y: 0, w: HERO_ART_WIDTH, h: 34 };
-  lay(part(NECK, neck, nod, head, (x, y) => (x < tail.x || y < tail.y) && (y < 29 || x > 17)));
-  if (!reachesBack(key)) lay(arm);
+  lay({ at: coat, box: { x: -REACH_ROOM, y: key.hip[1] - 5 - flies, w: W, h: long + 3 + flies } });
+  const slim = (x: number, y: number): boolean =>
+    y < body.shoulders || (x <= body.waist && x >= body.sides[0]);
+  lay(part(HIP, key.hip, key.chest, body.chest, slim), body.sewn ? key.hip[1] - 9 : H);
+  lay(part(body.neck, neck, nod, body.head, body.hair));
+  if (!reachesBack(key.arm)) lay(arm);
   return out;
 }
 
 /** A leg of the stride: thigh and shin around a knee that pushes forward, and the boot. */
-function leg(key: Key, back: boolean): Part {
+function leg(key: Key, body: Body, back: boolean): Part {
   const hip: Point = [key.hip[0] + (back ? -4 : 3), key.hip[1] + 2];
   const [fx, fy] = FEET[back ? 0 : 1];
   const knee: Point = back
@@ -247,24 +204,20 @@ function leg(key: Key, back: boolean): Part {
     // Which side of the bone it is on, so the light falls on the front of the leg.
     return [Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t), t];
   };
-  const dim = back ? 0 : 1;
-  const tones = [
-    ["#1a181a", "#252325", "#100e10"],
-    ["#2c2a2b", "#3a3739", "#1a181a"],
-  ][dim]!;
+  const tones = back ? body.far : body.near;
   const at: Part["at"] = (x, y) => {
-    // The boot: a sole on the ground with a gold buckle over the ankle.
+    // The boot: a sole on the ground with a buckle over the ankle.
     if (y >= fy && y <= H - 1 && x >= fx - 4 && x <= fx + 3 + (y - fy > 2 ? 3 : 0)) {
-      return y === H - 1 ? "#010101" : y === fy ? "#dc9951" : x > fx ? tones[0]! : tones[2]!;
+      return y === H - 1 ? body.sole : y === fy ? body.trim : x > fx ? tones[0] : tones[2];
     }
     const [d1, t1] = near(x, y, hip, knee);
     const [d2, t2] = near(x, y, knee, [fx, fy]);
     const thigh = d1 <= 4.4 - t1 * 0.9;
     if (d2 <= 3.4 - t2 * 0.4) {
-      if (t2 > 0.08 && t2 < 0.2) return "#dc9951";
-      return x > knee[0] + (fx - knee[0]) * t2 + 1 ? tones[1]! : tones[0]!;
+      if (t2 > 0.08 && t2 < 0.2) return body.trim;
+      return x > knee[0] + (fx - knee[0]) * t2 + 1 ? tones[1] : tones[0];
     }
-    return thigh ? (y < hip[1] + (knee[1] - hip[1]) * t1 - 1 ? tones[1]! : tones[0]!) : null;
+    return thigh ? (y < hip[1] + (knee[1] - hip[1]) * t1 - 1 ? tones[1] : tones[0]) : null;
   };
   const x = Math.min(hip[0], knee[0], fx) - 6;
   const y = Math.min(hip[1], knee[1]) - 6;
@@ -273,17 +226,17 @@ function leg(key: Key, back: boolean): Part {
 
 const kept = new Map<string, HTMLCanvasElement>();
 
-/** Ember in a key of her swing, painted once. Its box starts REACH_ROOM left of the hero's. */
+/** A hero in a key of its blow, painted once. Its box starts REACH_ROOM left of the hero's. */
 export function blowSprite(blow: Blow): HTMLCanvasElement {
   const key = keyOf(blow);
-  const name = `${blow.step}:${key.arm.toFixed(2)}`;
+  const name = `${blow.who}:${blow.step}:${key.arm.toFixed(2)}`;
   let sprite = kept.get(name);
-  if (!sprite) kept.set(name, (sprite = bakeGrid(paintKey(key))));
+  if (!sprite) kept.set(name, (sprite = bakeGrid(paintKey(blow.who, key))));
   return sprite;
 }
 
 /** The same as a grid of colors, for the tests. */
-export const blowGrid = (blow: Blow): Grid => paintKey(keyOf(blow));
+export const blowGrid = (blow: Blow): Grid => paintKey(blow.who, keyOf(blow));
 
 /** How a struck foe holds itself: driven in, thrown back, and coming up again. */
 export type Flinch = "struck" | "thrown" | "rising";

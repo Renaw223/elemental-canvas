@@ -150,7 +150,7 @@ damage numbers stay still.
 
 ## The hero's blow
 
-- **The lunge.** For the first 24 steps of a skill, and through every swing of a melee weapon, the hero
+- **The lunge.** Through every swing of a melee weapon the hero
   lunges: feet wide, the body leaning into it (a shear of the sprite's rows), the weapon arm turned a
   quarter and stretched out, the other arm swung back (`lunge` in `src/gfx/heroes.ts`). The weapon is
   held in the hand of every pose (`handOf`).
@@ -165,9 +165,15 @@ damage numbers stay still.
   burns away from her end (`src/gfx/flameswing.ts`). The damage, its timing and its reach are the skill's,
   not the picture's.
 - **Drawing back.** The hit counts in the step of the press. Then the fight waits for three steps
-  (`WIND_UP`) with Ember drawn back and fire running up her blade, and only then the blow, its sound, its
-  number and the foe's pain follow (`Effects.drawBack` and `waitForBlow` in `src/gfx/effects.ts`). Nothing moves in those
-  steps, so nobody can dodge or strike in between. With reduced motion there is no wait.
+  (`WIND_UP`) with the hero drawn back, and only then the blow, its sound, its number and the foe's pain
+  follow (`Effects.drawBack` and `waitForBlow` in `src/gfx/effects.ts`). Nothing moves in those steps, so
+  nobody can dodge or strike in between, and what the blow does to the cells of the field is not shown yet.
+  With reduced motion there is no wait.
+- **The other four.** Each has four keys of the whole body, held for a few steps (`src/gfx/blowkeys.ts`): Marin
+  crouches over her pistol, fires up into the sky and is thrown back by the shot; Terra lifts the maul behind her
+  head and brings it down on the ground; Volt lifts the staff to the sky and throws it down toward the foe; Rime
+  holds the lance back over her shoulder and drives it at the ground. A small mark shows where the weapon
+  does its work (`src/gfx/blowmarks.ts`): the shot, dust, a charge, frost.
 - **Giving way.** A hard blow bends a foe in three poses: driven in, thrown back, up again. It is an image
   warp of its picture that leaves its feet alone (`flinchBend`). A boss is shoved out of its place as well
   and comes home; hits still land where it stands (`shoveOf`).

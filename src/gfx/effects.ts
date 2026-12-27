@@ -54,6 +54,7 @@ import {
 import { ARM, handOf } from "./heroes";
 import { foeBody } from "./overlay";
 import { SkillShapes } from "./skillshapes";
+import { drawBlowMark } from "./blowmarks";
 import { KINDLED_AT, KINDLINGS, Strikes, kindling } from "./strike";
 import { SWORD_LENGTH } from "./weaponfx";
 import { HERO_HEIGHT } from "../game/battle/hero";
@@ -155,6 +156,8 @@ const BROKEN_WORD: Record<SignatureAttack, readonly [word: string, color: string
 };
 
 const CUT_IN_STEPS = 48;
+/** Steps the hero is seen in the keys of its blow, after it was drawn back. */
+const BLOW_STEPS = 24;
 /** How hard each reaction shakes the screen. */
 /** The element whose light a reaction throws on the world. */
 const REACTION_TONE: Record<ReactionName, CharacterId> = {
@@ -498,6 +501,8 @@ export class Effects {
   private urgency = 0;
   private pulse = 0;
   private castSteps = 0;
+  /** Whose skill it is that the hero is seen striking with. */
+  private striker: CharacterId | null = null;
   /** The angle Ember holds her blade out at in the swing that is on. */
   private aim = 0;
   /** Steps left in which she is seen drawing back, and what is shown once she lets go. */
@@ -554,6 +559,7 @@ export class Effects {
     this.urgency = 0;
     this.pulse = 0;
     this.castSteps = 0;
+    this.striker = null;
     this.windUp = 0;
     this.held.length = 0;
     this.laid = null;
@@ -610,17 +616,20 @@ export class Effects {
   }
 
   /**
-   * Ember's skill has struck. She is seen drawing back first: what this step has set off is kept, and
-   * shown when she lets go. The hit itself has counted already.
+   * A hero's skill has struck. The hero is seen drawing back first: what this step has set off is
+   * kept, and shown with the blow. The hit itself has counted already.
    */
-  drawBack(battle: Battle): void {
+  drawBack(who: CharacterId, battle: Battle): void {
     if (this.reduced) return;
     this.windUp = WIND_UP;
+    this.striker = who;
+    this.blade = null;
+    if (who !== "pyro") return;
     this.laid = this.layCut(battle);
     this.kindle.light(battle.enemy.rect);
     const S = CONFIG.grid.renderScale;
     const { hero, groundY } = battle;
-    const [hx, hy] = blowHand({ step: "wind", aim: 0 });
+    const [hx, hy] = blowHand({ who, step: "wind", aim: 0 });
     this.blade = [
       Math.round(hero.x) * S + Math.round(hx),
       (groundY - HERO_HEIGHT - Math.round(hero.lift)) * S + Math.round(hy),
@@ -628,12 +637,12 @@ export class Effects {
     ];
   }
 
-  /** Whether she is still drawn back, so that no foe shows the blow yet. */
+  /** Whether the hero is still drawn back, so that no foe shows the blow yet. */
   get drawnBack(): boolean {
     return this.windUp > 0;
   }
 
-  /** Does what belongs to the blow, such as its sound: now, or once she lets go. */
+  /** Does what belongs to the blow, such as its sound: now, or once it is seen. */
   withBlow(show: () => void): void {
     if (this.windUp > 0) this.held.push(show);
     else show();
@@ -658,7 +667,8 @@ export class Effects {
     const [main, hi] = TONE_COLORS[e.character.id];
     switch (e.kind) {
       case "skill":
-        this.castSteps = 24;
+        this.castSteps = BLOW_STEPS;
+        this.striker = e.character.id;
         this.burst(...landing(battle, e.x, e.y), 14, [main, hi, COLOR.white], 1.1, 28, 0);
         this.skillLook(e.character.id, e.x, e.y, battle);
         if (!this.reduced) this.light.strike(...landing(battle, e.x, e.y), e.character.id);
@@ -699,6 +709,7 @@ export class Effects {
       case "burst":
         // The press: the cut-in, while the world waits (see Abilities.burstPending).
         this.castSteps = CUT_IN_STEPS + 30;
+        this.striker = null;
         if (!this.reduced) this.cutIn = { character: e.character, age: 0 };
         // The cut-in shows the name. With reduced motion there is no cut-in, so show it as text.
         if (this.reduced) {
@@ -1367,11 +1378,12 @@ export class Effects {
     return this.strikes.lay(path, width, this.rng.int(100000));
   }
 
-  /** The key of Ember's swing she is in, or null. */
+  /** The key of its blow the hero is in, or null. */
   get swing(): Blow | null {
-    if (this.windUp > 0) return { step: "wind", aim: this.aim };
-    const swing = this.strikes.swing;
-    return swing && this.castSteps > 0 ? { step: blowStep(swing.age), aim: this.aim } : null;
+    const who = this.striker;
+    if (who === null || (this.windUp === 0 && this.castSteps === 0)) return null;
+    const step = this.windUp > 0 ? "wind" : blowStep(BLOW_STEPS - this.castSteps);
+    return { who, step, aim: this.aim };
   }
 
   /** Each character's skill has its own shape and color. */
@@ -1987,10 +1999,28 @@ export class Effects {
     if (this.windUp === 0 || !this.blade) return;
     const [x, y, which] = this.blade;
     const u = 1 / CONFIG.grid.renderScale;
-    const angle = blowArm({ step: "wind", aim: 0 });
+    const angle = blowArm({ who: "pyro", step: "wind", aim: 0 });
     const fire = kindling(this.windUp, which, angle, SWORD_LENGTH);
     const [ox, oy] = KINDLED_AT;
     ctx.drawImage(fire, (x - ox) * u, (y - oy) * u, fire.width * u, fire.height * u);
+  }
+
+  /** The mark of a blow where the weapon of the hero is. */
+  drawMark(ctx: CanvasRenderingContext2D, battle: Battle): void {
+    const blow = this.swing;
+    if (!blow || blow.who === "pyro" || battle.phase !== "fighting" || this.blow === null) return;
+    const S = CONFIG.grid.renderScale;
+    const { hero, groundY } = battle;
+    const [px, py] = blowHand(blow);
+    const hand: Point = [
+      Math.round(hero.x) * S + Math.round(px),
+      (groundY - HERO_HEIGHT - Math.round(hero.lift)) * S + Math.round(py),
+    ];
+    const age = this.windUp > 0 ? -this.windUp : BLOW_STEPS - this.castSteps;
+    ctx.save();
+    ctx.scale(1 / S, 1 / S);
+    drawBlowMark(ctx, blow.who, age, hand, blowArm(blow), groundY * S);
+    ctx.restore();
   }
 
   private drawSign(ctx: CanvasRenderingContext2D, s: Sigil): void {

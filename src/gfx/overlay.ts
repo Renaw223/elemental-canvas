@@ -45,6 +45,7 @@ import {
   blowArm,
   blowHand,
   blowSprite,
+  heldBehind,
   auraBefore,
   flinchOf,
   shoveOf,
@@ -90,13 +91,13 @@ function eclipseLight(battle: Battle): number | null {
   return kind ? BOSS_RIM[kind] : null;
 }
 
-/** The keys of Ember's swing. The cut is held out toward the foe: level, or higher for one in the air. */
-const SWING_KEYS: readonly Blow[] = [
-  { step: "wind", aim: 0 },
-  { step: "cut", aim: -0.8 },
-  { step: "cut", aim: -1 },
-  { step: "through", aim: 0 },
-  { step: "rise", aim: 0 },
+/** The keys of a hero's blow. Ember's cut is held out toward the foe: level, or higher in the air. */
+const swingKeys = (who: CharacterId): Blow[] => [
+  { who, step: "wind", aim: 0 },
+  { who, step: "cut", aim: -0.8 },
+  ...(who === "pyro" ? [{ who, step: "cut", aim: -1 } as const] : []),
+  { who, step: "through", aim: 0 },
+  { who, step: "rise", aim: 0 },
 ];
 
 /**
@@ -115,7 +116,8 @@ export function eclipsePictures(boss: BossKind, heroes: readonly CharacterId[]):
     [0, 2, "idle"],
     [0, 0, "guard"],
   ] as const;
-  for (const blow of SWING_KEYS) work.push(() => void againstLight(blowSprite(blow), rim, 1));
+  for (const blow of heroes.flatMap(swingKeys))
+    work.push(() => void againstLight(blowSprite(blow), rim, 1));
   for (const id of heroes) {
     for (const [bob, walk, pose] of poses)
       work.push(() => void againstLight(heroSprite(id, false, bob, walk, pose), rim, 1));
@@ -196,14 +198,14 @@ export function bentFoePictures(
   return work;
 }
 
-/** The same for the heroes: standing, walking, casting and striking, and Ember's swing. */
+/** The same for the heroes: standing, walking, casting and striking, and the keys of their blows. */
 export function heroPictures(heroes: readonly CharacterId[], stage: Stage): (() => void)[] {
   const work: (() => void)[] = [];
   const add = (paint: () => HTMLCanvasElement): void => {
     work.push(() => void standingOut(paint(), stage, 1, false));
   };
-  // Ember's swing takes the longest to paint and may come first of all.
-  for (const blow of SWING_KEYS) add(() => blowSprite(blow));
+  // The blows take the longest to paint and may come first of all.
+  for (const blow of heroes.flatMap(swingKeys)) add(() => blowSprite(blow));
   for (const id of heroes) {
     for (const bob of [0, 1] as const) {
       for (const walk of [0, 1, 2] as const) add(() => heroSprite(id, false, bob, walk));
@@ -369,7 +371,7 @@ function drawHero(
   const casting = view.casting && pose !== "strike";
   const bob = (tick >> 5) & 1 ? 1 : 0;
   let sprite = heroSprite(view.id, casting, bob, pose === "idle" ? hero.walkFrame : 0, pose);
-  const swing = pose === "strike" ? (view.swing ?? null) : null;
+  const swing = pose === "strike" && view.swing?.who === view.id ? view.swing : null;
   if (swing !== null) sprite = blowSprite(swing);
   const eclipse = eclipseLight(battle);
   if (eclipse !== null) sprite = againstLight(sprite, eclipse, 1);
@@ -380,13 +382,17 @@ function drawHero(
   ctx.fillRect(Math.round(hero.x) + 2 + shrink, battle.groundY - 1, 10 - shrink * 2, 1);
   // The sprite has four pixels per cell (and a quarter-cell outline), so it is drawn at a
   // quarter of its size.
-  ctx.drawImage(
-    sprite,
-    Math.round(hero.x) - 0.25 - poseRoom(pose) / 4,
-    battle.groundY - 22 - 0.25 - Math.round(hero.lift),
-    sprite.width / 4,
-    sprite.height / 4,
-  );
+  const body = (): void =>
+    ctx.drawImage(
+      sprite,
+      Math.round(hero.x) - 0.25 - poseRoom(pose) / 4,
+      battle.groundY - 22 - 0.25 - Math.round(hero.lift),
+      sprite.width / 4,
+      sprite.height / 4,
+    );
+  // The weapon lies over the body, but for one that is held back over the shoulder.
+  const behind = swing !== null && heldBehind(swing);
+  if (!behind) body();
   const [px, py] =
     swing !== null ? blowHand(swing) : handOf(view.id, pose, casting || pose === "parry", bob);
   drawHeroWeapon(ctx, battle, tick, {
@@ -401,6 +407,7 @@ function drawHero(
             : blow
           : null,
   });
+  if (behind) body();
   ctx.globalAlpha = 1;
   if (battle.blazing) {
     // Blazing Blade: flames lick up from Ember's sword hand.
