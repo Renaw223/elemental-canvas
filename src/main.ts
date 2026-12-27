@@ -62,7 +62,7 @@ import { buildScenery, paintAhead, type Scenery, type Stage } from "./gfx/scener
 import { attachStrokeInput } from "./input/pointer";
 import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "./ui/fullscreen";
 import { Hud, starText } from "./ui/hud";
-import { journeyBusy, type LevelCard } from "./ui/journey";
+import { journeyBusy, lightOf, type LevelCard } from "./ui/journey";
 import { installPixelFace } from "./ui/pixelface";
 import { resultStats } from "./ui/results";
 import { T } from "./ui/strings";
@@ -493,10 +493,12 @@ function showPausePanel(): void {
 /** Leaving drops the fight, so the pause screen asks once before it goes. */
 function confirmLeave(): void {
   audio.play("tap");
-  hud.showPanel(T.leaveTitle, T.leaveBody, T.keepPlaying, showPausePanel, {
-    label: T.mainMenu,
-    onClick: backToMenu,
-  });
+  hud.showLeave(
+    cardOf(battle.level),
+    waveName(),
+    { label: T.keepPlaying, onClick: showPausePanel },
+    MENU_BUTTON,
+  );
 }
 
 /** The main menu button: the fight is dropped and the title screen comes back, as at the start. */
@@ -591,6 +593,8 @@ function showOptions(onBack: () => void, backLabel?: string): void {
       },
       onFullscreen: toggleFullscreen,
     },
+    // From the title it is always the light of the first level, whatever was played last.
+    lightOf(battle.phase === "ready" ? 1 : battle.level.id),
     onBack,
     backLabel,
   );

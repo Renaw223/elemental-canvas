@@ -8,6 +8,7 @@ export const T = {
   shapesBody:
     "One stroke, starting at the white dot. A clean shape saves ink; a missed one gives most of it back.",
   optionsTitle: "Options",
+  soundTitle: "Sound",
   music: "Music",
   effects: "Effects",
   fullscreen: "Full screen",

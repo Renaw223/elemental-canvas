@@ -1065,3 +1065,73 @@ one of the released build; everything else lies within its range.
   so they did not see it.
 - A panel now starts without any of those names, so no later screen can leave its style behind. Checked by opening the
   Journey, Shapes, Heroes and Options after each other.
+
+## Round 41 (2026-12-28): Options, and the question before leaving a fight
+
+- Both open from the new pause and still had the old blue box with small type.
+- The rule was written before anything was built: two votes, one for each screen, each at least 4 of 6 against release
+  46 with a higher mean and readability not lower; 1280x720, half of the pairs swapped, two versions at most. No
+  setting, button or Tab stop may be lost, and what a finger touches is at least 44 pixels high. Opening them on the
+  phone view slowed six times at most 10 percent over release 46 (median and p95).
+- Options is now the window of the pause with two cards in the light of the level: the volumes as gauges of ten cells
+  with their number, and the keys as caps of a keyboard. The plates for full screen and the way back are as wide as the
+  cards over them.
+- The question before leaving shows the window of the level that is left, with its wave and "This level starts over.",
+  and the two ways under it at one size.
+
+| Vote                     | Options, new | Release 46 | Leaving, new | Release 46 |
+| ------------------------ | ------------ | ---------- | ------------ | ---------- |
+| Better                   | 6            | 0          | 6            | 0          |
+| Mean of 50               | 33.8         | 24.7       | 34.3         | 26.3       |
+| Readability, mean of ten | 8.0          | 6.0        | 7.8          | 7.5        |
+| Impact, mean of ten      | 6.0          | 4.0        | 7.0          | 3.3        |
+
+- What the judges still blame: the windows are large and hide the fight (all twelve), and the orange frames of level 4
+  are too loud (all six on Options).
+- Found and repaired while the vote ran, without a change to the pictures that were judged: at 667x375 the widest line
+  of keys ran over the edge of its card, and Options opened from the title took the light of the last level played.
+- New check for every round, because round 40 let a style stay behind: all menu and pause screens are opened after each
+  other in one page (34 openings, title and pause, desktop and phone) and compared with the same screen from a fresh
+  page, part by part. No difference.
+- Gate A: the same settings and words, one heading more ("Sound"). No rule changed.
+- Gate B: opened from the pause of level 4 on the phone view slowed six times, six runs each in both orders. Options:
+  median frame 17.4 ms (release 46: 17.6), p95 43.2 (42.2), shown after 103 ms (113). The question before leaving:
+  median 15.7 (15.8), p95 35.4 (37.0), shown after 56 ms (41), so 15 ms later. Desktop view, not slowed, three runs
+  each: median 8.3 and p95 8.8 for both screens and both builds.
+- 710 quick tests, 39 of 39 steps with keys and touch at the four sizes, the gauges pulled by mouse, finger and arrow
+  keys, all seven sizes without words cut off. Not tried on a real phone.
+
+## Round 42 (2026-12-28): quieter strokes on the Shapes screen
+
+- In round 40 five of six judges said the strokes are as loud as what they become. On a phone on its side the white
+  start of the star was cut at the top.
+- The rule was written before anything was built: at least 4 of 6 against release 46, a higher mean, readability not
+  lower, 1280x720, half of the pairs swapped, two versions at most; the game still takes every shown stroke for its
+  shape; opening the screen on the phone view slowed six times at most 10 percent over release 46 (median and p95).
+- First version: thin dashed strokes, dimmer than before, and a disc of light behind what they become. It lost. The
+  judges said the strokes, which the screen is there to teach, sink into the card, and the discs steal the eye.
+- Second version: the strokes are whole again and as clear as before, but pale violet, while what they become keeps the
+  color of the hero. No discs. The boomerang and the mirror are two pixels wider, and the boomerang points the way its
+  V is drawn.
+
+| Vote                     | First version | Release 46 | Second version | Release 46 |
+| ------------------------ | ------------- | ---------- | -------------- | ---------- |
+| Better                   | 1             | 5          | 6              | 0          |
+| Mean of 50               | 30.0          | 32.7       | 31.0           | 29.2       |
+| Readability, mean of ten | 6.3           | 7.5        | 7.5            | 7.0        |
+| Impact, mean of ten      | 4.8           | 5.2        | 4.2            | 4.2        |
+
+- Kept, but by less than the rounds before: one judge gave both the same points, and impact did not move. All six name
+  the old boomerang, which looked like a 7, or the shared color of strokes and things as the flaw of release 46.
+- What they still blame: eight equal boxes without one that leads (five), and the boomerang and the mirror are bare
+  lines beside the solid cube and sword (one).
+- The star is two rows smaller, so its start is whole at 844x390. The test now holds every stroke to that height.
+- Gate A: words, order and shapes are the same. The names of the graphics techniques were never on this screen.
+- Only the color of fire was judged. Opened from the pause the screen takes the color of the hero in play, so all five
+  were looked at on one sheet: strokes and things stay apart, least with lightning, which is violet too.
+- Gate B: first opening on the phone view slowed six times. Six runs each gave a p95 of 19.4 ms against 17.7, close to
+  the limit, so six more were taken and all twelve count: median frame 8.8 ms (release 46: 8.8), p95 15.4 (18.5), all
+  windows painted after 738 ms (786). Opened again: median 8.6 (8.6), p95 11.9 (12.1). Desktop view, not slowed, three
+  runs each: median 8.3 (8.3), p95 9.0 (8.9).
+- 710 quick tests, 39 of 39 steps with keys and touch at the four sizes, 34 openings in one page without a difference
+  on desktop and phone, all seven sizes without words cut off. Not tried on a real phone.

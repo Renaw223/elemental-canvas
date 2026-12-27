@@ -1,5 +1,5 @@
-// Small pictures over the numbers of a run, eleven pixels wide: a clock, two colors that meet, a
-// burst of light and a sword. Each letter is a color, a dot is empty.
+// Small pictures over the numbers of a run and beside the volumes, eleven pixels wide: a clock, two colors
+// that meet, a burst of light, a sword, a note and a bell. Each letter is a color, a dot is empty.
 
 const INK: Record<string, string> = {
   k: "#0c0716",
@@ -64,6 +64,32 @@ const ICONS = {
     "dd...d.....",
     "d..........",
   ],
+  music: [
+    "...ggggggg.",
+    "...gwwwwwg.",
+    "...ggggggg.",
+    "...g.....g.",
+    "...g.....g.",
+    "...g.....g.",
+    "...g.....g.",
+    ".ggg...ggg.",
+    "gwggd.gwggd",
+    "ggggd.ggggd",
+    ".ddd...ddd.",
+  ],
+  effects: [
+    ".....g.....",
+    "....gwg....",
+    "...gwggd...",
+    "...gwggd...",
+    "...gwggd...",
+    "..gwwgggd..",
+    "..gwggggd..",
+    ".gwwgggggd.",
+    "ggggggggggd",
+    ".ddddddddd.",
+    "....wgd....",
+  ],
 } as const;
 
 export type StatIcon = keyof typeof ICONS;
@@ -73,10 +99,10 @@ export function iconRows(icon: StatIcon): (string | null)[][] {
   return ICONS[icon].map((row) => [...row].map((ch) => INK[ch] ?? null));
 }
 
-export function iconCanvas(icon: StatIcon): HTMLCanvasElement {
+export function iconCanvas(icon: StatIcon, className = "result-icon"): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   const rows = iconRows(icon);
-  canvas.className = "result-icon";
+  canvas.className = className;
   canvas.width = rows[0]!.length;
   canvas.height = rows.length;
   const ctx = canvas.getContext("2d");
