@@ -26,6 +26,21 @@ const ramp = ({ deep, main, hi }: Tone, dark: number): Ramp =>
     [mix(deep, INK, 0.72), mix(deep, INK, dark), deep, main, hi, 0xffffff].map(pack),
   );
 export const STONE: Ramp = ramp(THEME.geo, 0.4);
+/** The same stone once the gold has left it: plain and brown, with nothing brighter than its main tone. */
+export const SPENT: Ramp = ((): Ramp => {
+  const { deep, main } = THEME.geo;
+  const clay = mix(deep, 0x6b5a4a, 0.45);
+  return Uint32Array.from(
+    [
+      mix(deep, INK, 0.72),
+      mix(clay, INK, 0.5),
+      mix(clay, INK, 0.25),
+      clay,
+      mix(clay, main, 0.28),
+      mix(clay, main, 0.5),
+    ].map(pack),
+  );
+})();
 export const ICE: Ramp = ramp(THEME.cryo, 0.35);
 export const WATER: Ramp = ramp(THEME.hydro, 0.4);
 
@@ -340,6 +355,28 @@ const RISE = 4;
 const SINK = 34;
 export const SPIKE_STEPS = 48;
 
+/** The gold starts to leave a stone as soon as it stands, and is gone long before it sinks. */
+const COOL = 3;
+const COOLED = 13;
+/** Rows over which gold and plain stone are woven into each other. */
+export const WEAVE = 24;
+
+/**
+ * The gold drains out of stone from its point down to its foot. Turns the rows above `edge` into plain
+ * stone, and those just over it pixel by pixel. Rows above `from` are plain already.
+ */
+export function drain(o: Uint32Array, w: number, h: number, from: number, edge: number): void {
+  for (let y = Math.max(0, from); y < Math.min(h, edge); y++) {
+    const part = ((edge - y) / WEAVE) * 16;
+    for (let x = 0; x < w; x++) {
+      const v = o[y * w + x]!;
+      if (v === 0 || BAYER[((y & 3) << 2) | (x & 3)]! >= part) continue;
+      const k = STONE.indexOf(v);
+      if (k > 0) o[y * w + x] = SPENT[k]!;
+    }
+  }
+}
+
 /** How much of a spike stands out of the ground at an age, from 0 to 1. */
 export function standing(age: number): number {
   if (age < 0) return 0;
@@ -363,6 +400,9 @@ interface Standing {
   readonly paint: (rows: Rows) => void;
   /** Rows painted so far, from the top. */
   painted: number;
+  /** For stone: the row of its point, and the rows its gold has left so far. */
+  readonly tip?: number;
+  plain: number;
   age: number;
 }
 
@@ -417,6 +457,8 @@ export class SkillShapes {
       foot: CLUSTER_W / 2,
       paint: (rows) => paintCluster(pane.px, stone, height * S, seed % 97, rows),
       painted: 0,
+      tip: stone ? Math.max(0, Math.floor(CLUSTER_H - height * S * 1.07)) : undefined,
+      plain: 0,
       age: 0,
     });
   }
@@ -435,6 +477,8 @@ export class SkillShapes {
         foot: FANG_FOOT,
         paint: (rows) => paintFang(pane.px, (seed % 97) + i * 13, rows),
         painted: 0,
+        tip: 0,
+        plain: 0,
         age: 0,
       });
     });
@@ -457,9 +501,20 @@ export class SkillShapes {
         s.pane.show(s.painted, seen);
         s.painted = seen;
       }
+      if (s.tip !== undefined && s.age > COOL && s.plain < s.h) this.cool(s, s.tip);
       const left = Math.round(s.x * S - s.foot) / S;
       ctx.drawImage(s.pane.canvas, 0, 0, s.w, seen, left, s.ground - seen / S, s.w / S, seen / S);
     }
+  }
+
+  /** Takes the gold out of the next rows of a stone: a few in every step, so no step has much to do. */
+  private cool(s: Standing, tip: number): void {
+    const gone = Math.min(1, (s.age - COOL) / (COOLED - COOL));
+    const edge = Math.round(tip + (s.h + WEAVE - tip) * gone);
+    const from = Math.max(tip, s.plain);
+    drain(s.pane.px, s.w, s.h, from, edge);
+    s.pane.show(from, Math.min(s.h, edge));
+    s.plain = gone === 1 ? s.h : edge - WEAVE;
   }
 
   private drawFall(ctx: CanvasRenderingContext2D, fall: Fall): void {

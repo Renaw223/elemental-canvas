@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  drain,
+  SPENT,
+  WEAVE,
   CLUSTER_H,
   CLUSTER_W,
   FALL_H,
@@ -108,6 +111,25 @@ describe("The great shapes of the skills", () => {
       expect(pale / high.length, `${seed}`).toBeLessThan(0.4);
       expect(beside(21, seed).length, `${seed}`).toBeLessThan(high.length * 0.75);
     }
+  });
+
+  it("the gold drains out of a stone from its point down and leaves its shape as it was", () => {
+    const gold = new Uint32Array(FANG_W * FANG_H);
+    paintFang(gold, 11);
+    const px = gold.slice();
+    const bright = (o: Uint32Array, from: number, to: number): number =>
+      o.subarray(from * FANG_W, to * FANG_W).filter((v) => v === STONE[3] || v === STONE[4]).length;
+    // Half way: plain above, a woven strip, and gold as it was below.
+    drain(px, FANG_W, FANG_H, 0, 60);
+    expect(bright(px, 0, 60 - WEAVE)).toBe(0);
+    expect(bright(px, 60 - WEAVE, 60)).toBeGreaterThan(0);
+    expect(px.subarray(60 * FANG_W)).toEqual(gold.subarray(60 * FANG_W));
+    drain(px, FANG_W, FANG_H, 60 - WEAVE, FANG_H + WEAVE);
+    expect(bright(px, 0, FANG_H)).toBe(0);
+    for (let i = 0; i < px.length; i++) if ((px[i] === 0) !== (gold[i] === 0)) expect(i).toBe(-1);
+    // Every tone of the plain stone is darker than the gold it takes the place of.
+    const light = (v: number): number => (v & 255) * 3 + ((v >> 8) & 255) * 6 + ((v >> 16) & 255);
+    for (let k = 1; k < 6; k++) expect(light(SPENT[k]!), `${k}`).toBeLessThan(light(STONE[k]!));
   });
 
   it("spikes shoot up, stand, and sink back into the ground", () => {
