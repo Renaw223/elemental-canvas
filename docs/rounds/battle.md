@@ -1470,3 +1470,38 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - Result: kept. The look was not changed after the votes; only a test for the new crown was added.
 - Left over, named by the judges: the torrent is a flat straight strip that hardly changes for most of its time, with no
   clear peak and no collapse, and on a boss it has no point of contact, because it passes behind the body.
+
+## Round 47 (2026-12-28): a peak, a collapse and a hit on the back for Marin's water, not kept
+
+- What: the torrent swells and turns white as it lands, cools to blue, tears from the sky down and falls in as a heap.
+  On a boss it breaks on the line of its back, in front of the body, with tongues that fall over the flanks and strands
+  that run down; on one that stands upright it breaks on the head and leaves the face free. It lands and ends in the same
+  steps as before.
+- Tried on the way and dropped before the votes: a round heap on the back, which read as a plate, and a torrent that
+  ended on the back, which was cut off flat under a boss that flies.
+- Rule, set before: as in round 46, with release 46 as the version before and as the limit of the frame time.
+- The pictures: nine steps of Marin's skill in the same six fights as in round 46. Before the water lands the pairs
+  differ in at most 20 pixels.
+- Side by side: 5 of 6.
+
+| Version    | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ---------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Release 46 | 30.1  | 6.5         | 5.8   | 5.7    | 6.3      | 5.8    |
+| New        | 31.1  | 6.25        | 6.0   | 6.6    | 6.4      | 5.8    |
+
+- Frame time, phone view slowed six times, in milliseconds, the mean of both orders:
+
+| Fight        | Release 46: median, 95th | New: median, 95th |
+| ------------ | ------------------------ | ----------------- |
+| Level 1      | 28.0, 61.7               | 27.1, 59.6        |
+| Level 4 boss | 30.3, 77.2               | 31.2, 77.2        |
+| Level 8 boss | 29.5, 73.6               | 30.3, 86.2        |
+
+- Result: not kept, for two reasons that the rule names. The mean readability fell by a quarter of a point, and on the
+  boss of level 8 the 95th percentile rose by 17 percent, in both orders.
+- What the judges liked: the clear peak, and on both bosses that the water is seen to hit the body.
+- What cost it: on the drake the breaking water is a dense white crust that hides the flames and the back (readability
+  6 against 7), and with two foes the white pillars look like blown out slabs (6.5 against 7).
+- For another try: less white on the back, thin blue water with gaps instead of a crust; the peak in width more than in
+  white; and the second picture painted in fewer steps, or only where it changes. The trial is kept on the local branch
+  `battle-r47`.
