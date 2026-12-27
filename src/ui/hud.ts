@@ -719,6 +719,7 @@ export class Hud {
   ): void {
     const quiet = secondary === undefined ? [] : Array.isArray(secondary) ? secondary : [secondary];
     this.panelTitle.textContent = title;
+    this.panelTitle.dataset.words = title;
     this.panelBody.textContent = body;
     this.panelBody.hidden = body === "";
     this.panelButton.textContent = button;
@@ -801,6 +802,11 @@ export class Hud {
   /** True while a panel is up: a win, a loss, the pause screen, or a screen from the title. */
   get panelOpen(): boolean {
     return !this.panel.hidden;
+  }
+
+  /** True while a panel covers the whole screen: what lies behind it need not be drawn. */
+  get covering(): boolean {
+    return this.panelOpen && this.panel.classList.contains("journey");
   }
 
   /**
@@ -949,7 +955,8 @@ export class Hud {
       T.starRules(Math.round(STAR_SHRINE.two * 100), Math.round(STAR_SHRINE.three * 100)),
     );
     this.panelExtra.append(journeyGrid(levels, onPick), rules);
-    this.panel.scrollTop = 0;
+    // With the next frame: asked for now, the browser would lay out the whole screen twice.
+    requestAnimationFrame(() => (this.panel.scrollTop = 0));
   }
 
   hidePanel(): void {

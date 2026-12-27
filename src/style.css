@@ -1523,6 +1523,8 @@ body {
 
 /* The Journey (see src/ui/journey.ts) ------------------------------------------------------------- */
 
+/* The mixed colors of a card come from journey.ts: with color-mix() in these gradients the graphics chip
+   of a laptop stood still for 150 ms when the screen opened. */
 /* A window into every level fills the screen. --px is the size of one painted pixel; the window shows
    the middle of its picture, as much of it as there is room for. */
 .panel.journey {
@@ -1580,7 +1582,7 @@ body {
   background: #160c28;
   box-shadow:
     0 0 0 2px #160c28,
-    0 0 0 4px color-mix(in srgb, var(--light) 45%, #160c28),
+    0 0 0 4px var(--edge),
     0 0 0 6px #08060f;
   cursor: pointer;
 }
@@ -1591,7 +1593,7 @@ body {
 
   place-content: start center;
   overflow: hidden;
-  background: linear-gradient(180deg, #0b0a1c, color-mix(in srgb, var(--light) 30%, #0b0a1c));
+  background: linear-gradient(180deg, #0b0a1c, var(--air));
 }
 
 .level-view,
@@ -1625,11 +1627,7 @@ body {
   column-gap: 10px;
   align-items: baseline;
   padding: 6px 10px 8px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--light) 26%, #160c28),
-    color-mix(in srgb, var(--light) 8%, #160c28)
-  );
+  background: linear-gradient(180deg, var(--plate), var(--foot));
 }
 
 .level-number,
@@ -1784,6 +1782,18 @@ body {
   }
 }
 
+/* With room to spare the level that is next tells its hint. */
+@media (max-width: 640px) and (min-height: 700px) {
+  .panel.journey {
+    --view: clamp(84px, calc((100vh - 366px) / 4), 150px);
+  }
+
+  .level-card.next .level-sub {
+    display: block;
+    white-space: normal;
+  }
+}
+
 /* Hero guide ---------------------------------------------------------------------------------- */
 
 .panel.guide {
@@ -1921,14 +1931,36 @@ body {
   line-height: 1;
 }
 
+/* The dark edge lies under the letters as shadows of the text, the bright letters on top. A chain of
+   drop-shadow filters looks the same, but held up the frame in which the screen opens on a phone. */
 .panel.heroes .panel-title,
 .panel.journey .panel-title {
+  position: relative;
+  color: #160c28;
+  text-shadow:
+    -2px -2px #160c28,
+    0px -2px #160c28,
+    2px -2px #160c28,
+    -2px 0px #160c28,
+    2px 0px #160c28,
+    -2px 2px #160c28,
+    0px 2px #160c28,
+    2px 2px #160c28,
+    -2px 4px #160c28,
+    0px 4px #160c28,
+    2px 4px #160c28;
+}
+
+.panel.heroes .panel-title::after,
+.panel.journey .panel-title::after {
+  content: attr(data-words) / "";
+  position: absolute;
+  inset: 0;
   color: transparent;
+  text-shadow: none;
   background: linear-gradient(180deg, #fffdf2 0 46%, #ffe7ac 46% 60%, #f6c469 60% 74%, #dd8f45 74%);
   background-clip: text;
   -webkit-background-clip: text;
-  filter: drop-shadow(2px 0 0 #160c28) drop-shadow(-2px 0 0 #160c28) drop-shadow(0 -2px 0 #160c28)
-    drop-shadow(0 4px 0 #160c28);
 }
 
 /* The hint is a note under the frame. */

@@ -52,6 +52,7 @@ import { buildScenery, paintAhead, type Scenery, type Stage } from "./gfx/scener
 import { attachStrokeInput } from "./input/pointer";
 import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "./ui/fullscreen";
 import { Hud, starText } from "./ui/hud";
+import { journeyBusy } from "./ui/journey";
 import { installPixelFace } from "./ui/pixelface";
 import { resultStats } from "./ui/results";
 import { T } from "./ui/strings";
@@ -224,11 +225,18 @@ let bossReadyFor = "";
  * slow phone in a fight has no free moments, so after a short wait it runs anyway: one small piece
  * between two frames, and everything is ready long before the boss comes.
  */
-const whenIdle =
+const inFreeMoment =
   typeof requestIdleCallback === "function"
     ? (fn: (left: () => number) => void): void =>
         void requestIdleCallback((idle) => fn(() => idle.timeRemaining()), { timeout: 50 })
     : (fn: (left: () => number) => void): void => void window.setTimeout(() => fn(() => 0), 50);
+/** The windows of the Journey go first: the player is looking at them. */
+function whenIdle(fn: (left: () => number) => void): void {
+  inFreeMoment((left) => {
+    if (journeyBusy()) window.setTimeout(() => whenIdle(fn), 100);
+    else fn(left);
+  });
+}
 /** The boss of the level is ready, so the lands of the other levels may have the free moments. */
 let bossReady = false;
 let landsRunning = false;
@@ -1261,10 +1269,11 @@ function tick(now: number): void {
   const s = effects.shake;
   renderer.setShake(s ? (Math.random() * 2 - 1) * s : 0, s ? (Math.random() * 2 - 1) * s : 0);
   // While the boss intro covers the screen the field is frozen and hidden: no need to draw it.
-  // The same goes for the title, which has a picture of its own.
+  // The same goes for the title, which has a picture of its own, and for the Journey over both.
   const title = battle.phase === "ready" && hud.title.visible;
-  if (title) hud.title.tick(performance.now());
-  else if (!bossIntro.covering)
+  const covered = hud.covering || (!title && bossIntro.covering);
+  if (title && !covered) hud.title.tick(performance.now());
+  else if (!covered)
     renderer.draw(grid, battle, effects, {
       id: abilities.active.id,
       casting: effects.casting,

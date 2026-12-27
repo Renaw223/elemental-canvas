@@ -6,7 +6,7 @@
  */
 
 import type { BossKind } from "../game/battle/enemies";
-import { mix } from "../gfx/color";
+import { css, mix } from "../gfx/color";
 import type { Pixels } from "../gfx/enlarge";
 import { ENEMY_PIXELS } from "../gfx/enemypixels";
 import { BOSS_EYES, decodePixels } from "../gfx/foes";
@@ -15,7 +15,7 @@ import { flatStep } from "./pixelstage";
 import { onGrid, starCanvas } from "./results";
 import { T } from "./strings";
 import { paintFloor } from "./storyground";
-import { airOf, lightLand, paintLand, type Land } from "./storyland";
+import { airOf, landSteps, lightLand, type Land } from "./storyland";
 
 export interface LevelCard {
   id: number;
@@ -55,6 +55,7 @@ export const PLACE: Record<BossKind, { x: number; y: number }> = {
 };
 
 const NIGHT = 0x0b0a1c;
+const CARD = 0x160c28;
 const parts = (color: number): number[] => [16, 8, 0].map((s) => (color >> s) & 255);
 
 /** The land is one long picture: every level looks at a part of it, and it lies low, to leave the sky open. */
@@ -62,11 +63,12 @@ const LONG = 560;
 const LOW = 24;
 let land: Land | null = null;
 
-function landAt(left: number): Land {
+function* landAt(left: number): Generator<void, Land> {
   const { w, ground } = VIEW;
   if (!land) {
     const sky = new ImageData(LONG, ground);
-    land = paintLand(sky, new Uint8Array(LONG * ground).fill(1), ground, parts(0x4a5a4c), false);
+    const open = new Uint8Array(LONG * ground).fill(1);
+    land = yield* landSteps(sky, open, ground, parts(0x4a5a4c), false);
   }
   const picture = new ImageData(w, ground);
   // Above the land there is nothing but sky.
@@ -90,9 +92,14 @@ function wash(d: Uint8ClampedArray, lamp: readonly number[], bright: number): vo
 }
 
 /** The one who waits there, in the light behind them: in full color once beaten, before that only a shape. */
-function paintBoss(d: Uint8ClampedArray, kind: BossKind, id: number, standing: Standing): void {
+function paintBoss(
+  d: Uint8ClampedArray,
+  art: Pixels,
+  kind: BossKind,
+  id: number,
+  standing: Standing,
+): void {
   const { w, h } = VIEW;
-  const art: Pixels = decodePixels(ENEMY_PIXELS[kind].boss!);
   const { x: left, y: top } = PLACE[kind];
   const sun = sunOf(kind);
   const lamp = parts(lightOf(id));
@@ -119,15 +126,23 @@ function paintBoss(d: Uint8ClampedArray, kind: BossKind, id: number, standing: S
 
 /** The light behind a boss: at the head, or at the crown of the king, whose face is deep in his body. */
 export function sunOf(kind: BossKind): { x: number; y: number; r: number } {
+  const known = suns.get(kind);
+  if (known) return known;
   const { width, rows } = ENEMY_PIXELS[kind].boss!;
   const eyes = BOSS_EYES[kind];
   const { x, y } = PLACE[kind];
-  return {
+  const sun = {
     x: Math.round(x + eyes.x * width) + 8,
     y: Math.round(y + eyes.y * rows.split("/").length) - (kind === "slime" ? 36 : 2),
     r: 31,
   };
+  suns.set(kind, sun);
+  return sun;
 }
+const suns = new Map<BossKind, { x: number; y: number; r: number }>();
+
+/** How many rows are lit in one step. */
+const BAND = 16;
 
 /** The levels that end at the sea, and in the snow. */
 const SEA = 6;
@@ -151,27 +166,37 @@ function paintSea(lamp: readonly number[], sunX: number): ImageData {
   return image;
 }
 
-/** The window into a level. */
-export function paintLevel(id: number, kind: BossKind, standing: Standing): ImageData {
+/** The window into a level, in steps small enough to paint while the screen is open. */
+export function* levelSteps(
+  id: number,
+  kind: BossKind,
+  standing: Standing,
+): Generator<void, ImageData> {
   const { w, h, ground } = VIEW;
   const color = lightOf(id);
   const lamp = parts(color);
   const image = new ImageData(w, h);
   const d = image.data;
   const sun = sunOf(kind);
-  const here = landAt(((id * 3) % 8) * 54);
-  const lit = lightLand(here, sun.x, sun.y, color, 0.9, 0, ground);
-  wash(lit.data, lamp, id === SNOW ? 1.9 : 1.1);
+  const here = yield* landAt(((id * 3) % 8) * 54);
+  const lit = new Uint8ClampedArray(w * ground * 4);
+  for (let y = 0; y < ground; y += BAND) {
+    yield;
+    const band = lightLand(here, sun.x, sun.y, color, 0.9, y, Math.min(ground, y + BAND));
+    wash(band.data, lamp, id === SNOW ? 1.9 : 1.1);
+    lit.set(band.data, y * w * 4);
+  }
   const air = airOf(here);
   const [night, disc, glow] = [NIGHT, mix(color, 0xffffff, 0.35), mix(color, NIGHT, 0.25)].map(
     parts,
   ) as [number[], number[], number[]];
-  for (let y = 0, at = 0; y < ground; y++)
+  for (let y = 0, at = 0; y < ground; y++) {
+    if (y % BAND === 0) yield;
     for (let x = 0; x < w; x++, at++) {
       const far = Math.hypot(x - sun.x, y - sun.y) - sun.r;
       // The light belongs to the one who waits: it stands whole behind the head, before the land.
       if (far >= 0 && !air[at]) {
-        for (let k = 0; k < 3; k++) d[at * 4 + k] = lit.data[at * 4 + k]!;
+        for (let k = 0; k < 3; k++) d[at * 4 + k] = lit[at * 4 + k]!;
       } else {
         const ring = flatStep(Math.max(0, 1 - far / 96) ** 1.4, x, y, 9, 0.5);
         for (let k = 0; k < 3; k++)
@@ -184,13 +209,18 @@ export function paintLevel(id: number, kind: BossKind, standing: Standing): Imag
       }
       d[at * 4 + 3] = 255;
     }
+  }
+  yield;
   const grass = parts(mix(mix(color, 0x3a4a44, 0.6), NIGHT, 0.45));
   const floor =
     id === SEA
       ? paintSea(lamp, sun.x)
       : paintFloor(w, id === SNOW ? parts(0x9fb4c8) : grass, color, sun.x, [], 0, h - ground);
   d.set(floor.data, ground * w * 4);
-  paintBoss(d, kind, id, standing);
+  yield;
+  const art = decodePixels(ENEMY_PIXELS[kind].boss!);
+  yield;
+  paintBoss(d, art, kind, id, standing);
   if (standing === "closed")
     for (let i = 0; i < d.length; i += 4) {
       const gray = d[i]! * 0.35 + d[i + 1]! * 0.45 + d[i + 2]! * 0.2;
@@ -200,42 +230,88 @@ export function paintLevel(id: number, kind: BossKind, standing: Standing): Imag
   return image;
 }
 
-const painted = new Map<string, HTMLCanvasElement>();
-let timer = 0;
+/** How long the painter works before the screen has its turn, in milliseconds. */
+const TURN = 16;
 
-/** The pictures of the levels: those that are there already, and the others as soon as they are painted. */
-function hang(windows: readonly { frame: HTMLElement; level: LevelCard }[]): void {
-  window.clearTimeout(timer);
-  const wait = windows.filter(({ frame, level }) => {
-    const known = painted.get(level.id + standingOf(level));
-    if (known) frame.prepend(known);
-    return !known;
-  });
-  const next = (): void => {
-    const one = wait.shift();
-    if (!one || !one.frame.isConnected) return;
-    const { frame, level } = one;
-    const standing = standingOf(level);
-    const canvas = el("canvas", "level-view");
-    [canvas.width, canvas.height] = [VIEW.w, VIEW.h];
-    canvas
-      .getContext("2d")
-      ?.putImageData(paintLevel(level.id, level.boss ?? "herald", standing), 0, 0);
-    painted.set(level.id + standing, onGrid(canvas));
-    frame.prepend(canvas);
-    timer = window.setTimeout(next, 16);
-  };
-  // The words come first.
-  timer = window.setTimeout(next, 30);
+function* windowOf(level: LevelCard): Generator<void, HTMLElement> {
+  const image = yield* levelSteps(level.id, level.boss ?? "herald", standingOf(level));
+  const canvas = el("canvas", "level-view");
+  [canvas.width, canvas.height] = [VIEW.w, VIEW.h];
+  canvas.getContext("2d")?.putImageData(image, 0, 0);
+  return onGrid(canvas);
 }
 
 /** Three small stars, the won ones of gold. */
-function stars(won: number): HTMLElement {
+function* starsOf({ stars }: LevelCard): Generator<void, HTMLElement> {
   const row = el("span", "level-stars");
   row.setAttribute("role", "img");
-  row.setAttribute("aria-label", T.starsWon(won));
-  for (let k = 0; k < 3; k++) row.append(onGrid(starCanvas(6, k < won)));
+  row.setAttribute("aria-label", T.starsWon(stars));
+  for (let k = 0; k < 3; k++) {
+    row.append(onGrid(starCanvas(6, k < stars)));
+    yield;
+  }
   return row;
+}
+
+interface Job {
+  /** What the picture shows: one that was painted before is taken from the shelf. */
+  key: string;
+  frame: HTMLElement;
+  paint: () => Generator<void, HTMLElement>;
+}
+
+const shelf = new Map<string, HTMLElement>();
+/** Counts the visits: a painter left over from an earlier one stops. */
+let visit = 0;
+let busy = false;
+
+/** True while windows are being painted: other work for free moments should wait. */
+export const journeyBusy = (): boolean => busy;
+
+/** Hangs the pictures that are there already, and the others as soon as they are painted. */
+function hang(jobs: readonly Job[]): void {
+  const mine = ++visit;
+  const wait = jobs.filter(({ key, frame }) => {
+    const known = shelf.get(key);
+    if (known) frame.append(known);
+    return !known;
+  });
+  let steps: Generator<void, HTMLElement> | null = null;
+  const next = (): void => {
+    const until = performance.now() + TURN;
+    const job = wait[0];
+    if (mine !== visit) return;
+    // Whoever leaves takes no paint along: the rest is painted at the next visit.
+    busy = job !== undefined && job.frame.isConnected && !job.frame.closest("[hidden]");
+    if (!job || !busy) return;
+    steps ??= job.paint();
+    let step = steps.next();
+    while (!step.done && performance.now() < until) step = steps.next();
+    if (step.done) {
+      shelf.set(job.key, step.value);
+      job.frame.append(step.value);
+      steps = null;
+      wait.shift();
+    }
+    later();
+  };
+  // One turn for each frame, after it has been drawn: timers alone would run ahead of the frames.
+  const later = (): unknown => requestAnimationFrame(() => window.setTimeout(next, 0));
+  busy = wait.length > 0;
+  // The screen comes first: the painter starts when it has been shown.
+  requestAnimationFrame(() => requestAnimationFrame(later));
+}
+
+/** The colors of a card: its light, and what is left of it on the frame, in the sky and on the plate. */
+function tonesOf(id: number): Record<string, string> {
+  const light = lightOf(id);
+  return {
+    "--light": css(light),
+    "--edge": css(mix(CARD, light, 0.45)),
+    "--air": css(mix(NIGHT, light, 0.3)),
+    "--plate": css(mix(CARD, light, 0.26)),
+    "--foot": css(mix(CARD, light, 0.08)),
+  };
 }
 
 /** One window per level; closed ones cannot be entered. */
@@ -244,26 +320,27 @@ export function journeyGrid(
   onPick: (id: number) => void,
 ): HTMLElement {
   const grid = el("div", "level-grid");
-  const windows = levels.map((level) => {
+  const jobs: Job[] = [];
+  for (const level of levels) {
+    const { id, stars } = level;
     const card = el("button", `level-card ${standingOf(level)}`);
     card.type = "button";
     card.disabled = level.locked;
-    card.style.setProperty("--light", `#${lightOf(level.id).toString(16).padStart(6, "0")}`);
+    for (const [name, color] of Object.entries(tonesOf(id))) card.style.setProperty(name, color);
     const frame = el("span", "level-window");
     if (level.boss) frame.style.setProperty("--head", String(sunOf(level.boss).y));
-    if (level.stars > 0) frame.append(stars(level.stars));
+    if (stars > 0) jobs.push({ key: `stars ${id} ${stars}`, frame, paint: () => starsOf(level) });
+    jobs.push({ key: `${standingOf(level)} ${id}`, frame, paint: () => windowOf(level) });
     const plate = el("span", "level-plate");
     plate.append(
-      el("span", "level-number", String(level.id)),
+      el("span", "level-number", String(id)),
       el("span", "level-name", level.name),
       el("span", "level-sub", level.locked ? T.locked : level.subtitle),
     );
     card.append(frame, plate);
-    if (!level.locked) card.addEventListener("click", () => onPick(level.id));
+    if (!level.locked) card.addEventListener("click", () => onPick(id));
     grid.append(card);
-    return { frame, level };
-  });
-  // The grid has to be on the page before its windows are painted.
-  window.setTimeout(() => hang(windows), 0);
+  }
+  hang(jobs);
   return grid;
 }

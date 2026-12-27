@@ -43,13 +43,22 @@ export const nearHill = (x: number): number =>
  * `sky` tells which of its pixels are sky; `grass` is the tone of the grass, and `boughs` whether
  * leaves frame the upper corners.
  */
-export function paintLand(
+export function paintLand(...land: Parameters<typeof landSteps>): Land {
+  const steps = landSteps(...land);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** The same in small steps, for a screen that is open already. */
+export function* landSteps(
   scene: ImageData,
   sky: Uint8Array,
   ground: number,
   grass: Tone,
   boughs = true,
-): Land {
+): Generator<void, Land> {
   const { width: w } = scene;
   const picture = new ImageData(new Uint8ClampedArray(scene.data), w, scene.height);
   const d = picture.data;
@@ -59,6 +68,7 @@ export function paintLand(
   // The sky goes on behind everything the level had in front of it.
   let row: Tone = [20, 18, 40];
   for (let y = 0; y < ground; y++) {
+    if (y % 10 === 0) yield;
     const sum = [0, 0, 0];
     let found = 0;
     for (let x = 0; x < w; x++) {
@@ -144,6 +154,7 @@ export function paintLand(
   };
 
   for (let x = -mid; x < mid; x++) {
+    if (x % 24 === 0) yield;
     // Mountains: each peak has a side for the light and a side for the dark, with a jagged ridge.
     for (const [px, top, slope] of PEAKS) {
       const off = x - px;
@@ -168,8 +179,10 @@ export function paintLand(
   }
 
   // The forest: rows of pines, the ones behind a little higher.
-  for (let rank = 0; rank < 2; rank++)
+  for (let rank = 0; rank < 2; rank++) {
+    let trees = 0;
     for (let x = -mid - 6; x < mid + 6; x += 4 + Math.floor(chance(x, rank) * 5)) {
+      if (trees++ % 12 === 0) yield;
       const foot = 34 + (1 - rank) * 7 + 5 * Math.sin(x * 0.024 + 1.4);
       const tall = 12 + chance(x, 7 + rank) * 13;
       const far = FAR.forest + (1 - rank) * 0.2 + chance(x, 3) * 0.08;
@@ -181,6 +194,7 @@ export function paintLand(
       for (let up = 0; up < foot; up++)
         for (let dx = -4; dx <= 4; dx++) put(x + dx, up, far + 0.1, "leaf", 1);
     }
+  }
 
   // The aqueduct: it came over the hills once. One span has fallen.
   const deck = 74;
@@ -191,6 +205,7 @@ export function paintLand(
     [-420, -178],
   ] as const)
     for (let x = from; x < to; x++) {
+      if (x % 48 === 0) yield;
       const torn = Math.min(x - from, to - 1 - x);
       const ragged = torn < 9 ? (9 - torn) * 1.5 + chance(x, 5) * 4 : 0;
       const inSpan = (((x + 9 * span) % span) + span) % span;
@@ -231,6 +246,7 @@ export function paintLand(
 
   // The sisters of the shrine: the same towers, without roof, without lamp.
   for (const [cx, high, half, lean] of SISTERS) {
+    yield;
     const foot = ruinHill(cx) - 2;
     for (let up = 0; up < high; up++)
       for (let dx = -half - 3; dx <= half + 3; dx++) {
@@ -254,6 +270,7 @@ export function paintLand(
     ivy(cx + half - 4, foot + high * 0.86, high * 0.3, FAR.ruins - 0.12);
   }
 
+  yield;
   // On the near hill: a wall of field stones with gaps, bushes, and markers for those who left.
   for (let x = -mid; x < mid; x++) {
     if (chance(Math.floor(x / 23), 11) < 0.42) continue;
@@ -289,6 +306,7 @@ export function paintLand(
     [262, 92, 36],
     [-286, 80, 32],
   ] as const) {
+    yield;
     for (let up = 0; up < high * 0.72; up++) {
       const thick = 4.6 - (up / high) * 3.4 + (up < 5 ? (5 - up) * 0.7 : 0);
       for (const [fork, start] of [
@@ -309,6 +327,7 @@ export function paintLand(
       }
     }
     for (let n = 0; n < 26; n++) {
+      if (n % 9 === 0) yield;
       const turn = n * 2.39996;
       const out = Math.sqrt((n + 0.5) / 26);
       const y = high * 0.72 + Math.sin(turn) * out * high * 0.27;
