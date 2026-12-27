@@ -1047,8 +1047,8 @@ one of the released build; everything else lies within its range.
 | Readability, mean of ten | 8.0  | 5.8        | higher by 2.2 |
 | Impact, mean of ten      | 6.3  | 3.5        | higher by 2.8 |
 
-- What the judges still blame: the arrows and the dots of the strokes are as loud as what they become (six), and the
-  boomerang and the mirror are hard to read (two).
+- What the judges still blame: the arrows and the dots of the strokes are as loud as what they become (five), the
+  windows stand on a flat, empty ground (four), and the boomerang and the mirror are hard to read (two).
 - Gate A: the first aim of the game, drawing is the attack, is shown and no longer only described. The words are the
   same, no rule changed.
 - Gate B: the screen covers everything, so the title behind it is not drawn. Phone view slowed six times, six runs
