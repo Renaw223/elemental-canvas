@@ -868,7 +868,7 @@ function openLevels(): void {
       id: l.id,
       name: l.name,
       subtitle: l.subtitle,
-      stage: l.stage,
+      boss: l.boss?.kind,
       locked: l.id > progress.unlocked,
       stars: progress.stars[l.id] ?? 0,
     })),

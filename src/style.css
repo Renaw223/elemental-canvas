@@ -1521,108 +1521,266 @@ body {
   overflow-x: hidden;
 }
 
+/* The Journey (see src/ui/journey.ts) ------------------------------------------------------------- */
+
+/* A window into every level fills the screen. --px is the size of one painted pixel; the window shows
+   the middle of its picture, as much of it as there is room for. */
+.panel.journey {
+  --px: 2px;
+  --view: 192px;
+  --between: 14px;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 20px 48px 16px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0;
+  background: radial-gradient(120% 90% at 50% 0, rgba(88, 60, 128, 0.42), transparent 70%), #0b0a1c;
+  box-shadow: none;
+}
+
+.panel.journey .panel-title {
+  font-size: var(--title);
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.panel.journey .ornament {
+  display: none;
+}
+
+.panel.journey .panel-extra {
+  display: grid;
+  gap: 14px;
+  align-content: center;
+  justify-items: center;
+  width: 100%;
+}
+
 .level-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 272px));
+  gap: calc(var(--between) + 6px) var(--between);
+  justify-content: center;
   width: 100%;
 }
 
 .level-card {
   touch-action: manipulation;
+  font: inherit;
   display: grid;
-  gap: 3px;
-  justify-items: start;
-  text-align: left;
-  padding: 10px 12px;
+  grid-template-rows: var(--view) auto;
+  padding: 0;
   border: 0;
   border-radius: 0;
   color: var(--cream);
-  background: linear-gradient(160deg, rgba(98, 185, 228, 0.18), rgba(14, 20, 36, 0.6));
-  box-shadow: 0 0 0 1px var(--hairline);
+  text-align: left;
+  background: #160c28;
+  box-shadow:
+    0 0 0 2px #160c28,
+    0 0 0 4px color-mix(in srgb, var(--light) 45%, #160c28),
+    0 0 0 6px #08060f;
   cursor: pointer;
-  font-family: var(--serif);
-  transition: transform 0.1s ease;
 }
 
-.level-card[data-stage="dusk"] {
-  background: linear-gradient(160deg, rgba(238, 138, 76, 0.22), rgba(14, 20, 36, 0.6));
+.level-window {
+  position: relative;
+  display: grid;
+
+  place-content: start center;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0b0a1c, color-mix(in srgb, var(--light) 30%, #0b0a1c));
 }
 
-.level-card[data-stage="night"] {
-  background: linear-gradient(160deg, rgba(169, 127, 224, 0.24), rgba(14, 20, 36, 0.6));
+.level-view,
+.level-stars canvas {
+  display: block;
+  width: calc(var(--w) * var(--px));
+  height: calc(var(--h) * var(--px));
+  image-rendering: pixelated;
 }
 
-.star-rules {
-  margin: 0 0 10px;
-  font-weight: 600;
-  color: var(--gold);
-  text-align: center;
+/* A low window looks at the head: it cuts the sky or the grass, whichever is further from it. */
+.level-view {
+  margin-top: clamp(
+    var(--view) - var(--h) * var(--px),
+    var(--view) * 0.48 - var(--head) * var(--px),
+    0px
+  );
 }
 
-.level-card[data-stage="frost"] {
-  background: linear-gradient(160deg, rgba(159, 232, 255, 0.28), rgba(14, 20, 36, 0.6));
+.level-stars {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  display: flex;
+  gap: 2px;
+}
+
+.level-plate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: baseline;
+  padding: 6px 10px 8px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--light) 26%, #160c28),
+    color-mix(in srgb, var(--light) 8%, #160c28)
+  );
+}
+
+.level-number,
+.level-name {
+  font-size: 32px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.level-number {
+  color: var(--light);
+}
+
+.level-sub {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 16px;
+  line-height: 1;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--cream) 78%, var(--light));
+}
+
+.level-card.next,
+.level-card:hover:not(:disabled),
+.level-card:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px #160c28,
+    0 0 0 6px var(--light),
+    0 0 0 8px #08060f;
 }
 
 .level-card:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 0 0 1px var(--gold);
 }
 
 .level-card:disabled {
-  opacity: 0.45;
+  color: #b9b2d2;
   cursor: default;
 }
 
-.level-number {
-  font: 600 16px / 1 var(--serif);
+.level-card:disabled .level-number,
+.level-card:disabled .level-sub {
+  color: #a19abd;
+}
+
+.star-rules {
+  margin: 0;
   color: var(--gold);
+  text-align: center;
 }
 
-.level-name {
-  font: 600 16px / 1.2 var(--serif);
-  letter-spacing: 0;
-}
+@media (min-width: 1880px) and (min-height: 940px) {
+  .panel.journey {
+    --px: 3px;
+    --view: 288px;
+    --between: 20px;
+  }
 
-.level-sub {
-  font: 600 16px / 1.3 var(--serif);
-  opacity: 0.75;
-}
-
-.level-stars {
-  font-size: 16px;
-  letter-spacing: 1px;
-  color: var(--gold);
-}
-
-@media (max-width: 560px) {
   .level-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 408px));
   }
 }
 
-@media (max-width: 560px), (max-height: 480px) {
-  .level-grid {
-    gap: 6px;
+@media (min-width: 1560px) and (max-width: 1879px) and (min-height: 860px) {
+  .panel.journey {
+    --view: 208px;
+    --between: 20px;
   }
 
-  .level-card {
-    padding: 6px 9px;
+  .level-grid {
+    grid-template-columns: repeat(4, minmax(0, 352px));
+  }
+}
+
+@media (max-width: 1200px), (max-height: 700px) {
+  .panel.journey {
+    --view: 148px;
+    padding: 16px 24px 12px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .level-number,
+  .level-name {
+    font-size: 16px;
+  }
+}
+
+/* A phone on its side: two rows between the title and the way out, with the rules beside the button. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .panel.journey {
+    --px: 1.5px;
+    --view: calc((100vh - 210px) / 2);
+    --between: 12px;
+    padding: 10px 24px 8px;
+  }
+
+  .panel.journey .panel-title {
+    font-size: 32px;
+  }
+
+  .level-number,
+  .level-name {
+    font-size: 16px;
+  }
+
+  .level-plate {
+    padding: 5px 8px 6px;
   }
 
   .level-sub {
     display: none;
   }
+
+  .star-rules {
+    position: absolute;
+    left: 24px;
+    bottom: 12px;
+    width: 170px;
+    text-align: left;
+  }
+
+  .level-stars {
+    --px: 1px;
+  }
 }
 
-/* A phone on its side: all eight levels in two rows, clear of the button. */
-@media (max-height: 480px) and (orientation: landscape) {
-  .panel-extra:has(.level-grid) {
-    width: 100%;
+/* Upright: two windows side by side, and the way out stays in sight. */
+@media (max-width: 640px) {
+  .panel.journey {
+    --px: 1.5px;
+    --view: clamp(84px, calc((100vh - 330px) / 4), 150px);
+    --between: 12px;
+    padding: 18px 16px 12px;
+  }
+
+  .panel.journey .panel-title {
+    font-size: 32px;
   }
 
   .level-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .level-sub {
+    display: none;
+  }
+
+  .star-rules {
+    max-width: calc(100% - 8px);
   }
 }
 
@@ -1761,6 +1919,10 @@ body {
   margin-left: 36px;
   font-size: var(--title);
   line-height: 1;
+}
+
+.panel.heroes .panel-title,
+.panel.journey .panel-title {
   color: transparent;
   background: linear-gradient(180deg, #fffdf2 0 46%, #ffe7ac 46% 60%, #f6c469 60% 74%, #dd8f45 74%);
   background-clip: text;

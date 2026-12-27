@@ -81,7 +81,8 @@ export function starFacet(x: number, y: number, radius: number): number {
 /** Light on each facet, clockwise from the top: the light comes from the upper left. */
 const FACET_LIGHT = [1, 0, 1, 0, 0, 0, 2, 1, 2, 1];
 
-function starCanvas(radius: number, won: boolean): HTMLCanvasElement {
+/** A star of gold, or a dark one, `radius` pixels from its middle to a tip. */
+export function starCanvas(radius: number, won: boolean): HTMLCanvasElement {
   const size = radius * 2 + 3;
   const canvas = el("canvas", won ? "result-star won" : "result-star");
   canvas.width = canvas.height = size;
