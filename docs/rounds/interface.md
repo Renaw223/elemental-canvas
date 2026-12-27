@@ -948,3 +948,28 @@ one of the released build; everything else lies within its range.
 
 - Checked at seven sizes from 360x700 to 1720x968: every button in view. 39 of 39 steps with keys and touch at
   1280x720, 844x390, 667x375 and 390x844, 663 quick tests.
+
+## Round 37 (2026-12-27): one foot for the Journey screen
+
+- All six judges of round 36 called the foot three loose pieces. Now the hint and the rules for the stars stand on one
+  line in one bar, as wide as the windows and framed like them. The bar takes the light of the level it speaks of, so
+  its frame and the number at its head have the color of the frame around the chosen window. The button stands under
+  it, and in the bar on a phone on its side. The words are the same.
+- The rule was written before the vote: at least 4 of 6 against release 42, a higher mean, cohesion not lower, and
+  the frame time gate. One batch of six fresh judges, half of the pairs swapped, 1280x720.
+
+| Vote                  | New  | Release 42 | Result        |
+| --------------------- | ---- | ---------- | ------------- |
+| Better                | 6    | 0          | kept          |
+| Mean of 50            | 35.3 | 31.5       | higher by 3.8 |
+| Cohesion, mean of ten | 7.2  | 6.2        | higher by 1.0 |
+
+- What the judges still blame: the small flat Main menu button under the bar looks like it comes from another kit
+  (five of six), and the bar is a little heavy beside the chosen window (three).
+- After the vote the windows on a phone on its side became 8 px lower, to keep clear of the sound button.
+- Gate A, the first aims: only the frame around the same words changed. No rule, no key and no unlock.
+- Gate B, opening the Journey on the phone view slowed six times, six runs each, in both orders, in turn with
+  release 42 on the built in graphics, with other programs open on the laptop: shown after 232 to 301 ms (release 42:
+  199 to 373), median frame 36 to 40 ms (36 to 44), slowest frame 56 to 70 ms (56 to 86).
+- Checked at seven sizes from 360x700 to 1720x968: every button in view. 39 of 39 steps with keys and touch at
+  1280x720, 844x390, 667x375 and 390x844, 682 quick tests.
