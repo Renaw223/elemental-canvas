@@ -3,6 +3,7 @@
 
 import type { Aura } from "../game/battle/battle";
 import type { WeaponElement } from "../game/battle/weapons";
+import { CONFIG } from "../config";
 import { PARTY } from "../game/party/characters";
 import { STAR_SHRINE } from "../game/campaign/progress";
 import { SOLIDS, type SolidElement, type SolidKind } from "../game/drawing/solids";
@@ -20,6 +21,7 @@ import {
   barSign,
   dressStick,
   filled,
+  leftOf,
   paintAbility,
   paintAura,
   paintButton,
@@ -283,18 +285,56 @@ function gestureIcon(kind: SolidKind): HTMLCanvasElement {
   return canvas;
 }
 
-/** A bar: what is left, and behind it, for a moment, what was just lost. */
-function bar(className: string): { root: HTMLElement; set: (fraction: number) => void } {
+/** A bar: what is left, and behind it, for a moment, what was just lost. `set` tells whether it moved. */
+function bar(
+  className: string,
+  most = 200,
+): { root: HTMLElement; set: (fraction: number) => boolean } {
   const root = el("div", `bar ${className}`);
   root.append(el("div", "bar-trail"), el("div", "bar-fill"));
   let shown = -1;
-  const set = (fraction: number): void => {
-    const steps = filled(fraction, 200);
-    if (steps === shown) return;
+  const set = (fraction: number): boolean => {
+    const steps = filled(fraction, most);
+    if (steps === shown) return false;
     shown = steps;
-    root.style.setProperty("--part", String(steps / 200));
+    root.style.setProperty("--part", String(steps / most));
+    return true;
   };
   return { root, set };
+}
+
+/**
+ * What the player lives on, as one line of the plate at the top left: its picture, a bar of ten cells, and how
+ * much is left as a number. Below `low` of the whole it turns red. Ink flows back all the time, so its number
+ * waits for the bar to move by a pixel: two or three ink at a time.
+ */
+function vital(
+  which: "ink" | "shrine",
+  label: string,
+  most: number,
+  low: number,
+): { row: HTMLElement; root: HTMLElement; set: (fraction: number) => void } {
+  const row = el("div", `vital ${which}`);
+  const { root, set } = bar(which, 90);
+  const number = el("span", "vital-number");
+  number.setAttribute("aria-hidden", "true");
+  root.setAttribute("aria-label", label);
+  root.append(el("div", "bar-cells"));
+  row.append(barSign(which), root, number);
+  let shown = -1;
+  return {
+    row,
+    root,
+    set: (fraction) => {
+      const moved = set(fraction);
+      if (which === "ink" && !moved) return;
+      const left = leftOf(which, fraction, most);
+      if (left === shown) return;
+      shown = left;
+      number.textContent = String(left);
+      row.classList.toggle("low", left < low * most);
+    },
+  };
 }
 
 /** Phones and upright windows have their controls under the thumbs, others in one bar. */
@@ -381,13 +421,11 @@ export class Hud {
     root.append(el("div", "side-band"), el("div", "side-band far"));
 
     const vitals = el("div", "vitals");
-    const shrine = bar("shrine");
+    const shrine = vital("shrine", T.shrine, CONFIG.base.hp, 0.3);
     this.setShrine = shrine.set;
-    shrine.root.setAttribute("aria-label", T.shrine);
-    const ink = bar("ink");
+    const ink = vital("ink", T.ink, CONFIG.ink.max, 0.15);
     this.setInk = ink.set;
-    ink.root.setAttribute("aria-label", T.ink);
-    vitals.append(barSign("ink"), ink.root, barSign("shrine"), shrine.root);
+    vitals.append(ink.row, shrine.row);
 
     const tile = (className: string, label: string, title: string): HTMLButtonElement => {
       const button = el("button", className);

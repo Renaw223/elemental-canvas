@@ -1135,3 +1135,39 @@ one of the released build; everything else lies within its range.
   runs each: median 8.3 (8.3), p95 9.0 (8.9).
 - 710 quick tests, 39 of 39 steps with keys and touch at the four sizes, 34 openings in one page without a difference
   on desktop and phone, all seven sizes without words cut off. Not tried on a real phone.
+
+## Round 43 (2026-12-28): the ink and the shrine in a fight
+
+- The weakest part of the fight screen was the pair of bars at the top left. The ink is what every drawing costs and
+  the shrine is what loses the level, and both were hairlines without a number, while the field and the Shapes screen
+  speak of "36 ink". On a phone on its side the first portrait touched the sign of the shrine.
+- The rule was written before anything was built: two votes at the same frozen moment of the boss of level 4 (ink 104
+  of 240, shrine 126 of 200), six new judges each, half of the pairs swapped, two versions at most. Desktop 1280x720
+  decides with 4 of 6, a higher mean and readability not lower; the phone at 844x390 must not lose. Frame times of a
+  running fight at most 10 percent over the build before (385a376).
+- Both bars now stand on one plate of the same make as the bench of the party: the picture, ten cells, the number. A
+  shrine under 30 percent turns red, bar and number. Ink under 15 percent, less than one cube, turns only its number
+  red and stays blue, so that nobody takes it for health.
+
+| Vote                     | Desktop, new | Before | Phone, new | Before |
+| ------------------------ | ------------ | ------ | ---------- | ------ |
+| Better                   | 6            | 0      | 6          | 0      |
+| Mean of 50               | 32.7         | 29.3   | 30.3       | 27.8   |
+| Readability, mean of ten | 6.8          | 5.8    | 7.0        | 6.0    |
+| Impact, mean of ten      | 5.0          | 4.8    | 4.0        | 4.0    |
+
+- All twelve name the bars without frame and number as the flaw of the build before.
+- What they still blame belongs to the field: the sign with the name of the attack lies over the eclipse and is louder
+  than the small shot itself (all six on desktop), and a small hero before a boss that stands still (all six on the
+  phone).
+- Repaired before the vote: at 667x375 the gem of the enemy bar lay on the numbers, so the cells are narrower there,
+  and the portraits on a phone begin 6 pixels lower. No button changed its size.
+- Gate A: nothing new to learn, no rule changed. The cost of a shape can now be compared with what is left.
+- Gate B: six seconds of a running fight on the phone view slowed six times, while the ink refills over and over. The
+  version that was judged was too slow: mean frame 44.7 ms against 37.0. The number and the bar changed in nearly every
+  frame. Now the number of the ink waits until the bar moves by a pixel, and the plate is a layer of its own; the
+  picture is the same, pixel by pixel. Ten runs each, in both orders: median 33.4 ms (before: 33.3), mean 40.2 (39.0),
+  p95 75.0 (75.0), slowest 133 (129). Desktop view, not slowed, with the slower version, three runs each: median 8.3
+  (8.3), p95 8.5 (8.5).
+- 712 quick tests, 39 of 39 steps with keys and touch at the four sizes, 34 openings in one page without a difference on
+  desktop and phone, all seven sizes looked at. Not tried on a real phone.

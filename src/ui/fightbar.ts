@@ -168,6 +168,15 @@ function seal(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
   }
 }
 
+/**
+ * What is left of the ink or the shrine, as the number beside its bar. The shrine stands as long as anything is
+ * left of it, so it is never rounded down to 0; ink is never shown before it can be spent.
+ */
+export function leftOf(which: "ink" | "shrine", fraction: number, most: number): number {
+  const left = fraction * most;
+  return Math.max(0, which === "shrine" ? Math.ceil(left - 1e-6) : Math.floor(left + 1e-6));
+}
+
 /** How many of `of` pixels a share from 0 to 1 fills. Only nothing is empty, only all is full. */
 export function filled(share: number, of: number): number {
   if (share <= 0) return 0;

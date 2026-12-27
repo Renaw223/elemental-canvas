@@ -217,15 +217,76 @@ body {
   display: none;
 }
 
-/* The ink and the shrine, each beside its picture. */
+/* The ink and the shrine on one plate of the same make as the bench of the party: each with its picture, ten
+   cells and a number. */
 .vitals {
+  --cell: 9;
+  contain: layout paint style;
+  will-change: transform;
   position: absolute;
-  top: calc(var(--safe-top) + 10px);
-  left: calc(var(--safe-left) + 10px);
+  top: calc(var(--safe-top) + 5 * var(--hp));
+  left: calc(var(--safe-left) + 5 * var(--hp));
   display: grid;
-  grid-template-columns: auto auto;
+  gap: calc(2 * var(--hp));
+  padding: calc(3 * var(--hp)) calc(4 * var(--hp));
+  background: #0b0f1f;
+  box-shadow:
+    0 calc(-1 * var(--hp)) #d8c08c,
+    calc(-1 * var(--hp)) 0 #96835c,
+    var(--hp) 0 #54492f,
+    0 var(--hp) #54492f,
+    0 0 0 calc(2 * var(--hp)) #070a16;
+}
+
+.vital {
+  display: grid;
+  grid-template-columns: auto auto 3ch;
   align-items: center;
-  gap: calc(2 * var(--hp)) calc(5 * var(--hp));
+  gap: calc(4 * var(--hp));
+  height: calc(11 * var(--hp));
+  font: 700 var(--read) / 0.7 var(--serif);
+}
+
+.vital-number {
+  text-align: right;
+  white-space: nowrap;
+  color: var(--hi);
+}
+
+.vital.ink {
+  --hi: #cfeaf8;
+}
+
+.vital.shrine {
+  --hi: #f4e2b4;
+}
+
+.vital.low .vital-number {
+  color: #ff8fa3;
+}
+
+/* A shrine about to fall has the red of danger. Low ink stays blue, so that it is not taken for health. */
+.vital.shrine.low .bar {
+  --hi: #ffb3bf;
+  --main: #e0607e;
+  --deep: #8f2c4d;
+}
+
+/* The bars of the plate: ten cells, dark lines between them. */
+.vitals .bar {
+  --long: calc(10 * var(--cell) - 1);
+  --thick: 7;
+  box-shadow: 0 0 0 var(--hp) #070a16;
+}
+
+.bar-cells {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc((var(--cell) - 1) * var(--hp)),
+    #070a16 0 calc(var(--cell) * var(--hp))
+  );
 }
 
 /* Enemy health and wave, centered at the top. */
@@ -384,7 +445,7 @@ body {
   }
 
   .palette {
-    top: calc(var(--safe-top) + 54px);
+    top: calc(var(--safe-top) + 60px);
     bottom: auto;
     left: calc(var(--safe-left) + 8px);
     flex-direction: column;
@@ -408,8 +469,12 @@ body {
     right: calc(var(--safe-right) + 8px + 24 * var(--hp));
   }
 
-  .bar {
-    --long: 60;
+  .vitals {
+    --cell: 6;
+    top: calc(var(--safe-top) + 3 * var(--hp));
+    left: calc(var(--safe-left) + 5 * var(--hp));
+    gap: 0;
+    padding: var(--hp) calc(3 * var(--hp));
   }
 
   .bar.enemy {
@@ -419,6 +484,13 @@ body {
   .top.boss .bar {
     --long: 130;
     --thick: 5;
+  }
+}
+
+/* A small phone on its side: the plate ends before the bar of the enemy begins. */
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 720px) {
+  .vitals {
+    --cell: 5;
   }
 }
 
@@ -446,8 +518,8 @@ body {
 }
 
 @media (orientation: portrait) and (max-width: 700px) {
-  .bar {
-    --long: 46;
+  .vitals {
+    --cell: 5;
   }
 
   /* A narrow screen has no room beside the buttons, so the wave and health go below them. */
