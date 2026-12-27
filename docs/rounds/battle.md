@@ -1373,3 +1373,28 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - Result: kept. Nothing was changed after the votes. Ember's swing is the same as before.
 - Left over, named by the judges: the maul has no arc and no strong flash where it lands, the bolt and the ice stand
   still for many steps after the hit, and the water swamps the foes and their numbers.
+
+## Round 44 (2026-12-27): what follows a hit lets go, not kept
+
+- What: judges of rounds 42 and 43 had named the same flaw, the fire, the bolt and the burst stand almost still over
+  the foe. In the trial the bolt struck at full force for three steps and then broke up from the sky down, and the
+  fire and the burst were gone after 17 steps instead of 24. Nothing new was drawn.
+- Rule, set before: six fresh judges, one pair each, half swapped, one batch, no second try: at least 4 of 6 for the
+  new version, mean impact and mean readability not lower. Frame time as in round 43.
+- Side by side: 3 of 6.
+
+| Version          | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ---------------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| The build before | 30.7  | 6.2         | 6.0   | 6.4    | 6.4      | 5.6    |
+| New              | 31.5  | 6.8         | 6.1   | 6.2    | 6.5      | 5.9    |
+
+- For it: Volt against a small foe and Ember's swing, both because the foe and the number are clear again sooner.
+  Against it: Volt on the boss, where the bolt that stays connected gave the blow its weight and the broken one let
+  it down; Ember on the dragon and at dusk, where the longer burst breaks into shards that carry the hit.
+- One of the three votes for it does not count for much: in the pair at night the shrine happened to flash white in
+  the first picture of the build before, and the judge decided on that. The trial had nothing to do with it.
+- Frame time: not settled. One run of the level 4 boss in one order showed no loss (median 26.0 against 29.8, 95th 57.3
+  against 64.9 milliseconds, phone view slowed six times); the other runs were stopped once the vote was lost.
+- Result: not kept, on the votes and on impact. Nothing of it is in the game.
+- For a next try: only shorten what covers the foe on a small foe, keep the bolt whole on a boss and let the burst
+  end in shards. Before the votes, compare the first pictures of each pair, which must be the same.
