@@ -1056,3 +1056,12 @@ one of the released build; everything else lies within its range.
   210 ms (234), all pictures there after 0.7 s and at once from the second time on.
 - 701 quick tests, 39 of 39 steps with keys and touch at the four sizes, all seven sizes without words cut off. Not
   tried on a real phone.
+
+### Repair of round 40: the Journey after the Shapes screen
+
+- Round 40 left a fault: a panel dropped the names of the screens before it one by one, and `shapes` was missing from
+  that list. After a visit to Shapes the Journey showed its windows twice as close, with the heads of the bosses cut
+  off, until the page was loaded again. The checks of the round opened every screen from a fresh start or in one order,
+  so they did not see it.
+- A panel now starts without any of those names, so no later screen can leave its style behind. Checked by opening the
+  Journey, Shapes, Heroes and Options after each other.

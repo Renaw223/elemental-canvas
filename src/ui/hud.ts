@@ -739,15 +739,8 @@ export class Hud {
     }
     this.panelExtra.replaceChildren();
     this.title.hide();
-    this.panel.classList.remove(
-      "wide",
-      "guide",
-      "paused",
-      "results",
-      "fallen",
-      "heroes",
-      "journey",
-    );
+    // Nothing of the screen before stays: each one adds the names of its own style.
+    this.panel.className = "panel";
     this.panel.hidden = false;
     // Over a fight the panel takes the stage: the field dims and the fight's controls step away.
     this.root.classList.add("panel-open");
