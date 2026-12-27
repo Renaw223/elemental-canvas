@@ -27,7 +27,7 @@ import {
   type Layout,
 } from "./fightbar";
 import { heroPages } from "./heropages";
-import { journeyParts, type LevelCard } from "./journey";
+import { journeyParts, pauseView, type LevelCard } from "./journey";
 import { lightTitle } from "./littitle";
 import { fallenContent } from "./fallen";
 import { resultsContent, type ResultsView } from "./results";
@@ -738,7 +738,15 @@ export class Hud {
     }
     this.panelExtra.replaceChildren();
     this.title.hide();
-    this.panel.classList.remove("wide", "guide", "menu", "results", "fallen", "heroes", "journey");
+    this.panel.classList.remove(
+      "wide",
+      "guide",
+      "paused",
+      "results",
+      "fallen",
+      "heroes",
+      "journey",
+    );
     this.panel.hidden = false;
     // Over a fight the panel takes the stage: the field dims and the fight's controls step away.
     this.root.classList.add("panel-open");
@@ -749,17 +757,15 @@ export class Hud {
   /** The full screens have a painted title. With the next frame, when the style is known anyway. */
   private readonly litTitle = (): void => {
     requestAnimationFrame(() => {
-      if (this.panel.matches(".heroes, .journey")) lightTitle(this.panelTitle);
+      if (this.panel.matches(".heroes, .journey, .paused")) lightTitle(this.panelTitle);
     });
   };
 
-  /**
-   * A menu: the title, an optional short line, one wide main button, and the other choices in an
-   * even grid of two columns under it.
-   */
-  showMenu(title: string, body: string, main: PanelAction, choices: PanelAction[]): void {
-    this.showPanel(title, body, main.label, main.onClick);
-    this.panel.classList.add("menu");
+  /** The pause screen: the level the party stands in, the way on, and the other choices under it. */
+  showPause(level: LevelCard, wave: string, main: PanelAction, choices: PanelAction[]): void {
+    this.showPanel(T.pausedTitle, "", main.label, main.onClick);
+    this.panel.classList.add("paused");
+    this.litTitle();
     const grid = el("div", "menu-grid");
     for (const choice of choices) {
       const b = el("button", "panel-secondary", choice.label);
@@ -767,7 +773,7 @@ export class Hud {
       b.addEventListener("click", choice.onClick);
       grid.append(b);
     }
-    this.panelExtra.append(grid);
+    this.panelExtra.append(pauseView(level, wave), grid);
   }
 
   /** The end of a fight: no box, just the title and the party in their land, or the hero who fell. */

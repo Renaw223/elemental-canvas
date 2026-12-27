@@ -992,3 +992,37 @@ one of the released build; everything else lies within its range.
   the next boss are dark (three).
 - Gate A: nothing but the look of one button. Gate B: no filter and no layer was added, so the frame time was not
   measured again. 39 of 39 steps with keys and touch at the four sizes, 685 quick tests.
+
+## Round 39 (2026-12-27): the pause screen
+
+- Win, loss, Heroes, pause, Options, Shapes, the fight and the title were looked at side by side on desktop and on a
+  phone on its side. Pause, Options and Shapes were still the small boxes of the first weeks. The pause is seen in
+  every fight, so it went first.
+- The rule was written before the vote: at least 4 of 6 against release 44, a higher mean, readability not lower,
+  and opening the pause on the phone view slowed six times at most 10 percent over release 44 (median and p95).
+  1280x720, level 4 in its first wave, half of the pairs swapped.
+- **First version, lost.** The window of the level, five plates and a bar stood free over the dimmed fight. All six
+  judges preferred it, but readability fell: the edges did not line up and the fight showed between the parts.
+- **Second version, kept.** The same limits and six other judges. One framed window holds the painted title, the
+  window of the level with its name, its wave and its hint, and the ways on in bold type at the same height. Resume is
+  the one light plate. Upright, the ways stand under the level. The labels, their order and the keys are the same.
+
+| Vote                     | First version | Release 44 | Second version | Release 44 |
+| ------------------------ | ------------- | ---------- | -------------- | ---------- |
+| Better                   | 6             | 0          | 6              | 0          |
+| Mean of 50               | 31.7          | 27.0       | 34.7           | 27.3       |
+| Readability, mean of ten | 7.2           | 8.0        | 7.8            | 7.8        |
+| Impact, mean of ten      | 6.7           | 3.2        | 7.0            | 3.7        |
+| Result                   | lost          |            | kept           |            |
+
+- What the judges still blame: the window is large and hides much of the fight (six), and the plain plates look
+  poorer than the picture beside them (four).
+- Gate A: the pause says where the party stands and what helps there, in the words of the Journey screen. No rule of
+  the game changed.
+- Gate B: at first the picture of the level came late on a slow phone, because the fight that stood still behind the
+  pause was drawn again in every frame. It is not drawn while the window is painted. Phone view slowed six times, six
+  runs each in both orders: median frame 22.0 ms (release 44: 22.6), p95 31.8 (31.8), slowest frame 43 (74), shown
+  after 132 ms (143). The picture is there after 0.9 s at that speed, and at once from the second time on. Desktop view, not
+  slowed, four runs each: median 8.3 ms (8.3), p95 9.1 (8.9).
+- 685 quick tests, 39 of 39 steps with keys and touch at the four sizes, and the names of all eight bosses fit at
+  360 pixels. Not tried on a real phone.
