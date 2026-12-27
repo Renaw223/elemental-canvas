@@ -1,5 +1,6 @@
-import { css } from "./color";
+import { css, pack } from "./color";
 import { THEME } from "./palette";
+import { rememberPixels } from "./standout";
 
 /**
  * Pixel sprites built from a few rectangles and then given a one pixel outline, so the art
@@ -12,11 +13,25 @@ export type Draw = (
 
 const PAD = 1; // room for the outline
 
+/** Colors of the form "#rrggbb" as packed pixels, each worked out once. */
+const packed = new Map<string, number>();
+export function packCss(color: string): number {
+  let p = packed.get(color);
+  if (p === undefined) packed.set(color, (p = pack(parseInt(color.slice(1), 16))));
+  return p;
+}
+
+/**
+ * Paints a sprite into its pixels directly: asking the canvas for them would cost more than the
+ * whole picture, and a new pose or a new angle of a weapon is needed in the middle of a fight.
+ * `litLater` keeps the pixels for a figure whose edges get the light of the land (standout.ts).
+ */
 export function bake(
   width: number,
   height: number,
   outline: string,
   draw: Draw,
+  litLater = false,
 ): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = width + PAD * 2;
@@ -24,37 +39,34 @@ export function bake(
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("2D canvas is not supported");
 
+  const image = ctx.createImageData(canvas.width, canvas.height);
+  const out = new Uint32Array(image.data.buffer);
+  const [W, H] = [canvas.width, canvas.height];
   draw((color, x, y, w, h) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x + PAD, y + PAD, w, h);
+    const p = packCss(color);
+    const [x0, x1] = [Math.max(0, x + PAD), Math.min(W, x + PAD + w)];
+    const y1 = Math.min(H, y + PAD + h);
+    for (let row = Math.max(0, y + PAD); row < y1; row++)
+      for (let i = row * W + x0; i < row * W + x1; i++) out[i] = p;
   });
 
   // Outline pass: every empty pixel next to a filled one gets the outline color.
-  const src = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const out = ctx.createImageData(src.width, src.height);
-  out.data.set(src.data);
-  const alpha = (x: number, y: number): number =>
-    x < 0 || y < 0 || x >= src.width || y >= src.height
-      ? 0
-      : src.data[(y * src.width + x) * 4 + 3]!;
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(outline.slice(i, i + 2), 16)) as [
-    number,
-    number,
-    number,
-  ];
-  for (let y = 0; y < src.height; y++) {
-    for (let x = 0; x < src.width; x++) {
-      if (alpha(x, y) > 0) continue;
-      if (alpha(x - 1, y) || alpha(x + 1, y) || alpha(x, y - 1) || alpha(x, y + 1)) {
-        const i = (y * src.width + x) * 4;
-        out.data[i] = r;
-        out.data[i + 1] = g;
-        out.data[i + 2] = b;
-        out.data[i + 3] = 255;
-      }
+  const src = out.slice();
+  const ink = packCss(outline);
+  for (let y = 0, i = 0; y < H; y++) {
+    for (let x = 0; x < W; x++, i++) {
+      if (src[i]) continue;
+      if (
+        (x > 0 && src[i - 1]) ||
+        (x < W - 1 && src[i + 1]) ||
+        (y > 0 && src[i - W]) ||
+        (y < H - 1 && src[i + W])
+      )
+        out[i] = ink;
     }
   }
-  ctx.putImageData(out, 0, 0);
+  ctx.putImageData(image, 0, 0);
+  if (litLater) rememberPixels(canvas, image);
   return canvas;
 }
 

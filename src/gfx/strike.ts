@@ -12,7 +12,16 @@ import { CONFIG } from "../config";
 import type { CharacterId } from "../game/party/characters";
 import { BAYER, hash, noise, tile } from "./blast";
 import { mix, pack } from "./color";
-import { SWING_STEPS, layFire, paintSwing, type Path, type Swing } from "./flameswing";
+import {
+  SWING_STEPS,
+  layFire,
+  paintSwing,
+  type Fire,
+  type Laying,
+  type Region,
+  type Path,
+  type Swing,
+} from "./flameswing";
 import { THEME } from "./palette";
 
 /** Canvas pixels to a cell. */
@@ -39,6 +48,53 @@ export const RAMP = Object.fromEntries(
     return [id, Uint32Array.from([mix(deep, INK, 0.45), deep, main, hi, 0xffffff].map(pack))];
   }),
 ) as Record<CharacterId, Uint32Array>;
+
+/** Side of the picture of the fire on a blade drawn back, and where the hand that holds it is in it. */
+const KINDLED = 104;
+export const KINDLED_AT = [56, 96] as const;
+/** How many different fires a blade can catch. */
+export const KINDLINGS = 3;
+const kindled = new Map<number, HTMLCanvasElement>();
+
+/**
+ * Ember's blade catching fire as she draws it back: tongues that stand up from it, higher at the tip
+ * and with every step (`left` counts them down). Painted once and kept. The blade is `long` canvas
+ * pixels and points along `angle`.
+ */
+export function kindling(
+  left: number,
+  which: number,
+  angle: number,
+  long: number,
+): HTMLCanvasElement {
+  const key = left * KINDLINGS + which;
+  const have = kindled.get(key);
+  if (have) return have;
+  const canvas = document.createElement("canvas");
+  canvas.width = KINDLED;
+  canvas.height = KINDLED;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("2D canvas is not supported");
+  const image = ctx.createImageData(KINDLED, KINDLED);
+  const out = new Uint32Array(image.data.buffer);
+  const seed = which * 137 + 11;
+  const grown = 1.2 - left / 6;
+  for (let k = 4; k < long; k++) {
+    const high = (12 + 34 * (k / long) * hash(seed + left * 7, k >> 2)) * grown;
+    for (let i = 0; i < high; i++) {
+      const t = i / high;
+      // They lean back over her, and thin out toward their points.
+      if (t > 0.55 && hash(seed + k, i + left) < t * 0.7) continue;
+      const x = Math.round(KINDLED_AT[0] + Math.cos(angle) * k + i * 0.35);
+      const y = Math.round(KINDLED_AT[1] + Math.sin(angle) * k) - i;
+      if (x >= 0 && y >= 0 && x < KINDLED)
+        out[y * KINDLED + x] = RAMP.pyro[t < 0.3 ? 3 : t < 0.7 ? 2 : 1]!;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  kindled.set(key, canvas);
+  return canvas;
+}
 
 export interface Burst {
   /** The middle, in cells. */
@@ -166,10 +222,24 @@ export class Pane {
     this.px = new Uint32Array(this.image.data.buffer);
   }
 
-  show(): void {
-    this.context.putImageData(this.image, 0, 0);
+  /** Brings the picture to its canvas, or only a part of it. */
+  show(top = 0, bottom = this.h, left = 0, right = this.w): void {
+    this.context.putImageData(this.image, 0, 0, left, top, right - left, bottom - top);
+  }
+
+  /** Empties a part of the picture. */
+  wipe({ left, top, right, bottom }: Region): void {
+    for (let y = top; y < bottom; y++) this.px.fill(0, y * this.w + left, y * this.w + right);
   }
 }
+
+/** The same part of the field, grown to whole pixels of the small picture its glow comes from. */
+const aligned = ({ left, top, right, bottom }: Region): Region => ({
+  left: Math.floor(left / SOFT) * SOFT,
+  top: Math.floor(top / SOFT) * SOFT,
+  right: Math.min(FIELD_W, Math.ceil(right / SOFT) * SOFT),
+  bottom: Math.min(FIELD_H, Math.ceil(bottom / SOFT) * SOFT),
+});
 
 const MAX_BURSTS = 3;
 /** Canvas pixels to a pixel of the small picture that the glow of a swing comes from. */
@@ -187,6 +257,8 @@ export class Strikes {
   private quench = 0;
   private readonly burstPanes: Pane[] = [];
   private swingPane: Pane | null = null;
+  /** The part of it that the last fire was painted in. */
+  private swingBox: Region | null = null;
   private small: HTMLCanvasElement | null = null;
   private haze: HTMLCanvasElement | null = null;
 
@@ -234,10 +306,15 @@ export class Strikes {
     }
   }
 
-  /** The fire of Ember's swing along its way, `width` canvas pixels deep. It takes the last one's place. */
-  cut(path: Path, width: number, seed: number): void {
+  /** The fire of a swing along its way, `width` canvas pixels deep, to be laid out piece by piece. */
+  lay(path: Path, width: number, seed: number): Laying {
+    return layFire(path, width, seed, FIELD_W, FIELD_H);
+  }
+
+  /** The fire of Ember's swing. It takes the last one's place. */
+  cut(fire: Fire): void {
     this.swing = {
-      fire: layFire(path, width, seed, FIELD_W, FIELD_H),
+      fire,
       age: this.quench > 0 ? SWING_STEPS - EMBERS : 0,
     };
   }
@@ -305,9 +382,16 @@ export class Strikes {
     const pane = (this.swingPane ??= new Pane(FIELD_W, FIELD_H));
     const age = w.age < 8 ? w.age : w.age & ~1;
     if (pane.of !== w || pane.age !== age) {
-      pane.px.fill(0);
+      // Only the part that the fire can touch, and for a new one also where the last one was.
+      const old = this.swingBox;
+      const box = (this.swingBox = aligned(w.fire.box));
+      if (old && pane.of !== w) {
+        pane.wipe(old);
+        pane.show(old.top, old.bottom, old.left, old.right);
+      }
+      pane.wipe(box);
       paintSwing(w, age, RAMP.pyro, pane.px, FIELD_W);
-      pane.show();
+      pane.show(box.top, box.bottom, box.left, box.right);
       pane.of = w;
       pane.age = age;
       this.soften(pane.canvas);
@@ -318,6 +402,8 @@ export class Strikes {
     if (this.haze) ctx.drawImage(this.haze, 0, 0, FIELD_W / S, FIELD_H / S);
     ctx.globalAlpha = 1;
     ctx.imageSmoothingEnabled = crisp;
-    ctx.drawImage(pane.canvas, 0, 0, FIELD_W / S, FIELD_H / S);
+    const { left, top, right, bottom } = this.swingBox!;
+    const [wide, high] = [right - left, bottom - top];
+    ctx.drawImage(pane.canvas, left, top, wide, high, left / S, top / S, wide / S, high / S);
   }
 }

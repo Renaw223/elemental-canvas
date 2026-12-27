@@ -91,8 +91,8 @@ strokes two wide, in two tones, the lighter one on top.
 - The other three heroes have great shapes of their own (`src/gfx/skillshapes.ts`), which stand
   behind the foes: Marin's Downpour is a torrent on every foe, torn into strands in the sky and wide
   where it lands; Terra's Geo Spikes are fangs of cracked stone over the spikes on the field, the
-  greatest under the foe; Rime's Frost Spire is a cluster of ice prisms. Stone and ice are painted
-  once and slide out of the ground and back.
+  greatest under the foe; Rime's Frost Spire is a cluster of ice prisms. Stone and ice are
+  painted row by row as they rise out of the ground, kept, and slide back.
 - The name of a skill and its graphics technique stand on one line, on a slim dark band on the strip
   of earth under the fight, so they never cover the foes, the party or the buttons. The name of an
   attack stands over its enemy and moves up when a number comes up there. Both are painted at the
@@ -157,12 +157,20 @@ damage numbers stay still.
 - **The weapons** are polygons laid out along the x axis, turned around the hand, and only then filled,
   so their pixels stay whole and as fine as the hero's (`src/gfx/weaponfx.ts`). A swing leaves a
   crescent behind the blade, full at the blade and thin where the swing began.
-- **Flame Arc** is one swing of the whole body. The arm and the blade turn around Ember's shoulder from
-  over her head to low in front, while she goes from upright to deep over her front foot
-  (`swingSprite` in `src/gfx/heroes.ts`). The fire starts at the tip of the blade and flies on along a
-  spiral around the same shoulder until it comes down on the foe. It is white where it cuts now; behind
-  that it thins and cools, and once the blade is down it burns away from her end
-  (`src/gfx/flameswing.ts`). The damage, its timing and its reach are the skill's, not the picture's.
+- **Flame Arc** is one swing of the whole body, in four keys: drawn back, the cut, carried through, and up
+  again (`src/gfx/blowpose.ts`). Each part of Ember's resting picture is turned about its joint (a 2D
+  rotation, looked up backwards), her legs are drawn anew for the stride, and both feet stay on their spots.
+  The fire starts at the hilt, broad along the blade, and flies on along a spiral around her shoulder until
+  it comes down on the foe. It is white where it cuts now; behind that it cools, breaks up into tongues and
+  burns away from her end (`src/gfx/flameswing.ts`). The damage, its timing and its reach are the skill's,
+  not the picture's.
+- **Drawing back.** The hit counts in the step of the press. Then the fight waits for three steps
+  (`WIND_UP`) with Ember drawn back and fire running up her blade, and only then the blow, its sound, its
+  number and the foe's pain follow (`Effects.drawBack` and `waitForBlow` in `src/gfx/effects.ts`). Nothing moves in those
+  steps, so nobody can dodge or strike in between. With reduced motion there is no wait.
+- **Giving way.** A hard blow bends a foe in three poses: driven in, thrown back, up again. It is an image
+  warp of its picture that leaves its feet alone (`flinchBend`). A boss is shoved out of its place as well
+  and comes home; hits still land where it stands (`shoveOf`).
 
 ## Hit impact
 
@@ -235,6 +243,10 @@ one pass at the end (`airAndLight`) does the rest:
 
 A land is painted once and is one copy a frame. The lands of the other levels are painted ahead in the
 idle moments of the title and results screens, never in a fight (`prepareLands` in `src/main.ts`).
+The same idle moments rehearse every great effect once on a hidden canvas (`src/gfx/rehearsal.ts`), so
+the first blow of a fight does not have to work out its noise, its glows and its light on the spot. The
+pictures of the heroes and the foes of a level are painted in small pieces while its first wave walks in, and those of
+its boss before it appears. A number or a title in full strength is one kept picture.
 
 The figures are lifted off the land in turn (`src/gfx/standout.ts`). The side that faces the sky has a
 bright edge, the other side a deep one, and small foes have a dark line around them. Behind every

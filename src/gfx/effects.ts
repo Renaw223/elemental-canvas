@@ -41,11 +41,20 @@ import { DamageNumbers } from "./numbers";
 import { Blasts } from "./blast";
 import { iceAge, IceShards } from "./icetomb";
 import { Kindle } from "./kindle";
-import { bladeAt, pathTo } from "./flameswing";
-import { ARM, handOf, shoulderOf } from "./heroes";
+import { aimAt, pathTo, type Laying } from "./flameswing";
+import {
+  blowArm,
+  blowHand,
+  blowStep,
+  cutShoulder,
+  stepFlinch,
+  WIND_UP,
+  type Blow,
+} from "./blowpose";
+import { ARM, handOf } from "./heroes";
 import { foeBody } from "./overlay";
 import { SkillShapes } from "./skillshapes";
-import { Strikes } from "./strike";
+import { KINDLED_AT, KINDLINGS, Strikes, kindling } from "./strike";
 import { SWORD_LENGTH } from "./weaponfx";
 import { HERO_HEIGHT } from "../game/battle/hero";
 
@@ -489,6 +498,14 @@ export class Effects {
   private urgency = 0;
   private pulse = 0;
   private castSteps = 0;
+  /** The angle Ember holds her blade out at in the swing that is on. */
+  private aim = 0;
+  /** Steps left in which she is seen drawing back, and what is shown once she lets go. */
+  private windUp = 0;
+  private readonly held: (() => void)[] = [];
+  /** The fire of the coming cut, laid out while she draws back, and her blade that catches it. */
+  private laid: Laying | null = null;
+  private blade: readonly [x: number, y: number, which: number] | null = null;
   /** How the weapon is held in the blow of a skill, or null for the cast of a burst. */
   private blowAngle: number | null = null;
 
@@ -537,6 +554,9 @@ export class Effects {
     this.urgency = 0;
     this.pulse = 0;
     this.castSteps = 0;
+    this.windUp = 0;
+    this.held.length = 0;
+    this.laid = null;
   }
 
   // Events -------------------------------------------------------------------------------------
@@ -565,11 +585,12 @@ export class Effects {
 
   /** True for a moment after a skill or burst, so the hero shows the casting pose. */
   get casting(): boolean {
-    return this.castSteps > 0;
+    return this.castSteps > 0 || this.windUp > 0;
   }
 
   /** The angle of the hero's weapon while a skill's blow is held, or null. */
   get blow(): number | null {
+    if (this.windUp > 0) return this.aim;
     return this.castSteps > 0 ? this.blowAngle : null;
   }
 
@@ -588,7 +609,52 @@ export class Effects {
     return this.cutIn !== null;
   }
 
+  /**
+   * Ember's skill has struck. She is seen drawing back first: what this step has set off is kept, and
+   * shown when she lets go. The hit itself has counted already.
+   */
+  drawBack(battle: Battle): void {
+    if (this.reduced) return;
+    this.windUp = WIND_UP;
+    this.laid = this.layCut(battle);
+    this.kindle.light(battle.enemy.rect);
+    const S = CONFIG.grid.renderScale;
+    const { hero, groundY } = battle;
+    const [hx, hy] = blowHand({ step: "wind", aim: 0 });
+    this.blade = [
+      Math.round(hero.x) * S + Math.round(hx),
+      (groundY - HERO_HEIGHT - Math.round(hero.lift)) * S + Math.round(hy),
+      this.rng.int(KINDLINGS),
+    ];
+  }
+
+  /** Whether she is still drawn back, so that no foe shows the blow yet. */
+  get drawnBack(): boolean {
+    return this.windUp > 0;
+  }
+
+  /** Does what belongs to the blow, such as its sound: now, or once she lets go. */
+  withBlow(show: () => void): void {
+    if (this.windUp > 0) this.held.push(show);
+    else show();
+  }
+
+  /** One step of drawing back. True while the world waits for it; then the blow is let go. */
+  waitForBlow(): boolean {
+    if (this.windUp === 0) return false;
+    if (--this.windUp > 0) {
+      this.laid?.more(1 / (WIND_UP - 1));
+      return true;
+    }
+    for (const show of this.held.splice(0)) show();
+    return false;
+  }
+
   handleAbility(e: AbilityEvent, battle: Battle): void {
+    if (this.windUp > 0) {
+      this.held.push(() => this.handleAbility(e, battle));
+      return;
+    }
     const [main, hi] = TONE_COLORS[e.character.id];
     switch (e.kind) {
       case "skill":
@@ -657,6 +723,10 @@ export class Effects {
   }
 
   handleBattle(e: BattleEvent, battle: Battle): void {
+    if (this.windUp > 0) {
+      this.held.push(() => this.handleBattle(e, battle));
+      return;
+    }
     switch (e.kind) {
       case "damage": {
         const enemy = e.rect;
@@ -1274,25 +1344,34 @@ export class Effects {
    * and comes down on the foe.
    */
   private flameSwing(battle: Battle): void {
+    this.strikes.cut((this.laid ?? this.layCut(battle)).done());
+    this.laid = null;
+  }
+
+  /** The fire of the cut that would reach the foe now, and the angle at which her blade starts it. */
+  private layCut(battle: Battle): Laying {
     const S = CONFIG.grid.renderScale;
     const { hero, groundY } = battle;
     const body = foeBody(battle.enemy);
-    const [sx, sy] = shoulderOf("pyro", -1.2);
+    const [sx, sy] = cutShoulder();
     const x = Math.round(hero.x) * S + sx;
     const y = (groundY - HERO_HEIGHT - Math.round(hero.lift)) * S + sy;
     const tx = (body.w > 36 ? body.x + 18 : body.cx + 2) * S;
     const ty = (body.cy + body.h * (body.w > 36 ? 0.05 : 0.2)) * S;
     // A foe close by gets a wide swing around her.
     const x1 = Math.max(tx, x + 120);
-    const width = Math.min(70, Math.max(48, Math.hypot(x1 - x, ty - y) * 0.155));
-    const path = pathTo(x, y, ARM + SWORD_LENGTH - 14, x1, ty);
-    this.strikes.cut(path, width, this.rng.int(100000));
+    const width = Math.min(66, Math.max(48, Math.hypot(x1 - x, ty - y) * 0.145));
+    // It starts at the blade, which she holds out to where it goes.
+    this.aim = aimAt(Math.atan2(ty - y, x1 - x));
+    const path = pathTo(x, y, ARM + SWORD_LENGTH * 0.25, x1, ty);
+    return this.strikes.lay(path, width, this.rng.int(100000));
   }
 
-  /** The angle of Ember's blade while her swing lasts, or null. */
-  get swing(): number | null {
+  /** The key of Ember's swing she is in, or null. */
+  get swing(): Blow | null {
+    if (this.windUp > 0) return { step: "wind", aim: this.aim };
     const swing = this.strikes.swing;
-    return swing && this.castSteps > 0 ? bladeAt(swing.age) : null;
+    return swing && this.castSteps > 0 ? { step: blowStep(swing.age), aim: this.aim } : null;
   }
 
   /** Each character's skill has its own shape and color. */
@@ -1853,6 +1932,7 @@ export class Effects {
     for (const z of this.zaps) z.age++;
     this.blasts.step();
     this.breakIce(battle);
+    if (this.windUp === 0) for (const foe of battle.foes) stepFlinch(foe);
     this.ice.step(battle.groundY);
     this.columns = this.columns.filter((c) => --c.left > 0);
     this.zaps = this.zaps.filter((z) => z.age < ZAP_STEPS);
@@ -1894,11 +1974,23 @@ export class Effects {
    * fire of the reactions. They set the struck enemy off instead of covering it.
    */
   drawBehind(ctx: CanvasRenderingContext2D): void {
+    this.drawKindling(ctx);
     this.strikes.drawBehind(ctx);
     this.shapes.drawBehind(ctx);
     for (const s of this.sigils) if (BEHIND.has(s.kind)) this.drawSign(ctx, s);
     this.blasts.drawBehind(ctx);
     this.ice.draw(ctx, true);
+  }
+
+  /** The fire on her blade while she draws it back. */
+  private drawKindling(ctx: CanvasRenderingContext2D): void {
+    if (this.windUp === 0 || !this.blade) return;
+    const [x, y, which] = this.blade;
+    const u = 1 / CONFIG.grid.renderScale;
+    const angle = blowArm({ step: "wind", aim: 0 });
+    const fire = kindling(this.windUp, which, angle, SWORD_LENGTH);
+    const [ox, oy] = KINDLED_AT;
+    ctx.drawImage(fire, (x - ox) * u, (y - oy) * u, fire.width * u, fire.height * u);
   }
 
   private drawSign(ctx: CanvasRenderingContext2D, s: Sigil): void {

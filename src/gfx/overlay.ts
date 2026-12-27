@@ -21,7 +21,7 @@ import {
 import type { CharacterId } from "../game/party/characters";
 import type { Projectile } from "../game/battle/types";
 import type { WeaponStyle } from "../game/battle/weapons";
-import { handOf, heroSprite, poseRoom, swingHand, swingSprite, type HeroPose } from "./heroes";
+import { handOf, heroSprite, poseRoom, type HeroPose } from "./heroes";
 import { cssColor, THEME } from "./palette";
 import {
   CUBE_EDGES,
@@ -41,6 +41,15 @@ import { ENEMY_PIXELS } from "./enemypixels";
 import { drawHazards } from "./hazards";
 import { drawCharge, drawElementMark, drawGlow, drawShield } from "./marks";
 import { drawTomb, iceAge, type TombPlace } from "./icetomb";
+import {
+  blowArm,
+  blowHand,
+  blowSprite,
+  auraBefore,
+  flinchOf,
+  shoveOf,
+  type Blow,
+} from "./blowpose";
 import { drawSolids } from "./solidfx";
 import { SHRINE_H, SHRINE_PAD, shrinePicture } from "./shrine";
 import { againstLight } from "./backlight";
@@ -51,6 +60,7 @@ import {
   FOE_PX,
   foeFrame,
   foeShape,
+  FOE_FRAMES,
   foeSprite,
   type FoeRank,
   type FoeSprite,
@@ -80,6 +90,15 @@ function eclipseLight(battle: Battle): number | null {
   return kind ? BOSS_RIM[kind] : null;
 }
 
+/** The keys of Ember's swing. The cut is held out toward the foe: level, or higher for one in the air. */
+const SWING_KEYS: readonly Blow[] = [
+  { step: "wind", aim: 0 },
+  { step: "cut", aim: -0.8 },
+  { step: "cut", aim: -1 },
+  { step: "through", aim: 0 },
+  { step: "rise", aim: 0 },
+];
+
 /**
  * The pictures that change their light when this boss arrives, each as a small piece of work that can
  * be done ahead: the shrine in its three states, and every hero standing, walking and braced.
@@ -96,9 +115,101 @@ export function eclipsePictures(boss: BossKind, heroes: readonly CharacterId[]):
     [0, 2, "idle"],
     [0, 0, "guard"],
   ] as const;
+  for (const blow of SWING_KEYS) work.push(() => void againstLight(blowSprite(blow), rim, 1));
   for (const id of heroes) {
     for (const [bob, walk, pose] of poses)
       work.push(() => void againstLight(heroSprite(id, false, bob, walk, pose), rim, 1));
+  }
+  return work;
+}
+
+/** Every light a blow can throw on a foe, and the frames of the bright and the dark ones. */
+export const BLOW_LIGHTS = ["fire", "water", "geo", "electro", "ice", "plain"] as const;
+
+/** What a blow can leave on a foe: Ember's and nothing come first and most often, then the others. */
+export const FIRST_AURAS = ["fire", null] as const;
+export const OTHER_AURAS = ["water", "electro", "ice"] as const;
+/** The poses a hard blow bends a foe into. */
+const BENT = ["struck", "thrown", "rising"] as const;
+
+/** The same for a boss: bent by a hard blow, in every ring it can have. */
+export const bentBoss = (kind: BossKind): (() => void)[] =>
+  [...FIRST_AURAS, ...OTHER_AURAS].flatMap((aura) =>
+    BENT.map(
+      (pose) => () => void foeSprite(kind, "giant", 0, aura && auraColor(aura), null, false, pose),
+    ),
+  );
+
+/**
+ * The pictures of the small foes of a level, each as a small piece of work that can be done ahead:
+ * their idle motion in the light of the land, and how they look as each element strikes them.
+ */
+export function smallFoePictures(kinds: readonly EnemyKind[], stage: Stage): (() => void)[] {
+  const work: (() => void)[] = [];
+  for (const kind of new Set(kinds)) {
+    const rank = ENEMY_PIXELS[kind].lesser ? "lesser" : "boss";
+    for (let f = 0; f < FOE_FRAMES; f++)
+      work.push(() => void standingOut(foeSprite(kind, rank, f).canvas, stage, -1, true));
+    for (const light of BLOW_LIGHTS) {
+      work.push(() => void foeSprite(kind, rank, 0, null, light));
+      // A blow without an element throws no shadow.
+      if (light !== "plain")
+        work.push(
+          () =>
+            void standingOut(
+              foeSprite(kind, rank, 0, null, light, true, "struck").canvas,
+              null,
+              -1,
+              true,
+            ),
+        );
+    }
+  }
+  return work;
+}
+
+/**
+ * The small foes of a level bent by a hard blow, with a ring in the color of the element that it left,
+ * or none.
+ */
+export function bentFoePictures(
+  kinds: readonly EnemyKind[],
+  stage: Stage,
+  auras: readonly (Aura | null)[],
+): (() => void)[] {
+  const work: (() => void)[] = [];
+  for (const aura of auras)
+    for (const kind of new Set(kinds)) {
+      const rank = ENEMY_PIXELS[kind].lesser ? "lesser" : "boss";
+      const glow = aura && auraColor(aura);
+      for (const pose of BENT)
+        work.push(
+          () =>
+            void standingOut(
+              foeSprite(kind, rank, 0, glow, null, false, pose).canvas,
+              stage,
+              -1,
+              !glow,
+            ),
+        );
+    }
+  return work;
+}
+
+/** The same for the heroes: standing, walking, casting and striking, and Ember's swing. */
+export function heroPictures(heroes: readonly CharacterId[], stage: Stage): (() => void)[] {
+  const work: (() => void)[] = [];
+  const add = (paint: () => HTMLCanvasElement): void => {
+    work.push(() => void standingOut(paint(), stage, 1, false));
+  };
+  // Ember's swing takes the longest to paint and may come first of all.
+  for (const blow of SWING_KEYS) add(() => blowSprite(blow));
+  for (const id of heroes) {
+    for (const bob of [0, 1] as const) {
+      for (const walk of [0, 1, 2] as const) add(() => heroSprite(id, false, bob, walk));
+      add(() => heroSprite(id, true, bob));
+      add(() => heroSprite(id, false, bob, 0, "strike"));
+    }
   }
   return work;
 }
@@ -138,7 +249,7 @@ export function drawBattle(
   hero?: HeroView,
   stage: Stage | null = null,
 ): void {
-  drawEnemy(ctx, battle, tick, stage);
+  drawEnemy(ctx, battle, tick, stage, hero?.drawnBack ?? false);
   drawWarning(ctx, battle, tick);
   drawSolids(ctx, battle, tick);
   drawHazards(ctx, battle, tick, "behind");
@@ -223,8 +334,10 @@ export interface HeroView {
   casting: boolean;
   /** The angle of the weapon while a skill's blow is held, in radians: 0 points at the foe. */
   blow?: number | null;
-  /** The angle of the arm and the weapon in a swing that turns the whole body, or null. */
-  swing?: number | null;
+  /** The key of a swing that takes the whole body, or null (see blowpose.ts). */
+  swing?: Blow | null;
+  /** The hero draws back for a blow that has counted: no foe shows it yet. */
+  drawnBack?: boolean;
 }
 
 function drawHero(
@@ -236,7 +349,8 @@ function drawHero(
 ): void {
   const hero = battle.hero;
   // A stunned hero blinks, but never quite out of sight.
-  ctx.globalAlpha = hero.stagger > 0 && (tick >> 1) & 1 ? 0.5 : 1;
+  // She blinks after a hit, but not in the middle of her own blow.
+  ctx.globalAlpha = hero.stagger > 0 && !view.swing && (tick >> 1) & 1 ? 0.5 : 1;
   // The pose tells the story: braced while an attack is coming, cheering after a wave is won,
   // kneeling when the shrine falls.
   const blow = view.blow ?? null;
@@ -256,7 +370,7 @@ function drawHero(
   const bob = (tick >> 5) & 1 ? 1 : 0;
   let sprite = heroSprite(view.id, casting, bob, pose === "idle" ? hero.walkFrame : 0, pose);
   const swing = pose === "strike" ? (view.swing ?? null) : null;
-  if (swing !== null) sprite = swingSprite(view.id, swing);
+  if (swing !== null) sprite = blowSprite(swing);
   const eclipse = eclipseLight(battle);
   if (eclipse !== null) sprite = againstLight(sprite, eclipse, 1);
   else if (stage) sprite = standingOut(sprite, stage, 1, false);
@@ -274,14 +388,18 @@ function drawHero(
     sprite.height / 4,
   );
   const [px, py] =
-    swing !== null
-      ? swingHand(view.id, swing)
-      : handOf(view.id, pose, casting || pose === "parry", bob);
+    swing !== null ? blowHand(swing) : handOf(view.id, pose, casting || pose === "parry", bob);
   drawHeroWeapon(ctx, battle, tick, {
     x: Math.round(hero.x) + px / 4,
     y: battle.groundY - 22 - Math.round(hero.lift) + py / 4,
     angle:
-      pose === "parry" ? PARRY[battle.weapon.style] : pose === "strike" ? (swing ?? blow) : null,
+      pose === "parry"
+        ? PARRY[battle.weapon.style]
+        : pose === "strike"
+          ? swing
+            ? blowArm(swing)
+            : blow
+          : null,
   });
   ctx.globalAlpha = 1;
   if (battle.blazing) {
@@ -366,15 +484,16 @@ function drawEnemy(
   battle: Battle,
   tick: number,
   stage: Stage | null,
+  unaware: boolean,
 ): void {
   // The one at the back first, so the front one stands over it.
   const order = [...battle.foes].sort((a, b) => b.slot - a.slot);
   for (const e of order) {
     const frame = foeFrame(e.kind, tick + e.slot * 41);
     if (e.dead) {
-      if (e.fallen < FALL_STEPS) drawFallingEnemy(ctx, battle, e, frame);
+      if (e.fallen < FALL_STEPS) drawFallingEnemy(ctx, battle, e, frame, unaware);
     } else {
-      drawFoe(ctx, battle, e, tick, frame, stage);
+      drawFoe(ctx, battle, e, tick, frame, stage, unaware);
     }
   }
 }
@@ -414,19 +533,11 @@ function drawFoeSprite(
   x: number,
   y: number,
   zoom: number,
-  lean = 0,
-  rear = 0,
 ): void {
   const smooth = ctx.imageSmoothingEnabled;
   // Art drawn smaller than it is made gets smoothing, which keeps its thin lines whole.
   ctx.imageSmoothingEnabled = zoom < 1 / FOE_PX;
   const snap = (v: number): number => Math.round(v * FOE_PX) / FOE_PX;
-  // Leaning back: every row lies a little farther from the blow than the one under it.
-  const foot = snap(y);
-  // Rearing up: the columns rise the more, the nearer they are to the hero. Its back stays down.
-  const back = snap(x + (sprite.canvas.width - sprite.centerX) * zoom * 0.6);
-  if (rear) ctx.transform(1, rear, 0, 1, 0, -rear * back);
-  if (lean) ctx.transform(1, 0, -lean, 1, lean * foot, 0);
   ctx.drawImage(
     sprite.canvas,
     snap(x - sprite.centerX * zoom),
@@ -434,8 +545,6 @@ function drawFoeSprite(
     sprite.canvas.width * zoom,
     sprite.canvas.height * zoom,
   );
-  if (lean) ctx.transform(1, 0, lean, 1, -lean * foot, 0);
-  if (rear) ctx.transform(1, -rear, 0, 1, 0, rear * back);
   ctx.imageSmoothingEnabled = smooth;
 }
 
@@ -449,8 +558,11 @@ function drawFoe(
   tick: number,
   frame: number,
   stage: Stage | null,
+  /** The blow that has struck it is not seen yet. */
+  unaware: boolean,
 ): void {
-  const glow = enemy.aura ? auraColor(enemy.aura) : null;
+  const aura = unaware ? auraBefore(enemy) : enemy.aura;
+  const glow = aura ? auraColor(aura) : null;
   const def = ENEMIES[enemy.kind];
   // Marks and glows lie around the box of a plain enemy, and around the picture of a boss.
   const r: Rect = enemy.boss ? foeBody(enemy) : enemy.rect;
@@ -458,7 +570,7 @@ function drawFoe(
   // Frozen, it stands still and dark in a block of clear ice (see icetomb.ts).
   const ice = iceAge(enemy, enemy.frozen);
   const iced = enemy.frozen > 0 && enemy.vanish <= 0;
-  const flash = enemy.flash > 0 ? (enemy.struckBy ?? "plain") : null;
+  const flash = enemy.flash > 0 && !unaware ? (enemy.struckBy ?? "plain") : null;
   const light = iced && (!flash || flash === "ice") ? "ice" : flash;
   // A heavy blow with an element has a bright burst behind it: the enemy stands dark against it.
   const dark = iced ? light === "ice" : flash !== null && flash !== "plain" && enemy.struckHard;
@@ -468,10 +580,11 @@ function drawFoe(
     tick + enemy.slot * 37,
     battle.warningOf(enemy),
     // Knockback pushes it back the way a lunge pulls it forward.
-    enemy.recoil - enemy.knock,
-    enemy.flash,
+    unaware ? enemy.recoil : enemy.recoil - enemy.knock,
+    unaware ? 0 : enemy.flash,
     def.move !== "march" && def.move !== "hop",
   );
+  if (enemy.boss && !unaware) move.dx += Math.round(shoveOf(enemy) * FOE_PX) / FOE_PX;
   // Floating enemies get a shadow on the ground; its size shows how high they are.
   // One that slips away in the very step it is struck is seen taking the blow first.
   const gone = enemy.vanish > 0 && enemy.flash <= 0;
@@ -530,7 +643,8 @@ function drawFoe(
   }
   ctx.globalAlpha = gone ? 0.12 : (arriving?.alpha ?? 1);
   const { rank, zoom } = foeZoom(enemy);
-  const sprite = foeSprite(enemy.kind, rank, frame, glow, light, dark);
+  const flinch = iced || arriving || unaware ? null : flinchOf(enemy);
+  const sprite = foeSprite(enemy.kind, rank, frame, glow, light, dark, flinch);
   // The light of the sky on a small foe, and a heavier line around it in front of a burst.
   if (stage && !enemy.boss && (!light || dark))
     sprite.canvas = standingOut(sprite.canvas, dark ? null : stage, -1, dark || glow === null);
@@ -553,12 +667,6 @@ function drawFoe(
     enemy.rect.x + enemy.rect.w / 2 + move.dx + (arriving?.dx ?? 0),
     r.y + r.h + move.dy + (arriving?.dy ?? 0),
     zoom,
-    // A hard blow throws it back: it leans away and comes upright as it slides home.
-    enemy.struckHard && enemy.knock > 0
-      ? Math.min(0.32, enemy.knock * (enemy.boss ? 0.02 : 0.03))
-      : 0,
-    // A boss is too heavy to be thrown: its head and shoulders go up, and come down again.
-    enemy.boss && enemy.struckHard ? Math.min(0.1, enemy.knock * 0.025) : 0,
   );
   ctx.globalAlpha = 1;
   if (iced) drawTomb(ctx, tomb, ice, enemy.frozen, "front");
@@ -568,10 +676,10 @@ function drawFoe(
   if (shield && !gone && !arriving && !dark) {
     drawShield(ctx, shield, { x: r.x + move.dx, y: r.y + move.dy, w: r.w, h: r.h }, tick);
   }
-  if (enemy.aura && !gone && !arriving && !dark) {
+  if (aura && !gone && !arriving && !dark) {
     drawAuraMark(
       ctx,
-      enemy.aura,
+      aura,
       // An innate aura never runs out, so its mark never blinks.
       enemy.aura === enemy.innate ? AURA_STEPS - 6 : enemy.auraSteps,
       // Beside the shield's bar when there is one, so the two never lie on each other.
@@ -649,13 +757,14 @@ function drawFallingEnemy(
   battle: Battle,
   enemy: Enemy,
   frame: number,
+  unaware: boolean,
 ): void {
   const t = enemy.fallen / FALL_STEPS;
   const gap = Math.max(0, battle.groundY - (enemy.rect.y + enemy.rect.h));
   const pose = defeatPose(enemy.kind, t, gap);
   const { rank, zoom } = foeZoom(enemy);
-  const light = t < 0.12 ? (enemy.struckBy ?? "plain") : null;
-  const dark = light !== "plain" && enemy.struckHard;
+  const light = t < 0.12 && !unaware ? (enemy.struckBy ?? "plain") : null;
+  const dark = light !== null && light !== "plain" && enemy.struckHard;
   const sprite = foeSprite(enemy.kind, rank, frame, null, light, dark);
   const w = sprite.canvas.width * zoom;
   const h = sprite.canvas.height * zoom;

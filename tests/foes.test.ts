@@ -11,6 +11,7 @@ import {
   decodePixels,
   foeShape,
   foeShift,
+  strayOf,
   litTones,
   shadowed,
 } from "../src/gfx/foes";
@@ -155,6 +156,17 @@ describe("Enemy motion", () => {
         }
       }
     }
+  });
+
+  it("never moves further than the room that a row of a picture is searched in", () => {
+    for (const kind of Object.keys(ENEMY_PIXELS) as (keyof typeof ENEMY_PIXELS)[])
+      for (let u = 0; u <= 1; u += 0.05)
+        for (let v = 0; v <= 1; v += 0.05)
+          for (let k = 0; k < FOE_FRAMES; k++) {
+            const { dx, dy } = foeShift(kind, u, v, (k / FOE_FRAMES) * Math.PI * 2);
+            // A giant sways by a quarter more.
+            expect(Math.max(Math.abs(dx), Math.abs(dy)) * 1.25, kind).toBeLessThan(strayOf(kind));
+          }
   });
 
   it("keeps the feet of walkers on the ground", () => {

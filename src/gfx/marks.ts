@@ -429,9 +429,11 @@ export function drawGlow(
       const image = g.createImageData(size, size);
       const data = image.data;
       for (let y = 0; y < size; y++) {
+        // Two canvas pixels to a dot, half as fine as the sprites.
+        const dy = (y & ~1) + 1 - R;
         for (let x = 0; x < size; x++) {
-          // Two canvas pixels to a dot, half as fine as the sprites.
-          const d = Math.hypot((x & ~1) + 1 - R, (y & ~1) + 1 - R) / R;
+          const dx = (x & ~1) + 1 - R;
+          const d = Math.sqrt(dx * dx + dy * dy) / R;
           if (d >= 1) continue;
           const i = (y * size + x) * 4;
           data[i] = (color >> 16) & 255;

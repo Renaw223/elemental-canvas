@@ -1,5 +1,7 @@
 /** A tiny 3x5 pixel font (digits, capital letters, a few marks) so text stays crisp at 192x108. */
 
+import { packCss } from "./sprites";
+
 const ROWS: Record<string, string[]> = {
   "0": ["111", "101", "101", "101", "111"],
   "1": ["010", "110", "010", "010", "111"],
@@ -200,6 +202,57 @@ export function titleWidth(text: string, px: number, heavy = false): number {
   return Math.max(0, w - px);
 }
 
+/** The titles and numbers on screen lately, the oldest first. */
+const pictures = new Map<string, HTMLCanvasElement>();
+const MAX_PICTURES = 48;
+
+/** A title in full strength, painted once: a number stands for a second and is drawn 60 times. */
+function titlePicture(
+  upper: string,
+  px: number,
+  color: string,
+  low: string,
+  edge: string,
+  rim: number,
+  heavy: boolean,
+): HTMLCanvasElement | null {
+  const key = `${upper}|${px}|${color}|${low}|${edge}|${rim}|${heavy}`;
+  let canvas = pictures.get(key);
+  if (canvas) return canvas;
+  if (typeof document === "undefined") return null;
+  const letters = [...upper].map((ch) => rowsOf(ch, heavy));
+  const w = letters.reduce((sum, rows) => sum + (rows[0]!.length + 1) * px, 0) - px + rim * 2;
+  const h = Math.max(0, ...letters.map((rows) => rows.length)) * px + rim * 2;
+  canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = w > 0 && h > 0 ? canvas.getContext("2d") : null;
+  if (!ctx) return null;
+  const image = ctx.createImageData(w, h);
+  const out = new Uint32Array(image.data.buffer);
+  const square = (x: number, y: number, side: number, tone: number): void => {
+    for (let r = y; r < y + side; r++) out.fill(tone, r * w + x, r * w + x + side);
+  };
+  for (const pass of [0, 1]) {
+    let left = 0;
+    for (const rows of letters) {
+      rows.forEach((row, r) => {
+        const tone = packCss(pass === 0 ? edge : r < 4 ? color : low);
+        for (let c = 0; c < row.length; c++) {
+          if (row[c] !== "1") continue;
+          if (pass === 0) square(left + c * px, r * px, px + rim * 2, tone);
+          else square(rim + left + c * px, rim + r * px, px, tone);
+        }
+      });
+      left += (rows[0]!.length + 1) * px;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  if (pictures.size >= MAX_PICTURES) pictures.delete(pictures.keys().next().value!);
+  pictures.set(key, canvas);
+  return canvas;
+}
+
 /**
  * Draws a title with its top left corner on canvas pixel (x, y), while the context draws in cells
  * of `cell` canvas pixels: a dark edge of `rim` canvas pixels all around, then the letters, in
@@ -220,6 +273,16 @@ export function drawTitle(
 ): void {
   const upper = text.toUpperCase();
   const grown = px + rim * 2;
+  // In full strength the same words are one picture. As they fade every square is laid down by itself,
+  // since the letters let their dark edge show through.
+  if (ctx.globalAlpha === 1 && Number.isInteger(x) && Number.isInteger(y)) {
+    const picture = titlePicture(upper, px, color, low, edge, rim, heavy);
+    if (picture) {
+      const { width, height } = picture;
+      ctx.drawImage(picture, (x - rim) / cell, (y - rim) / cell, width / cell, height / cell);
+      return;
+    }
+  }
   for (const pass of [0, 1]) {
     let left = x;
     for (const ch of upper) {
