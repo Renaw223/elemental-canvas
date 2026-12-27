@@ -27,8 +27,9 @@ describe("the strokes on the Shapes screen", () => {
 
   it.each(kinds)("the stroke of the %s fits in its half of the window", (kind) => {
     for (const [x, y] of strokeOf(kind)) {
-      expect(Math.abs(x)).toBeLessThanOrEqual(14);
-      expect(Math.abs(y)).toBeLessThanOrEqual(14);
+      expect(Math.abs(x)).toBeLessThanOrEqual(13);
+      // A phone on its side shows 32 rows; the white start needs four over its middle.
+      expect(Math.abs(y)).toBeLessThanOrEqual(12);
     }
   });
 });

@@ -24,6 +24,8 @@ type Spot = readonly [x: number, y: number];
 const VIEW = { w: 112, h: 64, stroke: 39, solid: 73, middle: 32, ground: 46 } as const;
 const NIGHT = 0x0b0a1c;
 const RIM = "#0d0919";
+/** The strokes are pale violet: the color, not the brightness, parts them from what they become. */
+const CHALK = "#a79fc6";
 
 /** A round of n corners, r wide, up to a part of the way. */
 const ring = (n: number, r: number, end: number): Spot[] =>
@@ -45,7 +47,7 @@ export function strokeOf(kind: SolidKind): readonly Spot[] {
       ];
     case "pyramid":
       return [
-        [0, -13],
+        [0, -12],
         [13, 11],
         [-13, 11],
         [-3, -7],
@@ -55,7 +57,7 @@ export function strokeOf(kind: SolidKind): readonly Spot[] {
     case "star":
       // Along the outline: a point, a notch, and so on, almost back to the dot.
       return Array.from({ length: 10 }, (_, k) => {
-        const [a, r] = [(k / 5 - 0.5) * Math.PI, k % 2 ? 6 : 14];
+        const [a, r] = [(k / 5 - 0.5) * Math.PI, k % 2 ? 6 : 12];
         return [Math.cos(a) * r, Math.sin(a) * r] as const;
       });
     case "boomerang":
@@ -89,11 +91,12 @@ function along(spots: readonly Spot[], dot: (x: number, y: number) => void): voi
   }
 }
 
-function paintStroke(ctx: CanvasRenderingContext2D, kind: SolidKind, color: string): void {
+/** The way to draw, from its white start to the arrow, in the color of the words that explain it. */
+function paintStroke(ctx: CanvasRenderingContext2D, kind: SolidKind): void {
   const spots = strokeOf(kind).map(([x, y]): Spot => [x + VIEW.stroke, y + VIEW.middle]);
   const [end, before] = [spots.at(-1)!, spots.at(-2)!];
   const way = Math.atan2(end[1] - before[1], end[0] - before[0]);
-  const long = kind === "star" ? 4 : 6;
+  const long = kind === "star" ? 4 : 5;
   const barb = (turn: number): Spot[] => [
     end,
     [end[0] - Math.cos(way + turn) * long, end[1] - Math.sin(way + turn) * long],
@@ -101,7 +104,7 @@ function paintStroke(ctx: CanvasRenderingContext2D, kind: SolidKind, color: stri
   const lines = [spots, barb(0.7), barb(-0.7)];
   for (const [wide, tone] of [
     [4, RIM],
-    [2, color],
+    [2, CHALK],
   ] as const) {
     ctx.fillStyle = tone;
     for (const line of lines)
@@ -187,7 +190,7 @@ function solidOf(kind: SolidKind, element: SolidElement): Solid {
     case "star":
       return { ...still, hw: 14, aim: -Math.PI / 2 };
     case "boomerang":
-      return { ...still, hw: 10, clock: 0, aim: -0.6 };
+      return { ...still, hw: 11, clock: 0, ox: x + 2 };
     case "sword":
       return { ...still, hw: 18, hh: 3, aim: -Math.PI / 4 };
     case "mirror":
@@ -231,13 +234,21 @@ function* pictureOf(kind: SolidKind, element: SolidElement): Generator<void, HTM
     paintSlime(ctx, VIEW.stroke);
     paintSlime(ctx, VIEW.solid);
   }
-  paintStroke(ctx, kind, css(tone.hi));
+  paintStroke(ctx, kind);
   yield;
   if (kind === "mirror") paintShot(ctx);
   const slime = { x: VIEW.solid - 10, y: VIEW.ground - 14, w: 20, h: 14 };
-  // The painter of the fight asks for no more than this of it.
-  const fight = { solids: [solidOf(kind, element)], enemy: { rect: slime }, groundY: VIEW.ground };
-  drawSolids(ctx, fight as unknown as Battle, 0);
+  // Thin things are painted three times side by side: they stand still here, and nothing moves to show them.
+  for (const aside of kind === "boomerang" || kind === "mirror" ? [-2, -1, 0] : [0]) {
+    // The painter of the fight asks for no more than this of it.
+    const fight = {
+      solids: [solidOf(kind, element)],
+      enemy: { rect: slime },
+      groundY: VIEW.ground,
+    };
+    ctx.setTransform(1, 0, 0, 1, aside, 0);
+    drawSolids(ctx, fight as unknown as Battle, 0);
+  }
   return canvas;
 }
 
