@@ -271,7 +271,8 @@ export function paintFall(
       const across = Math.abs(x - mid) / wide;
       if (streak < thin * 0.62 + across * thin * 0.3 + torn * (0.4 + 0.2 * across)) continue;
       const weave = (BAYER[((y & 3) << 2) | (x & 3)]! - 7.5) * 0.006;
-      const heat = streak * 1.25 + (1 - across) * 0.34 + land * 0.2 + weave;
+      // At its foot it is white only in the middle, behind the foe.
+      const heat = streak * 1.25 + (1 - across) * 0.34 + land * (0.3 - 0.75 * across) + weave;
       const rim = x - from < 2 || to - x < 2;
       o[y * FALL_W + x] =
         WATER[rim ? 1 : heat > 1.16 ? 5 : heat > 0.94 ? 4 : heat > 0.7 ? 3 : heat > 0.5 ? 2 : 1]!;
@@ -280,11 +281,14 @@ export function paintFall(
   splash(o, half, ground, age, seed);
 }
 
-/** The crown of water thrown up where the torrent lands. */
+/**
+ * The crown of water thrown up where the torrent lands: tongues of blue water that curl away from the
+ * foe, each with a bright lip, and drops torn off them. It leaps up at once and sinks soon, and it is
+ * darker than the numbers beside the foe.
+ */
 function splash(o: Uint32Array, half: number, ground: number, age: number, seed: number): void {
   const t = (age - 1) / (FALL_STEPS - 5);
   if (t < 0 || t >= 1) return;
-  const up = Math.sin(Math.PI * Math.min(1, 0.18 + t * 0.9));
   const mid = FALL_W / 2;
   const blob = (cx: number, cy: number, r: number, color: number): void => {
     for (let y = Math.max(0, Math.ceil(cy - r)); y <= Math.min(ground - 1, cy + r); y++) {
@@ -294,24 +298,40 @@ function splash(o: Uint32Array, half: number, ground: number, age: number, seed:
       if (to >= from) o.fill(color, y * FALL_W + from, y * FALL_W + to + 1);
     }
   };
-  const ARMS = 10;
+  const up = Math.min(1, 0.45 + t * 7) * (1 - t) ** 1.3;
+  const out = 0.6 + 0.4 * Math.min(1, t * 5);
+  const TONGUES = 8;
+  const BITS = 28;
   for (let pass = 0; pass < 3; pass++) {
-    for (let i = 0; i < ARMS; i++) {
+    for (let i = 0; i < TONGUES; i++) {
       const way = i & 1 ? 1 : -1;
-      const rank = ((i >> 1) + 0.6 * hash(seed, 40 + i)) / (ARMS / 2);
-      const reach =
-        Math.min(mid - 14, half * 0.5 + 20 + rank * 52) * (0.45 + 0.55 * Math.min(1, t * 2.6));
-      const high = (74 - rank * 40) * up * (0.75 + 0.5 * hash(seed, 60 + i));
-      for (let k = 0; k <= 9; k++) {
-        const s = k / 9;
-        const x = mid + way * (half * 0.35 + (reach - half * 0.35) * s);
-        const y = ground - 4 - high * Math.sin(Math.PI * (0.12 + 0.62 * s)) * 1.05;
-        const r = (8.5 - 5.5 * s) * (1 - t * 0.55);
-        if (pass === 0) blob(x, y, r + 2, WATER[1]!);
-        else if (pass === 1) blob(x, y, r, WATER[3]!);
-        else blob(x - 1, y - 1.5, r * 0.55, WATER[s < 0.45 ? 4 : 5]!);
+      // The inner ones are the highest, and no two are alike.
+      const rank = ((i >> 1) + 0.7 * hash(seed, 40 + i)) / (TONGUES / 2);
+      const size = 0.62 + 0.55 * hash(seed, 60 + i);
+      const base = half * (0.52 + 0.24 * rank);
+      const reach = Math.min(mid - 8 - base, (18 + rank * 58) * out);
+      const high = (96 - rank * 72) * up * size;
+      for (let k = 0; k <= BITS; k++) {
+        const s = k / BITS;
+        const x = mid + way * (base + reach * s ** 1.5);
+        const y = ground - 1 - high * Math.sin(Math.PI * (0.02 + 0.68 * s));
+        // Broad at the root, thin in the neck, and a drop at its tip.
+        const r = ((11 * (1 - s) ** 0.9 + 1.6) * size + (s > 0.92 ? 1 : 0)) * (1 - t * 0.6);
+        if (pass === 0) blob(x, y, r + 1.8, WATER[1]!);
+        else if (pass === 1) blob(x, y, r, WATER[s < 0.22 ? 2 : 3]!);
+        else if (s > 0.18) blob(x + way * r * 0.35, y - r * 0.62, r * 0.3 + 0.5, WATER[5]!);
       }
     }
+  }
+  // Drops torn off the tongues, on their way down.
+  for (let i = 0; i < 10; i++) {
+    const way = i & 1 ? 1 : -1;
+    const far = half * 0.6 + (34 + 62 * hash(seed, 80 + i)) * Math.min(1, t * 2.4 + 0.25);
+    const rise = (62 + 44 * hash(seed, 90 + i)) * Math.sin(Math.PI * Math.min(1, t * 1.6 + 0.08));
+    if (far > mid - 8 || rise < 6) continue;
+    const size = 1.4 + 1.6 * hash(seed, 70 + i);
+    blob(mid + way * far, ground - rise, size + 1.3, WATER[1]!);
+    blob(mid + way * far, ground - rise, size, WATER[4]!);
   }
 }
 

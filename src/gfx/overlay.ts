@@ -51,6 +51,7 @@ import {
   shoveOf,
   type Blow,
 } from "./blowpose";
+import { maulWork } from "./maulswing";
 import { drawSolids } from "./solidfx";
 import { SHRINE_H, SHRINE_PAD, shrinePicture } from "./shrine";
 import { againstLight } from "./backlight";
@@ -206,6 +207,7 @@ export function heroPictures(heroes: readonly CharacterId[], stage: Stage): (() 
   };
   // The blows take the longest to paint and may come first of all.
   for (const blow of heroes.flatMap(swingKeys)) add(() => blowSprite(blow));
+  if (heroes.includes("geo")) work.push(...maulWork());
   for (const id of heroes) {
     for (const bob of [0, 1] as const) {
       for (const walk of [0, 1, 2] as const) add(() => heroSprite(id, false, bob, walk));

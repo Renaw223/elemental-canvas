@@ -55,6 +55,7 @@ import { ARM, handOf } from "./heroes";
 import { foeBody } from "./overlay";
 import { SkillShapes } from "./skillshapes";
 import { drawBlowMark } from "./blowmarks";
+import { FLASH_AT, MAUL, TRAIL_AT, maulFlash, maulTrail } from "./maulswing";
 import { KINDLED_AT, KINDLINGS, Strikes, kindling } from "./strike";
 import { SWORD_LENGTH } from "./weaponfx";
 import { HERO_HEIGHT } from "../game/battle/hero";
@@ -2003,6 +2004,28 @@ export class Effects {
     const fire = kindling(this.windUp, which, angle, SWORD_LENGTH);
     const [ox, oy] = KINDLED_AT;
     ctx.drawImage(fire, (x - ox) * u, (y - oy) * u, fire.width * u, fire.height * u);
+  }
+
+  /** The way of Terra's maul and the light where it lands, behind her and the foes. */
+  drawMaul(ctx: CanvasRenderingContext2D, battle: Battle): void {
+    if (this.striker !== "geo" || this.windUp > 0 || this.castSteps === 0) return;
+    if (battle.phase !== "fighting" || this.blow === null) return;
+    const age = BLOW_STEPS - this.castSteps;
+    const trail = maulTrail(age);
+    if (!trail) return;
+    const u = 1 / CONFIG.grid.renderScale;
+    const { hero, groundY } = battle;
+    const x = Math.round(hero.x);
+    const y = groundY - HERO_HEIGHT - Math.round(hero.lift);
+    const [tx, ty] = TRAIL_AT;
+    ctx.drawImage(trail, x - tx * u, y - ty * u, trail.width * u, trail.height * u);
+    const flash = maulFlash(age);
+    if (!flash) return;
+    const cut = { who: "geo", step: "cut", aim: 0 } as const;
+    const lands = Math.round(blowHand(cut)[0] + Math.cos(blowArm(cut)) * MAUL);
+    const [fx, fy] = FLASH_AT;
+    const [w, h] = [flash.width * u, flash.height * u];
+    ctx.drawImage(flash, x + (lands - fx) * u, groundY - (fy + 1) * u, w, h);
   }
 
   /** The mark of a blow where the weapon of the hero is. */

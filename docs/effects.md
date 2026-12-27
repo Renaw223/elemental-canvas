@@ -90,7 +90,8 @@ strokes two wide, in two tones, the lighter one on top.
   Electro cells it leaves on the field still spark and stop shots, but show only faintly.
 - The other three heroes have great shapes of their own (`src/gfx/skillshapes.ts`), which stand
   behind the foes: Marin's Downpour is a torrent on every foe, torn into strands in the sky and wide
-  where it lands; Terra's Geo Spikes are fangs of cracked stone over the spikes on the field, the
+  where it lands, white only behind the foe, with tongues of blue water that curl away to both sides and
+  sink soon, so the foe and its number can be read; Terra's Geo Spikes are fangs of cracked stone over the spikes on the field, the
   greatest under the foe; Rime's Frost Spire is a cluster of ice prisms. Stone and ice are
   painted row by row as they rise out of the ground, kept, and slide back.
 - The name of a skill and its graphics technique stand on one line, on a slim dark band on the strip
@@ -174,6 +175,10 @@ damage numbers stay still.
   head and brings it down on the ground; Volt lifts the staff to the sky and throws it down toward the foe; Rime
   holds the lance back over her shoulder and drives it at the ground. A small mark shows where the weapon
   does its work (`src/gfx/blowmarks.ts`): the shot, dust, a charge, frost.
+- **The way of the maul.** Terra's maul leaves a torn band of gold from behind her head to the ground, and half a star
+  of light stands behind it where it lands (`src/gfx/maulswing.ts`). The band is swept: the hand and the angle go
+  from one key to the next, and the head of the maul is laid down in streaks along the way. Seven small pictures,
+  painted once and kept; the band is gone after 9 steps and the light after 7. Both lie behind her and the foes.
 - **Giving way.** A hard blow bends a foe in three poses: driven in, thrown back, up again. It is an image
   warp of its picture that leaves its feet alone (`flinchBend`). A boss is shoved out of its place as well
   and comes home; hits still land where it stands (`shoveOf`).
