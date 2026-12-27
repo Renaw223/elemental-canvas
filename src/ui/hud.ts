@@ -5,7 +5,7 @@ import type { Aura } from "../game/battle/battle";
 import type { WeaponElement } from "../game/battle/weapons";
 import { PARTY } from "../game/party/characters";
 import { STAR_SHRINE } from "../game/campaign/progress";
-import { SOLIDS, type SolidKind } from "../game/drawing/solids";
+import { SOLIDS, type SolidElement, type SolidKind } from "../game/drawing/solids";
 import { LESSONS, type Lesson } from "../game/campaign/tutorial";
 import { drawPortrait } from "../gfx/heroes";
 import { THEME, TONE_OF, cssColor } from "../gfx/palette";
@@ -28,6 +28,7 @@ import {
 } from "./fightbar";
 import { heroPages } from "./heropages";
 import { journeyParts, pauseView, type LevelCard } from "./journey";
+import { shapeParts } from "./shapepages";
 import { lightTitle } from "./littitle";
 import { fallenContent } from "./fallen";
 import { resultsContent, type ResultsView } from "./results";
@@ -885,26 +886,16 @@ export class Hud {
   }
 
   /**
-   * The shape guide: one card for every shape that can be drawn, with a picture of the stroke
-   * (a dot where it starts), what it becomes, the graphics technique behind it, what it does, and
-   * its ink. Then the ink rule, so a player knows a clean drawing pays off.
+   * The shape guide (shapepages.ts): a window for every shape that can be drawn, with its stroke (a dot where
+   * it starts) and what it becomes in the element of the hero. Over them stands the ink rule, so a player knows
+   * a clean drawing pays off.
    */
-  showShapes(onBack: () => void, backLabel: string = T.back): void {
+  showShapes(element: SolidElement, onBack: () => void, backLabel: string = T.back): void {
     this.showPanel(T.shapesTitle, T.shapesBody, backLabel, onBack);
-    this.panel.classList.add("wide", "guide");
-    const list = el("div", "shape-list");
-    for (const s of Object.values(SOLIDS)) {
-      const card = el("div", "shape-card");
-      const text = el("div", "guide-text");
-      text.append(
-        el("div", "guide-name", `${s.gesture}: ${s.name}`),
-        el("p", "guide-role", s.short),
-        el("div", "shape-tech", `${s.ink} ink`),
-      );
-      card.append(gestureIcon(s.kind), text);
-      list.append(card);
-    }
-    this.panelExtra.append(list);
+    this.panel.classList.add("journey", "shapes");
+    this.litTitle();
+    this.panelExtra.append(...shapeParts(element));
+    requestAnimationFrame(() => (this.panel.scrollTop = 0));
   }
 
   /** Volume sliders, full screen, and the list of keys. Every change applies at once. */

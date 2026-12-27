@@ -1026,3 +1026,33 @@ one of the released build; everything else lies within its range.
   slowed, four runs each: median 8.3 ms (8.3), p95 9.1 (8.9).
 - 685 quick tests, 39 of 39 steps with keys and touch at the four sizes, and the names of all eight bosses fit at
   360 pixels. Not tried on a real phone.
+
+## Round 40 (2026-12-27): the Shapes screen
+
+- After the pause, Shapes was the weakest screen that teaches something: drawing is the attack, and on a phone on its
+  side only two of the eight shapes were in view.
+- The rule was written before the vote: at least 4 of 6 against release 44, a higher mean, readability not lower,
+  and opening the screen on the phone view slowed six times at most 10 percent over release 44 (median and p95).
+  1280x720, half of the pairs swapped, two versions at most.
+- The screen now has the frames of the Journey. Eight windows show the stroke on the left and what it becomes on the
+  right, painted by the painter of the fight in the element of the hero who is active. The bar under them tells what
+  the chosen shape does and what it costs. Pointing, tapping or the Tab key chooses one. All eight are in view at every
+  size, without scrolling.
+- A test draws each stroke of the screen for the game: it takes every one for the shape the screen names.
+
+| Vote                     | New  | Release 44 | Result        |
+| ------------------------ | ---- | ---------- | ------------- |
+| Better                   | 6    | 0          | kept          |
+| Mean of 50               | 35.3 | 25.5       | higher by 9.8 |
+| Readability, mean of ten | 8.0  | 5.8        | higher by 2.2 |
+| Impact, mean of ten      | 6.3  | 3.5        | higher by 2.8 |
+
+- What the judges still blame: the arrows and the dots of the strokes are as loud as what they become (six), and the
+  boomerang and the mirror are hard to read (two).
+- Gate A: the first aim of the game, drawing is the attack, is shown and no longer only described. The words are the
+  same, no rule changed.
+- Gate B: the screen covers everything, so the title behind it is not drawn. Phone view slowed six times, six runs
+  each in both orders: median frame 8.9 ms (release 44: 54.8), p95 18.1 (73.1), slowest frame 52 (86), shown after
+  210 ms (234), all pictures there after 0.7 s and at once from the second time on.
+- 701 quick tests, 39 of 39 steps with keys and touch at the four sizes, all seven sizes without words cut off. Not
+  tried on a real phone.

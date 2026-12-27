@@ -292,7 +292,7 @@ function* goldStars(count: number): Generator<void, HTMLElement> {
   return row;
 }
 
-interface Job {
+export interface Job {
   /** What the picture shows: one that was painted before is taken from the shelf. */
   key: string;
   frame: HTMLElement;
@@ -308,7 +308,7 @@ let busy = false;
 export const journeyBusy = (): boolean => busy;
 
 /** Hangs the pictures that are there already, and the others as soon as they are painted. */
-function hang(jobs: readonly Job[], turn = TURN): void {
+export function hang(jobs: readonly Job[], turn = TURN): void {
   const mine = ++visit;
   const wait = jobs.filter(({ key, frame }) => {
     const known = shelf.get(key);
@@ -342,8 +342,7 @@ function hang(jobs: readonly Job[], turn = TURN): void {
 }
 
 /** The colors of a card: its light, and what is left of it on the frame, in the sky and on the plate. */
-function tonesOf(id: number): Record<string, string> {
-  const light = lightOf(id);
+function tonesOf(light: number): Record<string, string> {
   return {
     "--light": css(light),
     "--edge": css(mix(CARD, light, 0.45)),
@@ -366,16 +365,16 @@ function faceOf(level: LevelCard, jobs: Job[]): [frame: HTMLElement, plate: HTML
   return [frame, plate];
 }
 
-/** A window, and the bar that speaks of it, take the light of the level. */
-function lightBy(id: number, node: HTMLElement): void {
-  for (const [name, color] of Object.entries(tonesOf(id))) node.style.setProperty(name, color);
+/** A window, and the bar that speaks of it, take the light of the level or of the hero. */
+export function lightBy(light: number, node: HTMLElement): void {
+  for (const [name, color] of Object.entries(tonesOf(light))) node.style.setProperty(name, color);
 }
 
 /** Where the party stands while the fight is paused: the window of its level, the wave and the hint. */
 export function pauseView(level: LevelCard, wave: string): HTMLElement {
   const card = el("div", "level-card");
   const jobs: Job[] = [];
-  lightBy(level.id, card);
+  lightBy(lightOf(level.id), card);
   const [frame, plate] = faceOf(level, jobs);
   plate.append(el("span", "level-wave", wave), el("span", "level-word", wordOf(level)));
   card.append(frame, plate);
@@ -399,7 +398,7 @@ export function journeyParts(
   const jobs: Job[] = [];
   const tell = (level: LevelCard | undefined): void => {
     if (!level) return;
-    lightBy(level.id, foot);
+    lightBy(lightOf(level.id), foot);
     hint.replaceChildren(el("b", "", String(level.id)), el("span", "", wordOf(level)));
   };
   const first = chosenAt(levels);
@@ -410,7 +409,7 @@ export function journeyParts(
     card.type = "button";
     card.disabled = locked;
     card.setAttribute("aria-label", `${id} ${level.name}. ${wordOf(level)}`);
-    lightBy(id, card);
+    lightBy(lightOf(id), card);
     card.append(...faceOf(level, jobs));
     if (!locked) card.addEventListener("click", () => onPick(id));
     card.addEventListener("pointerenter", () => tell(level));

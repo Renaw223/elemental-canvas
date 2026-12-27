@@ -481,7 +481,10 @@ function showPausePanel(): void {
   const resume = { label: T.resume, onClick: () => setPaused(false) };
   hud.showPause(cardOf(battle.level), waveName(), resume, [
     { label: T.guide, onClick: () => hud.showGuide(showPausePanel) },
-    { label: T.shapes, onClick: () => hud.showShapes(showPausePanel) },
+    {
+      label: T.shapes,
+      onClick: () => hud.showShapes(SOLID_ELEMENT[abilities.active.id], showPausePanel),
+    },
     { label: T.options, onClick: () => showOptions(showPausePanel) },
     { label: T.mainMenu, onClick: confirmLeave },
   ]);
@@ -545,7 +548,10 @@ function showTitlePanel(): void {
         label: T.shapes,
         note: T.titleShapesNote,
         color: "cryo",
-        onClick: () => openScreen(() => hud.showShapes(showTitlePanel, T.mainMenu)),
+        onClick: () =>
+          openScreen(() =>
+            hud.showShapes(SOLID_ELEMENT[abilities.active.id], showTitlePanel, T.mainMenu),
+          ),
       },
       {
         label: T.tutorialReplay,
