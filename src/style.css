@@ -1512,6 +1512,8 @@ body {
   width: 100%;
   padding: 14px 0 2px;
   background: linear-gradient(180deg, rgba(11, 16, 32, 0), rgba(11, 16, 32, 0.97) 40%);
+  /* Nothing of the list shows again in the edge of the panel below the button. */
+  box-shadow: 0 30px 0 rgba(11, 16, 32, 0.97);
 }
 
 .panel.guide,
@@ -1613,12 +1615,30 @@ body {
   }
 }
 
+/* A phone on its side: all eight levels in two rows, clear of the button. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .panel-extra:has(.level-grid) {
+    width: 100%;
+  }
+
+  .level-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 /* Hero guide ---------------------------------------------------------------------------------- */
 
 .panel.guide {
   max-height: 92%;
   overflow-y: auto;
   gap: 10px;
+}
+
+/* Wide enough that all eight shapes stand on a desktop screen without scrolling. */
+@media (min-width: 1000px) {
+  .panel.wide.guide {
+    width: 880px;
+  }
 }
 
 .guide-list {

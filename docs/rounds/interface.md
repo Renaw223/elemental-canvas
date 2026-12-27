@@ -851,3 +851,16 @@ one of the released build; everything else lies within its range.
 
 - The stills the judges saw are of the first build. The way of painting changed after the vote, the held poses did
   not. Stills do not show the motion, so no vote speaks about it.
+
+## A walk through every screen (2026-12-27)
+
+- No vote, only faults. Title, menu, levels, Heroes, Shapes, Options, a fight, pause, tutorial card, boss card,
+  story, win and loss at 1280x720, 844x390, 667x375 and 390x844. At each one a script looked for words that are cut
+  or lie on each other, things off the screen and buttons that cannot be pressed, and the stills were looked at.
+- Mended: on a phone on its side the levels 7 and 8 lay half under the button, now all eight stand in two rows.
+  In Shapes the list showed again below the button, and on a desktop the last two shapes were cut; now the edge
+  under the button is plain, and at 1280x720 all eight shapes stand without scrolling.
+- Left as it is: on phones Shapes scrolls, with its button always in sight. Escape on a screen opened from the
+  pause menu goes back to the fight, not to the pause menu.
+- Keys and touch through the menu, its screens, a level, pause, win and loss: no fault at 1280x720, 844x390 and
+  390x844, and at 667x375 after the mending.
