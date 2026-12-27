@@ -28,6 +28,7 @@ import {
 } from "./fightbar";
 import { heroPages } from "./heropages";
 import { journeyGrid, type LevelCard } from "./journey";
+import { lightTitle } from "./littitle";
 import { fallenContent } from "./fallen";
 import { resultsContent, type ResultsView } from "./results";
 import { T } from "./strings";
@@ -483,6 +484,7 @@ export class Hud {
       buttons,
     );
     this.panel.hidden = true;
+    window.addEventListener("resize", this.litTitle);
 
     this.fpsLabel = el("div", "fps");
     this.fpsLabel.hidden = true;
@@ -719,7 +721,6 @@ export class Hud {
   ): void {
     const quiet = secondary === undefined ? [] : Array.isArray(secondary) ? secondary : [secondary];
     this.panelTitle.textContent = title;
-    this.panelTitle.dataset.words = title;
     this.panelBody.textContent = body;
     this.panelBody.hidden = body === "";
     this.panelButton.textContent = button;
@@ -744,6 +745,13 @@ export class Hud {
     // The main choice takes the keyboard, so Enter goes on without reaching for the mouse.
     this.panelButton.focus({ preventScroll: true });
   }
+
+  /** The full screens have a painted title. With the next frame, when the style is known anyway. */
+  private readonly litTitle = (): void => {
+    requestAnimationFrame(() => {
+      if (this.panel.matches(".heroes, .journey")) lightTitle(this.panelTitle);
+    });
+  };
 
   /**
    * A menu: the title, an optional short line, one wide main button, and the other choices in an
@@ -936,6 +944,7 @@ export class Hud {
   showGuide(onBack: () => void, backLabel: string = T.back): void {
     this.showPanel(T.guideTitle, T.guideBody, backLabel, onBack);
     this.panel.classList.add("heroes");
+    this.litTitle();
     this.panelExtra.append(...heroPages());
     this.panel.scrollTop = 0;
   }
@@ -949,6 +958,7 @@ export class Hud {
   ): void {
     this.showPanel(T.levelsTitle, "", backLabel, onBack);
     this.panel.classList.add("journey");
+    this.litTitle();
     const rules = el(
       "p",
       "star-rules",

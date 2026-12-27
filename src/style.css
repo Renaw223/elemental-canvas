@@ -1931,36 +1931,17 @@ body {
   line-height: 1;
 }
 
-/* The dark edge lies under the letters as shadows of the text, the bright letters on top. A chain of
-   drop-shadow filters looks the same, but held up the frame in which the screen opens on a phone. */
+/* The words are there to be read out and to give the line its size; littitle.ts paints them. */
 .panel.heroes .panel-title,
 .panel.journey .panel-title {
   position: relative;
-  color: #160c28;
-  text-shadow:
-    -2px -2px #160c28,
-    0px -2px #160c28,
-    2px -2px #160c28,
-    -2px 0px #160c28,
-    2px 0px #160c28,
-    -2px 2px #160c28,
-    0px 2px #160c28,
-    2px 2px #160c28,
-    -2px 4px #160c28,
-    0px 4px #160c28,
-    2px 4px #160c28;
+  color: transparent;
 }
 
-.panel.heroes .panel-title::after,
-.panel.journey .panel-title::after {
-  content: attr(data-words) / "";
+.panel-title canvas {
   position: absolute;
-  inset: 0;
-  color: transparent;
-  text-shadow: none;
-  background: linear-gradient(180deg, #fffdf2 0 46%, #ffe7ac 46% 60%, #f6c469 60% 74%, #dd8f45 74%);
-  background-clip: text;
-  -webkit-background-clip: text;
+  max-width: none;
+  image-rendering: pixelated;
 }
 
 /* The hint is a note under the frame. */
