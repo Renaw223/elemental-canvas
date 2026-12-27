@@ -253,6 +253,45 @@ function* starsOf({ stars }: LevelCard): Generator<void, HTMLElement> {
   return row;
 }
 
+/** A padlock, where the stars of an open level are: "#" the bow, "o" the body, "x" its shade. */
+const LOCK = (
+  "...#####.../..#######../..##...##../..##...##../..##...##../ooooooooooo/ooooooooooo/" +
+  "oooo...oooo/oooo...oooo/ooooo.ooooo/ooooo.ooooo/ooooooooooo/xxxxxxxxxxx"
+).split("/");
+
+function* lockOf({ id }: LevelCard): Generator<void, HTMLElement> {
+  const canvas = el("canvas", "");
+  [canvas.width, canvas.height] = [LOCK[0]!.length + 2, LOCK.length + 2];
+  const ctx = canvas.getContext("2d");
+  const metal = mix(lightOf(id), 0xe6e0f4, 0.6);
+  const paint = (color: number, grow: number, ink = "#ox"): void => {
+    if (ctx) ctx.fillStyle = css(color);
+    LOCK.forEach((row, y) =>
+      [...row].forEach((c, x) => {
+        if (ink.includes(c)) ctx?.fillRect(x + 1 - grow, y + 1 - grow, 1 + grow * 2, 1 + grow * 2);
+      }),
+    );
+  };
+  paint(NIGHT, 1);
+  paint(mix(metal, NIGHT, 0.25), 0, "#");
+  paint(metal, 0, "o");
+  paint(mix(metal, NIGHT, 0.45), 0, "x");
+  const slot = el("span", "level-stars");
+  slot.append(onGrid(canvas));
+  yield;
+  return slot;
+}
+
+/** The gold stars in front of a rule. */
+function* goldStars(count: number): Generator<void, HTMLElement> {
+  const row = el("span", "");
+  for (let k = 0; k < count; k++) {
+    row.append(onGrid(starCanvas(6, true)));
+    yield;
+  }
+  return row;
+}
+
 interface Job {
   /** What the picture shows: one that was painted before is taken from the shelf. */
   key: string;
@@ -314,33 +353,73 @@ function tonesOf(id: number): Record<string, string> {
   };
 }
 
-/** One window per level; closed ones cannot be entered. */
-export function journeyGrid(
+/**
+ * One window per level; closed ones cannot be entered. Under them stand the hint of one level, the next one or
+ * the one that is pointed at, and what the stars are given for.
+ */
+export function journeyParts(
   levels: readonly LevelCard[],
+  rules: string,
   onPick: (id: number) => void,
-): HTMLElement {
+): HTMLElement[] {
   const grid = el("div", "level-grid");
+  const hint = el("p", "level-hint");
   const jobs: Job[] = [];
+  const tell = (level: LevelCard | undefined): void => {
+    if (!level) return;
+    const number = el("b", "", String(level.id));
+    number.style.color = tonesOf(level.id)["--light"]!;
+    hint.replaceChildren(number, el("span", "", wordOf(level)));
+  };
+  const first = chosenAt(levels);
+  tell(first);
   for (const level of levels) {
-    const { id, stars } = level;
+    const { id, stars, locked } = level;
     const card = el("button", `level-card ${standingOf(level)}`);
     card.type = "button";
-    card.disabled = level.locked;
+    card.disabled = locked;
+    card.setAttribute("aria-label", `${id} ${level.name}. ${wordOf(level)}`);
     for (const [name, color] of Object.entries(tonesOf(id))) card.style.setProperty(name, color);
     const frame = el("span", "level-window");
     if (level.boss) frame.style.setProperty("--head", String(sunOf(level.boss).y));
     if (stars > 0) jobs.push({ key: `stars ${id} ${stars}`, frame, paint: () => starsOf(level) });
+    if (locked) jobs.push({ key: `lock ${id}`, frame, paint: () => lockOf(level) });
     jobs.push({ key: `${standingOf(level)} ${id}`, frame, paint: () => windowOf(level) });
     const plate = el("span", "level-plate");
-    plate.append(
-      el("span", "level-number", String(id)),
-      el("span", "level-name", level.name),
-      el("span", "level-sub", level.locked ? T.locked : level.subtitle),
-    );
+    plate.append(el("span", "level-number", String(id)), el("span", "level-name", level.name));
     card.append(frame, plate);
-    if (!level.locked) card.addEventListener("click", () => onPick(id));
+    if (!locked) card.addEventListener("click", () => onPick(id));
+    card.addEventListener("pointerenter", () => tell(level));
+    card.addEventListener("focus", () => tell(level));
+    card.addEventListener("pointerleave", () => tell(first));
+    card.addEventListener("blur", () => tell(first));
     grid.append(card);
   }
+  const legend = el("p", "star-rules");
+  for (const { rule, count, words } of rulesOf(rules)) {
+    const line = el("span", "star-rule");
+    const frame = el("span", "rule-stars");
+    frame.style.setProperty("--n", String(count));
+    line.setAttribute("aria-label", rule);
+    line.append(frame, el("span", "", words));
+    legend.append(line);
+    jobs.unshift({ key: `rule ${count}`, frame, paint: () => goldStars(count) });
+  }
   hang(jobs);
-  return grid;
+  return [grid, hint, legend];
 }
+
+/** The level the foot speaks of until another one is pointed at: the next one, or the first. */
+export const chosenAt = (levels: readonly LevelCard[]): LevelCard | undefined =>
+  levels.find((l) => standingOf(l) === "next") ?? levels.find((l) => !l.locked);
+
+/** The rules for the stars, taken apart: how many stars, and the words after them. */
+export const rulesOf = (rules: string): { rule: string; count: number; words: string }[] =>
+  rules.split(/\s{2,}/).map((rule) => ({
+    rule,
+    count: rule.split("★").length - 1,
+    words: rule.replace(/★+\s*/, ""),
+  }));
+
+/** What is said about a level: its hint, or that it is closed. */
+const wordOf = ({ locked, subtitle }: LevelCard): string => (locked ? T.locked : subtitle);

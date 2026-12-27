@@ -27,7 +27,7 @@ import {
   type Layout,
 } from "./fightbar";
 import { heroPages } from "./heropages";
-import { journeyGrid, type LevelCard } from "./journey";
+import { journeyParts, type LevelCard } from "./journey";
 import { lightTitle } from "./littitle";
 import { fallenContent } from "./fallen";
 import { resultsContent, type ResultsView } from "./results";
@@ -959,12 +959,11 @@ export class Hud {
     this.showPanel(T.levelsTitle, "", backLabel, onBack);
     this.panel.classList.add("journey");
     this.litTitle();
-    const rules = el(
-      "p",
-      "star-rules",
-      T.starRules(Math.round(STAR_SHRINE.two * 100), Math.round(STAR_SHRINE.three * 100)),
+    const rules = T.starRules(
+      Math.round(STAR_SHRINE.two * 100),
+      Math.round(STAR_SHRINE.three * 100),
     );
-    this.panelExtra.append(journeyGrid(levels, onPick), rules);
+    this.panelExtra.append(...journeyParts(levels, rules, onPick));
     // With the next frame: asked for now, the browser would lay out the whole screen twice.
     requestAnimationFrame(() => (this.panel.scrollTop = 0));
   }

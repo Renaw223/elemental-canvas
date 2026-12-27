@@ -1529,39 +1529,98 @@ body {
    the middle of its picture, as much of it as there is room for. */
 .panel.journey {
   --px: 2px;
-  --view: 192px;
+  /* What is left of the height after the title, the names and the foot. */
+  --view: clamp(110px, calc((100vh - 316px) / 2), 208px);
   --between: 14px;
+  --words: 32px;
+  /* How wide four windows can be: the words of the foot end where the windows do. */
+  --wide: 1130px;
   width: 100%;
   height: 100%;
   max-height: none;
   margin: 0;
-  padding: 20px 48px 16px;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 0;
+  padding: 20px max(48px, calc((100% - var(--wide)) / 2)) 16px;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0 24px;
   background: radial-gradient(120% 90% at 50% 0, rgba(88, 60, 128, 0.42), transparent 70%), #0b0a1c;
   box-shadow: none;
 }
 
 .panel.journey .panel-title {
+  grid-area: 1 / 1 / 2 / -1;
   font-size: var(--title);
   line-height: 1;
   letter-spacing: 0;
   text-transform: none;
 }
 
-.panel.journey .ornament {
+.panel.journey .ornament,
+.panel.journey .panel-body {
   display: none;
 }
 
+/* The foot: what waits in the chosen level, the way out, what the stars are given for. */
 .panel.journey .panel-extra {
-  display: grid;
-  gap: 14px;
-  align-content: center;
-  justify-items: center;
-  width: 100%;
+  display: contents;
+}
+
+.panel.journey .panel-buttons {
+  grid-area: 3 / 2;
+  align-self: center;
+}
+
+.level-hint,
+.star-rules {
+  margin: 0;
+  align-self: center;
+  font-size: var(--words);
+  font-weight: var(--weight, 400);
+  line-height: 1.1;
+}
+
+.level-hint {
+  grid-area: 3 / 1;
+  justify-self: start;
+  display: flex;
+  gap: 10px;
+  text-align: left;
+  color: var(--cream);
+}
+
+.level-hint b {
+  font-weight: inherit;
+}
+
+.star-rules {
+  grid-area: 3 / 3;
+  justify-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 4px 20px;
+  color: var(--gold);
+}
+
+.star-rule {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.rule-stars {
+  --px: 2px;
+  width: calc(var(--n) * 15 * var(--px));
+  height: calc(15 * var(--px));
+}
+
+.rule-stars > span {
+  display: flex;
 }
 
 .level-grid {
+  grid-area: 2 / 1 / 3 / -1;
+  align-self: center;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 272px));
   gap: calc(var(--between) + 6px) var(--between);
@@ -1597,7 +1656,8 @@ body {
 }
 
 .level-view,
-.level-stars canvas {
+.level-stars canvas,
+.rule-stars canvas {
   display: block;
   width: calc(var(--w) * var(--px));
   height: calc(var(--h) * var(--px));
@@ -1641,15 +1701,6 @@ body {
   color: var(--light);
 }
 
-.level-sub {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-  font-size: 16px;
-  line-height: 1;
-  white-space: nowrap;
-  color: color-mix(in srgb, var(--cream) 78%, var(--light));
-}
-
 .level-card.next,
 .level-card:hover:not(:disabled),
 .level-card:focus-visible {
@@ -1669,21 +1720,15 @@ body {
   cursor: default;
 }
 
-.level-card:disabled .level-number,
-.level-card:disabled .level-sub {
+.level-card:disabled .level-number {
   color: #a19abd;
-}
-
-.star-rules {
-  margin: 0;
-  color: var(--gold);
-  text-align: center;
 }
 
 @media (min-width: 1880px) and (min-height: 940px) {
   .panel.journey {
     --px: 3px;
     --view: 288px;
+    --wide: 1692px;
     --between: 20px;
   }
 
@@ -1695,6 +1740,7 @@ body {
 @media (min-width: 1560px) and (max-width: 1879px) and (min-height: 860px) {
   .panel.journey {
     --view: 208px;
+    --wide: 1468px;
     --between: 20px;
   }
 
@@ -1705,24 +1751,39 @@ body {
 
 @media (max-width: 1200px), (max-height: 700px) {
   .panel.journey {
-    --view: 148px;
     padding: 16px 24px 12px;
   }
 }
 
-@media (max-width: 1000px) {
+/* Small type is set bold: thin strokes of one pixel are hard to read on a phone. */
+@media (max-width: 1000px), (max-height: 480px) {
+  .panel.journey {
+    --words: 16px;
+    --weight: 700;
+  }
+
   .level-number,
   .level-name {
     font-size: 16px;
+    font-weight: 700;
+  }
+
+  .rule-stars {
+    --px: 1px;
+  }
+
+  .star-rule {
+    gap: 5px;
   }
 }
 
-/* A phone on its side: two rows between the title and the way out, with the rules beside the button. */
+/* A phone on its side: two rows between the title and the way out. */
 @media (max-height: 480px) and (orientation: landscape) {
   .panel.journey {
     --px: 1.5px;
     --view: calc((100vh - 210px) / 2);
     --between: 12px;
+    gap: 0 12px;
     padding: 10px 24px 8px;
   }
 
@@ -1730,25 +1791,8 @@ body {
     font-size: 32px;
   }
 
-  .level-number,
-  .level-name {
-    font-size: 16px;
-  }
-
   .level-plate {
     padding: 5px 8px 6px;
-  }
-
-  .level-sub {
-    display: none;
-  }
-
-  .star-rules {
-    position: absolute;
-    left: 24px;
-    bottom: 12px;
-    width: 170px;
-    text-align: left;
   }
 
   .level-stars {
@@ -1756,12 +1800,14 @@ body {
   }
 }
 
-/* Upright: two windows side by side, and the way out stays in sight. */
+/* Upright: two windows side by side, the words under them, and the way out stays in sight. */
 @media (max-width: 640px) {
   .panel.journey {
     --px: 1.5px;
-    --view: clamp(84px, calc((100vh - 330px) / 4), 150px);
+    --view: clamp(76px, calc((100vh - 366px) / 4), 150px);
     --between: 12px;
+    grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr);
+    gap: 8px 0;
     padding: 18px 16px 12px;
   }
 
@@ -1773,24 +1819,20 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .level-sub {
-    display: none;
+  .level-hint {
+    grid-area: 3 / 1;
+    justify-self: center;
   }
 
   .star-rules {
-    max-width: calc(100% - 8px);
-  }
-}
-
-/* With room to spare the level that is next tells its hint. */
-@media (max-width: 640px) and (min-height: 700px) {
-  .panel.journey {
-    --view: clamp(84px, calc((100vh - 366px) / 4), 150px);
+    grid-area: 4 / 1;
+    justify-self: center;
+    justify-content: center;
+    gap: 4px 12px;
   }
 
-  .level-card.next .level-sub {
-    display: block;
-    white-space: normal;
+  .panel.journey .panel-buttons {
+    grid-area: 5 / 1;
   }
 }
 

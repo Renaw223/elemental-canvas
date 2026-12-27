@@ -2,7 +2,17 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { LEVELS } from "../src/game/campaign/levels";
 import { decodePixels } from "../src/gfx/foes";
 import { ENEMY_PIXELS } from "../src/gfx/enemypixels";
-import { levelSteps, PLACE, standingOf, sunOf, VIEW, type Standing } from "../src/ui/journey";
+import {
+  chosenAt,
+  levelSteps,
+  PLACE,
+  rulesOf,
+  standingOf,
+  sunOf,
+  VIEW,
+  type Standing,
+} from "../src/ui/journey";
+import { T } from "../src/ui/strings";
 
 /** Node has no ImageData; the painters only need its pixels and its size. */
 class Picture {
@@ -83,5 +93,23 @@ describe("the windows of the Journey", () => {
       for (let k = 3; k < data.length; k += 4) if (data[k] !== 255) expect.fail(`level ${n + 1}`);
       expect(steps).toBeGreaterThan(10);
     });
+  });
+});
+
+describe("the foot of the Journey", () => {
+  const card = (id: number, stars: number, locked = false) => ({
+    ...{ id, stars, locked },
+    ...{ name: `Level ${id}`, subtitle: `Hint ${id}` },
+  });
+
+  it("speaks of the next level, and of the first once all are won", () => {
+    expect(chosenAt([card(1, 3), card(2, 0), card(3, 0, true)])?.id).toBe(2);
+    expect(chosenAt([card(1, 3), card(2, 1)])?.id).toBe(1);
+  });
+
+  it("gives one, two and three stars their own words", () => {
+    const rules = rulesOf(T.starRules(50, 80));
+    expect(rules.map((r) => r.count)).toEqual([1, 2, 3]);
+    expect(rules.map((r) => r.words)).toEqual(["Win", "Shrine 50%+", "Shrine 80%+"]);
   });
 });
