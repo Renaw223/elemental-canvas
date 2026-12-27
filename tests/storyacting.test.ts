@@ -61,7 +61,7 @@ describe("the people of the story act", () => {
     }
   });
 
-  it("lets a hero lift the weapon when the Herald threatens, and nobody else", () => {
+  it("makes a hero ready when the Herald threatens, and nobody else", () => {
     const on = { left: "pyro", right: "herald" } as const;
     expect(actsOf({ who: "herald", text: "", act: "threat" }, on)).toEqual({
       left: "ready",

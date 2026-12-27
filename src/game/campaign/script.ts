@@ -18,8 +18,8 @@ import type { CharacterId } from "../party/characters";
 export type Speaker = CharacterId | "herald" | "orin" | "lumi";
 
 /**
- * What a speaker does while they say a line: stand, hold out a hand, lift the weapon, bow the head.
- * Only the Herald threatens, and then the one he speaks to lifts the weapon.
+ * What a speaker does while they say a line: stand, hold out a hand, wake the element in it, bow the head.
+ * Only the Herald threatens, and then the one he speaks to is ready.
  */
 export type Act = "rest" | "open" | "ready" | "low" | "threat";
 

@@ -1,5 +1,5 @@
-// The people of the story scenes act: a hand is held out, a weapon goes up, a head sinks, the Herald
-// levels his brush at someone. Every pose is painted once from the picture of the person. Whole
+// The people of the story scenes act: a hand is held out, an element wakes over it, a head sinks, the
+// Herald levels his brush at someone. Every pose is painted once from the picture of the person. Whole
 // pixels are moved, row by row or column by column, so nothing is scaled and every pose has the grid of
 // the picture it comes from.
 
@@ -34,7 +34,7 @@ export const stageOf = (who: Exclude<Speaker, "lumi">): { w: number; h: number }
 export function actsOf(line: StoryLine, cast: Cast): Record<Side, Act> {
   const act = line.act ?? "rest";
   const other = (who: Speaker | null): Act =>
-    // Nobody lets the Herald come closer without a hand on the weapon.
+    // Nobody lets the Herald come closer with empty hands.
     act === "threat" && who && isHero(who) ? "ready" : "rest";
   return cast.left === line.who
     ? { left: act, right: other(cast.right) }
@@ -61,15 +61,127 @@ const EYES: Record<CharacterId, Eyes> = {
 const LID = 8;
 const LASH = 0xff261f3a;
 
-/** How each hero holds the weapon toward the one they face, and where the open hand is. */
-const DEGREE = Math.PI / 180;
-const READY: Record<CharacterId, Partial<Stance>> = {
-  pyro: { angle: -99 * DEGREE, fist: [7, 60] },
-  hydro: { angle: -172 * DEGREE, fist: [7, 70] },
-  geo: { angle: -106 * DEGREE, fist: [-7, 66] },
-  electro: { angle: -106 * DEGREE, fist: [-10, 65] },
-  cryo: { angle: -106 * DEGREE, fist: [-2, 72] },
+/**
+ * The element of each hero as it wakes over the hand: edge, deep, middle, light and white. It has the same
+ * grid as the hero, and its light falls on the hand and the sleeve.
+ */
+const WAKES: Record<CharacterId, { ramp: readonly number[]; rows: readonly string[] }> = {
+  pyro: {
+    ramp: [0x6e1a1c, 0xc8341f, 0xf2742a, 0xffb84a, 0xfff1b8],
+    rows: [
+      ".......k.........",
+      ".......kk........",
+      ".......kdk.......",
+      "......kddk.......",
+      "......kddk..k....",
+      ".k...kddmk..kk...",
+      ".kk..kdmmdk.kdk..",
+      ".kdk.kdmmdkkddk..",
+      "..kdkdmmmddkdmk..",
+      "..kddmmlmmddmdk..",
+      ".kkdmmllmmmmmdk..",
+      ".kddmmlllmmmmdkk.",
+      "kddmmllllmmmmddk.",
+      "kdmmllllllmmmddk.",
+      "kdmmllwlllmmmmdk.",
+      "kdmmllwwlllmmmdk.",
+      "kdmmllwwwlllmmdk.",
+      "kddmmlwwwwllmmdk.",
+      ".kdmmllwwwllmdk..",
+      ".kddmmlwwwlmmdk..",
+      "..kddmmllllmddk..",
+      "...kkddmmmddkk...",
+      ".....kkkkkkk.....",
+    ],
+  },
+  hydro: {
+    ramp: [0x16386e, 0x2468b4, 0x3fa2e0, 0x8ad8f6, 0xf0fcff],
+    // The fish at her shoulder is the water, and it swims over the hand.
+    rows: [],
+  },
+  geo: {
+    ramp: [0x5a3410, 0xa8661c, 0xe0a030, 0xffd772, 0xfff6cc],
+    rows: [
+      ".......k.......",
+      "......klk......",
+      ".....kwlmk.....",
+      "....kwwlmmk....",
+      "...kwwwlmmmk...",
+      "..kwwwwllmmmk..",
+      ".kwwwwlllmmmmk.",
+      ".kllwwlllmmddk.",
+      ".kllwllmmddddk.",
+      ".kllwllmmddddk.",
+      ".kllwllmmddddk.",
+      ".kllwllmmddddk.",
+      "..kllllmmdddk..",
+      "..kllllmmdddk..",
+      "...klllmdddk...",
+      "...klllmdddk...",
+      "....kllmddk....",
+      ".....klmdk.....",
+      ".....klmdk.....",
+      "......kmk......",
+      ".......k.......",
+    ],
+  },
+  electro: {
+    ramp: [0x3a1c70, 0x6a3cc0, 0x9c6cf0, 0xcfb0ff, 0xfbf4ff],
+    rows: [
+      "..........kkkkkk..",
+      ".........klllmmmk.",
+      "........klwwlmmk..",
+      ".......kllwlmmk...",
+      "......kmlwlmmmk...",
+      "......klwwlmmk....",
+      ".....kmwwlmmk.....",
+      "....kmlwlmmkkkk...",
+      "....klwwlmmmmmmk..",
+      "...kmwwlllllmmk...",
+      "..kmlllllwwmmmk...",
+      ".kmmmmmmmwmmmk....",
+      "..kkkkkmwlmmk.....",
+      "......kmwmmk......",
+      "......kwlmk.......",
+      ".....kmlmk........",
+      ".....klmmk........",
+      ".....klmk.........",
+      "....kmmk..........",
+      "....kmk...........",
+      ".....k............",
+      "..................",
+      "..................",
+    ],
+  },
+  cryo: {
+    ramp: [0x2c4f86, 0x5c94cc, 0x94ccee, 0xc8ecfb, 0xffffff],
+    rows: [
+      "........k........",
+      ".......kmk.......",
+      "......klmk.......",
+      "......kwmmk......",
+      ".....klwmmmk.kk..",
+      "....klwwmmmmkllk.",
+      "....klwwmmmmklldk",
+      "..kkklwwmmmmkldk.",
+      ".kllklwwmmmmlldk.",
+      "klllklwwmmmmlddk.",
+      ".klldlwwmmmmldk..",
+      ".kdlllwwmmmlddk..",
+      "..kdlkwwmmmlddk..",
+      "..kdddwwmmmddk...",
+      "...kddllmmmddk...",
+      "...kddllmmmdk....",
+      "....kdllmmmdk....",
+      ".....kllmmmk.....",
+      "......klmmk......",
+      ".......kmk.......",
+      "........k........",
+    ],
+  },
 };
+/** How far the light of an element reaches, and how strong it is on the hand. */
+const SHINE = { reach: 24, much: 0.5 } as const;
 
 const people = new Map<string, Pixels>();
 
@@ -122,11 +234,14 @@ function heroPose(id: CharacterId, act: Act, moment: Moment): Pixels {
   let picture: Pixels;
   if (act === "ready" || act === "open") {
     const [ex, ey] = own.elbow;
-    const fist: Stance["fist"] =
-      act === "ready" ? (READY[id].fist ?? own.fist) : [ex - 17, ey - (half ? 1 : 7)];
-    // On its way up the weapon still leans back.
-    const angle = (READY[id].angle ?? own.angle) - (half ? 32 * DEGREE : 0);
-    picture = heroPixels(id, breath, hero, { ...own, fist, angle }, act === "ready");
+    const up = act === "ready";
+    const fist: Stance["fist"] = half
+      ? [ex - 17, ey - 1]
+      : up
+        ? [ex - 16, ey - 13]
+        : [ex - 17, ey - 7];
+    picture = heroPixels(id, breath, hero, { ...own, fist }, false);
+    if (up && !half) wake(picture, id, left + fist[0], top + fist[1]);
   } else {
     picture = { width: w, height: h, px: new Uint32Array(w * h) };
     const legs = legsOf(hero);
@@ -141,8 +256,35 @@ function heroPose(id: CharacterId, act: Act, moment: Moment): Pixels {
     }
     if (act === "low" && !half) shutEyes(picture, id, left, top + bow + breath);
   }
-  // Who draws a weapon leans in behind it.
+  // Who is ready to fight leans in.
   return act === "ready" && !half ? leaning(picture, 4, top + legsOf(hero)) : picture;
+}
+
+/** Draws the element of a hero over the open hand at `x` and `y`, and its light on what is near. */
+function wake({ width, height, px }: Pixels, id: CharacterId, x: number, y: number): void {
+  const { ramp, rows } = WAKES[id];
+  const colors = ramp.map((c) => pack(c >> 16, (c >> 8) & 255, c & 255));
+  const [r, g, b] = parts(colors[2]!);
+  const [left, top] = [x - ((rows[0]?.length ?? 0) >> 1), y - 5 - rows.length];
+  const { reach, much } = SHINE;
+  for (let v = Math.max(0, y - 8 - reach); v < Math.min(height, y + reach); v++)
+    for (let u = Math.max(0, x - reach); u < Math.min(width, x + reach); u++) {
+      const color = px[v * width + u];
+      const near = 1 - Math.hypot(u - x, v - (y - 8)) / reach;
+      if (!color || near <= 0) continue;
+      // In four steps, as the light behind the people falls.
+      const add = (Math.ceil(near * 4) / 4) * much;
+      const [cr, cg, cb] = parts(color);
+      const lit = (own: number, to: number): number =>
+        Math.round(own + to * add * (0.25 + own / 340));
+      px[v * width + u] = pack(lit(cr, r), lit(cg, g), lit(cb, b));
+    }
+  rows.forEach((row, v) =>
+    [...row].forEach((dot, u) => {
+      const at = (top + v) * width + left + u;
+      if (dot !== "." && left + u >= 0) px[at] = colors["kdmlw".indexOf(dot)]!;
+    }),
+  );
 }
 
 /** The picture with every row above `foot` moved to the left, `by` pixels at the top. */
