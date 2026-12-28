@@ -380,6 +380,8 @@ export class Hud {
   private readonly skillButton: HTMLButtonElement;
   private readonly burstButton: HTMLButtonElement;
   private readonly parryButton: HTMLButtonElement;
+  /** The hint that is up, and the control that glows for it. */
+  private hinted: { text: string | null; highlight: Highlight } | null = null;
   /** What each painted tile shows now, so that it is painted again only when that changes. */
   private readonly painted = new Map<HTMLElement, string>();
   private readonly touch = matchMedia(TOUCH);
@@ -544,13 +546,12 @@ export class Hud {
     return this.touch.matches ? "touch" : "bar";
   }
 
-  /** Paints a tile if what it shows has changed since the last time. */
+  /** Paints a tile if what it shows, said in `key`, has changed since the last time. */
   private repaint(
     button: HTMLElement,
-    look: object,
+    key: string,
     draw: (canvas: HTMLCanvasElement) => void,
   ): void {
-    const key = JSON.stringify(look);
     if (this.painted.get(button) === key) return;
     this.painted.set(button, key);
     draw(button.querySelector("canvas")!);
@@ -573,7 +574,8 @@ export class Hud {
         selected: i === this.active,
         sealed: view.sealed,
       };
-      this.repaint(button, { look, layout }, (canvas) =>
+      const key = `${look.energy}|${look.selected}|${look.sealed}|${layout}`;
+      this.repaint(button, key, (canvas) =>
         paintMember(canvas, PARTY[i]!, String(i + 1), look, layout),
       );
     });
@@ -629,9 +631,10 @@ export class Hud {
     ];
     for (const { button, size: wanted, look } of abilities) {
       const rows = high(wanted) - 4;
-      const seen = { ...look, charge: filled(look.charge, rows) / rows };
-      this.repaint(button, { seen, layout }, (canvas) =>
-        paintAbility(canvas, seen, wanted, high(wanted), layout),
+      const charge = filled(look.charge, rows) / rows;
+      const key = `${look.picture}|${look.tone.main}|${look.ready}|${charge}|${look.seconds}|${look.sealed}|${layout}`;
+      this.repaint(button, key, (canvas) =>
+        paintAbility(canvas, { ...look, charge }, wanted, high(wanted), layout),
       );
     }
   }
@@ -639,13 +642,11 @@ export class Hud {
   private paintButtons(): void {
     const layout = this.layout;
     const size = SIZES[layout];
-    this.repaint(this.clearButton, { layout }, (canvas) =>
+    this.repaint(this.clearButton, layout, (canvas) =>
       paintButton(canvas, "clear", size.clear, layout === "bar" ? size.tile : size.clear),
     );
-    this.repaint(this.pauseButton, { layout }, (canvas) =>
-      paintButton(canvas, "pause", size.corner),
-    );
-    this.repaint(this.soundButton, { layout, on: this.soundOn }, (canvas) =>
+    this.repaint(this.pauseButton, layout, (canvas) => paintButton(canvas, "pause", size.corner));
+    this.repaint(this.soundButton, `${layout}|${this.soundOn}`, (canvas) =>
       paintButton(canvas, this.soundOn ? "sound" : "mute", size.corner),
     );
   }
@@ -703,9 +704,12 @@ export class Hud {
   }
 
   setActions(view: ActionView): void {
+    const was = this.action;
     this.action = view;
-    this.skillButton.classList.toggle("ready", view.skillReady);
-    this.burstButton.classList.toggle("ready", view.burstReady);
+    if (view.skillReady !== was?.skillReady)
+      this.skillButton.classList.toggle("ready", view.skillReady);
+    if (view.burstReady !== was?.burstReady)
+      this.burstButton.classList.toggle("ready", view.burstReady);
     this.paintAbilities();
   }
 
@@ -725,6 +729,8 @@ export class Hud {
 
   /** Shows a tutorial hint, or hides it when text is null. */
   setHint(text: string | null, highlight: Highlight): void {
+    if (text === this.hinted?.text && highlight === this.hinted.highlight) return;
+    this.hinted = { text, highlight };
     this.hintBox.hidden = text === null;
     if (text !== null && this.hintText.textContent !== text) this.hintText.textContent = text;
     const geoIndex = PARTY.findIndex((c) => c.id === "geo");

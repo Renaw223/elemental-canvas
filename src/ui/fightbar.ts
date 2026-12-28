@@ -4,7 +4,7 @@
 
 import type { Aura } from "../game/battle/battle";
 import type { Character, CharacterId } from "../game/party/characters";
-import { mix } from "../gfx/color";
+import { mix, pack } from "../gfx/color";
 import { heroSprite } from "../gfx/heroes";
 import { THEME, cssColor, type Tone } from "../gfx/palette";
 import { el } from "./dom";
@@ -82,6 +82,7 @@ export type Layout = keyof typeof SIZES;
 /** Where the face is on each hero's sprite: the middle of it, in the sprite's own pixels. */
 const FACE = { x: 29, y: 25 };
 
+/** Draws rows of dots. Dots of one color side by side go down as one rectangle. */
 function dots(
   ctx: CanvasRenderingContext2D,
   rows: readonly string[],
@@ -89,14 +90,20 @@ function dots(
   y: number,
   colors: Readonly<Record<string, number>>,
 ): void {
-  rows.forEach((row, v) =>
-    [...row].forEach((dot, u) => {
-      const color = colors[dot];
-      if (color === undefined) return;
-      ctx.fillStyle = cssColor(color);
-      ctx.fillRect(x + u, y + v, 1, 1);
-    }),
-  );
+  let last = -1;
+  rows.forEach((row, v) => {
+    for (let u = 0; u < row.length;) {
+      const color = colors[row[u]!];
+      let long = 1;
+      while (u + long < row.length && colors[row[u + long]!] === color) long++;
+      if (color !== undefined) {
+        if (color !== last) ctx.fillStyle = cssColor(color);
+        last = color;
+        ctx.fillRect(x + u, y + v, long, 1);
+      }
+      u += long;
+    }
+  });
 }
 
 /** Sets the size of a tile in painted pixels and wipes it. */
@@ -125,24 +132,36 @@ function frame(ctx: CanvasRenderingContext2D, w: number, h: number, metal: Tone)
   ctx.fillRect(2, 2, w - 4, h - 4);
 }
 
+/** The insides of the tiles that were painted: a tile changes often, what lies behind it never. */
+const grounds = new Map<string, HTMLCanvasElement>();
+/** Only so that a window dragged from one layout to another does not keep them all. */
+const MAX_GROUNDS = 48;
+
 /** The inside of a tile: the element's own dark at the top, its light rising from the bottom. */
-function glowGround(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  tone: Tone,
-  strength: number,
-): void {
+function glowGround(w: number, h: number, tone: Tone, strength: number): HTMLCanvasElement {
+  const key = `${tone.deep}|${tone.main}|${strength}|${w}|${h}`;
+  const kept = grounds.get(key);
+  if (kept) return kept;
+  const canvas = el("canvas", "");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
   const low = mix(PIT, tone.deep, 0.35);
   const high = mix(PIT, tone.main, strength);
+  const STEPS = 4;
+  const tones = Array.from({ length: STEPS + 1 }, (_, i) => pack(mix(low, high, i / STEPS)));
+  const image = ctx.createImageData(w, h);
+  const out = new Uint32Array(image.data.buffer);
   for (let v = 0; v < h; v++)
     for (let u = 0; u < w; u++) {
       const away = Math.hypot((u - w / 2) / w, (v - h * 0.62) / h) * 1.5;
-      ctx.fillStyle = cssColor(mix(low, high, stepped(Math.max(0, 1 - away), u, v, 4)));
-      ctx.fillRect(x + u, y + v, 1, 1);
+      out[v * w + u] = tones[stepped(Math.max(0, 1 - away), u, v, STEPS) * STEPS]!;
     }
+  ctx.putImageData(image, 0, 0);
+  if (grounds.size >= MAX_GROUNDS) grounds.clear();
+  grounds.set(key, canvas);
+  return canvas;
 }
 
 /** A key's letter on a dark tag in the lower left corner. */
@@ -209,7 +228,7 @@ export function paintMember(
   const inner = h - 4;
   const left = 5;
   const wide = w - left - 2;
-  glowGround(ctx, left, 2, wide, inner, c.tone, look.selected ? 0.95 : 0.6);
+  ctx.drawImage(glowGround(wide, inner, c.tone, look.selected ? 0.95 : 0.6), left, 2);
   const sprite = heroSprite(c.id, false, 0);
   const sx = FACE.x - Math.floor(wide / 2);
   ctx.drawImage(sprite, sx, FACE.y - 11, wide, inner, left, 2, wide, inner);
@@ -265,12 +284,8 @@ export function paintAbility(
   const ih = h - 4;
   const full = look.ready ? ih : filled(look.charge, ih);
   if (full > 0) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(2, 2 + ih - full, iw, full);
-    ctx.clip();
-    glowGround(ctx, 2, 2, iw, ih, tone, called ? 0.85 : 0.4);
-    ctx.restore();
+    const ground = glowGround(iw, ih, tone, called ? 0.85 : 0.4);
+    ctx.drawImage(ground, 0, ih - full, iw, full, 2, 2 + ih - full, iw, full);
     if (full < ih) {
       ctx.fillStyle = cssColor(tone.main);
       ctx.fillRect(2, 2 + ih - full, iw, 1);
