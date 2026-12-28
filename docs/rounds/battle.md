@@ -1597,3 +1597,47 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - Result: kept. Nothing was changed after the votes.
 - Left over: the spikes, the hero, the foe and the number still stand in one heap, and the cracks make the stone busier
   behind them; the foe shows little of the blow; on the ice dragon the spikes do not touch the boss.
+
+## Round 51 (2026-12-28): Electro-Charged is water that carries a current
+
+- Why this one: the seven reactions were laid beside plain hits of the same elements. Electro-Charged was a few pale thin
+  lines beside the foe, fainter than any plain hit, so only its name told that something had happened.
+- A first sheet was staged wrong: Volt stood in the field and set the reaction off with his own shots, so the blow that
+  was photographed was a plain Electro hit. Its purple burst was taken for the reaction. With a hero of the first element
+  there is no such burst; the choice stayed, and its reason was corrected before any vote.
+- What: a hoop of water bursts open around the foe and breaks into drops, which stay around its body. The current jumps
+  from drop to drop, with a bolt into the foe now and then, and late the drops fall. Every later shock of the charge
+  shows the drops again for half a second. On a boss it opens behind the body.
+- Tried on the way and changed before the votes: drops without a hoop, a hoop that looked like a string of beads, and one
+  that stood to the left of a foe that was thrown back.
+- Rule, set before: as in round 50, against look/battle after round 50 for the looks and main 385a376 for the time.
+- The pictures: nine steps after an Electro blow of 40 on a wet foe, in levels 1, 2, 3 and 7 and on the bosses of levels
+  4 and 6. Level 2 took the place of level 6, whose foe has a shield that stops the blow.
+- Side by side: 4 of 6. For it: levels 1, 2 and 7 and the boss of level 6. Against: level 3 and the boss of level 4.
+
+| Version  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| -------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Round 50 | 25.25 | 5.5         | 5.0   | 4.1    | 5.9      | 4.75   |
+| New      | 25.7  | 5.7         | 5.1   | 5.25   | 5.0      | 4.7    |
+
+- What decided it: the reaction now has a shape that forms, holds and breaks, where the old bolts almost vanish in the
+  light behind them.
+- Left over, named by all six judges: the hoop looks like a necklace of even, glossy beads, smoother than the pixel art
+  around it, and not like water. Cohesion fell by nine tenths. It wants uneven water with torn edges and no round
+  drops of one size.
+- Frame time against main 385a376 (median and p95 in ms, mean of all runs in both orders):
+
+| Fight        | Main          | New           | Change            |
+| ------------ | ------------- | ------------- | ----------------- |
+| Level 1      | 25.7 and 55.1 | 26.7 and 57.7 | +4 and +5 percent |
+| Level 4 boss | 31.4 and 69.2 | 30.9 and 69.6 | -2 and +1 percent |
+| Level 8 boss | 28.9 and 78.2 | 28.6 and 76.2 | -1 and -3 percent |
+
+- On level 1 the first pair gave a p95 of 60.9 against 55.0 (+10.7 percent), over the limit. Before measuring again it was
+  written down that two more pairs would run, one in each order, that no run would be dropped, and that the mean of each
+  order had to stay within 10 percent. It is +6.6 and +6.6 percent with the new version first, +1.6 and +2.7 percent with
+  main first. Single pairs still scatter by more than the limit (the median of one was +12.6 percent).
+- One run of main on the level 8 boss had a slow calibration (77 ms against 43 to 51). Without that pair the change there is
+  +1 and -4 percent.
+- The desktop was not measured. The runs do not set off this reaction on purpose, so its own cost was not singled out.
+- Result: kept. Nothing was changed after the votes.

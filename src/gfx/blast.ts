@@ -1,7 +1,7 @@
 // Reaction blasts: each elemental reaction on a foe drawn at the sprites' own pixel size (four
 // canvas pixels to a cell), with a shape and a light of its own. Overloaded bursts into a ball of
 // fire in hard bands of color that cools into smoke, Vaporize boils into puffs of steam, Melt
-// spills molten drops, Electro-Charged crawls over the body in bolts, Freeze grows crystals
+// spills molten drops, Electro-Charged rings it with drops of water that carry the current, Freeze grows crystals
 // behind the foe, Shatter cracks it in a ring of frost (the ice itself is in icetomb.ts), and
 // Crystallize raises a ring of gold crystals.
 // The light is added on top of the scene, so the foe, the ground, and the sky around it brighten.
@@ -710,29 +710,82 @@ const PUFF_R = new Float32Array(7);
 const BEST = new Float32Array(BUF * BUF);
 const NEAR = new Uint8Array(BUF * BUF);
 
-/** Electro-Charged: bolts crawl across the body and leap off it, flickering every other step. */
+/** The water of a charged foe: edge, body, light and gleam. */
+const DROP = [0x16375e, 0x3f8fd0, 0x9ddcf8, 0xffffff].map((c) => pix(c));
+const DROPS = 8;
+/** Pieces of the hoop between two drops. */
+const LINKS = 14;
+/** Steps after which the hoop has broken into drops. */
+const HOOP = 11;
+/** Where the drops of a charged foe stand now, as x, y and radius of each, from the middle of the box. */
+const RING = new Float32Array(DROPS * 3);
+
+/**
+ * Electro-Charged: water that carries a current. A hoop of water bursts open around the foe and breaks into
+ * drops, which stay around its body, and the current jumps from each to the next, with a bolt into
+ * the foe now and then. Late the drops let go and fall.
+ */
 function charged(o: Uint32Array, h: number, b: Blast): void {
   const t = b.age / b.life;
-  if (t > 0.8) return;
+  const out = 0.5 + 0.5 * easeOut(clamp01((b.age + 1) / 6));
+  const fall = clamp01((t - 0.66) / 0.34);
+  const turn = hash(b.seed, 1) * Math.PI * 2 + b.age * 0.035;
+  const rx = Math.min(b.rx + 14, HALF_MAX - 16) * out;
+  const ry = Math.min(b.ry + 10, HALF_MAX - 16) * out;
+  // The ground stops the water.
+  const floor = b.ry - 3;
+  for (let i = 0; i < DROPS; i++) {
+    const a = turn + ((i + 0.5 * hash(b.seed, 40 + i)) / DROPS) * Math.PI * 2;
+    const bob = Math.sin(b.age * 0.35 + i * 2.1) * 1.5;
+    RING[i * 3] = Math.cos(a) * rx;
+    RING[i * 3 + 1] = Math.min(floor, Math.sin(a) * ry + bob + fall * fall * 70);
+    RING[i * 3 + 2] = (5 + 3.5 * hash(b.seed, 60 + i)) * (1 - 0.75 * fall) * (0.6 + 0.4 * out);
+  }
+  if (b.age < HOOP) {
+    const thick = 8 * (1 - b.age / HOOP);
+    for (let pass = 0; pass < 3; pass++)
+      for (let i = 0; i < DROPS * LINKS; i++) {
+        const u = (i % LINKS) / LINKS;
+        const from = Math.floor(i / LINKS) * 3;
+        const to = (from + 3) % (DROPS * 3);
+        const x = RING[from]! + (RING[to]! - RING[from]!) * u;
+        const y = RING[from + 1]! + (RING[to + 1]! - RING[from + 1]!) * u;
+        // It bulges between the drops, and is thinnest half way, where it will break.
+        const bulge = 1 + 0.09 * Math.sin(Math.PI * u);
+        const swell = 0.75 + 0.45 * Math.sin(i * 0.47 + b.seed) * Math.sin(i * 0.19 + b.age * 0.5);
+        const r = thick * swell * (1 - 0.55 * Math.sin(Math.PI * u) * (b.age / HOOP));
+        const low = Math.min(floor, y * bulge);
+        if (r < 0.8) continue;
+        if (pass === 0) disc(o, h, x * bulge, low, r + 1.3, DROP[0]!);
+        else if (pass === 1) disc(o, h, x * bulge, low, r, DROP[1]!);
+        else if (hash(b.seed, 90 + (i >> 2)) > 0.3)
+          disc(o, h, x * bulge, low - r * 0.4, r * 0.38, DROP[2]!);
+      }
+  }
   const flick = b.seed + (b.age >> 1) * 101;
-  const rx = b.rx * 0.9;
-  const ry = b.ry * 0.9;
-  for (let i = 0; i < 4; i++) {
-    const a = hash(flick, i) * Math.PI * 2;
-    const c = a + Math.PI + (hash(flick, 10 + i) - 0.5) * 1.6;
-    const x0 = h + Math.cos(a) * rx;
-    const y0 = h + Math.sin(a) * ry;
-    const x1 = h + Math.cos(c) * rx;
-    const y1 = h + Math.sin(c) * ry;
-    bolt(o, h, x0, y0, x1, y1, flick + i * 17, BOLT, 0.5);
+  // Every link is lit at first, and fewer and fewer after that.
+  const lit = b.age < HOOP ? 1 : 0.85 - t * 0.9;
+  for (let i = 0; i < DROPS; i++) {
+    const [x, y, r] = [RING[i * 3]!, RING[i * 3 + 1]!, RING[i * 3 + 2]!];
+    if (r < 1) continue;
+    const live = hash(flick, i) < lit;
+    disc(o, h, x, y, r + 1.3, DROP[0]!);
+    disc(o, h, x, y, r, DROP[1]!);
+    disc(o, h, x - r * 0.15, y - r * 0.2, r * (live ? 0.75 : 0.5), DROP[2]!);
+    disc(o, h, x - r * 0.35, y - r * 0.4, r * 0.25 + 0.4, DROP[3]!);
   }
-  for (let i = 0; i < 2; i++) {
-    const a = hash(flick, 20 + i) * Math.PI * 2;
-    const x0 = h + Math.cos(a) * rx;
-    const y0 = h + Math.sin(a) * ry;
-    const len = 8 + hash(flick, 30 + i) * 10;
-    bolt(o, h, x0, y0, x0 + Math.cos(a) * len, y0 + Math.sin(a) * len, flick + 50 + i, BOLT, 0.6);
+  for (let i = 0; i < DROPS; i++) {
+    if (hash(flick, i) >= lit) continue;
+    const k = ((i + 1) % DROPS) * 3;
+    const [x, y] = [h + RING[i * 3]!, h + RING[i * 3 + 1]!];
+    bolt(o, h, x, y, h + RING[k]!, h + RING[k + 1]!, flick + i * 17, BOLT, 0.55);
   }
+  if (t < 0.6)
+    for (let n = 0; n < 2; n++) {
+      const i = Math.floor(hash(flick, 30 + n) * DROPS) * 3;
+      const [x, y] = [RING[i]!, RING[i + 1]!];
+      bolt(o, h, h + x, h + y, h + x * 0.25, h + y * 0.25, flick + 50 + n, BOLT, 0.6);
+    }
 }
 
 /** Freeze: a frost mist rings the foe, and thick crystals burst out behind it and snap still. */
@@ -908,7 +961,7 @@ export function reachOf(b: Blast): number {
       break;
     }
     case "Electro-Charged":
-      reach = big + 22;
+      reach = big + 34;
       break;
     case "Freeze":
       reach = big * 1.8 + 12;
@@ -1119,7 +1172,10 @@ export class Blasts {
     return this.sparks;
   }
 
-  /** A reaction on a foe whose box is centered at (x, y) and w by h cells. */
+  /**
+   * A reaction on a foe whose box is centered at (x, y) and w by h cells. One that is `late` starts that
+   * many steps on, and throws no sparks: the aftermath without the blow.
+   */
   add(
     name: ReactionName,
     x: number,
@@ -1129,7 +1185,14 @@ export class Blasts {
     seed: number,
     calm = false,
     bare = false,
+    late = 0,
   ): void {
+    // What is still there needs no second one.
+    if (
+      late > 0 &&
+      this.list.some((b) => b.name === name && Math.abs(b.x - x) < 20 && b.age < b.life / 2)
+    )
+      return;
     if (this.list.length >= MAX_BLASTS) this.list.shift();
     const rx = Math.max(6, (w * S) / 2);
     const ry = Math.max(6, (h * S) / 2);
@@ -1145,8 +1208,9 @@ export class Blasts {
       life,
       calm,
       bare,
-      age: calm ? -AFTER_BLOW : 0,
+      age: late > 0 ? late : calm ? -AFTER_BLOW : 0,
     });
+    if (late > 0) return;
     let k = 0;
     for (const plan of SPARKS[name]) {
       for (let i = 0; i < plan.count; i++, k++) {
