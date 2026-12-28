@@ -1171,3 +1171,66 @@ one of the released build; everything else lies within its range.
   (8.3), p95 8.5 (8.5).
 - 712 quick tests, 39 of 39 steps with keys and touch at the four sizes, 34 openings in one page without a difference on
   desktop and phone, all seven sizes looked at. Not tried on a real phone.
+
+## Round 44 (2026-12-28): the frame of the Heroes screen, two versions, both not taken
+
+- Why: the frame with a stone on every corner, the slabs inside it and the brown button are older than the windows of
+  Journey, Shapes, pause and Options.
+- The rule was written before anything was built: Ember at 1280x720 against 385a376, six new judges, half of the pairs
+  swapped, 4 of 6, a higher mean, readability not lower, two versions at most.
+- First version: a flat window with thin lines in the color of the hero, and the dark button with a gold line. 0 of 6,
+  30.8 against 34.0. All six: a web page laid over a painted scene. What carries Options, a window over a dimmed fight,
+  does not carry a panel that stands in the painting itself.
+- Second version: a painted frame, slimmer and with smaller stones, one painted wall with grooves instead of four
+  slabs, and the gold button of the pause. 3 of 6, 33.5 against 33.5. All six chose the second picture they saw, so
+  this vote says only that the two are about as good. 4 of 6 were asked for, so the screen stays as it is.
+- To remember for the next try: nobody praised or blamed the button. In both builds the judges blame the same three
+  things: the panel is louder than the hero, the text is small, and the hero stands stiff on an empty field.
+- Seen in the screen as it is: the frames of Rime and Volt reach 4 pixels under the sound button at 1280x720, and those
+  of Rime, Terra and Volt touch it at 667x375. It covers no words.
+
+## Round 45 (2026-12-28): the screens after a win and after a loss, two versions, both not taken
+
+- Why: the purple slabs of the buttons are older than the windows of the last rounds, and the small text after a win is
+  hard to read.
+- The rule was written before anything was built: each screen has its own vote, level 4 at 1280x720 against 385a376,
+  six new judges, half of the pairs swapped, 4 of 6, a higher mean, readability not lower, two versions at most.
+- First version: plum slabs with a brass edge, the closing words large on the ground above the boxes, the names of the
+  numbers at the size of the other text. Win 0 of 6, 32.0 against 34.8, readability 7.0 against 8.0: the words float
+  loose and make one strip more. Loss 3 of 6, 33.0 against 32.8: the names can be read, but they run into each other.
+- Second version: after a win one stone in the ground holds everything, as after a loss; the numbers stand two by two on
+  both screens. Win 0 of 6, 33.2 against 34.8, readability 6.7 against 8.2: too much in one tray. Loss 1 of 6, 33.0
+  against 34.0, readability 7.2 against 7.7: four pairs of uneven width read as a list. Both screens stay as they are.
+- To remember for the next try: three calm boxes and one row of four numbers are what makes these screens easy to
+  read, so keep both. What the judges blame in the screens as they are is smaller than what was rebuilt here: the
+  closing words after a win and the names of the numbers after a loss are too small, and the boxes after a win look
+  like a web page. No judge named the purple of the buttons, and it was never judged without the other changes.
+- The judges were told "a menu screen outside of battle" for both pictures, not "the screen after a fight". It was the
+  same for both sides.
+- The party with its hands joined, the stars and the hero after a loss were not touched.
+
+## Round 46 (2026-12-28): the words of the main menu can be read over the painting
+
+- Looked at beside Options, Shapes, Journey and pause at 1280x720, 844x390, 667x375 and 390x844: the painting, the name,
+  the stroke of paint behind the chosen line, the sound button and the credit fit the new screens, so none of them was
+  touched.
+- The one thing: on a wide screen the lines of the menu were the thin cut of the game type with a soft glow, over the
+  busiest part of the picture, and the line about the chosen entry had half their size. They have the strong cut with a
+  hard dark edge now, as in Options and on phones, and the line about the chosen entry is as large as they are, in gold.
+  Words, order, places and the stroke are the same. Phones only get the hard edge and the gold.
+- Vote: 1280x720 against 385a376, rule written before it was built. 6 of 6, 33.0 against 30.2, readability 8.0 against
+  6.7. Three judges saw the new one first, three second.
+- All six blame the same thing in the new one: the gold line "Level 8, Frozen Peak" stands under Options as if it were a
+  seventh entry, far from Continue. It was taken as it was judged. The place of that line is the next thing to try here.
+- Found on the way: in low laptop windows (1280x600, 1180x570) that line ran into the words at the foot, by 2 and 14
+  pixels before this round. The lines stand closer there now, which leaves 27 and 13 pixels. This part was built after
+  the vote; it changes nothing at 1280x720.
+- Every line about an entry was measured at eight sizes: inside the window, clear of the foot. The credit "Sound effects
+  and voices generated with elevenlabs.io" is in view at all of them.
+- Frame times in turn with 385a376, while the choice moves. Phone view six times slower: median 145 to 156 ms against
+  149 to 170, 95th 193 to 196 against 196 to 201, slowest 210 to 271 against 211 to 226. Desktop: median 8.3 against
+  8.3 to 8.4, 95th 13.5 against 13.3, slowest 69 to 71 against 67. The one slowest frame of 271 ms is over the range of
+  the base; the other two runs are within it.
+- Keyboard and touch walks at four sizes, 45 screens clean, 34 screens opened in turn the same as on a fresh page. In
+  the full run two picture tests ran out of their five seconds on the busy machine; alone they pass. Not tried on a real
+  phone.
