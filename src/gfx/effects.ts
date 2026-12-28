@@ -2124,55 +2124,31 @@ export class Effects {
    * what has left the field is not drawn at all.
    */
   private drawParticles(ctx: CanvasRenderingContext2D): void {
+    const { count, x, y, vx, vy, life, maxLife, color, size } = this;
     const S = CONFIG.grid.renderScale;
     const u = 1 / S;
     const right = CONFIG.grid.width * S + SPARK_REACH;
     const bottom = CONFIG.grid.height * S + SPARK_REACH;
     let tone = -1;
     let shown = -1;
-    for (let i = 0; i < this.count; i++) {
-      if (this.color[i] !== tone) {
-        tone = this.color[i]!;
+    for (let i = 0; i < count; i++) {
+      if (color[i] !== tone) {
+        tone = color[i]!;
         ctx.fillStyle = PALETTE[tone]!;
       }
-      const hx = Math.round(this.x[i]! * S);
-      const hy = Math.round(this.y[i]! * S);
+      const hx = Math.round(x[i]! * S) | 0;
+      const hy = Math.round(y[i]! * S) | 0;
       if (hx < -SPARK_REACH || hy < -SPARK_REACH || hx > right || hy > bottom) continue;
-      const fade = this.life[i]! / this.maxLife[i]!;
+      const fade = life[i]! / maxLife[i]!;
       const alpha = fade < 0.3 ? fade / 0.3 : 1;
-      const s = this.size[i]!;
+      const s = size[i]!;
       const head = s >= 3 ? 5 : s + 1;
-      const vx = this.vx[i]!;
-      const vy = this.vy[i]!;
-      const speed = Math.hypot(vx, vy);
-      const tail = s >= 3 ? 0 : Math.min(7, Math.round(speed * S * 1.5));
-      if (tail > 1) {
-        if (shown !== alpha * 0.6) ctx.globalAlpha = shown = alpha * 0.6;
-        const ux = -vx / speed;
-        const uy = -vy / speed;
-        const from = head / 2;
-        // Dots that follow each other in a row or a column become one rectangle.
-        let x0 = Math.round(ux * from);
-        let y0 = Math.round(uy * from);
-        let x1 = x0;
-        let y1 = y0;
-        for (let k = 1; k <= tail; k++) {
-          const tx = k < tail ? Math.round(ux * (from + k)) : NaN;
-          const ty = k < tail ? Math.round(uy * (from + k)) : NaN;
-          const across = ty === y1 && y0 === y1 && Math.abs(tx - x1) === 1;
-          const down = tx === x1 && x0 === x1 && Math.abs(ty - y1) === 1;
-          if (!across && !down) {
-            ctx.fillRect(
-              (hx + Math.min(x0, x1)) * u,
-              (hy + Math.min(y0, y1)) * u,
-              (Math.abs(x1 - x0) + 1) * u,
-              (Math.abs(y1 - y0) + 1) * u,
-            );
-            x0 = tx;
-            y0 = ty;
-          }
-          x1 = tx;
-          y1 = ty;
+      if (s < 3) {
+        const speed = Math.hypot(vx[i]!, vy[i]!);
+        const tail = Math.min(7, Math.round(speed * S * 1.5)) | 0;
+        if (tail > 1) {
+          if (shown !== alpha * 0.6) ctx.globalAlpha = shown = alpha * 0.6;
+          this.drawTail(ctx, hx, hy, -vx[i]! / speed, -vy[i]! / speed, head / 2, tail, u);
         }
       }
       if (shown !== alpha) ctx.globalAlpha = shown = alpha;
@@ -2180,6 +2156,45 @@ export class Effects {
       ctx.fillRect((hx - h0) * u, (hy - h0) * u, head * u, head * u);
     }
     ctx.globalAlpha = 1;
+  }
+
+  /** The dots behind a spark, one after the other along (ux, uy); a row or a column is one rectangle. */
+  private drawTail(
+    ctx: CanvasRenderingContext2D,
+    hx: number,
+    hy: number,
+    ux: number,
+    uy: number,
+    from: number,
+    tail: number,
+    u: number,
+  ): void {
+    let x0 = Math.round(ux * from) | 0;
+    let y0 = Math.round(uy * from) | 0;
+    let x1 = x0;
+    let y1 = y0;
+    for (let k = 1; k <= tail; k++) {
+      let tx = x1;
+      let ty = y1;
+      if (k < tail) {
+        tx = Math.round(ux * (from + k)) | 0;
+        ty = Math.round(uy * (from + k)) | 0;
+        const across = ty === y1 && y0 === y1 && (tx === x1 + 1 || tx === x1 - 1);
+        const down = tx === x1 && x0 === x1 && (ty === y1 + 1 || ty === y1 - 1);
+        if (across || down) {
+          x1 = tx;
+          y1 = ty;
+          continue;
+        }
+      }
+      const left = x0 < x1 ? x0 : x1;
+      const top = y0 < y1 ? y0 : y1;
+      const wide = (x0 < x1 ? x1 - x0 : x0 - x1) + 1;
+      const tall = (y0 < y1 ? y1 - y0 : y0 - y1) + 1;
+      ctx.fillRect((hx + left) * u, (hy + top) * u, wide * u, tall * u);
+      x0 = x1 = tx;
+      y0 = y1 = ty;
+    }
   }
 
   /**

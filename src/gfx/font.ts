@@ -310,11 +310,11 @@ export function titleWidth(text: string, px: number, heavy = false): number {
   return Math.max(0, w - px);
 }
 
-/** The titles on screen lately, the oldest first. */
+/** The titles and numbers on screen lately, the oldest first. */
 const pictures = new Map<string, HTMLCanvasElement>();
-const MAX_PICTURES = 48;
+const MAX_PICTURES = 64;
 
-/** A title in full strength, painted once: a name stands for a second and is drawn 60 times. */
+/** A title in full strength, painted once: a number stands for a second and is drawn 60 times. */
 function titlePicture(
   upper: string,
   px: number,
@@ -322,35 +322,42 @@ function titlePicture(
   low: string,
   edge: string,
   rim: number,
+  heavy: boolean,
 ): HTMLCanvasElement | null {
-  const key = `${upper}|${px}|${color}|${low}|${edge}|${rim}`;
+  const key = `${upper}|${px}|${color}|${low}|${edge}|${rim}|${heavy}`;
   let canvas = pictures.get(key);
   if (canvas) return canvas;
   if (typeof document === "undefined") return null;
-  const letters = [...upper].map((ch) => rowsOf(ch, false));
-  const w = letters.reduce((sum, rows) => sum + (rows[0]!.length + 1) * px, 0) - px + rim * 2;
-  const h = Math.max(0, ...letters.map((rows) => rows.length)) * px + rim * 2;
+  const w = titleWidth(upper, px, heavy) + rim * 2;
+  const h = (heavy ? NUMERAL_HEIGHT : TITLE_HEIGHT) * px + rim * 2;
+  if (upper.length === 0) return null;
   canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const ctx = w > 0 && h > 0 ? canvas.getContext("2d") : null;
+  const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   const image = ctx.createImageData(w, h);
   const out = new Uint32Array(image.data.buffer);
-  const square = (x: number, y: number, side: number, tone: number): void => {
-    for (let r = y; r < y + side; r++) out.fill(tone, r * w + x, r * w + x + side);
+  const fill = (boxes: Boxes, x: number, y: number, u: number, tone: number): void => {
+    for (let i = 0; i < boxes.length; i += 4) {
+      const from = x + boxes[i]! * u;
+      const to = from + boxes[i + 2]! * u;
+      const top = y + boxes[i + 1]! * u;
+      for (let r = top; r < top + boxes[i + 3]! * u; r++) out.fill(tone, r * w + from, r * w + to);
+    }
   };
+  const [rimTone, high, deep] = [packCss(edge), packCss(color), packCss(low)];
   for (const pass of [0, 1]) {
     let left = 0;
-    for (const rows of letters) {
-      rows.forEach((row, r) => {
-        const tone = packCss(pass === 0 ? edge : r < 4 ? color : low);
-        for (let c = 0; c < row.length; c++) {
-          if (row[c] !== "1") continue;
-          if (pass === 0) square(left + c * px, r * px, px + rim * 2, tone);
-          else square(rim + left + c * px, rim + r * px, px, tone);
-        }
-      });
+    for (const ch of upper) {
+      const rows = rowsOf(ch, heavy);
+      const cut = cutOf(ch, rows, px, rim, heavy ? HEAVY : TITLE);
+      if (pass === 0) {
+        if (cut.edge[0]) fill(cut.edge[0], left, 0, 1, rimTone);
+      } else {
+        fill(cut.upper, rim + left, rim, px, high);
+        fill(cut.lower, rim + left, rim, px, deep);
+      }
       left += (rows[0]!.length + 1) * px;
     }
   }
@@ -363,7 +370,8 @@ function titlePicture(
 /**
  * Draws a title with its top left corner on canvas pixel (x, y), while the context draws in cells
  * of `cell` canvas pixels: a dark edge of `rim` canvas pixels all around, then the letters, in
- * `color` over their upper rows and `low` under them. `heavy` draws digits in the heavy cut.
+ * `color` over their upper rows and `low` under them. `heavy` draws digits in the heavy cut. `brief`
+ * is for words that change again within a few frames: they are not worth a picture of their own.
  */
 export function drawTitle(
   ctx: CanvasRenderingContext2D,
@@ -377,13 +385,14 @@ export function drawTitle(
   edge = "#0b0f1a",
   rim = 1,
   heavy = false,
+  brief = false,
 ): void {
   const upper = text.toUpperCase();
   const font = heavy ? HEAVY : TITLE;
-  // In full strength the same words are one picture. Digits change all the time, so a number is never
-  // worth a picture of its own; and as words fade, their letters let their dark edge show through.
-  if (!heavy && ctx.globalAlpha === 1 && Number.isInteger(x) && Number.isInteger(y)) {
-    const picture = titlePicture(upper, px, color, low, edge, rim);
+  // In full strength the same words are one picture. As they fade every letter is laid down by itself,
+  // since the letters let their dark edge show through.
+  if (!brief && ctx.globalAlpha === 1 && Number.isInteger(x) && Number.isInteger(y)) {
+    const picture = titlePicture(upper, px, color, low, edge, rim, heavy);
     if (picture) {
       const { width, height } = picture;
       ctx.drawImage(picture, (x - rim) / cell, (y - rim) / cell, width / cell, height / cell);

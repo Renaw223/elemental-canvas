@@ -311,6 +311,8 @@ function drawNumber(ctx: CanvasRenderingContext2D, n: DamageNumber): void {
       undefined,
       n.rank === "tick" ? 1 : 2,
       true,
+      // Larger for a moment, and a stream of hits changes it again and again.
+      n.fresh < 4,
     );
   }
   const label = labelOf(n);
