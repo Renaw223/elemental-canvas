@@ -18,12 +18,12 @@ export interface ReactionEvent {
   readonly size: number;
 }
 
-const NEIGHBORS_4 = [
-  [0, -1],
-  [0, 1],
-  [-1, 0],
-  [1, 0],
-] as const;
+/** The four neighbors of a cell: above, below, left, right. */
+const DX = [0, 0, -1, 1] as const;
+const DY = [-1, 1, 0, 0] as const;
+
+/** Water falls through air and through steam. */
+const sinks = (id: number): boolean => id === Element.Empty || id === Element.Steam;
 
 /**
  * The rules of the battlefield. One call to step() moves every cell at most once.
@@ -40,6 +40,9 @@ export class Simulation {
   /** Water cells counted in the last step (for the flood guard). */
   private water = 0;
   private waterNow = 0;
+  /** True in the steps in which every cell of water or ice gets older. */
+  private waterAges = false;
+  private iceAges = false;
   private readonly stack: number[] = [];
   /** Water frozen by ice this step, reported as one Freeze event. */
   private frozeX = -1;
@@ -70,13 +73,25 @@ export class Simulation {
     this.tick++;
     this.water = this.waterNow;
     this.waterNow = 0;
-    const { width, height } = this.grid;
+    const flooded = this.water > CONFIG.sim.floodCells;
+    this.waterAges = flooded || this.tick % CONFIG.sim.waterAgeEvery === 0;
+    this.iceAges = this.tick % CONFIG.sim.iceAgeEvery === 0;
+    const { width, height, cells, held } = this.grid;
+    const { acted, tick } = this;
     // Bottom to top so falling cells do not fall twice. Direction alternates to avoid drift.
+    // Most of the field is air or stone, so the loop itself passes over all that keeps still.
     this.frozen = 0;
     for (let y = height - 1; y >= 0; y--) {
-      const leftToRight = ((this.tick + y) & 1) === 0;
-      for (let k = 0; k < width; k++) {
-        this.updateCell(leftToRight ? k : width - 1 - k, y);
+      const row = y * width;
+      const way = ((tick + y) & 1) === 0 ? 1 : -1;
+      const end = way > 0 ? width : -1;
+      for (let x = way > 0 ? 0 : width - 1; x !== end; x += way) {
+        const i = row + x;
+        const id = cells[i]!;
+        // Held cells are part of the stroke being drawn: they wait for the finger.
+        if (id <= Element.Stone || held[i] !== 0 || acted[i] === tick) continue;
+        acted[i] = tick;
+        this.updateCell(x, y, i, id as ElementId);
       }
     }
     if (this.frozen > 0) {
@@ -84,14 +99,7 @@ export class Simulation {
     }
   }
 
-  private updateCell(x: number, y: number): void {
-    const i = this.grid.index(x, y);
-    const id = this.grid.cells[i] as ElementId;
-    if (id === Element.Empty || id === Element.Stone) return;
-    if (this.grid.held[i]) return; // part of the stroke being drawn: it waits for the finger
-    if (this.acted[i] === this.tick) return;
-    this.acted[i] = this.tick;
-
+  private updateCell(x: number, y: number, i: number, id: ElementId): void {
     switch (id) {
       case Element.Water:
       case Element.Charged:
@@ -100,10 +108,9 @@ export class Simulation {
         // and every step while the field is flooded.
         if (id === Element.Water) {
           this.waterNow++;
-          const flooded = this.water > CONFIG.sim.floodCells;
-          if ((flooded || this.tick % CONFIG.sim.waterAgeEvery === 0) && this.age(i, id)) return;
+          if (this.waterAges && this.age(i, id)) return;
         }
-        if (this.flow(x, y)) break;
+        if (this.flow(x, y, i)) break;
         // Stuck against a painted wall: it trickles through the stone, or else dries off it.
         if (id === Element.Water && this.besidePaintedStone(x, y) && !this.seep(x, y)) {
           this.age(i, id);
@@ -126,7 +133,7 @@ export class Simulation {
       case Element.Ice:
         // Ice stands still like stone. It freezes water beside it, and ages every few steps.
         if (this.reactIce(x, y)) return;
-        if (this.tick % CONFIG.sim.iceAgeEvery === 0) this.age(i, id);
+        if (this.iceAges) this.age(i, id);
         break;
     }
   }
@@ -150,20 +157,27 @@ export class Simulation {
   // Movement -----------------------------------------------------------------------------------
 
   /** Water: down, then diagonally down, then sideways. Sinks through steam. True when it moved. */
-  private flow(x: number, y: number): boolean {
+  private flow(x: number, y: number, i: number): boolean {
     const dir = this.rng.chance(0.5) ? 1 : -1;
-    if (this.tryMove(x, y, 0, 1, true)) return true;
-    if (this.tryMove(x, y, dir, 1, true)) return true;
-    if (this.tryMove(x, y, -dir, 1, true)) return true;
-    if (this.tryMove(x, y, dir, 0, false)) return true;
-    return this.tryMove(x, y, -dir, 0, false);
+    const { width, height, cells } = this.grid;
+    const near = x + dir >= 0 && x + dir < width;
+    const far = x - dir >= 0 && x - dir < width;
+    if (y + 1 < height) {
+      const below = i + width;
+      if (sinks(cells[below]!)) return this.swap(i, below);
+      if (near && sinks(cells[below + dir]!)) return this.swap(i, below + dir);
+      if (far && sinks(cells[below - dir]!)) return this.swap(i, below - dir);
+    }
+    if (near && cells[i + dir] === Element.Empty) return this.swap(i, i + dir);
+    if (far && cells[i - dir] === Element.Empty) return this.swap(i, i - dir);
+    return false;
   }
 
   /** True when a cell beside (x, y) is stone the player painted, not the floor or the edge. */
   private besidePaintedStone(x: number, y: number): boolean {
-    for (const [dx, dy] of NEIGHBORS_4) {
-      const nx = x + dx;
-      const ny = y + dy;
+    for (let k = 0; k < 4; k++) {
+      const nx = x + DX[k]!;
+      const ny = y + DY[k]!;
       if (
         ny < this.floorY &&
         this.grid.inBounds(nx, ny) &&
@@ -204,39 +218,32 @@ export class Simulation {
 
   /** Fire and steam: mostly up, otherwise sideways or diagonally up. */
   private drift(x: number, y: number, upChance: number): void {
-    if (this.rng.chance(upChance) && this.tryMove(x, y, 0, -1, false)) return;
+    if (this.rng.chance(upChance) && this.tryMove(x, y, 0, -1)) return;
     const dir = this.rng.chance(0.5) ? 1 : -1;
-    if (this.tryMove(x, y, dir, -1, false)) return;
-    if (this.tryMove(x, y, dir, 0, false)) return;
-    this.tryMove(x, y, -dir, 0, false);
+    if (this.tryMove(x, y, dir, -1)) return;
+    if (this.tryMove(x, y, dir, 0)) return;
+    this.tryMove(x, y, -dir, 0);
   }
 
   /** Electro: random walk in any direction. */
   private wander(x: number, y: number): void {
     const dx = this.rng.int(3) - 1;
     const dy = this.rng.int(3) - 1;
-    this.tryMove(x, y, dx, dy, false);
+    this.tryMove(x, y, dx, dy);
   }
 
-  private tryMove(
-    x: number,
-    y: number,
-    dx: number,
-    dy: number,
-    sinksThroughSteam: boolean,
-  ): boolean {
+  /** Moves the cell one place over if nothing is there. */
+  private tryMove(x: number, y: number, dx: number, dy: number): boolean {
     const nx = x + dx;
     const ny = y + dy;
     if (!this.grid.inBounds(nx, ny) || (dx === 0 && dy === 0)) return false;
-    const from = this.grid.index(x, y);
     const to = this.grid.index(nx, ny);
-    const target = this.grid.cells[to];
-    if (target !== Element.Empty && !(sinksThroughSteam && target === Element.Steam)) return false;
-    this.swap(from, to);
-    return true;
+    if (this.grid.cells[to] !== Element.Empty) return false;
+    return this.swap(this.grid.index(x, y), to);
   }
 
-  private swap(a: number, b: number): void {
+  /** Always true, so a move can return it. */
+  private swap(a: number, b: number): true {
     const { cells, life, held } = this.grid;
     const h = held[a]!;
     held[a] = held[b]!;
@@ -249,6 +256,7 @@ export class Simulation {
     life[b] = l;
     this.acted[a] = this.tick;
     this.acted[b] = this.tick;
+    return true;
   }
 
   /** Places an element and marks the cell as already handled this step. */
@@ -261,14 +269,16 @@ export class Simulation {
 
   /** Fire meets water (Steam Burst), electro (Overblast), or ice (Melt). True when it reacted. */
   private reactFire(x: number, y: number): boolean {
-    for (const [dx, dy] of NEIGHBORS_4) {
-      const other = this.grid.get(x + dx, y + dy);
+    for (let k = 0; k < 4; k++) {
+      const nx = x + DX[k]!;
+      const ny = y + DY[k]!;
+      const other = this.grid.get(nx, ny);
       if (other === Element.Ice) {
-        this.melt(x, y, x + dx, y + dy);
+        this.melt(x, y, nx, ny);
         return true;
       }
       if (other === Element.Water || other === Element.Charged) {
-        this.steamBurst(x, y, x + dx, y + dy);
+        this.steamBurst(x, y, nx, ny);
         return true;
       }
       if (other === Element.Electro) {
@@ -281,14 +291,16 @@ export class Simulation {
 
   /** Electro meets water (Chain Shock), fire (Overblast), or ice (Shatter). True when it reacted. */
   private reactElectro(x: number, y: number): boolean {
-    for (const [dx, dy] of NEIGHBORS_4) {
-      const other = this.grid.get(x + dx, y + dy);
+    for (let k = 0; k < 4; k++) {
+      const nx = x + DX[k]!;
+      const ny = y + DY[k]!;
+      const other = this.grid.get(nx, ny);
       if (other === Element.Ice) {
         this.shatter(x, y);
         return true;
       }
       if (other === Element.Water) {
-        this.chainShock(x, y, x + dx, y + dy);
+        this.chainShock(x, y, nx, ny);
         return true;
       }
       if (other === Element.Fire) {
@@ -304,9 +316,9 @@ export class Simulation {
    * into more wall. Fire and Electro react with ice from their own side. Never true: the ice stays.
    */
   private reactIce(x: number, y: number): boolean {
-    for (const [dx, dy] of NEIGHBORS_4) {
-      const nx = x + dx;
-      const ny = y + dy;
+    for (let k = 0; k < 4; k++) {
+      const nx = x + DX[k]!;
+      const ny = y + DY[k]!;
       const other = this.grid.get(nx, ny);
       if (other !== Element.Water && other !== Element.Charged) continue;
       if (!this.rng.chance(CONFIG.sim.freezeChance)) continue;
@@ -374,9 +386,9 @@ export class Simulation {
       const y = (i / this.grid.width) | 0;
       this.put(x, y, Element.Charged);
       charged++;
-      for (const [dx, dy] of NEIGHBORS_4) {
-        const nx = x + dx;
-        const ny = y + dy;
+      for (let k = 0; k < 4; k++) {
+        const nx = x + DX[k]!;
+        const ny = y + DY[k]!;
         if (!this.grid.inBounds(nx, ny)) continue;
         const ni = this.grid.index(nx, ny);
         const type = this.grid.cells[ni];
