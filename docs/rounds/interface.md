@@ -1188,3 +1188,23 @@ one of the released build; everything else lies within its range.
   things: the panel is louder than the hero, the text is small, and the hero stands stiff on an empty field.
 - Seen in the screen as it is: the frames of Rime and Volt reach 4 pixels under the sound button at 1280x720, and those
   of Rime, Terra and Volt touch it at 667x375. It covers no words.
+
+## Round 45 (2026-12-28): the screens after a win and after a loss, two versions, both not taken
+
+- Why: the purple slabs of the buttons are older than the windows of the last rounds, and the small text after a win is
+  hard to read.
+- The rule was written before anything was built: each screen has its own vote, level 4 at 1280x720 against 385a376,
+  six new judges, half of the pairs swapped, 4 of 6, a higher mean, readability not lower, two versions at most.
+- First version: plum slabs with a brass edge, the closing words large on the ground above the boxes, the names of the
+  numbers at the size of the other text. Win 0 of 6, 32.0 against 34.8, readability 7.0 against 8.0: the words float
+  loose and make one strip more. Loss 3 of 6, 33.0 against 32.8: the names can be read, but they run into each other.
+- Second version: after a win one stone in the ground holds everything, as after a loss; the numbers stand two by two on
+  both screens. Win 0 of 6, 33.2 against 34.8, readability 6.7 against 8.2: too much in one tray. Loss 1 of 6, 33.0
+  against 34.0, readability 7.2 against 7.7: four pairs of uneven width read as a list. Both screens stay as they are.
+- To remember for the next try: three calm boxes and one row of four numbers are what makes these screens easy to
+  read, so keep both. What the judges blame in the screens as they are is smaller than what was rebuilt here: the
+  closing words after a win and the names of the numbers after a loss are too small, and the boxes after a win look
+  like a web page. No judge named the purple of the buttons, and it was never judged without the other changes.
+- The judges were told "a menu screen outside of battle" for both pictures, not "the screen after a fight". It was the
+  same for both sides.
+- The party with its hands joined, the stars and the hero after a loss were not touched.
