@@ -134,6 +134,32 @@ describe("Reaction blasts", () => {
     expect(painted(calm)).toBeLessThan(painted(plain));
   });
 
+  it("the charged water runs round the foe, thick here and thin there", () => {
+    for (const seed of [5, 77, 1234]) {
+      const blasts = new Blasts();
+      blasts.add("Electro-Charged", 100, 60, 14, 16, seed);
+      const b = blasts.all[0]!;
+      b.age = 7;
+      const h = reachOf(b);
+      const out = new Uint32Array(BUF * BUF);
+      paintBlast(b, out, h);
+      // How much of it lies on each of 24 lines from the middle outward, over the ground.
+      const deep: number[] = [];
+      for (let k = 0; k <= 24; k++) {
+        const a = Math.PI + (k / 24) * Math.PI;
+        let n = 0;
+        for (let r = b.rx; r < h - 1; r++) {
+          const x = Math.round(h + Math.cos(a) * r);
+          const y = Math.round(h + Math.sin(a) * r);
+          if (out[y * BUF + x] !== 0) n++;
+        }
+        deep.push(n);
+      }
+      expect(Math.min(...deep), `seed ${seed}`).toBeGreaterThan(0);
+      expect(Math.max(...deep), `seed ${seed}`).toBeGreaterThan(2 * Math.min(...deep));
+    }
+  });
+
   it("a later shock shows the charged water again, without sparks and not twice", () => {
     const blasts = new Blasts();
     blasts.add("Electro-Charged", 100, 60, 14, 16, 5, false, false, 14);
