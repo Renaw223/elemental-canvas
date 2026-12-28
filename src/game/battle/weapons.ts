@@ -50,15 +50,15 @@ export const WEAPONS: Record<CharacterId, Weapon> = {
     melee: true,
     element: "fire",
     reach: 14,
-    damage: 6,
+    damage: 6.5,
     speed: 0,
     combo: [
       { power: 1, recoverSec: 0.36 },
       { power: 1, recoverSec: 0.36 },
-      { power: 1.6, recoverSec: 0.75 },
+      { power: 2, recoverSec: 0.75 },
     ],
     finisher: "Flame Crescent",
-    finisherDamage: 5,
+    finisherDamage: 7,
   },
   hydro: {
     id: "hydro",
@@ -67,7 +67,7 @@ export const WEAPONS: Record<CharacterId, Weapon> = {
     melee: false,
     element: "water",
     reach: 0,
-    damage: 4.5,
+    damage: 5,
     speed: 2.4,
     combo: [
       { power: 1, recoverSec: 0.6 },
@@ -75,7 +75,7 @@ export const WEAPONS: Record<CharacterId, Weapon> = {
       { power: 1, recoverSec: 1 },
     ],
     finisher: "Broadside",
-    finisherDamage: 4,
+    finisherDamage: 4.5,
   },
   geo: {
     id: "geo",
@@ -84,15 +84,15 @@ export const WEAPONS: Record<CharacterId, Weapon> = {
     melee: true,
     element: "geo",
     reach: 12,
-    damage: 13,
+    damage: 14,
     speed: 0,
     combo: [
       { power: 1, recoverSec: 0.8 },
       { power: 1, recoverSec: 0.8 },
-      { power: 1.5, recoverSec: 1.2 },
+      { power: 1.6, recoverSec: 1.2 },
     ],
     finisher: "Quake Slam",
-    finisherDamage: 8,
+    finisherDamage: 12,
   },
   electro: {
     id: "electro",
@@ -101,7 +101,7 @@ export const WEAPONS: Record<CharacterId, Weapon> = {
     melee: false,
     element: "electro",
     reach: 0,
-    damage: 6,
+    damage: 6.5,
     speed: 1.5,
     combo: [
       { power: 1, recoverSec: 0.7 },
@@ -118,15 +118,15 @@ export const WEAPONS: Record<CharacterId, Weapon> = {
     melee: true,
     element: "ice",
     reach: 18,
-    damage: 7,
+    damage: 8,
     speed: 0,
     combo: [
       { power: 1, recoverSec: 0.45 },
       { power: 1, recoverSec: 0.45 },
-      { power: 1.5, recoverSec: 0.9 },
+      { power: 1.8, recoverSec: 0.9 },
     ],
     finisher: "Glacier Line",
-    finisherDamage: 6,
+    finisherDamage: 8,
   },
 };
 

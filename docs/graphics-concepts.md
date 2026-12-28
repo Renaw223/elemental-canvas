@@ -69,8 +69,15 @@ seconds. The next different element reacts with it (`src/game/battle/reactions.t
 drawn as a mark over its head: a filled triangle for Pyro, a circle under a small triangle for Hydro,
 and a diamond whose width follows a cosine (it seems to turn) for Electro. The mark pops in at twice
 its size (a scale about its middle) and blinks in its last second. Painting on the enemy
-does nothing: the cursor is for building the field. Painted cells that meet each other near the
-enemy cause the same reactions, with the same names, and hurt it. The pause screen lists them.
+does nothing: the cursor is for building the field. Painted cells that meet each other anywhere
+cause the same reactions, with the same names, and near an enemy they hurt it. The pause screen
+lists them.
+
+An enemy is what the player sees on it. One that Freeze or Permafrost has locked in ice counts as
+ice, so Pyro melts it, Electro shatters it, and Geo crystallizes it; the ice is gone and the enemy
+stays dazed for as long as the ice would have held it. One that shocks still run through counts as
+charged, so Pyro overloads it. The Ice Dragon is ice itself, the way the slime is water: its aura
+comes back 2.5 seconds after a reaction uses it, and nothing can freeze it.
 
 Reactions take their time, the way they do in action RPGs. A pool of water hit by a stream of sparks
 reacts every step, so a field reaction hurts each enemy at most once per short window for each kind
@@ -80,14 +87,17 @@ shock a second for 4 seconds. Charging it again only makes it last longer; a big
 makes each shock a little stronger, up to a limit. Before this, a big pool of charged water next to
 the enemy could hit it many times a step and beat it in an instant.
 
-| Reaction        | Elements        | Effect                                                                               |
-| --------------- | --------------- | ------------------------------------------------------------------------------------ |
-| Vaporize        | Pyro + Hydro    | Hydro on a Pyro aura doubles the damage, Pyro on Hydro is 1.5 times                  |
-| Overloaded      | Pyro + Electro  | 1.6 times damage, an explosion that throws the enemy back and delays its next attack |
-| Electro-Charged | Hydro + Electro | 1.3 times damage, then a shock after 0.3 s and one a second for 4 seconds            |
-| Crystallize     | Geo + any aura  | 1.4 times damage, a crystal shard rises as a wall, the shrine mends                  |
+| Reaction        | Elements        | Effect                                                                             |
+| --------------- | --------------- | ---------------------------------------------------------------------------------- |
+| Vaporize        | Pyro + Hydro    | 2.4 times damage for Hydro on Pyro, 1.8 for Pyro on Hydro                          |
+| Overloaded      | Pyro + Electro  | 2 times damage, an explosion that throws the enemy back and delays its next attack |
+| Electro-Charged | Hydro + Electro | 1.5 times damage, then a shock after 0.3 s and one a second for 4 seconds          |
+| Melt            | Pyro + Cryo     | 2.4 times damage for Pyro on Cryo, 1.8 for Cryo on Pyro                            |
+| Freeze          | Hydro + Cryo    | 1.3 times damage, the enemy is locked in ice and cannot act                        |
+| Shatter         | Electro + Cryo  | 2.2 times damage, breaks rock armor at once                                        |
+| Crystallize     | Geo + any aura  | 1.4 times damage, a crystal shard rises as a wall, the shrine mends                |
 
-So swapping matters: let Marin's arrows soak the enemy, then swap to Volt to keep it shocked, or to
+Every reaction adds 12 damage on top. So swapping matters: let Marin's arrows soak the enemy, then swap to Volt to keep it shocked, or to
 Ember right before it fires to stagger it with Overloaded.
 
 ## Enemy kinds
@@ -245,7 +255,8 @@ things out of the same story, and they come back in later levels (see "Servants 
 turns the field pale (frost creeps in from the edges, snow falls), freezes the hero in a block of
 ice, shatters painted water into ice shards, and for nine seconds slows the hero, cooldowns, and
 ink to half speed. Ember is the answer: she resists the freeze, swapping her in melts the hero
-free, her Inferno ends Absolute Zero at once, and Pyro hits the dragon for 1.5 times the damage.
+free, her Inferno ends Absolute Zero at once, and Pyro melts the
+dragon and always hits it for 1.25 times the damage.
 
 ## Servants and shields
 
@@ -466,6 +477,26 @@ from it (midpoint displacement, `lightningPath` in `src/gfx/shapes.ts`; the spar
 and electro paint fade after about one second, so they are quick, cheap shields while stone lasts.
 Painted cells also react with each other. A reaction between painted cells close to the enemy hurts it
 (steam burst, chain shock, overblast), and the hero's weapon, skills, and the solids do the rest.
+One flame bites a disc of two cells out of the ice it touches (`meltRadius`): it goes up as steam, so
+no water is left to freeze or boil again. A solid or a heavy shot (a spike, a crescent, a quake, a parried shot)
+gives a few of the painted cells it flies through its own element each step, so a drawn ball of fire
+melts its way through a wall of ice. Every field reaction shows its name and a small blast where it
+happens, one at a time.
+
+## What each way to hurt is worth
+
+Measured on one enemy without an aura, so without reactions (`tests/ratio.test.ts` keeps the order):
+
+| Way                    | Damage                    | Costs                        |
+| ---------------------- | ------------------------- | ---------------------------- |
+| Weapon, melee / ranged | about 21 / 11 a second    | Standing in reach / nothing  |
+| Slash (a line)         | 36, the smallest drawing  | 18 ink, most of it paid back |
+| Drawing of normal size | 59 to 128, a star 90      | 28 to 55 ink                 |
+| Skill                  | 43 to 68, Marin 20 on all | 6 to 12 s of waiting         |
+| Burst                  | 106 to 260                | 60 to 90 energy              |
+
+Played by a careful bot, drawings do 40 to 50% of all damage, bursts and skills 15 to 20% each, and
+the weapon about 10%; the rest is reactions of the field.
 
 ## Heroes guide
 

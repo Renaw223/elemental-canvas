@@ -5,10 +5,10 @@ import { CONFIG } from "../../config";
  * the next different element reacts with it. The same reactions happen on the enemy (weapons,
  * skills, painted cells touching it) and on the field (painted cells meeting each other).
  *
- * - Vaporize (Pyro and Hydro): more damage. Hydro on a Pyro aura doubles it, Pyro on Hydro is 1.5x.
+ * - Vaporize (Pyro and Hydro): more damage. Hydro on a Pyro aura gives the most.
  * - Overloaded (Pyro and Electro): an explosion that staggers the enemy and delays its next attack.
  * - Electro-Charged (Hydro and Electro): the enemy keeps taking shock damage for a few seconds.
- * - Melt (Cryo and Pyro): more damage. Pyro on a Cryo aura doubles it, Cryo on Pyro is 1.5x.
+ * - Melt (Cryo and Pyro): more damage. Pyro on a Cryo aura gives the most.
  * - Freeze (Cryo and Hydro): the enemy is locked in ice: it cannot move or attack for a moment.
  * - Shatter (Cryo and Electro): the ice bursts: heavy damage, and it breaks rock armor at once.
  * - Crystallize (Geo on any aura): extra damage, a crystal shard rises as a wall, the shrine mends.

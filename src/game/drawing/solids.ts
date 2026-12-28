@@ -338,7 +338,7 @@ export function dropDamage(hw: number, hh: number): number {
 
 /** Damage of one spike: a bigger pyramid fires harder spikes. */
 export function spikeDamage(size: number): number {
-  return Math.round((4 + size * 0.6) * SHAPE_POWER);
+  return Math.round((3.4 + size * 0.52) * SHAPE_POWER);
 }
 
 /** Damage when a sphere hits the enemy: a bigger ball hits harder. */
@@ -354,7 +354,7 @@ export function boomerangDistance(reach: number, clock: number): number {
 
 /** Damage of a slash: the length of the cut inside the enemy's window, and half again when critical. */
 export function slashDamage(cutLength: number, crit: boolean): number {
-  return Math.round((5 + cutLength * 0.6) * (crit ? 1.5 : 1) * SHAPE_POWER);
+  return Math.round((3.7 + cutLength * 0.42) * (crit ? 1.5 : 1) * SHAPE_POWER);
 }
 
 /** Damage of a shot the mirror sent back: the shot's own damage and a little more. */
@@ -379,12 +379,12 @@ export function blastRadius(radius: number): number {
 
 /** Damage when a sword pierces an enemy: a longer blade (half length) hits harder. */
 export function swordDamage(halfLength: number): number {
-  return Math.round((10 + halfLength * 1.6) * SHAPE_POWER);
+  return Math.round((12 + halfLength * 1.9) * SHAPE_POWER);
 }
 
 /** Damage when a star strikes, and of each of its five shards. */
 export function starDamage(radius: number): number {
-  return Math.round((8 + radius * 1.4) * SHAPE_POWER);
+  return Math.round((14 + radius * 2.2) * SHAPE_POWER);
 }
 export function shardDamage(radius: number): number {
   return Math.round((3 + radius * 0.5) * SHAPE_POWER);

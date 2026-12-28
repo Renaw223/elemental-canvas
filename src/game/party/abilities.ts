@@ -345,14 +345,14 @@ export class Abilities {
       case "pyro":
         // Flame Arc: a heavy hit, and the spin burns enemy shots around Ember.
         this.scatter(r.x - 2, r.y + 6, r.x + r.w + 2, r.y + 10, Element.Fire, 0.9);
-        this.hit("fire", 38);
+        this.hit("fire", 54);
         this.battle.burnShotsNear(hero.centerX, groundY - 12, 40);
         this.battle.thawHero();
         return this.enemyCenter();
       case "hydro":
         // Downpour: every enemy is soaked and attacks slower for a while.
         this.scatter(r.x - 6, 0, r.x + r.w + 6, 3, Element.Water, 0.8);
-        this.hitAll("water", 8);
+        this.hitAll("water", 16);
         this.battle.soakAll(sec(3), 0.2);
         return this.enemyCenter();
       case "geo": {
@@ -362,17 +362,17 @@ export class Abilities {
         for (let k = 0; k < 4; k++) {
           this.spike(Math.round(from + ((to - from) * k) / 3), groundY - 1, 13, 4);
         }
-        this.hit("geo", 26);
+        this.hit("geo", 34);
         return this.enemyCenter();
       }
       case "electro": {
         // Thunderfall: a bolt on the enemy in focus that chains to every other enemy.
         this.lightning(Math.round(r.x + r.w / 2), r.y + 4);
         const focus = this.battle.enemy;
-        this.hit("electro", 22, focus);
+        this.hit("electro", 34, focus);
         // The shock makes every foe lose its rhythm, which gives Volt the time he needs from afar.
         for (const e of this.battle.alive) this.battle.stagger(e, CONFIG.party.boltStaggerSec);
-        for (const e of this.battle.alive) if (e !== focus) this.hit("electro", 12, e);
+        for (const e of this.battle.alive) if (e !== focus) this.hit("electro", 18, e);
         return this.enemyCenter();
       }
       case "cryo": {
@@ -381,7 +381,7 @@ export class Abilities {
         this.battle.raiseIceWall(Math.round(hero.centerX + 14), 12, 2);
         this.battle.freezeShotsNear(hero.centerX, groundY - 12, 48);
         const focus = this.battle.enemy;
-        this.hit("ice", 32, focus);
+        this.hit("ice", 40, focus);
         this.battle.spireUnder(focus, sec(CONFIG.party.spireFreezeSec));
         return this.enemyCenter();
       }
@@ -416,7 +416,7 @@ export class Abilities {
                 Element.Fire,
                 0.45,
               );
-              this.hit("fire", e === focus ? 160 : 100, e);
+              this.hit("fire", e === focus ? 170 : 110, e);
               this.events.push({
                 kind: "strike",
                 character: caster,
@@ -446,7 +446,7 @@ export class Abilities {
         this.timed.push({
           stepsLeft: sec(6),
           every: 30,
-          act: () => this.hitAll("water", 6),
+          act: () => this.hitAll("water", 9),
         });
         return { x: this.grid.width / 2, y: 4 };
       case "geo": {
@@ -469,7 +469,7 @@ export class Abilities {
           every: 20,
           act: () => {
             const x = Math.round(r.x + r.w / 2 + this.rng.int(11) - 5);
-            this.hit("geo", 14);
+            this.hit("geo", 20);
             this.events.push({ kind: "strike", character: caster, x, y: r.y });
           },
         });
@@ -488,7 +488,7 @@ export class Abilities {
             const fr = foe.rect;
             const x = Math.round(fr.x + fr.w / 2 + this.rng.int(9) - 4);
             this.lightning(x, fr.y + 4);
-            this.hit("electro", 12, foe);
+            this.hit("electro", 13, foe);
             if (bolt++ % 2 === 0) this.battle.zapShot();
             this.events.push({ kind: "strike", character: caster, x, y: fr.y });
           },
@@ -498,7 +498,7 @@ export class Abilities {
         // Permafrost: the whole field freezes. Every enemy is locked in ice (a boss for half as
         // long), takes a hit of cold, and all water on the field turns to ice.
         this.battle.freezeAll(sec(2));
-        this.hitAll("ice", 50);
+        this.hitAll("ice", 85);
         this.battle.freezeField();
         return { x: this.grid.width / 2, y: groundY - 30 };
       }

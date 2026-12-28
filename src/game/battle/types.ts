@@ -44,8 +44,8 @@ export interface Enemy {
   charged: number;
   chargeNext: number;
   chargeDamage: number;
-  /** Steps until a reaction's side effect can happen again. */
-  reactCool: number;
+  /** Steps until the side effect of each reaction can happen again. */
+  reactCool: Partial<Record<ReactionName, number>>;
   /**
    * Steps before a field reaction of each kind can hurt it again. Like an internal cooldown in an
    * action RPG: a pool of paint reacting every step still lands one hit per short window.

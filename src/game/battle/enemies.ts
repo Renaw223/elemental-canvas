@@ -207,6 +207,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     tagline: "Winter given wings",
     trait: "frost",
     signature: "snap",
+    innate: "ice",
     weakness: "fire",
     burst: { name: "Frost Breath", attacks: ["beam", "swoop", "beam"] },
     ultimate: {

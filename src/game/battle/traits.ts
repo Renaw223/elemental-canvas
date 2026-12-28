@@ -114,7 +114,7 @@ export const TRAIT_POWER = {
     chillSec: 9,
     pace: 0.5,
     /** Pyro hits melt it for extra damage. Ember on the field shrugs off two thirds of a freeze. */
-    melt: 1.5,
+    melt: 1.25,
     pyroResist: 1 / 3,
     /** It is winter itself: Cryo hits do half damage, and it cannot be frozen. */
     cryoResist: 0.5,

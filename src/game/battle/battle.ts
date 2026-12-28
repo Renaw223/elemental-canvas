@@ -118,6 +118,13 @@ function traitOf(e: Enemy) {
   return e.boss ? ENEMIES[e.kind].trait : undefined;
 }
 
+/** A shape on its way through the field: a falling cube, or one that flies. */
+function isMoving(s: Solid): boolean {
+  return s.kind === "cube"
+    ? !s.settled
+    : s.kind === "sphere" || s.kind === "boomerang" || s.kind === "star";
+}
+
 /** A foe's shield, for drawing: the element that cracks it, and how much of it is left (0 to 1). */
 export function shieldOf(e: Enemy): { element: WeaponElement; left: number } | null {
   const element = ENEMIES[e.kind].weakness;
@@ -126,6 +133,19 @@ export function shieldOf(e: Enemy): { element: WeaponElement; left: number } | n
   if (traitOf(e) === "storm" && e.aura === "electro") return { element, left: 1 };
   return null;
 }
+/**
+ * The painted cells an element reacts with when a shape or a heavy shot of it passes through them.
+ * Geo passes without a reaction.
+ */
+const MEETS: Record<Aura, readonly ElementId[]> = {
+  fire: [Element.Ice, Element.Water, Element.Charged, Element.Electro],
+  water: [Element.Fire, Element.Electro],
+  electro: [Element.Ice, Element.Water, Element.Fire],
+  ice: [Element.Water, Element.Fire, Element.Electro],
+};
+/** Places looked at inside a shape each step, and the most cells it can set off in one step. */
+const TOUCH_LOOKS = 24;
+const TOUCH_MOST = 3;
 /** Steps before a slime's Hydro aura comes back after a reaction used it. */
 const INNATE_BACK_STEPS = 150;
 
@@ -148,7 +168,7 @@ export function beamAngles(
 }
 
 /** Reactions between painted cells on the field are the same four reactions as on the enemy. */
-const GRID_REACTION_NAMES: Record<ReactionKind, ReactionName> = {
+export const GRID_REACTION_NAMES: Record<ReactionKind, ReactionName> = {
   steamBurst: "Vaporize",
   chainShock: "Electro-Charged",
   overblast: "Overloaded",
@@ -684,7 +704,7 @@ export class Battle {
       charged: 0,
       chargeNext: 0,
       chargeDamage: 0,
-      reactCool: 0,
+      reactCool: {},
       gridCool: { steamBurst: 0, chainShock: 0, overblast: 0, melt: 0, freeze: 0, shatter: 0 },
       frozen: 0,
       frozenCool: 0,
@@ -978,13 +998,45 @@ export class Battle {
         continue;
       }
       this.damageEnemy(e, CONFIG.battle.reactionBurst[r.kind], e.aura, name, e.aura ?? undefined);
+      // Flames or sparks at the foot of the ice that holds an enemy break it too.
+      if (e.frozen > 0 && (name === "Melt" || name === "Shatter")) this.breakTomb(e);
       this.afterReaction(e, name);
     }
   }
 
-  /** Applies one element to an enemy: it reacts with the aura, or becomes the new aura. */
+  /**
+   * What the next element meets on an enemy: what the player sees on it. An enemy locked in ice is
+   * ice, and one that shocks still run through is charged, also when the reaction that did it has
+   * used the aura up.
+   */
+  private carried(e: Enemy, element: Aura | "geo"): Aura | null {
+    if (e.frozen > 0 && element !== "ice" && element !== "water") return "ice";
+    if (e.aura) return e.aura;
+    return e.charged > 0 && element !== "water" && element !== "electro" ? "electro" : null;
+  }
+
+  /**
+   * The ice around an enemy is gone before its time. The enemy stays dazed for as long as the ice
+   * would have held it, so melting it out never helps it.
+   */
+  private breakTomb(e: Enemy): void {
+    e.stun = Math.max(e.stun, e.frozen);
+    e.frozen = 0;
+  }
+
+  /** Applies one element to an enemy: it reacts with what it carries, or becomes the new aura. */
   private applyAura(e: Enemy, element: Aura | "geo"): Resolved {
-    const r = resolveReaction(e.aura, element);
+    const met = this.carried(e, element);
+    let r = resolveReaction(met, element);
+    // Winter itself cannot be frozen: the water only turns to more ice on it.
+    if (r.reaction === "Freeze" && traitOf(e) === "frost") {
+      r = { reaction: null, multiplier: 1, aura: "ice" };
+    }
+    if (r.reaction) {
+      if (e.frozen > 0 && met === "ice") this.breakTomb(e);
+      // The charge itself was used up.
+      if (!e.aura && met === "electro") e.charged = 0;
+    }
     e.aura = r.aura;
     if (r.aura && !r.reaction) {
       e.auraSteps = Math.round(CONFIG.battle.auraSec * STEPS_PER_SECOND);
@@ -994,7 +1046,8 @@ export class Battle {
 
   /**
    * What each reaction does besides damage. Painted cells can react every step, so the side
-   * effects wait a moment before they can happen again. Electro-Charged always (re)charges the
+   * effects of a reaction wait a moment before the same one can happen again; a different reaction
+   * is always seen. Electro-Charged always (re)charges the
    * enemy; `power` is the damage of each shock.
    */
   private afterReaction(
@@ -1003,8 +1056,8 @@ export class Battle {
     power: number = CONFIG.battle.electroCharged.tickDamage,
   ): void {
     if (name === "Electro-Charged") this.charge(e, power);
-    if (e.reactCool > 0) return;
-    e.reactCool = Math.round(CONFIG.battle.reactionCooldownSec * STEPS_PER_SECOND);
+    if (e.reactCool[name]) return;
+    e.reactCool[name] = Math.round(CONFIG.battle.reactionCooldownSec * STEPS_PER_SECOND);
     const r = e.rect;
     switch (name) {
       case "Overloaded": {
@@ -1066,7 +1119,10 @@ export class Battle {
 
   /** Timers on one enemy: cooldowns, its aura fading (or coming back), and Electro-Charged shocks. */
   private tickStatus(e: Enemy): void {
-    if (e.reactCool > 0) e.reactCool--;
+    for (const k in e.reactCool) {
+      const name = k as ReactionName;
+      if (e.reactCool[name]) e.reactCool[name]!--;
+    }
     const g = e.gridCool;
     for (const k in g) {
       const kind = k as ReactionKind;
@@ -2665,6 +2721,10 @@ export class Battle {
       s.x += s.vx;
       s.y += s.vy;
       s.age++;
+      // The plain shots of a bow or a staff fly over paint; everything heavier goes through it.
+      if (s.style !== "arrow" && s.style !== "orb") {
+        this.touchField(s.x, s.y, 2.5, 2.5, s.element, s.age);
+      }
       const pad = s.style === "crescent" || s.style === "deflect" ? 3 : 1;
       // The shot hits the first enemy it touches, the one in focus or another in the way. The
       // quake runs along the ground, so it only reaches an enemy that stands low.
@@ -2842,6 +2902,7 @@ export class Battle {
     // and a slash cuts at once.
     if (kind === "pyramid") for (const turn of [-0.2, 0, 0.2]) this.fireSpike(solid, turn);
     if (kind === "slash") {
+      if (line) this.touchLine(line.a, line.b, element, 0);
       // One line can cut through two enemies standing in a row.
       for (const { foe, cut, crit } of cuts) {
         const { a, b } = cut;
@@ -2918,6 +2979,44 @@ export class Battle {
     }
   }
 
+  /**
+   * A shape or a heavy shot passes through painted cells: the few it touches take its element, and
+   * the field does the rest (see Simulation). So a ball of fire melts its way through a wall of ice,
+   * and a sword of sparks charges the pool it flies through. The places lie on a spiral that turns
+   * every step, which covers the whole of the shape within a few steps.
+   */
+  private touchField(
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    el: SolidElement,
+    t: number,
+  ): void {
+    if (el === "geo") return;
+    const meets = MEETS[el];
+    const id = this.cellOf(el);
+    let left = TOUCH_MOST;
+    for (let k = 0; k < TOUCH_LOOKS && left > 0; k++) {
+      const a = (t * TOUCH_LOOKS + k) * 2.4;
+      const d = Math.sqrt((k + 0.5) / TOUCH_LOOKS);
+      const cx = Math.round(x + Math.cos(a) * d * rx);
+      const cy = Math.round(y + Math.sin(a) * d * ry);
+      if (!this.grid.inBounds(cx, cy) || cy >= this.groundY) continue;
+      if (!meets.includes(this.grid.get(cx, cy) as ElementId)) continue;
+      this.grid.set(cx, cy, id, ELEMENTS[id].lifetime);
+      left--;
+    }
+  }
+
+  /** The same along a line: a slash, or the blade of a sword. */
+  private touchLine(a: Vec, b: Vec, el: SolidElement, t: number): void {
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6));
+    for (let k = 0; k <= n; k++) {
+      this.touchField(a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n, 3, 3, el, t + k);
+    }
+  }
+
   /** A broken cube falls into a pile of rubble as wide and as high as the cube was. */
   private stampRubble(cx: number, hw: number, hh: number): void {
     const rows = Math.max(3, Math.round(hh * 0.8));
@@ -2952,6 +3051,17 @@ export class Battle {
       else if (s.kind === "boomerang") this.moveBoomerang(s);
       else if (s.kind === "star") this.moveStar(s, i);
       else if (s.kind === "sword") this.moveSword(s);
+      if (s.kind === "sword" ? !s.settled : isMoving(s)) {
+        if (s.kind === "sword") {
+          const [ux, uy] = [Math.cos(s.aim) * s.hw, Math.sin(s.aim) * s.hw];
+          this.touchLine(
+            { x: s.x - ux, y: s.y - uy },
+            { x: s.x + ux, y: s.y + uy },
+            s.element,
+            s.clock,
+          );
+        } else this.touchField(s.x, s.y, s.hw, s.hh, s.element, s.clock);
+      }
     }
   }
 

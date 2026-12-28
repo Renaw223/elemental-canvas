@@ -52,6 +52,8 @@ export const CONFIG = {
     chainShockLimit: 400,
     /** Overblast: radius in cells of the cleared area. */
     overblastRadius: 4,
+    /** Melt: radius in cells of the bite one flame takes out of the ice it touches. */
+    meltRadius: 2,
     /** Shatter: radius in cells of ice that breaks when Electro touches it. */
     shatterRadius: 3,
     /**
@@ -208,7 +210,7 @@ export const CONFIG = {
      * Player damage scales: skills and bursts, and the shapes the player draws, hit this many times
      * harder than their base numbers in abilities.ts and solids.ts.
      */
-    power: { skills: 1.3, shapes: 1.8 },
+    power: { skills: 1.25, shapes: 1.95 },
     /** Freeze: the enemy is locked in ice this long (a boss half as long). */
     freezeSec: 1.1,
     /** Overloaded pushes the enemy's next attack back by this many seconds. */
@@ -268,7 +270,7 @@ export const CONFIG = {
     ultimate: { firstSec: 12, everySec: 26, cutInSec: 0.85, gapSec: 0.35 },
     /** A boss's signature attack (signatures.ts): first after `firstSec`, then every `everySec`. */
     signature: { firstSec: 7, everySec: 17 },
-    baseHp: 1300,
+    baseHp: 1430,
     /** HP multiplier applied each wave. */
     hpGrowthPerWave: 1.25,
     attackIntervalSec: 3.1,
