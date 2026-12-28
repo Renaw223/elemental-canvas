@@ -39,7 +39,7 @@ import {
 } from "./shapes";
 import { ENEMY_PIXELS } from "./enemypixels";
 import { drawHazards } from "./hazards";
-import { drawCharge, drawElementMark, drawGlow, drawShield } from "./marks";
+import { drawArrows, drawCharge, drawElementMark, drawGlow, drawShield } from "./marks";
 import { drawTomb, iceAge, type TombPlace } from "./icetomb";
 import {
   blowArm,
@@ -791,7 +791,7 @@ function drawFallingEnemy(
 
 /**
  * While the enemy charges an attack, its muzzle glows and the screen shows where the shape will go:
- * a dotted lane for bolts and triangles, a dotted arc for the cube, the rolling line for the wheel,
+ * a row of arrows for bolts and triangles, an arc of them for the cube, the rolling line for the wheel,
  * and a marked spot on the ground for shapes that fall from above.
  */
 function drawWarning(ctx: CanvasRenderingContext2D, battle: Battle, tick: number): void {
@@ -807,23 +807,15 @@ function drawWarningOf(
   const m = battle.muzzleOf(enemy);
   const on = (tick >> 2) & 1;
   const kind = enemy.nextAttack;
-  drawCharge(ctx, m.x, m.y, tick);
-
-  // The path of the shot, in dots two pixels across at the sprites' pixel size.
-  ctx.globalAlpha = on ? 0.75 : 0.35;
-  const px = CONFIG.grid.renderScale;
-  const dots = (points: readonly (readonly [number, number])[]) => {
-    ctx.fillStyle = ROSE;
-    for (const [x, y] of points) {
-      ctx.fillRect(Math.round(x * px) / px, Math.round(y * px) / px, 2 / px, 2 / px);
-    }
-  };
-  const lane = (x0: number, y0: number, x1: number, y1: number) => {
-    const n = 28;
-    const pts: [number, number][] = [];
-    for (let i = 1; i < n; i += 2) pts.push([x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]);
-    dots(pts);
-  };
+  // How far the warning has run, from 0 to 1, when the attack leaves.
+  const lead = enemy.bursting ? CONFIG.enemy.burst.warnSec : CONFIG.battle.warningSec;
+  const t = Math.min(1, Math.max(0, 1 - (enemy.attackSteps - 1) / (lead * CONFIG.loop.simHz)));
+  const way = (points: readonly (readonly [number, number])[]) => drawArrows(ctx, points, t);
+  const lane = (x0: number, y0: number, x1: number, y1: number) =>
+    way([
+      [x0, y0],
+      [x1, y1],
+    ]);
   const tx = battle.shrine.x + battle.shrine.w / 2;
   const ty = battle.shrine.y + battle.shrine.h / 2;
   const floor = battle.groundY;
@@ -870,15 +862,13 @@ function drawWarningOf(
       const vx = (tx - m.x) / steps;
       const vy = (ty - m.y) / steps - 0.5 * g * steps;
       const pts: [number, number][] = [];
-      for (let t = 6; t < steps; t += 6) pts.push([m.x + vx * t, m.y + vy * t + 0.5 * g * t * t]);
-      dots(pts);
+      for (let k = 0; k <= steps; k += 6) pts.push([m.x + vx * k, m.y + vy * k + 0.5 * g * k * k]);
+      way(pts);
       break;
     }
     case "square": {
-      // A column of dots from the sky and a square outline on the spot where it will land.
-      const col: [number, number][] = [];
-      for (let y = 0; y < floor - 12; y += 4) col.push([target, y]);
-      dots(col);
+      // Arrows down from the sky, and a square outline on the spot where it will land.
+      lane(target, 0, target, floor - 12);
       ctx.globalAlpha = on ? 0.9 : 0.5;
       plotPolyline(
         ctx,
@@ -924,9 +914,13 @@ function drawWarningOf(
         const p = bezier(from, ctrl, to, k / 24);
         pts.push([p.x, p.y]);
       }
-      dots(pts);
+      way(pts);
       break;
     }
+    case "tide":
+      // The water comes in along the ground.
+      lane(m.x, floor - 4, battle.shrine.x + battle.shrine.w, floor - 4);
+      break;
     case "slam": {
       // Ripples along the floor all the way to the shrine.
       for (let x = battle.shrine.x + battle.shrine.w; x < m.x; x += 6) {
@@ -973,15 +967,13 @@ function drawWarningOf(
           ROSE,
           true,
         );
-        const col: [number, number][] = [];
-        for (let y = 0; y < floor - 10; y += 5) col.push([x, y]);
-        ctx.globalAlpha = on ? 0.35 : 0.15;
-        dots(col);
+        lane(x, 0, x, floor - 10);
       }
       break;
     }
   }
   ctx.globalAlpha = 1;
+  drawCharge(ctx, m.x, m.y, tick, t);
 }
 
 /** The colors of an enemy's shots: (main, deep, highlight, tint for lit orbs). */

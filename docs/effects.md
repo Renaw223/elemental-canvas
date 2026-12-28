@@ -123,8 +123,9 @@ kept, so they sit in the scene at the scale of the foes they mark.
   wears down. Fire, water and lightning move through four pictures; stone and ice stand still. A
   faint light of the same color lies on the air around the body, and a bar over the enemy shows what
   is left, with the element's badge at its end.
-- An enemy about to fire holds a ball of rose light at its muzzle that pulses while sparks are drawn
-  in toward it, and dots of two pixels mark the path of the shot.
+- An enemy about to fire holds a ball of rose light at its muzzle that grows while sparks are drawn
+  in toward it. Small arrows mark the path of the attack and light up one after another from the foe
+  to the target; when the last one is lit, the attack leaves.
 - The name of an attack being wound up stands over the enemy on a small dark band that leans, with
   the graphics technique under it in quiet letters. The hero's skill banner is the same band in the
   hero's colors.
