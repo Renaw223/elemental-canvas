@@ -3,6 +3,10 @@ import {
   drain,
   SPENT,
   WEAVE,
+  FADE,
+  FAINT,
+  quench,
+  SEAM,
   CLUSTER_H,
   CLUSTER_W,
   FALL_H,
@@ -126,6 +130,17 @@ describe("The great shapes of the skills", () => {
     expect(px.subarray(60 * FANG_W)).toEqual(gold.subarray(60 * FANG_W));
     drain(px, FANG_W, FANG_H, 60 - WEAVE, FANG_H + WEAVE);
     expect(bright(px, 0, FANG_H)).toBe(0);
+    for (let i = 0; i < px.length; i++) if ((px[i] === 0) !== (gold[i] === 0)) expect(i).toBe(-1);
+    // Some seams still glow, and that dies from the point down too.
+    const lit = (from: number, to: number): number =>
+      px.subarray(from * FANG_W, to * FANG_W).filter((v) => v === SEAM || v === FAINT).length;
+    expect(lit(0, FANG_H)).toBeGreaterThan(40);
+    expect(lit(0, FANG_H)).toBeLessThan(px.filter((v) => v !== 0).length * 0.12);
+    quench(px, FANG_W, FANG_H, 0, 90);
+    expect(lit(0, 90 - FADE)).toBe(0);
+    expect(lit(90, FANG_H)).toBeGreaterThan(0);
+    quench(px, FANG_W, FANG_H, 90 - FADE, FANG_H + FADE);
+    expect(lit(0, FANG_H)).toBe(0);
     for (let i = 0; i < px.length; i++) if ((px[i] === 0) !== (gold[i] === 0)) expect(i).toBe(-1);
     // Every tone of the plain stone is darker than the gold it takes the place of.
     const light = (v: number): number => (v & 255) * 3 + ((v >> 8) & 255) * 6 + ((v >> 16) & 255);

@@ -76,8 +76,9 @@ strokes two wide, in two tones, the lighter one on top.
   explosion of burning lumps inside one dark edge that swell, turn to smoke from the outside in and
   shrink away, with a shock wave in arcs, and chips of rock with burning tails
   (Overloaded); puffs of steam boiling out of a hot core (Vaporize); a pink burst that cools into
-  steam and spills molten drops (Melt); bolts crawling over the body and leaping off it
-  (Electro-Charged); frost mist and thick crystals that burst out behind the foe (Freeze); bright cracks
+  steam and spills molten drops (Melt); a hoop of water that opens around the foe and breaks into
+  drops, with the current jumping from each to the next and into the body, and the drops again at
+  every later shock (Electro-Charged); frost mist and thick crystals that burst out behind the foe (Freeze); bright cracks
   and a ring of fine frost, with large shards of ice that fly apart (Shatter); and a ring of gold crystals that catch a gleam (Crystallize). Each blast
   also lights the scene around it in its color, strongest at the start, and throws sparks, drops, or
   glints of one pixel. A blast is painted again only when it changes, every step while it bursts and
@@ -92,8 +93,9 @@ strokes two wide, in two tones, the lighter one on top.
   behind the foes: Marin's Downpour is a torrent on every foe, torn into strands in the sky and wide
   where it lands, white only behind the foe, with tongues of blue water that curl away to both sides and
   sink soon, so the foe and its number can be read; Terra's Geo Spikes are fangs of cracked stone over the spikes on the field, the
-  greatest under the foe, bright gold in the blow and plain brown stone soon after it, as the gold drains
-  from the tips down to the foot; Rime's Frost Spire is a cluster of ice prisms. Stone and ice are
+  greatest under the foe, bright gold in the blow. Soon after it the gold drains from the tips down to
+  the foot, and what stays is brown stone that is broken into plates, with a last glow in some of the seams
+  and chips that fall off its sides; Rime's Frost Spire is a cluster of ice prisms. Stone and ice are
   painted row by row as they rise out of the ground, kept, and slide back.
 - The name of a skill and its graphics technique stand on one line, on a slim dark band on the strip
   of earth under the fight, so they never cover the foes, the party or the buttons. The name of an
@@ -121,8 +123,9 @@ kept, so they sit in the scene at the scale of the foes they mark.
   wears down. Fire, water and lightning move through four pictures; stone and ice stand still. A
   faint light of the same color lies on the air around the body, and a bar over the enemy shows what
   is left, with the element's badge at its end.
-- An enemy about to fire holds a ball of rose light at its muzzle that pulses while sparks are drawn
-  in toward it, and dots of two pixels mark the path of the shot.
+- An enemy about to fire holds a ball of rose light at its muzzle that grows while sparks are drawn
+  in toward it. Small arrows mark the path of the attack and light up one after another from the foe
+  to the target; when the last one is lit, the attack leaves.
 - The name of an attack being wound up stands over the enemy on a small dark band that leans, with
   the graphics technique under it in quiet letters. The hero's skill banner is the same band in the
   hero's colors.

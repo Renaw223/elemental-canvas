@@ -528,18 +528,117 @@ function orbOf(r: number): HTMLCanvasElement | null {
   return ctx.canvas;
 }
 
+/** The arrow marks of a path: one picture for each of 32 directions and three states. */
+const ARROWS = 32;
+const arrowCache = new Map<number, HTMLCanvasElement | null>();
+
+/** An arrow mark in direction `dir` of 32: 0 waiting, 1 lit, 2 just lit. */
+function arrowOf(dir: number, state: number): HTMLCanvasElement | null {
+  const key = dir * 3 + state;
+  const kept = arrowCache.get(key);
+  if (kept !== undefined) return kept;
+  const size = 21;
+  const ctx = sheet(size, size);
+  arrowCache.set(key, ctx ? ctx.canvas : null);
+  if (!ctx) return null;
+  const a = (dir / ARROWS) * Math.PI * 2;
+  const [cos, sin] = [Math.cos(a), Math.sin(a)];
+  const wide = state === 2 ? 7.2 : 5.8;
+  const body = (x: number, y: number): boolean => {
+    const u = (x - 10) * cos + (y - 10) * sin;
+    const v = Math.abs((y - 10) * cos - (x - 10) * sin);
+    const back = 4.5 - v * 0.85 - u;
+    return v <= wide && back >= 0 && back <= (state === 2 ? 5 : 4.2);
+  };
+  const fill = [cssColor(THEME.roseDeep), cssColor(THEME.rose), "#ffffff"][state]!;
+  const edge = state === 2 ? cssColor(THEME.rose) : cssColor(0x2a0f1e);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const inside = body(x, y);
+      if (!inside && !body(x - 1, y) && !body(x + 1, y) && !body(x, y - 1) && !body(x, y + 1))
+        continue;
+      ctx.fillStyle = inside ? fill : edge;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  return ctx.canvas;
+}
+
+/** One arrow mark: its cell, its direction of 32, and its state (0 waiting, 1 lit, 2 just lit). */
+export interface Arrow {
+  x: number;
+  y: number;
+  dir: number;
+  state: number;
+}
+
 /**
- * An enemy about to fire: a ball of rose light at the muzzle (the cell at x, y) that pulses, and
- * sparks drawn in toward it from all sides.
+ * The marks along `path` (in cells), at even distances. They light up one after another while `t`
+ * runs from 0 to 1, so the row also tells how soon the attack leaves.
+ */
+export function arrowsOn(path: readonly (readonly [number, number])[], t: number): Arrow[] {
+  let whole = 0;
+  for (let i = 1; i < path.length; i++)
+    whole += Math.hypot(path[i]![0] - path[i - 1]![0], path[i]![1] - path[i - 1]![1]);
+  // The first stands clear of the charge at the muzzle.
+  const clear = 5;
+  const n = Math.max(0, Math.floor((whole - clear) / 8));
+  const step = (whole - clear) / n;
+  const lit = Math.floor(t * (n + 1));
+  const marks: Arrow[] = [];
+  let at = 1;
+  let gone = 0;
+  for (let i = 0; i < n; i++) {
+    const want = clear + (i + 0.5) * step;
+    let [ax, ay] = path[at - 1]!;
+    let [bx, by] = path[at]!;
+    let long = Math.hypot(bx - ax, by - ay);
+    while (gone + long < want && at < path.length - 1) {
+      gone += long;
+      at++;
+      [ax, ay] = path[at - 1]!;
+      [bx, by] = path[at]!;
+      long = Math.hypot(bx - ax, by - ay);
+    }
+    const u = long > 0 ? (want - gone) / long : 0;
+    const turn = Math.round((Math.atan2(by - ay, bx - ax) / (Math.PI * 2)) * ARROWS);
+    marks.push({
+      x: ax + (bx - ax) * u,
+      y: ay + (by - ay) * u,
+      dir: (turn + ARROWS) % ARROWS,
+      state: i >= lit ? 0 : i === lit - 1 ? 2 : 1,
+    });
+  }
+  return marks;
+}
+
+/** The way an attack will take, as a row of arrow marks (see arrowsOn). */
+export function drawArrows(
+  ctx: CanvasRenderingContext2D,
+  path: readonly (readonly [number, number])[],
+  t: number,
+): void {
+  for (const { x, y, dir, state } of arrowsOn(path, t)) {
+    const mark = arrowOf(dir, state);
+    ctx.globalAlpha = state === 0 ? 0.65 : 1;
+    if (mark) stamp(ctx, mark, x, y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * An enemy about to fire: a ball of rose light at the muzzle (the cell at x, y) that pulses and
+ * grows while `t` runs from 0 to 1, and sparks drawn in toward it from all sides.
  */
 export function drawCharge(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   tick: number,
+  t = 0,
 ): void {
   const on = (tick >> 2) & 1;
-  const r = on ? 8 : 6;
+  const r = (on ? 8 : 6) + Math.round(6 * t * t);
   const orb = orbOf(r);
   const cx = x + 0.5;
   const cy = y + 0.5;
@@ -548,15 +647,18 @@ export function drawCharge(
     stamp(ctx, orb, cx, cy);
   }
   const hi = cssColor(0xffc2d1);
-  for (let k = 0; k < 6; k++) {
-    const a = (k * Math.PI) / 3 + 0.35 + (tick >> 4) * 0.5;
+  for (let k = 0; k < 10; k++) {
+    const a = (k * Math.PI) / 5 + 0.35 + (tick >> 4) * 0.5;
     const p = ((tick + k * 5) % 15) / 15;
-    const reach = r + 3 + (1 - p) * 18;
+    const reach = r + 3 + (1 - p) * 26;
     ctx.globalAlpha = 0.35 + 0.65 * p;
     ctx.fillStyle = k & 1 ? hi : "#ffffff";
     const px = Math.round(cx * S + Math.cos(a) * reach);
     const py = Math.round(cy * S + Math.sin(a) * reach);
-    dot(ctx, px, py, p > 0.6 ? 2 : 1, p > 0.6 ? 2 : 1);
+    dot(ctx, px, py, 2, 2);
+    // A short tail behind each spark.
+    ctx.globalAlpha *= 0.5;
+    dot(ctx, Math.round(px + Math.cos(a) * 3), Math.round(py + Math.sin(a) * 3), 2, 2);
   }
   ctx.globalAlpha = 1;
 }

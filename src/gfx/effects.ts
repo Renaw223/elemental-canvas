@@ -830,11 +830,11 @@ export class Effects {
           }
           this.light.react(...landing(battle, x, y), REACTION_TONE[e.name]);
         } else {
-          // Ice takes the size of the figure, which is often wider than its box.
-          const icy = e.name === "Freeze" || e.name === "Shatter";
+          // Ice and charged water take the size of the figure, which is often wider than its box.
+          const icy = e.name === "Freeze" || e.name === "Shatter" || e.name === "Electro-Charged";
           const at = icy ? foeBody(foe) : box;
-          // It is thrown back in the same moment, and the ice goes with it.
-          const x = at.x + at.w * (icy ? 0.68 : 0.5);
+          // It is thrown back in the same moment, and what lies around it goes with it.
+          const x = at.x + at.w * (e.name === "Electro-Charged" ? 0.8 : icy ? 0.68 : 0.5);
           this.blasts.add(e.name, x, at.y + at.h / 2, at.w, at.h, seed);
           this.light.react(e.x, e.y, REACTION_TONE[e.name]);
         }
@@ -1063,9 +1063,14 @@ export class Effects {
         break;
       }
       case "shock": {
-        // One Electro-Charged shock: a crackle of sparks over the enemy and a quick arc of light.
+        // One Electro-Charged shock: a crackle of sparks over the enemy, and the ring of charged water
+        // stands around it again for a moment.
         this.burst(e.x, e.y, 8, [COLOR.electro, COLOR.electroHi, COLOR.white], 0.9, 12, 0);
-        this.ring(e.x, e.y, Math.round(Math.max(e.w, e.h) * 0.55), COLOR.electroHi);
+        const foe = nearestFoe(battle, { x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w, h: e.h });
+        const at = foeBody(foe);
+        const w = foe.boss ? Math.min(at.w, 46) : at.w;
+        const seed = this.rng.int(0x40000000);
+        this.blasts.add("Electro-Charged", at.cx, at.cy, w, at.h, seed, foe.boss, false, 14);
         this.addShake(0.4);
         break;
       }

@@ -1538,3 +1538,144 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - Result: kept. The look was not changed after the votes; only a comment and the documents were.
 - Left over, named by all six judges: the plain stone is a flat, muddy brown, like cardboard or a layer that is
   switched off. It wants cracks, crumbs that fall or a last glow in its seams, so that it reads as stone that cools.
+
+## Round 49 (2026-12-28): Marin's water a last time, thinner and bluer (not kept)
+
+- What: the trial of round 47 again, with what the judges had said of it. The peak is in width more than in white; on a
+  boss a thin blue sheet with gaps lies on the back instead of a white crust, spray is thrown up from it as drops, and
+  strands run down the flanks; the picture in front of the body is painted in other steps than the torrent, and less
+  often.
+- Tried on the way and changed before the votes: thick tongues of water on the back, which read as blue horns.
+- Rule, set before: at least 4 of 6 votes, mean impact and readability not lower, frame time not over by more than 10
+  percent, all against main 385a376. If it is lost, the subject is closed.
+- Side by side: 3 of 6. For it: levels 1 and 6 and the boss of level 4. Against: levels 3 and 7 and the boss of level 8.
+
+| Version | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Main    | 30.75 | 6.6         | 6.1   | 6.0    | 6.3      | 5.75   |
+| New     | 30.75 | 6.3         | 6.1   | 6.3    | 6.25     | 5.75   |
+
+- All six judges chose the picture that was called B, whichever version it was. With half of the pairs swapped that gives
+  3 of 6, so it says that the two are too close to tell apart, not that half of the judges like the new one.
+- Frame time: not measured. The votes had settled it, so the runs were taken out of the queue before they started.
+- Result: not kept, and the subject is closed as the rule says. The trial is on the local branch `battle-r49`.
+- Left over: every judge calls the column a stiff beam without weight, in both versions. Another try would have to change
+  how the water moves, not how it is painted.
+
+## Round 50 (2026-12-28): Terra's stone cracks as it cools
+
+- What: all six judges of round 48 said that the cooled stone is flat, like cardboard. As the gold drains out of a spike
+  it now breaks into plates, each with a light of its own, a lit edge and a dark one. In some of the seams between them
+  the gold stays behind as a thin glow, which dies from the point down to the foot. A few chips break off the sides and
+  fall. The shape, the height and the length in time are the same, also on a boss.
+- How it stays cheap: the plates are one seamless picture of 128 by 128 pixels, worked out once at load. A stone looks up
+  that picture for the few rows that cool in a step, and the glow dies in steps in which no gold drains.
+- Tried on the way and changed before the votes: square chips, and seams as bright as the numbers.
+- Rule, set before: as in round 49, against main 385a376. The foe and its number stay the brightest things.
+- The pictures: nine steps of Terra's skill in the same six fights as in round 48. Until the cooling starts the pairs are
+  the same but for at most 25 pixels.
+- Side by side: 6 of 6, three of them with the new one as A and three as B.
+
+| Version | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Main    | 29.1  | 6.0         | 5.7   | 6.2    | 5.8      | 5.4    |
+| New     | 31.25 | 6.1         | 6.4   | 6.4    | 6.25     | 6.1    |
+
+- What decided it: every judge names the last frames, where the stone cracks and crumbles and in the old version fades
+  to flat brown shapes that look like placeholders.
+- Frame time, phone view slowed six times, in milliseconds, the mean of both orders:
+
+| Fight        | Main: median, 95th | New: median, 95th | Change            |
+| ------------ | ------------------ | ----------------- | ----------------- |
+| Level 1      | 26.2, 58.7         | 26.2, 61.2        | 0 and +4 percent  |
+| Level 4 boss | 30.1, 67.2         | 29.9, 65.6        | -1 and -2 percent |
+| Level 8 boss | 28.5, 74.0         | 29.1, 79.9        | +2 and +8 percent |
+
+- One pair of the level 4 boss was measured again. In it the laptop itself was half as fast during the run of the new
+  version (its calibration took 112 ms against 46 to 54 in all others), which gave 34.1 and 119.6 against 27.5 and 75.4.
+- The desktop was not measured. Terra strikes once in each run of 300 frames.
+- Result: kept. Nothing was changed after the votes.
+- Left over: the spikes, the hero, the foe and the number still stand in one heap, and the cracks make the stone busier
+  behind them; the foe shows little of the blow; on the ice dragon the spikes do not touch the boss.
+
+## Round 51 (2026-12-28): Electro-Charged is water that carries a current
+
+- Why this one: the seven reactions were laid beside plain hits of the same elements. Electro-Charged was a few pale thin
+  lines beside the foe, fainter than any plain hit, so only its name told that something had happened.
+- A first sheet was staged wrong: Volt stood in the field and set the reaction off with his own shots, so the blow that
+  was photographed was a plain Electro hit. Its purple burst was taken for the reaction. With a hero of the first element
+  there is no such burst; the choice stayed, and its reason was corrected before any vote.
+- What: a hoop of water bursts open around the foe and breaks into drops, which stay around its body. The current jumps
+  from drop to drop, with a bolt into the foe now and then, and late the drops fall. Every later shock of the charge
+  shows the drops again for half a second. On a boss it opens behind the body.
+- Tried on the way and changed before the votes: drops without a hoop, a hoop that looked like a string of beads, and one
+  that stood to the left of a foe that was thrown back.
+- Rule, set before: as in round 50, against look/battle after round 50 for the looks and main 385a376 for the time.
+- The pictures: nine steps after an Electro blow of 40 on a wet foe, in levels 1, 2, 3 and 7 and on the bosses of levels
+  4 and 6. Level 2 took the place of level 6, whose foe has a shield that stops the blow.
+- Side by side: 4 of 6. For it: levels 1, 2 and 7 and the boss of level 6. Against: level 3 and the boss of level 4.
+
+| Version  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| -------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Round 50 | 25.25 | 5.5         | 5.0   | 4.1    | 5.9      | 4.75   |
+| New      | 25.7  | 5.7         | 5.1   | 5.25   | 5.0      | 4.7    |
+
+- What decided it: the reaction now has a shape that forms, holds and breaks, where the old bolts almost vanish in the
+  light behind them.
+- Left over, named by all six judges: the hoop looks like a necklace of even, glossy beads, smoother than the pixel art
+  around it, and not like water. Cohesion fell by nine tenths. It wants uneven water with torn edges and no round
+  drops of one size.
+- Frame time against main 385a376 (median and p95 in ms, mean of all runs in both orders):
+
+| Fight        | Main          | New           | Change            |
+| ------------ | ------------- | ------------- | ----------------- |
+| Level 1      | 25.7 and 55.1 | 26.7 and 57.7 | +4 and +5 percent |
+| Level 4 boss | 31.4 and 69.2 | 30.9 and 69.6 | -2 and +1 percent |
+| Level 8 boss | 28.9 and 78.2 | 28.6 and 76.2 | -1 and -3 percent |
+
+- On level 1 the first pair gave a p95 of 60.9 against 55.0 (+10.7 percent), over the limit. Before measuring again it was
+  written down that two more pairs would run, one in each order, that no run would be dropped, and that the mean of each
+  order had to stay within 10 percent. It is +6.6 and +6.6 percent with the new version first, +1.6 and +2.7 percent with
+  main first. Single pairs still scatter by more than the limit (the median of one was +12.6 percent).
+- One run of main on the level 8 boss had a slow calibration (77 ms against 43 to 51). Without that pair the change there is
+  +1 and -4 percent.
+- The desktop was not measured. The runs do not set off this reaction on purpose. Painted on its own, one picture of it takes 0.08 to 0.10 ms (before: 0.02 to 0.03; Overloaded: 0.5 to 1.4).
+- Result: kept. Nothing was changed after the votes.
+
+## Round 52 (2026-12-28): the path of an attack can be seen
+
+- Why this one: foes were photographed as they fall and as they announce an attack. The fall is plain (the foe dims away),
+  but it costs the player nothing. The warning did: its name and technique were clear, while its path was a line of dots of
+  two pixels that vanished in level 1, and the charge was a small ball that a shield swallowed. The player learned that
+  something would come, and not where or how soon.
+- What: small arrows with a dark edge mark the path and point the way. They light up one after another from the foe to the
+  target, and the last one is lit when the attack leaves. The charge at the muzzle grows over the same time. Shapes that
+  fall from above have their arrows coming down, and the tide, which had no path at all, has one along the ground.
+- What stays: the 0.7 seconds of warning, every rule and number, the marked spots on the ground, the names and techniques.
+  The arrows are thin and stand 32 pixels apart, so the field stays free to draw on.
+- Changed before the votes: larger arrows, and the path of the tide.
+- Rule, set before: as in round 51, against look/battle after round 51 for the looks and main 385a376 for the time.
+- The pictures: nine steps of the warning, every fifth, in levels 1, 2, 5 and 7 and on the bosses of levels 3 and 6.
+- Side by side: 6 of 6.
+
+| Version  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| -------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Round 51 | 26.5  | 4.75        | 6.0   | 3.4    | 6.75     | 5.6    |
+| New      | 28.5  | 6.4         | 5.8   | 4.4    | 6.2      | 5.7    |
+
+- What decided it: the arrows show who is aimed at, from where, and when.
+- Left over: the arrows look like a layer of interface over the scene, are still thin and dark on blue, and run on through
+  the hero to the shrine; the boss does not change its pose before it strikes; nothing sharpens in the last frames.
+- The other kinds of path (the arc of the cube, the three lanes of the nova, the two edges of the beam, the dive, the wheel
+  and the triangle) were photographed by setting the attack by hand; all follow their path.
+- Frame time against main 385a376 (median and p95 in ms, mean of both orders):
+
+| Fight        | Main          | New           | Change            |
+| ------------ | ------------- | ------------- | ----------------- |
+| Level 1      | 26.0 and 55.7 | 26.5 and 57.3 | +2 and +3 percent |
+| Level 4 boss | 29.6 and 68.8 | 29.8 and 68.9 | +1 and 0 percent  |
+| Level 8 boss | 30.0 and 75.9 | 29.3 and 75.1 | -2 and -1 percent |
+
+- No single pair was more than 8 percent over. The desktop was not measured.
+- Result: kept. After the votes only the placing of the arrows was split into a function of its own, so that it can be
+  tested.
