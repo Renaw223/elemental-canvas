@@ -1679,3 +1679,52 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - No single pair was more than 8 percent over. The desktop was not measured.
 - Result: kept. After the votes only the placing of the arrows was split into a function of its own, so that it can be
   tested.
+
+## Round 53 (2026-12-28): the hoop of Electro-Charged is one band of water
+
+- Why: all six judges of round 51 called the hoop a necklace of beads, and cohesion had fallen by nine tenths.
+- What: one band of water runs round the foe, thick here and thin there, with tongues like small waves that lean the way it
+  flows. The current runs through it. It tears into pieces, and late these fall. Its drops have all sizes, leave the band
+  one after another and fall by their weight; where one lands it leaves two flecks.
+- What stays: water round the foe that carries the current, the 44 steps it lasts, the water again at every later shock,
+  the name and the number.
+- Tried on the way and changed before the votes: tongues like thorns, a band that was gone after half its time, and thin
+  dark lines at its ends.
+- Rule, set before: at least 4 of 6, cohesion higher, impact and readability not lower. The frame time is held against
+  release 46 (1819c3e), so that small steps do not add up, and compared with main 95bcd01.
+- The pictures: as in round 51.
+- Side by side: 5 of 6. Against: level 2, where the hoop that breaks into drops was the clearer change of shape.
+
+| Version  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| -------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Round 52 | 24.75 | 5.3         | 4.9   | 4.5    | 5.25     | 4.75   |
+| New      | 27.9  | 5.7         | 5.8   | 4.8    | 6.1      | 5.5    |
+
+- What decided it: one body of water with weight, where the beads looked like markers.
+- Left over: the hit still has no peak, neither splash nor recoil; on a long boss the band stays behind while the boss moves
+  on; names and numbers pile up over it.
+- After the votes: the judged version was over the limit on level 1 (against release 46 +12 and +15 percent with the new
+  version first, +6 and +10 with the release first), so its other runs were stopped and it was made cheaper to paint. The
+  band is worked out at every fourth place and drawn through between them, and its box is smaller. Painted side by side at
+  ten ages on four sizes of foe, 4,508 of 2.6 million pixels differ, none that the eye finds, so there was no second vote.
+- One picture takes 0.15 ms on a small foe and 0.42 ms on a large one (judged version: 0.22 and 0.54; the hoop: 0.08 and
+  0.10; Overloaded: 0.5 and 1.4).
+- Frame time of the cheaper version (median and p95 in ms, mean of both orders), against release 46, where the limit is:
+
+| Fight        | Release 46    | New           | Change            |
+| ------------ | ------------- | ------------- | ----------------- |
+| Level 1      | 25.1 and 53.5 | 25.4 and 54.1 | +1 and +1 percent |
+| Level 4 boss | 28.6 and 63.6 | 28.8 and 65.4 | +1 and +3 percent |
+| Level 8 boss | 26.7 and 71.0 | 27.7 and 72.4 | +4 and +2 percent |
+
+- And against main 95bcd01, for comparison only:
+
+| Fight        | Main          | New           | Change             |
+| ------------ | ------------- | ------------- | ------------------ |
+| Level 1      | 25.1 and 56.4 | 24.7 and 55.0 | -2 and -3 percent  |
+| Level 4 boss | 27.9 and 61.5 | 29.6 and 68.2 | +6 and +11 percent |
+| Level 8 boss | 26.4 and 72.8 | 28.3 and 73.2 | +7 and +1 percent  |
+
+- No single pair was over 10 percent against release 46 (the highest is 9.6). Against main one pair on the level 4 boss was
+  14 percent over at p95. The desktop was not measured.
+- Result: kept.

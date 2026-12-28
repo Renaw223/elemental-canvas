@@ -76,9 +76,10 @@ strokes two wide, in two tones, the lighter one on top.
   explosion of burning lumps inside one dark edge that swell, turn to smoke from the outside in and
   shrink away, with a shock wave in arcs, and chips of rock with burning tails
   (Overloaded); puffs of steam boiling out of a hot core (Vaporize); a pink burst that cools into
-  steam and spills molten drops (Melt); a hoop of water that opens around the foe and breaks into
-  drops, with the current jumping from each to the next and into the body, and the drops again at
-  every later shock (Electro-Charged); frost mist and thick crystals that burst out behind the foe (Freeze); bright cracks
+  steam and spills molten drops (Melt); a band of water that closes round the foe, thick here and
+  thin there, with tongues like small waves and drops of all sizes that fall by their weight, while
+  the current runs through it and jumps into the body, and the water again at every later shock
+  (Electro-Charged); frost mist and thick crystals that burst out behind the foe (Freeze); bright cracks
   and a ring of fine frost, with large shards of ice that fly apart (Shatter); and a ring of gold crystals that catch a gleam (Crystallize). Each blast
   also lights the scene around it in its color, strongest at the start, and throws sparks, drops, or
   glints of one pixel. A blast is painted again only when it changes, every step while it bursts and
