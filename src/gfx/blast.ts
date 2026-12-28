@@ -1,9 +1,9 @@
 // Reaction blasts: each elemental reaction on a foe drawn at the sprites' own pixel size (four
 // canvas pixels to a cell), with a shape and a light of its own. Overloaded bursts into a ball of
 // fire in hard bands of color that cools into smoke, Vaporize boils into puffs of steam, Melt
-// spills molten drops, Electro-Charged rings it with drops of water that carry the current, Freeze grows crystals
-// behind the foe, Shatter cracks it in a ring of frost (the ice itself is in icetomb.ts), and
-// Crystallize raises a ring of gold crystals.
+// spills molten drops, Electro-Charged closes a band of water round it that carries the current,
+// Freeze grows crystals behind the foe, Shatter cracks it in a ring of frost (the ice itself is in
+// icetomb.ts), and Crystallize raises a ring of gold crystals.
 // The light is added on top of the scene, so the foe, the ground, and the sky around it brighten.
 //
 // Pixels go into one shared buffer and reach the screen at one canvas pixel each, so a blast is as
@@ -710,82 +710,199 @@ const PUFF_R = new Float32Array(7);
 const BEST = new Float32Array(BUF * BUF);
 const NEAR = new Uint8Array(BUF * BUF);
 
-/** The water of a charged foe: edge, body, light and gleam. */
-const DROP = [0x16375e, 0x3f8fd0, 0x9ddcf8, 0xffffff].map((c) => pix(c));
-const DROPS = 8;
-/** Pieces of the hoop between two drops. */
-const LINKS = 14;
-/** Steps after which the hoop has broken into drops. */
-const HOOP = 11;
-/** Where the drops of a charged foe stand now, as x, y and radius of each, from the middle of the box. */
-const RING = new Float32Array(DROPS * 3);
+/** The water of a charged foe: edge, shade, body, light and gleam. */
+const WATER = [0x16375e, 0x2a68ab, 0x3f8fd0, 0x9ddcf8, 0xffffff].map((c) => pix(c));
+/** How far the water of a charged foe may fly beyond the foe's box, in pixels. */
+const SPRAY = 42;
+const LEG = 4;
+const TONGUES = 6;
+const DRIPS = 16;
+/** Places on the band between which the current jumps. */
+const POSTS = 9;
+/** The tongues of a charged foe's water at the age being painted: where each stands, and how high. */
+const TONGUE = new Float32Array(TONGUES * 2);
+/** What `band` last worked out: the point on the middle of the water, its normal, its two edges. */
+const AT = { x: 0, y: 0, nx: 0, ny: 0, from: 0, to: 0 };
+
+/** Works out the tongues of a charged foe's water for this age, for `band`. */
+function tongues(b: Blast): void {
+  for (let k = 0; k < TONGUES; k++) {
+    const born = k < 3 ? 2 * hash(b.seed, 20 + k) : 5 + 9 * hash(b.seed, 20 + k);
+    const life = (b.age + 2 - born) / (14 + 12 * hash(b.seed, 25 + k));
+    const up = life <= 0 || life >= 1 ? 0 : Math.sin(Math.PI * Math.sqrt(life));
+    TONGUE[k * 2] =
+      ((k * 2 + 0.9 * hash(b.seed, 30 + k)) / TONGUES) * Math.PI * (k < 3 ? 2 : 2.3) + b.age * 0.1;
+    TONGUE[k * 2 + 1] = up * (5 + 13 * hash(b.seed, 35 + k));
+  }
+}
 
 /**
- * Electro-Charged: water that carries a current. A hoop of water bursts open around the foe and breaks into
- * drops, which stay around its body, and the current jumps from each to the next, with a bolt into
- * the foe now and then. Late the drops let go and fall.
+ * The band of water round a charged foe at angle `a`: where it runs, and how thick it is there. The
+ * water runs round the foe in waves of different length, throws tongues that lean the way it flows,
+ * and thins out until only the thick parts are left, which then drop.
+ */
+function band(b: Blast, a: number): void {
+  const t = clamp01(b.age / b.life);
+  const flow = b.age * 0.055;
+  const p = hash(b.seed, 1) * Math.PI * 2;
+  const long2 = Math.sin(2 * (a - flow) + p);
+  const long3 = Math.sin(3 * (a - flow * 1.4) + p * 3);
+  const wave = 0.5 + 0.28 * long2 + 0.17 * long3 + 0.12 * Math.sin(7 * (a - flow * 0.8) + p * 5);
+  const full = (12 + 0.07 * Math.max(b.rx, b.ry)) * clamp01((b.age + 3) / 5) * (1 - 0.35 * t);
+  const thick = full * (0.25 + Math.max(0, wave)) - 7 * clamp01((t - 0.15) / 0.75);
+  let tongue = 0;
+  for (let k = 0; k < TONGUES; k++) {
+    const high = TONGUE[k * 2 + 1]!;
+    if (high <= 0) continue;
+    let d = (a - TONGUE[k * 2]!) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    if (d < -0.6 || d > 0.2) continue;
+    // A long hollow back and a round front, like a wave about to break.
+    const u = d <= 0 ? 1 + d / 0.6 : Math.sqrt(1 - (d / 0.2) ** 2);
+    tongue = Math.max(tongue, high * (d <= 0 ? u * u * (1.6 - 0.6 * u) : u));
+  }
+  // It is no circle: it bulges where the water is thick.
+  const out = (0.5 + 0.5 * easeOut(clamp01((b.age + 1) / 6))) * (1 + 0.05 * long3 + 0.04 * long2);
+  const rx = Math.min(b.rx + 14, HALF_MAX - 34) * out;
+  const ry = Math.min(b.ry + 10, HALF_MAX - 34) * out;
+  const [cos, sin] = [Math.cos(a), Math.sin(a)];
+  const fall = clamp01((t - 0.6) / 0.4);
+  AT.x = cos * rx;
+  AT.y = sin * ry + fall * fall * (38 + 18 * long3);
+  const long = Math.hypot(cos / rx, sin / ry);
+  AT.nx = cos / rx / long;
+  AT.ny = sin / ry / long;
+  AT.from = -0.45 * thick;
+  AT.to = 0.55 * thick + tongue * clamp01(thick / 3);
+}
+
+/**
+ * Electro-Charged: water that carries a current. A band of it closes round the foe, thick here and
+ * thin there, with tongues that break off into drops, and the current runs through it, jumps from
+ * place to place and now and then into the foe. It tears into pieces, and late these fall.
  */
 function charged(o: Uint32Array, h: number, b: Blast): void {
-  const t = b.age / b.life;
-  const out = 0.5 + 0.5 * easeOut(clamp01((b.age + 1) / 6));
-  const fall = clamp01((t - 0.66) / 0.34);
-  const turn = hash(b.seed, 1) * Math.PI * 2 + b.age * 0.035;
-  const rx = Math.min(b.rx + 14, HALF_MAX - 16) * out;
-  const ry = Math.min(b.ry + 10, HALF_MAX - 16) * out;
+  const t = clamp01(b.age / b.life);
+  const side = 2 * h;
   // The ground stops the water.
-  const floor = b.ry - 3;
-  for (let i = 0; i < DROPS; i++) {
-    const a = turn + ((i + 0.5 * hash(b.seed, 40 + i)) / DROPS) * Math.PI * 2;
-    const bob = Math.sin(b.age * 0.35 + i * 2.1) * 1.5;
-    RING[i * 3] = Math.cos(a) * rx;
-    RING[i * 3 + 1] = Math.min(floor, Math.sin(a) * ry + bob + fall * fall * 70);
-    RING[i * 3 + 2] = (5 + 3.5 * hash(b.seed, 60 + i)) * (1 - 0.75 * fall) * (0.6 + 0.4 * out);
-  }
-  if (b.age < HOOP) {
-    const thick = 8 * (1 - b.age / HOOP);
-    for (let pass = 0; pass < 3; pass++)
-      for (let i = 0; i < DROPS * LINKS; i++) {
-        const u = (i % LINKS) / LINKS;
-        const from = Math.floor(i / LINKS) * 3;
-        const to = (from + 3) % (DROPS * 3);
-        const x = RING[from]! + (RING[to]! - RING[from]!) * u;
-        const y = RING[from + 1]! + (RING[to + 1]! - RING[from + 1]!) * u;
-        // It bulges between the drops, and is thinnest half way, where it will break.
-        const bulge = 1 + 0.09 * Math.sin(Math.PI * u);
-        const swell = 0.75 + 0.45 * Math.sin(i * 0.47 + b.seed) * Math.sin(i * 0.19 + b.age * 0.5);
-        const r = thick * swell * (1 - 0.55 * Math.sin(Math.PI * u) * (b.age / HOOP));
-        const low = Math.min(floor, y * bulge);
-        if (r < 0.8) continue;
-        if (pass === 0) disc(o, h, x * bulge, low, r + 1.3, DROP[0]!);
-        else if (pass === 1) disc(o, h, x * bulge, low, r, DROP[1]!);
-        else if (hash(b.seed, 90 + (i >> 2)) > 0.3)
-          disc(o, h, x * bulge, low - r * 0.4, r * 0.38, DROP[2]!);
-      }
-  }
+  const floor = b.ry - 2;
   const flick = b.seed + (b.age >> 1) * 101;
-  // Every link is lit at first, and fewer and fewer after that.
-  const lit = b.age < HOOP ? 1 : 0.85 - t * 0.9;
-  for (let i = 0; i < DROPS; i++) {
-    const [x, y, r] = [RING[i * 3]!, RING[i * 3 + 1]!, RING[i * 3 + 2]!];
-    if (r < 1) continue;
-    const live = hash(flick, i) < lit;
-    disc(o, h, x, y, r + 1.3, DROP[0]!);
-    disc(o, h, x, y, r, DROP[1]!);
-    disc(o, h, x - r * 0.15, y - r * 0.2, r * (live ? 0.75 : 0.5), DROP[2]!);
-    disc(o, h, x - r * 0.35, y - r * 0.4, r * 0.25 + 0.4, DROP[3]!);
-  }
-  for (let i = 0; i < DROPS; i++) {
-    if (hash(flick, i) >= lit) continue;
-    const k = ((i + 1) % DROPS) * 3;
-    const [x, y] = [h + RING[i * 3]!, h + RING[i * 3 + 1]!];
-    bolt(o, h, x, y, h + RING[k]!, h + RING[k + 1]!, flick + i * 17, BOLT, 0.55);
-  }
-  if (t < 0.6)
-    for (let n = 0; n < 2; n++) {
-      const i = Math.floor(hash(flick, 30 + n) * DROPS) * 3;
-      const [x, y] = [RING[i]!, RING[i + 1]!];
-      bolt(o, h, h + x, h + y, h + x * 0.25, h + y * 0.25, flick + 50 + n, BOLT, 0.6);
+  // All of it is lit at first, and less and less after that.
+  const lit = b.age < 11 ? 0.9 : 0.8 - t * 0.85;
+  const put = (x: number, y: number, color: number): void => {
+    const px = Math.round(h + x);
+    const py = Math.round(h + Math.min(y, floor));
+    if (px >= 0 && py >= 0 && px < side && py < side) o[py * BUF + px] = color;
+  };
+
+  tongues(b);
+  // The band is worked out at every fourth place, and drawn straight through between them.
+  const legs = Math.ceil((Math.max(b.rx, b.ry) * 8.5 + 150) / LEG);
+  const low = h + floor;
+  band(b, 0);
+  for (let leg = 0; leg < legs; leg++) {
+    const cell = Math.floor((leg / legs) * 40);
+    const live = hash(flick, 60 + (cell >> 1)) < lit * 0.5;
+    const gleam = hash(b.seed, 90 + cell) > 0.55;
+    const { x: x0, y: y0, nx: nx0, ny: ny0, from: from0, to: to0 } = AT;
+    band(b, ((leg + 1) / legs) * Math.PI * 2);
+    if (to0 - from0 < 2 && AT.to - AT.from < 2) continue;
+    for (let k = 0; k < LEG; k++) {
+      const u = k / LEG;
+      const from = from0 + (AT.from - from0) * u;
+      const to = to0 + (AT.to - to0) * u;
+      const y = y0 + (AT.y - y0) * u;
+      const deep = to - from;
+      // What lies under the ground is gone, and so is what has run thin.
+      if (deep < 2 || y > floor + 4) continue;
+      const x = x0 + (AT.x - x0) * u;
+      const nx = nx0 + (AT.nx - nx0) * u;
+      const ny = ny0 + (AT.ny - ny0) * u;
+      // Light comes from the upper left: it lies on the outer edge there, and on the inner one below.
+      const light = -0.55 * nx - 0.83 * ny;
+      const above = light > 0.1;
+      const shine = 1.4 + deep * 0.3;
+      const heart = deep * 0.45;
+      // A thread of water is too thin for an edge on both sides.
+      const rim = deep > 4.5 ? 1.1 : 0;
+      for (let inner = 0; inner <= deep; inner += 0.8) {
+        const outer = deep - inner;
+        let tone = 2;
+        if (outer < 1.4 || inner < rim) tone = 0;
+        else if (live && Math.abs(inner - heart) < 0.8) tone = 4;
+        else if (above ? outer < shine : inner < 1.1 + deep * 0.22)
+          tone = above && gleam && light > 0.45 && outer < 2.8 ? 4 : 3;
+        else if (above ? inner < 1.1 + deep * 0.25 : outer < shine) tone = 1;
+        // A tongue leans the way the water runs.
+        const e = from + inner;
+        const lean = e > 0.6 * deep ? (e - 0.6 * deep) * 0.7 : 0;
+        const px = Math.round(h + x + nx * e - ny * lean);
+        const py = Math.round(Math.min(h + y + ny * e + nx * lean, low));
+        if (px >= 0 && py >= 0 && px < side && py < side) o[py * BUF + px] = WATER[tone]!;
+      }
     }
+  }
+
+  const far = Math.min(Math.max(b.rx, b.ry) + SPRAY, HALF_MAX) - 3;
+  for (let k = 0; k < DRIPS; k++) {
+    // They leave the band one after another, small ones more often than large ones.
+    const born = 1 + 22 * hash(b.seed, 100 + k);
+    const age = b.age - born;
+    if (age <= 0) continue;
+    const a = ((k + hash(b.seed, 115 + k)) / DRIPS) * Math.PI * 2;
+    const size = 1.1 + 6 * hash(b.seed, 130 + k) ** 2.4;
+    const rx = Math.min(b.rx + 14, HALF_MAX - 34) + 5;
+    const ry = Math.min(b.ry + 10, HALF_MAX - 34) + 5;
+    const speed = 0.5 + 1.1 * hash(b.seed, 145 + k);
+    const vx = Math.cos(a) * speed - Math.sin(a) * 0.7;
+    const vy = Math.sin(a) * speed + Math.cos(a) * 0.7 - 0.7;
+    // Heavy drops fall sooner than fine spray.
+    const pull = 0.09 + 0.012 * size;
+    const x = Math.cos(a) * rx + vx * age;
+    const y = Math.sin(a) * ry + vy * age + 0.5 * pull * age * age;
+    const r = size * (1 - 0.35 * t);
+    if (Math.abs(x) + r + 2 > far || y - r - 2 < -far) continue;
+    if (y + r > floor) {
+      // Where it lands it leaves two flecks for a moment.
+      const since = (y + r - floor) / Math.max(0.5, vy + pull * age);
+      if (since < 5)
+        for (const s of [-1, 1]) {
+          put(x + s * (2 + since * 1.3), floor - 1 - since * (4 - since) * 0.6, WATER[3]!);
+          put(x + s * (3 + since * 1.3), floor - 1 - since * (4 - since) * 0.6, WATER[2]!);
+        }
+      continue;
+    }
+    const down = Math.min(2.2, Math.max(0, vy + pull * age));
+    if (r > 1.9) {
+      // A tail over it, longer the faster it falls.
+      disc(o, h, x - vx * 0.8, y - down * 1.7, r * 0.5 + 1, WATER[0]!);
+      disc(o, h, x, y, r + 1.1, WATER[0]!);
+      disc(o, h, x - vx * 0.8, y - down * 1.7, r * 0.5, WATER[2]!);
+      disc(o, h, x, y, r, WATER[2]!);
+      disc(o, h, x + r * 0.2, y + r * 0.35, r * 0.6, WATER[1]!);
+      disc(o, h, x - r * 0.2, y - r * 0.15, r * 0.55, WATER[3]!);
+      put(x - r * 0.35, y - r * 0.35, WATER[4]!);
+    } else {
+      disc(o, h, x, y, r + 0.6, WATER[2]!);
+      put(x, y, WATER[3]!);
+    }
+  }
+
+  for (let i = 0; i < POSTS; i++) {
+    if (hash(flick, i) >= lit * 0.75) continue;
+    const a = ((i + 0.6 * hash(b.seed, 160 + i)) / POSTS) * Math.PI * 2 + b.age * 0.035;
+    band(b, a);
+    const x0 = AT.x + AT.nx * AT.to * 0.6;
+    const y0 = Math.min(floor, AT.y + AT.ny * AT.to * 0.6);
+    band(b, a + 0.55 + 0.35 * hash(flick, 20 + i));
+    const x1 = AT.x + AT.nx * AT.to * 0.6;
+    const y1 = Math.min(floor, AT.y + AT.ny * AT.to * 0.6);
+    bolt(o, h, h + x0, h + y0, h + x1, h + y1, flick + i * 17, BOLT, 0.6);
+    // Now and then it strikes into the foe.
+    if (t < 0.6 && hash(flick, 40 + i) < 0.35)
+      bolt(o, h, h + x0, h + y0, h + x0 * 0.25, h + y0 * 0.25, flick + 50 + i, BOLT, 0.6);
+  }
 }
 
 /** Freeze: a frost mist rings the foe, and thick crystals burst out behind it and snap still. */
@@ -961,7 +1078,7 @@ export function reachOf(b: Blast): number {
       break;
     }
     case "Electro-Charged":
-      reach = big + 34;
+      reach = big + SPRAY;
       break;
     case "Freeze":
       reach = big * 1.8 + 12;
