@@ -1561,3 +1561,39 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
 - Result: not kept, and the subject is closed as the rule says. The trial is on the local branch `battle-r49`.
 - Left over: every judge calls the column a stiff beam without weight, in both versions. Another try would have to change
   how the water moves, not how it is painted.
+
+## Round 50 (2026-12-28): Terra's stone cracks as it cools
+
+- What: all six judges of round 48 said that the cooled stone is flat, like cardboard. As the gold drains out of a spike
+  it now breaks into plates, each with a light of its own, a lit edge and a dark one. In some of the seams between them
+  the gold stays behind as a thin glow, which dies from the point down to the foot. A few chips break off the sides and
+  fall. The shape, the height and the length in time are the same, also on a boss.
+- How it stays cheap: the plates are one seamless picture of 128 by 128 pixels, worked out once at load. A stone looks up
+  that picture for the few rows that cool in a step, and the glow dies in steps in which no gold drains.
+- Tried on the way and changed before the votes: square chips, and seams as bright as the numbers.
+- Rule, set before: as in round 49, against main 385a376. The foe and its number stay the brightest things.
+- The pictures: nine steps of Terra's skill in the same six fights as in round 48. Until the cooling starts the pairs are
+  the same but for at most 25 pixels.
+- Side by side: 6 of 6, three of them with the new one as A and three as B.
+
+| Version | Total | Readability | Craft | Impact | Cohesion | Finish |
+| ------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Main    | 29.1  | 6.0         | 5.7   | 6.2    | 5.8      | 5.4    |
+| New     | 31.25 | 6.1         | 6.4   | 6.4    | 6.25     | 6.1    |
+
+- What decided it: every judge names the last frames, where the stone cracks and crumbles and in the old version fades
+  to flat brown shapes that look like placeholders.
+- Frame time, phone view slowed six times, in milliseconds, the mean of both orders:
+
+| Fight        | Main: median, 95th | New: median, 95th | Change            |
+| ------------ | ------------------ | ----------------- | ----------------- |
+| Level 1      | 26.2, 58.7         | 26.2, 61.2        | 0 and +4 percent  |
+| Level 4 boss | 30.1, 67.2         | 29.9, 65.6        | -1 and -2 percent |
+| Level 8 boss | 28.5, 74.0         | 29.1, 79.9        | +2 and +8 percent |
+
+- One pair of the level 4 boss was measured again. In it the laptop itself was half as fast during the run of the new
+  version (its calibration took 112 ms against 46 to 54 in all others), which gave 34.1 and 119.6 against 27.5 and 75.4.
+- The desktop was not measured. Terra strikes once in each run of 300 frames.
+- Result: kept. Nothing was changed after the votes.
+- Left over: the spikes, the hero, the foe and the number still stand in one heap, and the cracks make the stone busier
+  behind them; the foe shows little of the blow; on the ice dragon the spikes do not touch the boss.

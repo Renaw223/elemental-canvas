@@ -26,21 +26,26 @@ const ramp = ({ deep, main, hi }: Tone, dark: number): Ramp =>
     [mix(deep, INK, 0.72), mix(deep, INK, dark), deep, main, hi, 0xffffff].map(pack),
   );
 export const STONE: Ramp = ramp(THEME.geo, 0.4);
-/** The same stone once the gold has left it: plain and brown, with nothing brighter than its main tone. */
-export const SPENT: Ramp = ((): Ramp => {
+/**
+ * The same stone once the gold has left it: from a cold brown in the shade to dull sand in the light, and every
+ * tone darker than the gold it takes the place of.
+ */
+const PLAIN: readonly number[] = ((): number[] => {
   const { deep, main } = THEME.geo;
   const clay = mix(deep, 0x6b5a4a, 0.45);
-  return Uint32Array.from(
-    [
-      mix(deep, INK, 0.72),
-      mix(clay, INK, 0.5),
-      mix(clay, INK, 0.25),
-      clay,
-      mix(clay, main, 0.28),
-      mix(clay, main, 0.5),
-    ].map(pack),
-  );
+  return [
+    mix(deep, INK, 0.72),
+    mix(mix(clay, 0x3a2a3c, 0.4), INK, 0.42),
+    mix(mix(clay, 0x4a3440, 0.3), INK, 0.2),
+    mix(clay, main, 0.06),
+    mix(clay, 0xd8c098, 0.36),
+    mix(clay, 0xe8d8b4, 0.6),
+  ];
 })();
+export const SPENT: Ramp = Uint32Array.from(PLAIN.map(pack));
+/** What still glows in the seams of a stone, and the same just before it is dark. */
+export const SEAM = pack(0xdc8a28);
+export const FAINT = pack(0x8c421c);
 export const ICE: Ramp = ramp(THEME.cryo, 0.35);
 export const WATER: Ramp = ramp(THEME.hydro, 0.4);
 
@@ -358,22 +363,110 @@ export const SPIKE_STEPS = 48;
 /** The gold starts to leave a stone as soon as it stands, and is gone long before it sinks. */
 const COOL = 3;
 const COOLED = 13;
+/** The seams are dark before it sinks. */
+const DEAD = 28;
 /** Rows over which gold and plain stone are woven into each other. */
 export const WEAVE = 24;
 
+// The plates a stone breaks into as it cools: a seamless picture, worked out once.
+const PLATE_W = 128;
+const PLATE_H = 128;
+/** What a pixel of it stands for: a seam that glows, a dark seam, or a plate and how much lighter it is. */
+const GLOWS = 0;
+const DARK = 1;
+const EVEN = 4;
+let platesKept: Uint8Array | null = null;
+function plates(): Uint8Array {
+  if (platesKept) return platesKept;
+  const out = new Uint8Array(PLATE_W * PLATE_H);
+  const [cols, rows] = [8, 5];
+  const [cw, ch] = [PLATE_W / cols, PLATE_H / rows];
+  const tex = tile();
+  for (let y = 0; y < PLATE_H; y++)
+    for (let x = 0; x < PLATE_W; x++) {
+      // A little roughness, so a seam is jagged and not ruled.
+      const px = x + (noise(tex, x * 0.5, y * 0.5) - 0.5) * 5;
+      const py = y + (noise(tex, x * 0.5 + 64, y * 0.5 + 64) - 0.5) * 5;
+      const [gx, gy] = [Math.floor(px / cw), Math.floor(py / ch)];
+      let near = { d: 1e9, x: 0, y: 0, id: 0 };
+      let next = near;
+      for (let b = gy - 1; b <= gy + 1; b++)
+        for (let a = gx - 1; a <= gx + 1; a++) {
+          const id = ((b + rows) % rows) * cols + ((a + cols) % cols);
+          const at = {
+            x: (a + 0.15 + 0.7 * hash(id, 1)) * cw,
+            y: (b + 0.15 + 0.7 * hash(id, 2)) * ch,
+          };
+          const d = Math.hypot(at.x - px, (at.y - py) * 0.62);
+          if (d < near.d) {
+            next = near;
+            near = { d, id, ...at };
+          } else if (d < next.d) next = { d, id, ...at };
+        }
+      const gap = (next.d - near.d) / 2;
+      let v: number;
+      if (gap < 0.75)
+        v =
+          hash(near.id * cols * rows + next.id, 3) + hash(next.id * cols * rows + near.id, 3) > 0.8
+            ? GLOWS
+            : DARK;
+      else if (gap < 1.5) v = DARK;
+      else {
+        // Every plate has a light of its own, and an edge that is lit from the hero's side.
+        v = EVEN + Math.round((hash(near.id, 4) - 0.5) * 2.6);
+        const facing = next.x - near.x + (next.y - near.y) * 0.6;
+        if (gap < 3.2) v += facing < 0 ? 1 : -1;
+        v = Math.max(EVEN - 2, Math.min(EVEN + 2, v));
+      }
+      out[y * PLATE_W + x] = v;
+    }
+  return (platesKept = out);
+}
+
 /**
  * The gold drains out of stone from its point down to its foot. Turns the rows above `edge` into plain
- * stone, and those just over it pixel by pixel. Rows above `from` are plain already.
+ * stone, and those just over it pixel by pixel. Rows above `from` are plain already. The plain stone is broken
+ * into plates, and in some of the seams between them the gold stays behind.
  */
-export function drain(o: Uint32Array, w: number, h: number, from: number, edge: number): void {
+export function drain(
+  o: Uint32Array,
+  w: number,
+  h: number,
+  from: number,
+  edge: number,
+  seed = 0,
+): void {
+  const map = plates();
   for (let y = Math.max(0, from); y < Math.min(h, edge); y++) {
     const part = ((edge - y) / WEAVE) * 16;
+    const row = ((y + seed * 37) % PLATE_H) * PLATE_W;
     for (let x = 0; x < w; x++) {
       const v = o[y * w + x]!;
       if (v === 0 || BAYER[((y & 3) << 2) | (x & 3)]! >= part) continue;
       const k = STONE.indexOf(v);
-      if (k > 0) o[y * w + x] = SPENT[k]!;
+      if (k <= 0) continue;
+      const m = map[row + ((x + seed * 53) & (PLATE_W - 1))]!;
+      o[y * w + x] =
+        m === GLOWS
+          ? SEAM
+          : m === DARK
+            ? SPENT[0]!
+            : SPENT[Math.max(1, Math.min(5, k + m - EVEN))]!;
     }
+  }
+}
+
+/** Edge, body and light of a crumb. */
+const CRUMB = [0, 3, 4].map((k) => `#${PLAIN[k]!.toString(16).padStart(6, "0")}`);
+
+/** Rows over which a seam goes from its glow to dark. */
+export const FADE = 40;
+/** The glow in the seams dies from the point down: it is faint in the rows above `edge`, and dark higher up. */
+export function quench(o: Uint32Array, w: number, h: number, from: number, edge: number): void {
+  for (let i = Math.max(0, from) * w; i < Math.min(h, edge) * w; i++) {
+    const v = o[i]!;
+    if (v !== SEAM && v !== FAINT) continue;
+    o[i] = i < (edge - FADE) * w ? SPENT[0]! : FAINT;
   }
 }
 
@@ -403,6 +496,9 @@ interface Standing {
   /** For stone: the row of its point, and the rows its gold has left so far. */
   readonly tip?: number;
   plain: number;
+  /** The row down to which the glow in its seams has died. */
+  dying: number;
+  readonly seed: number;
   age: number;
 }
 
@@ -426,6 +522,7 @@ export class SkillShapes {
   constructor() {
     // Baked at load, so the first skill never waits.
     streaks();
+    plates();
   }
 
   clear(): void {
@@ -459,6 +556,8 @@ export class SkillShapes {
       painted: 0,
       tip: stone ? Math.max(0, Math.floor(CLUSTER_H - height * S * 1.07)) : undefined,
       plain: 0,
+      dying: 0,
+      seed: seed % 97,
       age: 0,
     });
   }
@@ -479,6 +578,8 @@ export class SkillShapes {
         painted: 0,
         tip: 0,
         plain: 0,
+        dying: 0,
+        seed: (seed % 97) + i * 13,
         age: 0,
       });
     });
@@ -501,20 +602,68 @@ export class SkillShapes {
         s.pane.show(s.painted, seen);
         s.painted = seen;
       }
-      if (s.tip !== undefined && s.age > COOL && s.plain < s.h) this.cool(s, s.tip);
+      if (s.tip !== undefined && s.age > COOL && s.dying < s.h + FADE) this.cool(s, s.tip);
       const left = Math.round(s.x * S - s.foot) / S;
       ctx.drawImage(s.pane.canvas, 0, 0, s.w, seen, left, s.ground - seen / S, s.w / S, seen / S);
+      if (s.tip !== undefined && s.age > COOLED - 6) this.crumble(ctx, s, s.tip, left);
     }
   }
 
-  /** Takes the gold out of the next rows of a stone: a few in every step, so no step has much to do. */
+  /**
+   * Takes the gold out of the next rows of a stone, and later the glow out of its seams: a few rows in every
+   * step, and never both in one, so no step has much to do.
+   */
   private cool(s: Standing, tip: number): void {
-    const gone = Math.min(1, (s.age - COOL) / (COOLED - COOL));
-    const edge = Math.round(tip + (s.h + WEAVE - tip) * gone);
-    const from = Math.max(tip, s.plain);
-    drain(s.pane.px, s.w, s.h, from, edge);
+    if (s.plain < s.h) {
+      const gone = Math.min(1, (s.age - COOL) / (COOLED - COOL));
+      const edge = Math.round(tip + (s.h + WEAVE - tip) * gone);
+      const from = Math.max(tip, s.plain);
+      drain(s.pane.px, s.w, s.h, from, edge, s.seed);
+      s.pane.show(from, Math.min(s.h, edge));
+      s.plain = gone === 1 ? s.h : edge - WEAVE;
+      return;
+    }
+    const rows = s.h + FADE - tip;
+    const gone = Math.min(1, (s.age - COOLED) / (DEAD - COOLED));
+    const edge = Math.round(tip + rows * gone);
+    // Every other step is enough for a glow that dies slowly.
+    if (gone < 1 && edge - s.dying < (rows * 1.5) / (DEAD - COOLED)) return;
+    const from = Math.max(tip, s.dying - FADE);
+    quench(s.pane.px, s.w, s.h, from, edge);
     s.pane.show(from, Math.min(s.h, edge));
-    s.plain = gone === 1 ? s.h : edge - WEAVE;
+    s.dying = edge;
+  }
+
+  /** Crumbs that break off the sides of a stone as it cools, and fall to its foot. */
+  private crumble(ctx: CanvasRenderingContext2D, s: Standing, tip: number, left: number): void {
+    const { px } = s.pane;
+    const top = s.ground - s.h / S;
+    const count = s.w === FANG_W ? 2 : 9;
+    for (let i = 0; i < count; i++) {
+      const age = s.age - (COOLED - 5) - Math.floor(hash(s.seed, 500 + i) * 15);
+      if (age < 0) continue;
+      const row = Math.floor(tip + (s.h - tip) * (0.12 + 0.6 * hash(s.seed, 520 + i)));
+      const way = i & 1 ? 1 : -1;
+      // From the edge of the stone on that side.
+      let x = way < 0 ? 0 : s.w - 1;
+      while (x >= 0 && x < s.w && px[row * s.w + x] === 0) x -= way;
+      if (x < 0 || x >= s.w) continue;
+      const y = Math.min(s.h - 2, row + 1.1 * age * age);
+      if (y >= s.h - 2 && age > 16) continue;
+      const size = 3 + Math.floor(hash(s.seed, 540 + i) * 4);
+      const at = Math.round(x + way * (2 + age * (0.6 + hash(s.seed, 560 + i))));
+      const down = Math.round(y - size);
+      const wide = size + (i % 3);
+      const block = (k: number, bx: number, by: number, w: number, h: number): void => {
+        ctx.fillStyle = CRUMB[k]!;
+        ctx.fillRect(left + (at + bx) / S, top + (down + by) / S, w / S, h / S);
+      };
+      // Its corners are off, and it is lit from above.
+      block(0, -1, 0, wide + 2, size);
+      block(0, 0, -1, wide, size + 2);
+      block(1, 0, 0, wide, size);
+      block(2, i & 1 ? 0 : 1, 0, wide - 1, Math.ceil(size / 2) - 1);
+    }
   }
 
   private drawFall(ctx: CanvasRenderingContext2D, fall: Fall): void {

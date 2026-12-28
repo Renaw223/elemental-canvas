@@ -92,8 +92,9 @@ strokes two wide, in two tones, the lighter one on top.
   behind the foes: Marin's Downpour is a torrent on every foe, torn into strands in the sky and wide
   where it lands, white only behind the foe, with tongues of blue water that curl away to both sides and
   sink soon, so the foe and its number can be read; Terra's Geo Spikes are fangs of cracked stone over the spikes on the field, the
-  greatest under the foe, bright gold in the blow and plain brown stone soon after it, as the gold drains
-  from the tips down to the foot; Rime's Frost Spire is a cluster of ice prisms. Stone and ice are
+  greatest under the foe, bright gold in the blow. Soon after it the gold drains from the tips down to
+  the foot, and what stays is brown stone that is broken into plates, with a last glow in some of the seams
+  and chips that fall off its sides; Rime's Frost Spire is a cluster of ice prisms. Stone and ice are
   painted row by row as they rise out of the ground, kept, and slide back.
 - The name of a skill and its graphics technique stand on one line, on a slim dark band on the strip
   of earth under the fight, so they never cover the foes, the party or the buttons. The name of an
