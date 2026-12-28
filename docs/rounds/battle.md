@@ -1639,5 +1639,43 @@ Level 4 in the phone view, story skipped after 0.6 seconds, boss wave reached ab
   main first. Single pairs still scatter by more than the limit (the median of one was +12.6 percent).
 - One run of main on the level 8 boss had a slow calibration (77 ms against 43 to 51). Without that pair the change there is
   +1 and -4 percent.
-- The desktop was not measured. The runs do not set off this reaction on purpose, so its own cost was not singled out.
+- The desktop was not measured. The runs do not set off this reaction on purpose. Painted on its own, one picture of it takes 0.08 to 0.10 ms (before: 0.02 to 0.03; Overloaded: 0.5 to 1.4).
 - Result: kept. Nothing was changed after the votes.
+
+## Round 52 (2026-12-28): the path of an attack can be seen
+
+- Why this one: foes were photographed as they fall and as they announce an attack. The fall is plain (the foe dims away),
+  but it costs the player nothing. The warning did: its name and technique were clear, while its path was a line of dots of
+  two pixels that vanished in level 1, and the charge was a small ball that a shield swallowed. The player learned that
+  something would come, and not where or how soon.
+- What: small arrows with a dark edge mark the path and point the way. They light up one after another from the foe to the
+  target, and the last one is lit when the attack leaves. The charge at the muzzle grows over the same time. Shapes that
+  fall from above have their arrows coming down, and the tide, which had no path at all, has one along the ground.
+- What stays: the 0.7 seconds of warning, every rule and number, the marked spots on the ground, the names and techniques.
+  The arrows are thin and stand 32 pixels apart, so the field stays free to draw on.
+- Changed before the votes: larger arrows, and the path of the tide.
+- Rule, set before: as in round 51, against look/battle after round 51 for the looks and main 385a376 for the time.
+- The pictures: nine steps of the warning, every fifth, in levels 1, 2, 5 and 7 and on the bosses of levels 3 and 6.
+- Side by side: 6 of 6.
+
+| Version  | Total | Readability | Craft | Impact | Cohesion | Finish |
+| -------- | ----- | ----------- | ----- | ------ | -------- | ------ |
+| Round 51 | 26.5  | 4.75        | 6.0   | 3.4    | 6.75     | 5.6    |
+| New      | 28.5  | 6.4         | 5.8   | 4.4    | 6.2      | 5.7    |
+
+- What decided it: the arrows show who is aimed at, from where, and when.
+- Left over: the arrows look like a layer of interface over the scene, are still thin and dark on blue, and run on through
+  the hero to the shrine; the boss does not change its pose before it strikes; nothing sharpens in the last frames.
+- The other kinds of path (the arc of the cube, the three lanes of the nova, the two edges of the beam, the dive, the wheel
+  and the triangle) were photographed by setting the attack by hand; all follow their path.
+- Frame time against main 385a376 (median and p95 in ms, mean of both orders):
+
+| Fight        | Main          | New           | Change            |
+| ------------ | ------------- | ------------- | ----------------- |
+| Level 1      | 26.0 and 55.7 | 26.5 and 57.3 | +2 and +3 percent |
+| Level 4 boss | 29.6 and 68.8 | 29.8 and 68.9 | +1 and 0 percent  |
+| Level 8 boss | 30.0 and 75.9 | 29.3 and 75.1 | -2 and -1 percent |
+
+- No single pair was more than 8 percent over. The desktop was not measured.
+- Result: kept. After the votes only the placing of the arrows was split into a function of its own, so that it can be
+  tested.
