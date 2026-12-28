@@ -411,15 +411,27 @@ export function litTones(px: Uint32Array, light: FoeLight): Uint32Array {
   return ranked(px, LIT_SHARES, [mix(deep, INK, 0.6), deep, main, hi, 0xffffff].map(pack));
 }
 
+const counts = new WeakMap<Uint32Array, Uint32Array>();
+/** How many pixels of a picture there are of each brightness, counted once. */
+function countOf(px: Uint32Array): Uint32Array {
+  let count = counts.get(px);
+  if (count) return count;
+  count = new Uint32Array(256);
+  let [last, b] = [0, 0];
+  for (let i = 0; i < px.length; i++) {
+    const p = px[i]!;
+    if (!p) continue;
+    if (p !== last) b = brightness((last = p));
+    count[b]!++;
+  }
+  counts.set(px, count);
+  return count;
+}
+
 /** One of `colors` for each brightness, by the share of the pixels that is no lighter. */
 function ranked(px: Uint32Array, shares: readonly number[], colors: readonly number[]) {
-  const count = new Uint32Array(256);
-  let total = 0;
-  for (const p of px) {
-    if (!p) continue;
-    count[brightness(p)]!++;
-    total++;
-  }
+  const count = countOf(px);
+  const total = count.reduce((a, b) => a + b, 0);
   const out = new Uint32Array(256);
   let below = 0;
   for (let b = 0; b < 256; b++) {
@@ -444,6 +456,7 @@ export function shadowed(art: Pixels, light: FoeLight): Uint32Array {
   const { width: w, height: h, px } = art;
   const warm = [mix(deep, INK, 0.7), deep, main, main, hi];
   const steps = [0.7, 0.55, 0.38, 0.2, 0];
+  const { tones, of } = tonesOf(px);
   const sink = ranked(
     px,
     SHADE_SHARES,
@@ -453,35 +466,67 @@ export function shadowed(art: Pixels, light: FoeLight): Uint32Array {
   const next = pack(main);
   const out = new Uint32Array(px.length);
   // The same few tones come again and again, so each is mixed once for every step of the wash.
-  const mixed = new Map<number, number>();
-  let [last, tone] = [-1, 0];
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
+  const WASHES = 6;
+  const mixed = new Uint32Array(tones.length * WASHES);
+  // In five steps, and gone past the middle of the body.
+  const washes = Uint8Array.from({ length: w }, (_, x) =>
+    Math.max(0, Math.ceil((1 - x / (w * 0.5)) * 5)),
+  );
+  for (let y = 0, i = 0; y < h; y++) {
+    // Whether the seven pixels before this one are part of the body, one bit for each, the last one
+    // in the lowest bit: only an edge with open air beyond it is lit, not every hole in a ragged cloak.
+    let body = 0;
+    for (let x = 0; x < w; x++, i++) {
       const p = px[i]!;
-      if (!p) continue;
-      // Only an edge with open air beyond it is lit, not every hole in a ragged cloak.
-      const body = (d: number): boolean => x >= d && px[i - d] !== 0;
-      if (!body(1) && !body(3) && !body(6)) out[i] = near;
-      else if (!body(2) && !body(4) && !body(7)) out[i] = next;
+      if (!p) {
+        body <<= 1;
+        continue;
+      }
+      if (!(body & 0b0100101)) out[i] = near;
+      else if (!(body & 0b1001010)) out[i] = next;
       else {
-        // In five steps, and gone past the middle of the body.
-        const wash = Math.max(0, Math.ceil((1 - x / (w * 0.5)) * 5));
-        const key = (p & 0xffffff) * 8 + wash;
-        const have = key === last ? tone : mixed.get(key);
-        if (have !== undefined) tone = have;
-        else {
-          const own = ((p & 255) << 16) | (p & 0xff00) | ((p >> 16) & 255);
+        const at = of[i]! * WASHES + washes[x]!;
+        let tone = mixed[at]!;
+        if (tone === 0) {
           const k = sink[brightness(p)]!;
-          tone = pack(mix(mix(own, INK, steps[k]!), warm[k]!, (wash / 5) * 0.55));
-          mixed.set(key, tone);
+          tone = pack(mix(mix(rgbOf(p), INK, steps[k]!), warm[k]!, (washes[x]! / 5) * 0.55));
+          mixed[at] = tone;
         }
-        last = key;
         out[i] = tone;
       }
+      body = (body << 1) | 1;
     }
   }
   return out;
+}
+
+/** The different tones of a picture, and which of them each of its pixels has. */
+interface Tones {
+  readonly tones: Uint32Array;
+  readonly of: Uint16Array;
+}
+const tonesKept = new WeakMap<Uint32Array, Tones>();
+/** Worked out once for a picture: a hard blow asks again for every element. */
+function tonesOf(px: Uint32Array): Tones {
+  let kept = tonesKept.get(px);
+  if (kept) return kept;
+  const index = new Map<number, number>();
+  const of = new Uint16Array(px.length);
+  let [last, at] = [-1, 0];
+  for (let i = 0; i < px.length; i++) {
+    const p = px[i]!;
+    if (!p) continue;
+    if (p !== last) {
+      last = p;
+      const have = index.get(p);
+      if (have === undefined) index.set(p, (at = index.size));
+      else at = have;
+    }
+    of[i] = at;
+  }
+  kept = { tones: Uint32Array.from(index.keys()), of };
+  tonesKept.set(px, kept);
+  return kept;
 }
 
 /** The brightness of a packed pixel, 0 to 255 (the weights of the eye for red, green and blue). */
@@ -534,6 +579,9 @@ interface Bent {
 
 const bents = new WeakMap<Pixels, Partial<Record<Flinch, Bent>>>();
 
+/** Room to write a bend down, used again for each. */
+let places = new Uint32Array(0);
+
 /** Worked out once for each pose, and used for every light the foe is seen in. */
 function bentOf(art: Pixels, pose: Flinch, room: number, w: number, h: number): Bent {
   let made = bents.get(art);
@@ -544,42 +592,49 @@ function bentOf(art: Pixels, pose: Flinch, room: number, w: number, h: number): 
     Math.min(1, Math.max(0, (x - room) / art.width)),
   );
   const { dx, dy, row } = flinchBend(pose, across, art.width, art.height);
-  const to: number[] = [];
-  const from: number[] = [];
+  const { px, width, height } = art;
+  if (places.length < 2 * w * h) places = new Uint32Array(2 * w * h);
+  // The places in the first half, and the pixels they get in the second.
+  const to = places.subarray(0, w * h);
+  const from = places.subarray(w * h);
   const body = new Uint8Array(w * h);
-  let [left, right] = [w, 0];
+  let [n, left, right] = [0, w, 0];
   for (let y = 0; y < h; y++) {
-    row(Math.min(1, Math.max(0, (y - room) / art.height)));
+    row(Math.min(1, Math.max(0, (y - room) / height)));
+    const sy = y - room;
     for (let x = 0; x < w; x++) {
-      const ay = Math.round(y - room - dy[x]!);
-      if (ay < 0 || ay >= art.height) continue;
+      const ay = Math.round(sy - dy[x]!);
+      if (ay < 0 || ay >= height) continue;
       const ax = Math.round(x - room - dx[x]!);
-      if (ax < 0 || ax >= art.width || !art.px[ay * art.width + ax]) continue;
-      to.push(y * w + x);
-      from.push(ay * art.width + ax);
-      body[y * w + x] = 1;
+      if (ax < 0 || ax >= width) continue;
+      const at = ay * width + ax;
+      if (px[at] === 0) continue;
+      const i = y * w + x;
+      to[n] = i;
+      from[n++] = at;
+      body[i] = 1;
       if (x < left) left = x;
       if (x > right) right = x;
     }
   }
-  const near: number[] = [];
-  const far: number[] = [];
-  const top = Math.max(1, Math.floor((to[0] ?? 0) / w) - 1);
-  const bottom = Math.min(h - 2, Math.floor((to.at(-1) ?? 0) / w) + 1);
+  const [first, last] = n > 0 ? [to[0]!, to[n - 1]!] : [0, 0];
+  const bent = { to: to.slice(0, n), from: from.slice(0, n) };
+  // The ring: the near places from the front of the same buffer, the far ones from its back.
+  let [near, far] = [0, places.length];
+  const top = Math.max(1, Math.floor(first / w) - 1);
+  const bottom = Math.min(h - 2, Math.floor(last / w) + 1);
+  const [start, end] = [Math.max(1, left - 1), Math.min(w - 2, right + 1)];
   for (let y = top; y <= bottom; y++) {
-    for (let x = Math.max(1, left - 1); x <= Math.min(w - 2, right + 1); x++) {
-      const i = y * w + x;
+    for (let i = y * w + start, stop = y * w + end; i <= stop; i++) {
       if (body[i]) continue;
-      if (body[i + 1]) near.push(i);
-      else if (body[i - 1] || body[i - w] || body[i + w]) far.push(i);
+      if (body[i + 1]) places[near++] = i;
+      else if (body[i - 1] || body[i - w] || body[i + w]) places[--far] = i;
     }
   }
-  return (made[pose] = {
-    to: Uint32Array.from(to),
-    from: Uint32Array.from(from),
-    ring: Uint32Array.from([...near, ...far]),
-    near: near.length,
-  });
+  const ring = new Uint32Array(near + places.length - far);
+  ring.set(places.subarray(0, near));
+  ring.set(places.subarray(far).reverse(), near);
+  return (made[pose] = { ...bent, ring, near });
 }
 
 /**
