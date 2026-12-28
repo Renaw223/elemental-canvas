@@ -198,6 +198,8 @@ const FIELD_AGAIN = 50;
 const FIELD_GAP = 16;
 /** Cells of the field a reaction there fills, as if a small foe stood in it. */
 const FIELD_SIZE = 11;
+/** Labels stay above this row: below it the party and the buttons lie on the field. */
+const LABEL_FLOOR = CONFIG.grid.height - 9;
 const SKILL_BANNER_STEPS = 46;
 /** Steps the blow has to itself before the name of the skill comes up. */
 const NAME_AFTER = 16;
@@ -1935,6 +1937,7 @@ export class Effects {
   addText(text: string, x: number, y: number, color: string, life = 42, size = LABEL): void {
     const half = textWidth(text, size) / 2;
     x = Math.max(half + 2, Math.min(CONFIG.grid.width - half - 2, x));
+    y = Math.min(y, LABEL_FLOOR - GLYPH_HEIGHT * size);
     // Stack on top of recent labels at the same spot instead of drawing over them.
     let ty = y;
     for (let tries = 0; tries < 4; tries++) {
