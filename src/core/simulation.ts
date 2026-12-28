@@ -318,11 +318,25 @@ export class Simulation {
     return false;
   }
 
-  /** Fire melts the ice it touches: the ice runs off as water and the flame goes up as steam. */
+  /**
+   * Fire melts the ice around the place it touches: a bite out of the wall that goes up as steam,
+   * and the flame with it. No water is left, for it would freeze to the wall again or boil on the
+   * next flame, and one melting wall would be three reactions at once.
+   */
   private melt(fx: number, fy: number, ix: number, iy: number): void {
-    this.put(ix, iy, Element.Water);
+    const r = CONFIG.sim.meltRadius;
+    let n = 0;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const x = ix + dx;
+        const y = iy + dy;
+        if (dx * dx + dy * dy > r * r || this.grid.get(x, y) !== Element.Ice) continue;
+        this.put(x, y, Element.Steam);
+        n++;
+      }
+    }
     this.put(fx, fy, Element.Steam);
-    this.events.push({ kind: "melt", x: ix, y: iy, size: 1 });
+    this.events.push({ kind: "melt", x: ix, y: iy, size: n });
   }
 
   /** Electro shatters the ice: a disc of ice around the spark breaks apart. */

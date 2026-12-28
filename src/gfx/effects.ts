@@ -5,9 +5,14 @@
 import { CastLight } from "./castlight";
 import { CONFIG } from "../config";
 import { Rng } from "../core/rng";
-import type { ReactionEvent } from "../core/simulation";
+import type { ReactionEvent, ReactionKind } from "../core/simulation";
 import type { AbilityEvent } from "../game/party/abilities";
-import type { Battle, BattleEvent, Aura } from "../game/battle/battle";
+import {
+  GRID_REACTION_NAMES,
+  type Battle,
+  type BattleEvent,
+  type Aura,
+} from "../game/battle/battle";
 import type { Enemy, Rect } from "../game/battle/types";
 import type { Character, CharacterId } from "../game/party/characters";
 import {
@@ -179,6 +184,20 @@ const REACTION_SHAKE: Record<ReactionName, number> = {
   Freeze: 0.8,
   Shatter: 2,
 };
+/** Reactions between painted cells, the heaviest first: only one is shown at a time. */
+const FIELD_ORDER: readonly ReactionKind[] = [
+  "overblast",
+  "melt",
+  "shatter",
+  "freeze",
+  "chainShock",
+  "steamBurst",
+];
+/** Steps before the same reaction is named over the field again, and before any other is. */
+const FIELD_AGAIN = 50;
+const FIELD_GAP = 16;
+/** Cells of the field a reaction there fills, as if a small foe stood in it. */
+const FIELD_SIZE = 11;
 const SKILL_BANNER_STEPS = 46;
 /** Steps the blow has to itself before the name of the skill comes up. */
 const NAME_AFTER = 16;
@@ -465,6 +484,10 @@ export class Effects {
   private readonly tags: NameTag[] = [];
   private readonly rings: Ring[] = [];
   private readonly rng = new Rng(CONFIG.sim.seed + 3);
+  /** Reactions of painted cells in this step, and how long until each may be shown again. */
+  private readonly field: Partial<Record<ReactionKind, { x: number; y: number; n: number }>> = {};
+  private readonly fieldWait: Partial<Record<ReactionKind, number>> = {};
+  private fieldGap = 0;
 
   /** Damage numbers: drawn last of all, see drawNumbers. */
   readonly numbers = new DamageNumbers();
@@ -540,6 +563,11 @@ export class Effects {
     this.tags.length = 0;
     this.rings.length = 0;
     this.numbers.clear();
+    for (const kind of FIELD_ORDER) {
+      delete this.field[kind];
+      delete this.fieldWait[kind];
+    }
+    this.fieldGap = 0;
     this.ghosts = [];
     this.stopCooldown = 0;
     this.cutIn = null;
@@ -569,7 +597,21 @@ export class Effects {
   // Events -------------------------------------------------------------------------------------
 
   handleReaction(e: ReactionEvent): void {
+    const seen = (this.field[e.kind] ??= { x: 0, y: 0, n: 0 });
+    seen.x += e.x;
+    seen.y += e.y;
+    seen.n++;
     switch (e.kind) {
+      case "melt":
+        this.burst(e.x, e.y, 5, [COLOR.steam, COLOR.melt, COLOR.waterHi], 0.5, 26, -0.02);
+        break;
+      case "freeze":
+        this.burst(e.x, e.y, 3, [COLOR.iceHi, COLOR.freeze], 0.35, 20, 0);
+        break;
+      case "shatter":
+        this.burst(e.x, e.y, 10, [COLOR.shatter, COLOR.iceHi, COLOR.white], 1.2, 22, 0.03);
+        this.addShake(0.8);
+        break;
       case "steamBurst":
         this.burst(e.x, e.y, 14, [COLOR.steam, COLOR.waterHi, COLOR.fireHi], 0.6, 40, -0.02);
         this.addShake(1);
@@ -587,6 +629,35 @@ export class Effects {
         this.addFlash(COLOR.white, 0.4);
         this.addHitStop(CONFIG.effects.hitStopSteps.overblast);
         break;
+    }
+  }
+
+  /**
+   * Paint that reacts far from any foe has its blast and its name too, small and where it happened.
+   * It is shown one at a time, and a reaction that has just gone off on a foe is not said twice.
+   */
+  private showField(): void {
+    if (this.fieldGap > 0) this.fieldGap--;
+    for (const kind of FIELD_ORDER) {
+      const wait = this.fieldWait[kind] ?? 0;
+      if (wait > 0) this.fieldWait[kind] = wait - 1;
+      const e = this.field[kind];
+      if (!e) continue;
+      delete this.field[kind];
+      if (wait > 0 || this.fieldGap > 0) continue;
+      this.fieldWait[kind] = FIELD_AGAIN;
+      this.fieldGap = FIELD_GAP;
+      const name = GRID_REACTION_NAMES[kind];
+      // The middle of all the paint that reacted in this step.
+      const x = e.x / e.n;
+      const y = e.y / e.n;
+      const half = FIELD_SIZE / 2;
+      const seed = this.rng.int(0x40000000);
+      this.numbers.word(name, { x: x - half, y: y - half, w: FIELD_SIZE, h: FIELD_SIZE });
+      this.blasts.add(name, x, y, FIELD_SIZE, FIELD_SIZE, seed);
+      if (kind === "shatter") {
+        this.ice.burst(x, y, FIELD_SIZE, FIELD_SIZE, seed, 0.6);
+      }
     }
   }
 
@@ -810,6 +881,11 @@ export class Effects {
       }
       case "reaction": {
         // Each reaction has a blast of its own (see blast.ts) and its own weight.
+        for (const kind of FIELD_ORDER) {
+          if (GRID_REACTION_NAMES[kind] !== e.name) continue;
+          this.fieldWait[kind] = FIELD_AGAIN;
+          this.fieldGap = FIELD_GAP;
+        }
         const box = { x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w, h: e.h };
         const foe = nearestFoe(battle, box);
         this.numbers.word(e.name, foe.boss ? frontOf(foe) : box, foe.boss);
@@ -1949,6 +2025,7 @@ export class Effects {
     this.fusions = this.fusions.filter((f) => f.age < FUSION_STEPS);
     for (const z of this.zaps) z.age++;
     this.blasts.step();
+    this.showField();
     this.breakIce(battle);
     if (this.windUp === 0) for (const foe of battle.foes) stepFlinch(foe);
     this.ice.step(battle.groundY);

@@ -89,7 +89,7 @@ describe("Boss traits", () => {
     battle.strikeEnemy("water", 1); // Electro-Charged uses the aura up
     expect(e.aura).toBeNull();
     const hp = e.hp;
-    battle.strikeEnemy("fire", 20);
+    battle.strikeEnemy("water", 20); // the charge still runs, and more water adds nothing to it
     expect(hp - e.hp).toBeCloseTo(20);
   });
 
@@ -177,8 +177,16 @@ describe("The Ice Dragon", () => {
 
   it("Pyro melts the dragon for extra damage", () => {
     const { battle } = bossFight("dragon");
+    // It is made of ice, so the first hit is a Melt.
     battle.strikeEnemy("fire", 20);
-    expect(battle.enemy.maxHp - battle.enemy.hp).toBeCloseTo(20 * TRAIT_POWER.frost.melt);
+    const { reactionMultiplier, reactionFlat } = CONFIG.battle;
+    expect(battle.enemy.maxHp - battle.enemy.hp).toBeCloseTo(
+      (20 * reactionMultiplier.melt + reactionFlat) * TRAIT_POWER.frost.melt,
+    );
+    // Until its cold is back, fire only hurts it more.
+    const hp = battle.enemy.hp;
+    battle.strikeEnemy("fire", 20);
+    expect(hp - battle.enemy.hp).toBeCloseTo(20 * TRAIT_POWER.frost.melt);
   });
 });
 

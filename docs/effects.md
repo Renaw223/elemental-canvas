@@ -87,6 +87,9 @@ strokes two wide, in two tones, the lighter one on top.
   ice (Freeze, Shatter) burst out from behind the foe, which stands dark against them; the others
   grow on its body. On a long boss a
   blast opens over the back, so that its white heart shows and the head stands clear of it.
+- A reaction between painted cells far from any foe has the same blast, small, and its name, where it
+  happened (`Effects.showField`). It stands in the middle of all the paint that reacted in
+  that step, and one is shown at a time, the heaviest first.
 - Volt's bolt has a body: a white core in two violet tones, thick when it strikes and thin as it
   dies, with branches that run out to a point (`src/gfx/sigils.ts`). It comes down behind the foe. The
   Electro cells it leaves on the field still spark and stop shots, but show only faintly.

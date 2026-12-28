@@ -67,6 +67,9 @@ const TRIANGLE = polyline([
   [70, 70],
 ]);
 
+/** Cryo as a cell of the grid (see src/core/elements.ts). */
+const ICE = 7;
+
 // Helpers that run inside the page.
 const PAGE_HELPERS = `
   const style = document.createElement("style");
@@ -387,6 +390,44 @@ const SHOTS = {
       await reaction("shatter", "ice", "electro", t);
     },
   },
+  "field-melt": {
+    about: "field: a stroke of fire on a painted wall of ice, far from any foe",
+    async run(t) {
+      await field(
+        "field-melt",
+        ICE,
+        (c) => `for (let y = ${c.top}; y < ${c.ground}; y++)
+        for (let x = ${c.x} - 5; x < ${c.x}; x++) ec.grid.set(x, y, 2, 60);`,
+        t,
+      );
+    },
+  },
+  "ball-melt": {
+    about: "field: a drawn ball of fire flying through a painted wall of ice",
+    async run(t) {
+      await field(
+        "ball-melt",
+        ICE,
+        (c) => `ec.battle.conjure("circle", "fire", ${c.x} - 16, ${c.ground} - 16, 14, 14);`,
+        t,
+        14,
+      );
+    },
+  },
+  "frozen-melt": {
+    about: "reaction: Melt on a foe that Freeze has locked in ice",
+    async run(t) {
+      await reaction(
+        "frozen-melt",
+        "water",
+        "fire",
+        t,
+        40,
+        6,
+        `b.strikeEnemy("ice", 8, b.enemy, false); ec.advance(40);`,
+      );
+    },
+  },
   icebound: {
     about: "the boss of level 2 held in ice by Rime's burst",
     async run({ fresh, level, ev, still }) {
@@ -498,12 +539,21 @@ async function regionHit(lvl, name, { fresh, level, ev, still }, who = 0) {
  * skill, as it does in play), then a few steps so the reaction is in full swing. `first` null skips the aura (a plain hit). `hp` set leaves the foe
  * that much health, so the hit is the killing blow.
  */
-async function reaction(name, first, second, { fresh, level, ev, still }, amount = 40, steps = 6) {
+async function reaction(
+  name,
+  first,
+  second,
+  { fresh, level, ev, still },
+  amount = 40,
+  steps = 6,
+  between = "",
+) {
   await fresh();
   await level(1);
   await ev(`window.requestAnimationFrame = () => 0; ec.advance(150); const b = ec.battle;
     for (const f of b.foes) { f.attackSteps = 1e6; f.burstIn = 1e6; }
     ${first ? `b.strikeEnemy("${first}", 8, b.enemy, false); ec.advance(40);` : ""}
+    ${between}
     ec.effects.clear();
     ${name === "defeat" ? "for (const f of b.foes) f.hp = 20;" : ""}
     ${
@@ -512,6 +562,21 @@ async function reaction(name, first, second, { fresh, level, ev, still }, amount
         : `b.strikeEnemy("${second}", ${amount});`
     }
     ec.advance(${FRAMES > 1 ? 1 : steps}); return 1;`);
+  await still(name, "ec.advance(4)");
+}
+
+/** A painted wall in the open field of level 1, and what is done to it (`act` gives page code). */
+async function field(name, element, act, { fresh, level, ev, still }, steps = 5) {
+  await fresh();
+  await level(1);
+  const place =
+    await ev(`window.requestAnimationFrame = () => 0; ec.advance(150); const b = ec.battle;
+    for (const f of b.foes) { f.attackSteps = 1e6; f.burstIn = 1e6; }
+    const ground = b.groundY; const x = 84; const top = ground - 34;
+    for (let y = top; y < ground; y++) for (let k = 0; k < 7; k++) ec.grid.set(x + k, y, ${element});
+    ec.advance(4); ec.effects.clear();
+    return { x, top, ground };`);
+  await ev(`${act(place)} ec.advance(${FRAMES > 1 ? 1 : steps}); return 1;`);
   await still(name, "ec.advance(4)");
 }
 
