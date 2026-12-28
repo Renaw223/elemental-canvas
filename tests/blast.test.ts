@@ -134,6 +134,23 @@ describe("Reaction blasts", () => {
     expect(painted(calm)).toBeLessThan(painted(plain));
   });
 
+  it("a later shock shows the charged water again, without sparks and not twice", () => {
+    const blasts = new Blasts();
+    blasts.add("Electro-Charged", 100, 60, 14, 16, 5, false, false, 14);
+    expect(blasts.all[0]!.age).toBe(14);
+    expect(blasts.sparkCount).toBe(0);
+    expect(painted(blasts)).toBeGreaterThan(300);
+    // The foe has moved a little: the ring that is still there is enough.
+    blasts.add("Electro-Charged", 108, 60, 14, 16, 6, false, false, 14);
+    expect(blasts.all.length).toBe(1);
+    // Another foe farther off gets its own, and so does the same one once the first is spent.
+    blasts.add("Electro-Charged", 140, 60, 14, 16, 7, false, false, 14);
+    expect(blasts.all.length).toBe(2);
+    while (blasts.all.length > 0) blasts.step();
+    blasts.add("Electro-Charged", 100, 60, 14, 16, 8, false, false, 14);
+    expect(blasts.all.length).toBe(1);
+  });
+
   it("looks the same for the same seed", () => {
     const shot = (seed: number): Uint32Array => {
       const blasts = new Blasts();
