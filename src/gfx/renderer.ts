@@ -31,6 +31,11 @@ export class Renderer {
   private readonly cellCtx: CanvasRenderingContext2D;
   private readonly image: ImageData;
   private readonly pixels: Uint32Array;
+  /** The box around the cells on the small canvas that show anything. */
+  private shown = { left: 0, top: 0, right: 0, bottom: 0 };
+  /** The cells last painted, and the same memory read four cells at a time. */
+  private cellsOf: Uint8Array | null = null;
+  private fours: Uint32Array | null = null;
   private readonly c = {
     hydro: pack(THEME.hydro.main),
     hydroHi: pack(THEME.hydro.hi),
@@ -279,13 +284,32 @@ export class Renderer {
     ctx.restore();
   }
 
-  /** Brings the grid to the small canvas, where every cell is one pixel. */
-  private paintCells({ cells, life }: Grid, effects?: Effects): void {
+  /**
+   * Brings the grid to the small canvas, where every cell is one pixel. Most of the field is empty:
+   * it is passed over in steps of four cells, and only the box around the cells that show, now or in
+   * the picture before, goes to the canvas.
+   */
+  private paintCells(grid: Grid, effects?: Effects): void {
+    const { cells, life } = grid;
     const { pixels, c, width, height } = this;
-    // With a picture, empty cells and the floor's stone are left clear for it to show through.
+    // Empty cells are left clear, and with a picture the floor's stone too, for it to show through.
     const painted = this.scenery !== null;
     const fireLife = ELEMENTS[Element.Fire].lifetime;
     const steamLife = ELEMENTS[Element.Steam].lifetime;
+    if (this.cellsOf !== cells) {
+      this.cellsOf = cells;
+      const whole = cells.byteOffset % 4 === 0 && cells.length % 4 === 0;
+      this.fours = whole ? new Uint32Array(cells.buffer, cells.byteOffset, cells.length / 4) : null;
+    }
+    const fours = this.fours;
+    // Everything clear first: then only the cells that show are written.
+    const old = this.shown;
+    for (let y = old.top; y < old.bottom; y++)
+      pixels.fill(0, y * width + old.left, y * width + old.right);
+    let left = width;
+    let right = 0;
+    let top = height;
+    let bottom = 0;
 
     let i = 0;
     for (let y = 0; y < height; y++) {
@@ -293,9 +317,22 @@ export class Renderer {
       for (let x = 0; x < width; x++, i++) {
         const id = cells[i]!;
         if (id === Element.Empty) {
-          pixels[i] = painted ? 0 : 0xff000000;
+          if (fours)
+            while ((i & 3) === 0 && x + 4 < width && fours[i >> 2] === 0) {
+              i += 4;
+              x += 4;
+            }
+          if (cells[i] === Element.Empty) continue;
+          // The step ended on a cell that shows: look at it in the next turn.
+          i--;
+          x--;
           continue;
         }
+        if (id === Element.Stone && onFloor && painted) continue;
+        if (x < left) left = x;
+        if (x >= right) right = x + 1;
+        if (y < top) top = y;
+        bottom = y + 1;
         const above = y > 0 ? cells[i - width]! : Element.Stone;
         const below = y < height - 1 ? cells[i + width]! : Element.Stone;
         const openAbove = above === Element.Empty || above === Element.Steam;
@@ -303,8 +340,7 @@ export class Renderer {
 
         switch (id) {
           case Element.Stone:
-            if (onFloor && painted) pixels[i] = 0;
-            else if (openAbove) pixels[i] = c.geoHi;
+            if (openAbove) pixels[i] = c.geoHi;
             else if (openBelow) pixels[i] = c.geoDeep;
             else pixels[i] = (x + y * 2) % 7 < 2 ? c.geoFacet : c.geo;
             break;
@@ -347,7 +383,14 @@ export class Renderer {
         }
       }
     }
-    this.cellCtx.putImageData(this.image, 0, 0);
+    this.shown =
+      right > 0 ? { left, top, right, bottom } : { left: 0, top: 0, right: 0, bottom: 0 };
+    // An empty box reaches from the far corner to the near one, so it adds nothing here.
+    const x0 = Math.min(left, old.right > 0 ? old.left : width);
+    const y0 = Math.min(top, old.right > 0 ? old.top : height);
+    const w = Math.max(right, old.right) - x0;
+    const h = Math.max(bottom, old.bottom) - y0;
+    if (w > 0 && h > 0) this.cellCtx.putImageData(this.image, 0, 0, x0, y0, w, h);
   }
 
   draw(grid: Grid, battle?: Battle, effects?: Effects, hero?: HeroView): void {
@@ -371,7 +414,11 @@ export class Renderer {
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     }
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    ctx.drawImage(this.cellCtx.canvas, 0, 0);
+    const { left, top, right, bottom } = this.shown;
+    if (right > 0) {
+      const [w, h] = [right - left, bottom - top];
+      ctx.drawImage(this.cellCtx.canvas, left, top, w, h, left, top, w, h);
+    }
     this.drawMood();
     // The eclipse of a boss lights the fighters in its own way.
     const stage = this.scenery && !this.scenery.arena ? this.scenery.stage : null;

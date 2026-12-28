@@ -1,10 +1,10 @@
 import { Rng } from "../core/rng";
 import type { CharacterId } from "../game/party/characters";
 import {
-  circlePixels,
   fillPolygon,
   lightningPath,
-  linePixels,
+  plotCircle,
+  plotLine,
   regularPolygon,
   type Point,
 } from "./shapes";
@@ -75,12 +75,8 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
   // Lengths are in cells. With `k` canvas pixels to a cell, the lines, circles and fills are
   // rasterized k times finer, at the sprites' pixel size, with lines two pixels wide.
   const pen = k === 1 ? 1 : 2;
-  const dots = (pixels: readonly Point[], color: string): void => {
-    ctx.fillStyle = color;
-    for (const [x, y] of pixels) ctx.fillRect(x, y, pen, pen);
-  };
   const line = (x0: number, y0: number, x1: number, y1: number, color: string): void =>
-    dots(linePixels(x0 * k, y0 * k, x1 * k, y1 * k), color);
+    plotLine(ctx, x0 * k, y0 * k, x1 * k, y1 * k, color, pen);
   const poly = (points: readonly Point[], color: string, close = false): void => {
     const n = close ? points.length : points.length - 1;
     for (let i = 0; i < n; i++) {
@@ -90,7 +86,7 @@ export function drawSigil(ctx: CanvasRenderingContext2D, s: Sigil, c: SigilColor
     }
   };
   const circle = (cx: number, cy: number, r: number, color: string): void =>
-    dots(circlePixels(cx * k, cy * k, r * k), color);
+    plotCircle(ctx, cx * k, cy * k, r * k, color, pen);
   const fill = (points: readonly Point[], color: string): void =>
     fillPolygon(
       ctx,

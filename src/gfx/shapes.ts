@@ -298,11 +298,38 @@ export function lightningPath(
 
 // Drawing ---------------------------------------------------------------------------------------
 
+// A call to the canvas costs far more than the pixel it fills, so pixels that follow each other in a
+// row or a column go down as one rectangle. Every pixel is still covered as often as if each was
+// drawn by itself, which matters where the color is see-through.
+
+/**
+ * A row or a column of `long` square dots, `pen` pixels wide and one pixel apart, from (x, y) on.
+ * Dots of two pixels cover each other but for the first and the last pixel of the row.
+ */
+function dotRun(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  long: number,
+  across: boolean,
+  pen: number,
+): void {
+  const reach = long + pen - 1;
+  if (across) ctx.fillRect(x, y, reach, pen);
+  else ctx.fillRect(x, y, pen, reach);
+  if (pen < 2 || long < 2) return;
+  if (across) ctx.fillRect(x + 1, y, reach - 2, pen);
+  else ctx.fillRect(x, y + 1, pen, reach - 2);
+}
+
 export function plot(ctx: CanvasRenderingContext2D, pixels: readonly Point[], color: string): void {
   ctx.fillStyle = color;
   for (const [x, y] of pixels) ctx.fillRect(x, y, 1, 1);
 }
 
+/**
+ * The line of linePixels, drawn as it is found. `pen` is the side of its square dots, 1 or 2 pixels.
+ */
 export function plotLine(
   ctx: CanvasRenderingContext2D,
   x0: number,
@@ -310,8 +337,44 @@ export function plotLine(
   x1: number,
   y1: number,
   color: string,
+  pen = 1,
 ): void {
-  plot(ctx, linePixels(x0, y0, x1, y1), color);
+  ctx.fillStyle = color;
+  x0 = Math.round(x0);
+  y0 = Math.round(y0);
+  x1 = Math.round(x1);
+  y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0);
+  const dy = -Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1;
+  const sy = y0 < y1 ? 1 : -1;
+  // Along its longer side the line takes a step with every pixel, so its runs lie that way.
+  const across = dx >= -dy;
+  let err = dx + dy;
+  let x = x0;
+  let y = y0;
+  let from = across ? x : y;
+  for (;;) {
+    const px = x;
+    const py = y;
+    const last = x === x1 && y === y1;
+    if (!last) {
+      const e2 = 2 * err;
+      if (e2 >= dy) {
+        err += dy;
+        x += sx;
+      }
+      if (e2 <= dx) {
+        err += dx;
+        y += sy;
+      }
+      if (across ? y === py : x === px) continue;
+    }
+    if (across) dotRun(ctx, Math.min(from, px), py, Math.abs(px - from) + 1, true, pen);
+    else dotRun(ctx, px, Math.min(from, py), Math.abs(py - from) + 1, false, pen);
+    if (last) return;
+    from = across ? x : y;
+  }
 }
 
 /** Connects the points in order with Bresenham lines, closing the shape if asked. */
@@ -329,14 +392,47 @@ export function plotPolyline(
   }
 }
 
+/** The circle of circlePixels, drawn as it is found: the runs of one octant, mirrored eight ways. */
 export function plotCircle(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   radius: number,
   color: string,
+  pen = 1,
 ): void {
-  plot(ctx, circlePixels(cx, cy, radius), color);
+  ctx.fillStyle = color;
+  cx = Math.round(cx);
+  cy = Math.round(cy);
+  const r = Math.round(radius);
+  if (r <= 0) return dotRun(ctx, cx, cy, 1, true, pen);
+  let x = r;
+  let y = 0;
+  let d = 1 - r;
+  let from = 0;
+  while (x >= y) {
+    const at = x;
+    y++;
+    if (d < 0) {
+      d += 2 * y + 1;
+    } else {
+      x--;
+      d += 2 * (y - x) + 1;
+    }
+    if (x === at && x >= y) continue;
+    // The octant kept to one column from `from` to the row before this one.
+    const to = y - 1;
+    const long = to - from + 1;
+    dotRun(ctx, cx + at, cy + from, long, false, pen);
+    dotRun(ctx, cx - at, cy + from, long, false, pen);
+    dotRun(ctx, cx + at, cy - to, long, false, pen);
+    dotRun(ctx, cx - at, cy - to, long, false, pen);
+    dotRun(ctx, cx + from, cy + at, long, true, pen);
+    dotRun(ctx, cx - to, cy + at, long, true, pen);
+    dotRun(ctx, cx + from, cy - at, long, true, pen);
+    dotRun(ctx, cx - to, cy - at, long, true, pen);
+    from = y;
+  }
 }
 
 export function fillPolygon(

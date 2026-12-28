@@ -187,6 +187,8 @@ const TAG_STEPS = 54;
 /** The signs that open behind the enemy they strike. The others stand in front of the fighters. */
 const BEHIND: ReadonlySet<SigilKind> = new Set(["ripples", "hexes", "flake", "bolt"]);
 const BANNER_STEPS = 110;
+/** How far a spark reaches from its middle, in canvas pixels, with its tail. */
+const SPARK_REACH = 12;
 /** The heroes whose skill is one of the great shapes in skillshapes.ts. */
 const SHAPED: ReadonlySet<CharacterId> = new Set(["hydro", "geo", "cryo"]);
 /** Steps the Electro cells of a bolt stay on the field. */
@@ -2087,38 +2089,7 @@ export class Effects {
     }
     ctx.globalAlpha = 1;
 
-    // Sparks at the sprites' pixel size: a bright head, and behind it a tail as long as the spark
-    // is fast, so a quick one reads as a streak and a slow ember as a dot. Size 3 is a chunk.
-    const S = CONFIG.grid.renderScale;
-    const u = 1 / S;
-    for (let i = 0; i < this.count; i++) {
-      const fade = this.life[i]! / this.maxLife[i]!;
-      const alpha = fade < 0.3 ? fade / 0.3 : 1;
-      ctx.fillStyle = PALETTE[this.color[i]!]!;
-      const s = this.size[i]!;
-      const hx = Math.round(this.x[i]! * S);
-      const hy = Math.round(this.y[i]! * S);
-      const head = s >= 3 ? 5 : s + 1;
-      const vx = this.vx[i]!;
-      const vy = this.vy[i]!;
-      const speed = Math.hypot(vx, vy);
-      const tail = s >= 3 ? 0 : Math.min(7, Math.round(speed * S * 1.5));
-      if (tail > 1) {
-        ctx.globalAlpha = alpha * 0.6;
-        const ux = -vx / speed;
-        const uy = -vy / speed;
-        const from = head / 2;
-        for (let k = 0; k < tail; k++) {
-          const tx = hx + Math.round(ux * (from + k));
-          const ty = hy + Math.round(uy * (from + k));
-          ctx.fillRect(tx * u, ty * u, u, u);
-        }
-      }
-      ctx.globalAlpha = alpha;
-      const h0 = head >> 1;
-      ctx.fillRect((hx - h0) * u, (hy - h0) * u, head * u, head * u);
-    }
-    ctx.globalAlpha = 1;
+    this.drawParticles(ctx);
     this.blasts.draw(ctx);
     this.ice.draw(ctx, false);
 
@@ -2144,6 +2115,71 @@ export class Effects {
       this.drawSkillBanner(ctx, this.skillBanner.character, this.skillBanner.age);
     }
     this.drawUrgency(ctx);
+  }
+
+  /**
+   * Sparks at the sprites' pixel size: a bright head, and behind it a tail as long as the spark is
+   * fast, so a quick one reads as a streak and a slow ember as a dot. Size 3 is a chunk. There are
+   * hundreds of them: colors are set only as they change, a tail goes down in rows and columns, and
+   * what has left the field is not drawn at all.
+   */
+  private drawParticles(ctx: CanvasRenderingContext2D): void {
+    const S = CONFIG.grid.renderScale;
+    const u = 1 / S;
+    const right = CONFIG.grid.width * S + SPARK_REACH;
+    const bottom = CONFIG.grid.height * S + SPARK_REACH;
+    let tone = -1;
+    let shown = -1;
+    for (let i = 0; i < this.count; i++) {
+      if (this.color[i] !== tone) {
+        tone = this.color[i]!;
+        ctx.fillStyle = PALETTE[tone]!;
+      }
+      const hx = Math.round(this.x[i]! * S);
+      const hy = Math.round(this.y[i]! * S);
+      if (hx < -SPARK_REACH || hy < -SPARK_REACH || hx > right || hy > bottom) continue;
+      const fade = this.life[i]! / this.maxLife[i]!;
+      const alpha = fade < 0.3 ? fade / 0.3 : 1;
+      const s = this.size[i]!;
+      const head = s >= 3 ? 5 : s + 1;
+      const vx = this.vx[i]!;
+      const vy = this.vy[i]!;
+      const speed = Math.hypot(vx, vy);
+      const tail = s >= 3 ? 0 : Math.min(7, Math.round(speed * S * 1.5));
+      if (tail > 1) {
+        if (shown !== alpha * 0.6) ctx.globalAlpha = shown = alpha * 0.6;
+        const ux = -vx / speed;
+        const uy = -vy / speed;
+        const from = head / 2;
+        // Dots that follow each other in a row or a column become one rectangle.
+        let x0 = Math.round(ux * from);
+        let y0 = Math.round(uy * from);
+        let x1 = x0;
+        let y1 = y0;
+        for (let k = 1; k <= tail; k++) {
+          const tx = k < tail ? Math.round(ux * (from + k)) : NaN;
+          const ty = k < tail ? Math.round(uy * (from + k)) : NaN;
+          const across = ty === y1 && y0 === y1 && Math.abs(tx - x1) === 1;
+          const down = tx === x1 && x0 === x1 && Math.abs(ty - y1) === 1;
+          if (!across && !down) {
+            ctx.fillRect(
+              (hx + Math.min(x0, x1)) * u,
+              (hy + Math.min(y0, y1)) * u,
+              (Math.abs(x1 - x0) + 1) * u,
+              (Math.abs(y1 - y0) + 1) * u,
+            );
+            x0 = tx;
+            y0 = ty;
+          }
+          x1 = tx;
+          y1 = ty;
+        }
+      }
+      if (shown !== alpha) ctx.globalAlpha = shown = alpha;
+      const h0 = head >> 1;
+      ctx.fillRect((hx - h0) * u, (hy - h0) * u, head * u, head * u);
+    }
+    ctx.globalAlpha = 1;
   }
 
   /**

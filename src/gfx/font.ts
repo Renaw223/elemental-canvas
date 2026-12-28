@@ -1,6 +1,12 @@
 /** A tiny 3x5 pixel font (digits, capital letters, a few marks) so text stays crisp at 192x108. */
 
+import { CONFIG } from "../config";
 import { packCss } from "./sprites";
+
+/** The three fonts of this file, as part of the key of a letter that is ready to draw. */
+const SMALL = 0;
+const TITLE = 1;
+const HEAVY = 2;
 
 const ROWS: Record<string, string[]> = {
   "0": ["111", "101", "101", "101", "111"],
@@ -52,6 +58,113 @@ export function textWidth(text: string, scale = 1): number {
   return Math.max(0, text.length * 4 - 1) * scale;
 }
 
+/**
+ * Shapes made of squares are drawn as few rectangles, found once for each letter: a call to the canvas
+ * costs far more than the pixels it fills. Four numbers to a rectangle: x, y, width and height.
+ */
+type Boxes = readonly number[];
+
+/** Covers every cell of a grid that holds at least `least` with rectangles that do not overlap. */
+function boxesOf(cells: Uint8Array, w: number, h: number, least: number): number[] {
+  const open = cells.map((n) => (n >= least ? 1 : 0));
+  const out: number[] = [];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!open[y * w + x]) continue;
+      let wide = 1;
+      while (x + wide < w && open[y * w + x + wide]) wide++;
+      let tall = 1;
+      const free = (r: number): boolean => {
+        for (let u = x; u < x + wide; u++) if (!open[r * w + u]) return false;
+        return true;
+      };
+      while (y + tall < h && free(y + tall)) tall++;
+      for (let r = y; r < y + tall; r++) open.fill(0, r * w + x, r * w + x + wide);
+      out.push(x, y, wide, tall);
+    }
+  return out;
+}
+
+/** The ink of a letter between two of its rows, one unit to a font pixel. */
+function inkOf(rows: readonly string[], from = 0, to = rows.length): Boxes {
+  const w = rows[0]!.length;
+  const cells = new Uint8Array(w * rows.length);
+  for (let r = from; r < Math.min(to, rows.length); r++)
+    for (let c = 0; c < w; c++) if (rows[r]![c] === "1") cells[r * w + c] = 1;
+  return boxesOf(cells, w, rows.length, 1);
+}
+
+/**
+ * The dark edge of a letter: each of its font pixels, `px` units wide, grown by `rim` on every side.
+ * Neighbours cover each other, which shows where the edge is see-through, so there is one set of
+ * rectangles for all that is covered, one for what is covered twice, and so on. The first set alone
+ * is the whole edge in full strength. The corner of the first one lies `rim` units up and left.
+ */
+function edgeBoxes(rows: readonly string[], px: number, rim: number): readonly Boxes[] {
+  const w = rows[0]!.length * px + rim * 2;
+  const h = rows.length * px + rim * 2;
+  const cells = new Uint8Array(w * h);
+  const side = px + rim * 2;
+  let most = 0;
+  rows.forEach((row, r) => {
+    for (let c = 0; c < row.length; c++) {
+      if (row[c] !== "1") continue;
+      for (let y = r * px; y < r * px + side; y++)
+        for (let x = c * px; x < c * px + side; x++) most = Math.max(most, ++cells[y * w + x]!);
+    }
+  });
+  return Array.from({ length: most }, (_, n) => boxesOf(cells, w, h, n + 1));
+}
+
+/** What a letter is made of, found once for each letter and size. */
+interface Cut {
+  /** The upper and the lower part of its ink, which may have two tones. */
+  upper: Boxes;
+  lower: Boxes;
+  edge: readonly Boxes[];
+}
+
+/** Rows of a letter that take the upper tone. */
+const UPPER_ROWS = 4;
+const cuts = new Map<string, Map<number, Cut>>();
+
+function cutOf(ch: string, rows: readonly string[], px: number, rim: number, font: number): Cut {
+  let sizes = cuts.get(ch);
+  if (!sizes) cuts.set(ch, (sizes = new Map()));
+  const key = (px * 64 + rim) * 4 + font;
+  let cut = sizes.get(key);
+  if (!cut) {
+    const upper = inkOf(rows, 0, UPPER_ROWS);
+    cut = { upper, lower: inkOf(rows, UPPER_ROWS), edge: rim ? edgeBoxes(rows, px, rim) : [] };
+    sizes.set(key, cut);
+  }
+  return cut;
+}
+
+/** Fills rectangles whose corner lies at (x, y), with units of `u`. */
+function fillBoxes(
+  ctx: CanvasRenderingContext2D,
+  boxes: Boxes,
+  x: number,
+  y: number,
+  u: number,
+): void {
+  for (let i = 0; i < boxes.length; i += 4)
+    ctx.fillRect(x + boxes[i]! * u, y + boxes[i + 1]! * u, boxes[i + 2]! * u, boxes[i + 3]! * u);
+}
+
+/** Fills the edge of a letter: once in full strength, and as often as it is covered as it fades. */
+function fillEdge(
+  ctx: CanvasRenderingContext2D,
+  edge: readonly Boxes[],
+  x: number,
+  y: number,
+  u: number,
+): void {
+  const n = ctx.globalAlpha === 1 ? 1 : edge.length;
+  for (let k = 0; k < n && k < edge.length; k++) fillBoxes(ctx, edge[k]!, x, y, u);
+}
+
 /** Draws text with a shadow. (x, y) is the top-left corner. scale makes every pixel bigger. */
 export function drawText(
   ctx: CanvasRenderingContext2D,
@@ -67,14 +180,10 @@ export function drawText(
   for (const offset of [scale, 0]) {
     ctx.fillStyle = offset === 0 ? color : shadow;
     for (let i = 0; i < upper.length; i++) {
-      const rows = ROWS[upper[i]!] ?? ROWS[" "]!;
-      for (let r = 0; r < GLYPH_HEIGHT; r++) {
-        for (let c = 0; c < 3; c++) {
-          if (rows[r]![c] === "1") {
-            ctx.fillRect(x + (i * 4 + c) * scale + offset, y + r * scale + offset, scale, scale);
-          }
-        }
-      }
+      const ch = upper[i]!;
+      const cut = cutOf(ch, ROWS[ch] ?? ROWS[" "]!, 1, 0, SMALL);
+      fillBoxes(ctx, cut.upper, x + i * 4 * scale + offset, y + offset, scale);
+      fillBoxes(ctx, cut.lower, x + i * 4 * scale + offset, y + offset, scale);
     }
   }
 }
@@ -101,20 +210,19 @@ export function drawOutlined(
   edge = "#0b0f1a",
 ): void {
   const upper = text.toUpperCase();
-  for (const grow of [edgeOf(scale), 0]) {
-    ctx.fillStyle = grow ? edge : color;
+  // The edge is found on whole canvas pixels: that is what every size of it lies on.
+  const S = CONFIG.grid.renderScale;
+  const rim = edgeOf(scale) * S;
+  for (const pass of [0, 1]) {
+    ctx.fillStyle = pass === 0 ? edge : color;
     for (let i = 0; i < upper.length; i++) {
-      const rows = ROWS[upper[i]!] ?? ROWS[" "]!;
-      for (let r = 0; r < GLYPH_HEIGHT; r++) {
-        for (let c = 0; c < 3; c++) {
-          if (rows[r]![c] !== "1") continue;
-          ctx.fillRect(
-            x + (i * 4 + c) * scale - grow,
-            y + r * scale - grow,
-            scale + grow * 2,
-            scale + grow * 2,
-          );
-        }
+      const ch = upper[i]!;
+      const cut = cutOf(ch, ROWS[ch] ?? ROWS[" "]!, scale * S, rim, SMALL);
+      const left = x + i * 4 * scale;
+      if (pass === 0) fillEdge(ctx, cut.edge, left - rim / S, y - rim / S, 1 / S);
+      else {
+        fillBoxes(ctx, cut.upper, left, y, scale);
+        fillBoxes(ctx, cut.lower, left, y, scale);
       }
     }
   }
@@ -202,11 +310,11 @@ export function titleWidth(text: string, px: number, heavy = false): number {
   return Math.max(0, w - px);
 }
 
-/** The titles and numbers on screen lately, the oldest first. */
+/** The titles on screen lately, the oldest first. */
 const pictures = new Map<string, HTMLCanvasElement>();
 const MAX_PICTURES = 48;
 
-/** A title in full strength, painted once: a number stands for a second and is drawn 60 times. */
+/** A title in full strength, painted once: a name stands for a second and is drawn 60 times. */
 function titlePicture(
   upper: string,
   px: number,
@@ -214,13 +322,12 @@ function titlePicture(
   low: string,
   edge: string,
   rim: number,
-  heavy: boolean,
 ): HTMLCanvasElement | null {
-  const key = `${upper}|${px}|${color}|${low}|${edge}|${rim}|${heavy}`;
+  const key = `${upper}|${px}|${color}|${low}|${edge}|${rim}`;
   let canvas = pictures.get(key);
   if (canvas) return canvas;
   if (typeof document === "undefined") return null;
-  const letters = [...upper].map((ch) => rowsOf(ch, heavy));
+  const letters = [...upper].map((ch) => rowsOf(ch, false));
   const w = letters.reduce((sum, rows) => sum + (rows[0]!.length + 1) * px, 0) - px + rim * 2;
   const h = Math.max(0, ...letters.map((rows) => rows.length)) * px + rim * 2;
   canvas = document.createElement("canvas");
@@ -272,34 +379,33 @@ export function drawTitle(
   heavy = false,
 ): void {
   const upper = text.toUpperCase();
-  const grown = px + rim * 2;
-  // In full strength the same words are one picture. As they fade every square is laid down by itself,
-  // since the letters let their dark edge show through.
-  if (ctx.globalAlpha === 1 && Number.isInteger(x) && Number.isInteger(y)) {
-    const picture = titlePicture(upper, px, color, low, edge, rim, heavy);
+  const font = heavy ? HEAVY : TITLE;
+  // In full strength the same words are one picture. Digits change all the time, so a number is never
+  // worth a picture of its own; and as words fade, their letters let their dark edge show through.
+  if (!heavy && ctx.globalAlpha === 1 && Number.isInteger(x) && Number.isInteger(y)) {
+    const picture = titlePicture(upper, px, color, low, edge, rim);
     if (picture) {
       const { width, height } = picture;
       ctx.drawImage(picture, (x - rim) / cell, (y - rim) / cell, width / cell, height / cell);
       return;
     }
   }
+  // The dark edges of all letters first, then the letters.
   for (const pass of [0, 1]) {
     let left = x;
     for (const ch of upper) {
       const rows = rowsOf(ch, heavy);
-      const width = rows[0]!.length;
-      for (let r = 0; r < rows.length; r++) {
-        ctx.fillStyle = pass === 0 ? edge : r < 4 ? color : low;
-        for (let c = 0; c < width; c++) {
-          if (rows[r]![c] !== "1") continue;
-          const gx = left + c * px;
-          const gy = y + r * px;
-          if (pass === 0)
-            ctx.fillRect((gx - rim) / cell, (gy - rim) / cell, grown / cell, grown / cell);
-          else ctx.fillRect(gx / cell, gy / cell, px / cell, px / cell);
-        }
+      const cut = cutOf(ch, rows, px, rim, font);
+      if (pass === 0) {
+        ctx.fillStyle = edge;
+        fillEdge(ctx, cut.edge, (left - rim) / cell, (y - rim) / cell, 1 / cell);
+      } else {
+        ctx.fillStyle = color;
+        fillBoxes(ctx, cut.upper, left / cell, y / cell, px / cell);
+        ctx.fillStyle = low;
+        fillBoxes(ctx, cut.lower, left / cell, y / cell, px / cell);
       }
-      left += (width + 1) * px;
+      left += (rows[0]!.length + 1) * px;
     }
   }
 }
