@@ -1171,3 +1171,20 @@ one of the released build; everything else lies within its range.
   (8.3), p95 8.5 (8.5).
 - 712 quick tests, 39 of 39 steps with keys and touch at the four sizes, 34 openings in one page without a difference on
   desktop and phone, all seven sizes looked at. Not tried on a real phone.
+
+## Round 44 (2026-12-28): the frame of the Heroes screen, two versions, both not taken
+
+- Why: the frame with a stone on every corner, the slabs inside it and the brown button are older than the windows of
+  Journey, Shapes, pause and Options.
+- The rule was written before anything was built: Ember at 1280x720 against 385a376, six new judges, half of the pairs
+  swapped, 4 of 6, a higher mean, readability not lower, two versions at most.
+- First version: a flat window with thin lines in the color of the hero, and the dark button with a gold line. 0 of 6,
+  30.8 against 34.0. All six: a web page laid over a painted scene. What carries Options, a window over a dimmed fight,
+  does not carry a panel that stands in the painting itself.
+- Second version: a painted frame, slimmer and with smaller stones, one painted wall with grooves instead of four
+  slabs, and the gold button of the pause. 3 of 6, 33.5 against 33.5. All six chose the second picture they saw, so
+  this vote says only that the two are about as good. 4 of 6 were asked for, so the screen stays as it is.
+- To remember for the next try: nobody praised or blamed the button. In both builds the judges blame the same three
+  things: the panel is louder than the hero, the text is small, and the hero stands stiff on an empty field.
+- Seen in the screen as it is: the frames of Rime and Volt reach 4 pixels under the sound button at 1280x720, and those
+  of Rime, Terra and Volt touch it at 667x375. It covers no words.
